@@ -3,10 +3,20 @@ healthCheckTimeout: 900
 logLevel: info
 globalTTL: 3600
 
+# Every chat model adds ${fast}:
+#   -ub 2048 -b 2048   bigger prompt batches: prompts read 25-60% faster (measured on these boxes)
+#   --spec-type ngram-mod ...  guesses the next tokens by finding the same text earlier in the
+#                      conversation. When a model repeats text back (rewriting a file it was shown)
+#                      it writes 4-6x faster; elsewhere it rarely guesses and costs nothing. Guessing
+#                      starts after 12 matching tokens and guesses run 32-256 tokens: 20% faster than
+#                      the defaults (24, 48-64) on whole-file edits. See README, "Speed".
 macros:
   server: >
     llama-server --host 127.0.0.1 --port ${PORT}
     -ngl 999 -fa on --load-mode none --jinja --metrics
+  fast: >
+    -ub 2048 -b 2048 --spec-type ngram-mod
+    --spec-ngram-mod-n-match 12 --spec-ngram-mod-n-min 32 --spec-ngram-mod-n-max 256
 
 models:
   qwen3-coder-next:
@@ -15,6 +25,7 @@ models:
       ${server}
       -m /models/unsloth/Qwen3-Coder-Next-GGUF/Qwen3-Coder-Next-UD-Q4_K_XL.gguf
       -c 131072
+      ${fast}
 
   minimax-m2.5:
     name: "Agent: MiniMax M2.5 230B-A10B (Q3_K_M)"
@@ -25,3 +36,4 @@ models:
       ${server}
       -m /models/unsloth/MiniMax-M2.5-GGUF/Q3_K_M/MiniMax-M2.5-Q3_K_M-00001-of-00004.gguf
       -c 32768 -ctk q8_0 -ctv q8_0 --cache-ram 4096
+      ${fast}

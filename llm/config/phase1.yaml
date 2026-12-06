@@ -4,11 +4,21 @@ healthCheckTimeout: 600        # big models take minutes to load from disk
 logLevel: info
 globalTTL: 1800                # unload after 30 idle minutes
 
+# Every chat model adds ${fast}:
+#   -ub 2048 -b 2048   bigger prompt batches: prompts read 25-60% faster (measured on these boxes)
+#   --spec-type ngram-mod ...  guesses the next tokens by finding the same text earlier in the
+#                      conversation. When a model repeats text back (rewriting a file it was shown)
+#                      it writes 4-6x faster; elsewhere it rarely guesses and costs nothing. Guessing
+#                      starts after 12 matching tokens and guesses run 32-256 tokens: 20% faster than
+#                      the defaults (24, 48-64) on whole-file edits. See README, "Speed".
 macros:
   # -fa on and --load-mode none are what kyuz0 recommends on Strix Halo.
   server: >
     llama-server --host 127.0.0.1 --port ${PORT}
     -ngl 999 -fa on --load-mode none --jinja --metrics
+  fast: >
+    -ub 2048 -b 2048 --spec-type ngram-mod
+    --spec-ngram-mod-n-match 12 --spec-ngram-mod-n-min 32 --spec-ngram-mod-n-max 256
 
 models:
   gpt-oss-120b:
@@ -17,6 +27,7 @@ models:
       ${server}
       -m /models/ggml-org/gpt-oss-120b-GGUF/gpt-oss-120b-MXFP4.gguf
       -c 131072
+      ${fast}
 
   qwen3-coder-next:
     name: "Coding: Qwen3-Coder-Next 80B-A3B (UD-Q4_K_XL)"
@@ -24,6 +35,7 @@ models:
       ${server}
       -m /models/unsloth/Qwen3-Coder-Next-GGUF/Qwen3-Coder-Next-UD-Q4_K_XL.gguf
       -c 131072
+      ${fast}
 
   qwen3.6-35b-a3b:
     name: "Fast: Qwen3.6 35B-A3B (UD-Q4_K_XL)"
@@ -31,3 +43,4 @@ models:
       ${server}
       -m /models/unsloth/Qwen3.6-35B-A3B-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
       -c 65536
+      ${fast}
