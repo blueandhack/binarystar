@@ -578,8 +578,9 @@ PAGE = r"""<!doctype html>
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 var(--sans)}
 main{max-width:1040px;margin:0 auto;padding:40px 24px 96px}
 nav{display:flex;justify-content:space-between;align-items:center;font-size:13.5px;color:var(--muted);margin-bottom:36px}
-nav a{color:var(--muted);text-decoration:none}#hub{display:inline-flex;align-items:center;gap:8px}nav a:hover{color:var(--ink)}
-h1{font:400 38px/1.1 var(--serif);letter-spacing:-.03em;margin:0;color:var(--ink)}
+nav a{color:var(--muted);text-decoration:none}nav a:hover{color:var(--ink)}
+h1{font:400 38px/1.1 var(--serif);letter-spacing:-.03em;margin:0;color:var(--ink);display:flex;align-items:center;gap:14px}
+h1 .mark{flex:none}
 .lede{color:var(--muted);margin:8px 0 28px;max-width:640px}
 h2{font:600 11px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:40px 0 14px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:24px 26px}
@@ -627,8 +628,8 @@ a{color:var(--ink)}
 .fade{opacity:0;transform:translateY(12px);animation:in .6s cubic-bezier(.16,1,.3,1) forwards;animation-delay:calc(var(--i,0)*70ms)}
 @keyframes in{to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.fade{animation:none;opacity:1;transform:none}}
 </style></head><body><main>
-<nav class="fade"><a id="hub" href="/"><svg class="mark" viewBox="26 4 150 112" width="24" height="18" aria-hidden="true"><mask id="bs-gap" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112"><rect x="26" y="4" width="150" height="112" fill="#fff"/><circle cx="122" cy="60" r="44" fill="none" stroke="#000" stroke-width="22"/></mask><circle cx="78" cy="60" r="46" fill="#E08A1E" mask="url(#bs-gap)"/><circle cx="122" cy="60" r="44" fill="none" stroke="#2B7BD0" stroke-width="12"/></svg>Binary Star</a><span id="updated"></span></nav>
-<h1 class="fade" style="--i:1">Get models</h1>
+<nav class="fade"><a id="hub" href="/">Binary Star</a><span id="updated"></span></nav>
+<h1 class="fade" style="--i:1"><svg class="mark" viewBox="26 4 150 112" width="46" height="34" aria-hidden="true"><mask id="bs-gap" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112"><rect x="26" y="4" width="150" height="112" fill="#fff"/><circle cx="122" cy="60" r="44" fill="none" stroke="#000" stroke-width="15"/></mask><circle cx="78" cy="60" r="46" fill="#E08A1E" mask="url(#bs-gap)"/><circle cx="122" cy="60" r="44" fill="none" stroke="#2B7BD0" stroke-width="7"/></svg>Get models</h1>
 <p class="lede fade" style="--i:2">Paste a Hugging Face link. The page lists every GGUF version with its size and whether it fits, then downloads the one you pick.</p>
 <section class="card fade" style="--i:3">
  <div class="row"><input type="text" id="url" placeholder="https://huggingface.co/unsloth/Qwen3-Coder-Next-GGUF" autofocus spellcheck="false">
