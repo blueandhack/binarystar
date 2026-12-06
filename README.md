@@ -121,7 +121,7 @@ Leave the BIOS/OS power profile on high.
 
 | Node | `LLM_CONFIG` | Models |
 | --- | --- | --- |
-| castor | `castor.yaml` | `qwen3-coder-next`, `minimax-m2.5` (Q3_K_M, about 110GB, one at a time) |
+| castor | `castor.yaml` | `qwen3-coder-next`, `qwen4-35b`, `minimax-m2.5` (Q3_K_M, about 110GB), one at a time |
 | pollux | `pollux.yaml` | `gpt-oss-120b` or `qwen3.6-35b-a3b`, plus `qwen3-embedding-0.6b` kept loaded beside them |
 
 ```sh
@@ -205,10 +205,11 @@ Put your own prompts in `bench/prompts/*.txt`. Each run is appended to `bench/re
 
 ## Speed
 
-Writing speed on these boxes is capped by memory bandwidth (about 256 GB/s): every token reads the model's active weights once. Two flags, on every chat model, get past that where they can:
+Writing speed on these boxes is capped by memory bandwidth (about 256 GB/s): every token reads the model's active weights once. Three flags get past that where they can. The first two are on every chat model (`${fast}`); the third is added for models that support it (`${fast-mtp}`):
 
 - `-ub 2048 -b 2048`: reads prompts in bigger batches. Prompts read 25–60% faster; writing speed doesn't change.
 - `--spec-type ngram-mod` (tuned, see Edits below): guesses the next tokens by finding the same text earlier in the conversation, and the model checks a batch of guesses in one pass. When a model repeats text back (an agent rewriting a file it was shown), nearly every guess is right. Elsewhere it rarely guesses, so it costs almost nothing.
+- `draft-mtp` (`--spec-type ngram-mod,draft-mtp --spec-draft-n-max 2`): some models ship an extra layer trained to guess the next tokens (multi-token prediction, GGUF key `nextn_predict_layers`). It guesses on every step, so new text gets faster too. It costs about 12% of prompt-reading speed. Unsloth publishes Qwen3.6 with that layer kept in a separate repo (`unsloth/Qwen3.6-35B-A3B-MTP-GGUF`); their usual GGUFs drop it.
 
 Measured on 2026-12-05 (400 tokens out, temperature 0; "edit" = return 9,000 characters of `fetcher.py` with one function renamed):
 
@@ -220,6 +221,19 @@ Measured on 2026-12-05 (400 tokens out, temperature 0; "edit" = return 9,000 cha
 | MiniMax M2.5 (castor) | 335 → 536 tok/s | 33–35 tok/s | 33–35 tok/s |
 
 gpt-oss and MiniMax think before answering, so their output rarely repeats the prompt word for word and the guesses don't land. Both are already near the bandwidth limit.
+
+With the model's own guessing layer, measured on 2026-12-06 (400 tokens out, thinking off; "edit" = return 12,000 characters of `fetcher.py` with one function renamed; prompt = an 8,700-token read):
+
+| Model | Setup | Code | Prose | Edit | Prompt reading |
+|---|---|---|---|---|---|
+| Qwen3.6 35B-A3B UD-Q4_K_XL (pollux) | `${fast}` | 61 tok/s | 61 tok/s | 423 tok/s | 2052 tok/s |
+| | `${fast-mtp}` (MTP file) | **92 tok/s** | **87 tok/s** | **447 tok/s** | 1800 tok/s |
+| Qwen4 35B-A3B Q8_0 (castor) | nothing | 47 tok/s | 47 tok/s | 45 tok/s | 1406 tok/s |
+| | `${fast}` | 43 tok/s | 47 tok/s | 365 tok/s | 1407 tok/s |
+| | MTP only, 2 guesses | 68 tok/s | 58 tok/s | 67 tok/s | 1238 tok/s |
+| | `${fast-mtp}` | **64 tok/s** | **57 tok/s** | **386 tok/s** | 1242 tok/s |
+
+Guessing 2 tokens a step beat 1 and 3 on both models (Qwen4 with 3: 60 and 51 tok/s). The two kinds of guessing combine well: ngram takes over when the model copies text, MTP the rest of the time. On Qwen4 the combination costs a few tokens a second on new code against MTP alone, and gains 6x on edits. Served through llama-swap, Qwen4 (262k context) wrote 61 tok/s and Qwen3.6 (64k context) 97 tok/s on a short coding request.
 
 ### Edits
 
@@ -239,7 +253,7 @@ The bigger win is not rewriting the file at all. The same rename returned as two
 
 Prompt reading between agent turns is fine on this build: over a six-turn, 17,700-token conversation each turn re-read only the new 20–70 tokens, with or without the model's thinking sent back. Lowering the checkpoint spacing (`-cms`) changed nothing. Older llama.cpp builds re-read the whole prompt every turn on Qwen3.5/3.6 and Coder-Next.
 
-What's left to try: a Qwen3.6 GGUF that keeps its multi-token-prediction layer (`unsloth/Qwen3.6-35B-A3B-MTP-GGUF`, about 23 GB), served with `--spec-type draft-mtp --spec-draft-n-max 2`. Others report Qwen3.6 on this chip going from about 95 to 125–166 tok/s on all text, not just edits. A separate draft model (EAGLE3) made gpt-oss slower in the same reports. The ROCm build reads prompts faster than Vulkan but writes slower on these MoE models, so the boxes stay on Vulkan.
+A separate draft model (EAGLE3) made gpt-oss slower in others' reports on this chip, so it isn't set up. The ROCm build reads prompts faster than Vulkan but writes slower on these MoE models, so the boxes stay on Vulkan.
 
 ## Experiments
 

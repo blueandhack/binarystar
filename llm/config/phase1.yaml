@@ -11,6 +11,9 @@ globalTTL: 1800                # unload after 30 idle minutes
 #                      it writes 4-6x faster; elsewhere it rarely guesses and costs nothing. Guessing
 #                      starts after 12 matching tokens and guesses run 32-256 tokens: 20% faster than
 #                      the defaults (24, 48-64) on whole-file edits. See README, "Speed".
+# Models that ship their own guessing layer (MTP: GGUF key nextn_predict_layers) use ${fast-mtp}:
+# the same, plus 2 tokens guessed by that layer on every step, so plain writing gets faster too
+# (Qwen3.6: 61 -> 92 tok/s on code, 61 -> 87 on prose). 3 guesses was no better than 2.
 macros:
   # -fa on and --load-mode none are what kyuz0 recommends on Strix Halo.
   server: >
@@ -18,6 +21,9 @@ macros:
     -ngl 999 -fa on --load-mode none --jinja --metrics
   fast: >
     -ub 2048 -b 2048 --spec-type ngram-mod
+    --spec-ngram-mod-n-match 12 --spec-ngram-mod-n-min 32 --spec-ngram-mod-n-max 256
+  fast-mtp: >
+    -ub 2048 -b 2048 --spec-type ngram-mod,draft-mtp --spec-draft-n-max 2
     --spec-ngram-mod-n-match 12 --spec-ngram-mod-n-min 32 --spec-ngram-mod-n-max 256
 
 models:
@@ -41,6 +47,6 @@ models:
     name: "Fast: Qwen3.6 35B-A3B (UD-Q4_K_XL)"
     cmd: |
       ${server}
-      -m /models/unsloth/Qwen3.6-35B-A3B-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
+      -m /models/unsloth/Qwen3.6-35B-A3B-MTP-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
       -c 65536
-      ${fast}
+      ${fast-mtp}

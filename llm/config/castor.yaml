@@ -10,12 +10,18 @@ globalTTL: 3600
 #                      it writes 4-6x faster; elsewhere it rarely guesses and costs nothing. Guessing
 #                      starts after 12 matching tokens and guesses run 32-256 tokens: 20% faster than
 #                      the defaults (24, 48-64) on whole-file edits. See README, "Speed".
+# Models that ship their own guessing layer (MTP: GGUF key nextn_predict_layers) use ${fast-mtp}:
+# the same, plus 2 tokens guessed by that layer on every step, so plain writing gets faster too
+# (Qwen4-35B: 46 -> 64 tok/s on code, 47 -> 57 on prose). 3 guesses was slower than 2.
 macros:
   server: >
     llama-server --host 127.0.0.1 --port ${PORT}
     -ngl 999 -fa on --load-mode none --jinja --metrics
   fast: >
     -ub 2048 -b 2048 --spec-type ngram-mod
+    --spec-ngram-mod-n-match 12 --spec-ngram-mod-n-min 32 --spec-ngram-mod-n-max 256
+  fast-mtp: >
+    -ub 2048 -b 2048 --spec-type ngram-mod,draft-mtp --spec-draft-n-max 2
     --spec-ngram-mod-n-match 12 --spec-ngram-mod-n-min 32 --spec-ngram-mod-n-max 256
 
 models:
@@ -26,6 +32,16 @@ models:
       -m /models/unsloth/Qwen3-Coder-Next-GGUF/Qwen3-Coder-Next-UD-Q4_K_XL.gguf
       -c 131072
       ${fast}
+
+  qwen4-35b:
+    name: "Chat: Qwen4 35B-A3B Uncensored (Q8_0)"
+    # 60GB of weights. Only 10 of 41 layers keep a context cache (2 KV heads each), so a long
+    # context is cheap.
+    cmd: |
+      ${server}
+      -m /models/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/Qwen4-35B-A3B-Uncensored-Q8_0-00001-of-00002.gguf
+      -c 262144
+      ${fast-mtp}
 
   minimax-m2.5:
     name: "Agent: MiniMax M2.5 230B-A10B (Q3_K_M)"
