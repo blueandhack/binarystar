@@ -9,6 +9,8 @@ in hub/compose.yaml); each checks its own services and asks the other box's hub 
 
 Standard library only.
 """
+import gzip
+import hashlib
 import http.server
 import json
 import os
@@ -65,35 +67,53 @@ def local():
     try:
         out["downloads"] = [{"model": j["repo"], "have": j["have"], "total": j["total"], "status": j["status"],
                              "rate": j.get("rate", 0), "eta": j.get("eta")}
-                            for j in get_json("http://127.0.0.1:8090/api/jobs", 5)
+                            for j in get_json("http://127.0.0.1:8090/api/jobs", 3)
                             if j["status"] not in ("done", "failed", "cancelled")]
     except Exception:
         out["downloads"] = []
     return out
 
 
-cache = {"t": 0, "data": None}
-cache_lock = threading.Lock()
+# Gathered in the background every 3s, so a page request never waits on a slow box, port
+# check or fetcher: it gets the latest snapshot at once.
+SNAP = {"local": None, "nas": False, "peer": None, "peer_t": 0.0, "peer_err": "no answer yet"}
+
+
+def collect_local():
+    while True:
+        try:
+            SNAP["local"] = local()
+            SNAP["nas"] = tcp(NAS_HOST, 5000)
+        except Exception as e:
+            print("hub: local status failed:", e, flush=True)
+        time.sleep(3)
+
+
+def collect_peer():
+    name, url = PEER.split("=", 1)
+    while True:
+        try:
+            SNAP["peer"], SNAP["peer_t"] = get_json(url.rstrip("/") + "/api/local", 6), time.time()
+        except Exception as e:
+            SNAP["peer_err"] = str(e)
+        time.sleep(3)
 
 
 def status():
-    with cache_lock:
-        if time.time() - cache["t"] < 4 and cache["data"]:
-            return cache["data"]
-    boxes = {BOX: local()}
+    boxes = {BOX: SNAP["local"] or local()}
     if "=" in PEER:
-        name, url = PEER.split("=", 1)
-        try:
-            boxes[name] = get_json(url.rstrip("/") + "/api/local", 6)
-        except Exception as e:
-            boxes[name] = {"box": name, "down": True, "error": str(e)}
-    data = {"self": BOX, "boxes": boxes, "nas": tcp(NAS_HOST, 5000), "nas_host": NAS_HOST, "time": int(time.time())}
-    with cache_lock:
-        cache.update(t=time.time(), data=data)
-    return data
+        name = PEER.split("=", 1)[0]
+        fresh = SNAP["peer"] and time.time() - SNAP["peer_t"] < 20
+        boxes[name] = SNAP["peer"] if fresh else {"box": name, "down": True, "error": SNAP["peer_err"]}
+    return {"self": BOX, "boxes": boxes, "nas": SNAP["nas"], "nas_host": NAS_HOST, "time": int(time.time())}
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
+    # Keep connections open between requests: over a busy Wi-Fi each new connection costs a
+    # full round trip (300 ms+). Every reply sets Content-Length, which HTTP/1.1 needs.
+    protocol_version = "HTTP/1.1"
+    timeout = 60          # close idle connections so they don't hold threads forever
+
     def log_message(self, *a):
         pass
 
@@ -106,13 +126,34 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def send_page(self):
+        """The page, gzipped and cached by the browser until it changes."""
+        if self.headers.get("If-None-Match") == PAGE_ETAG:
+            self.send_response(304)
+            self.send_header("ETag", PAGE_ETAG)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        gz = "gzip" in (self.headers.get("Accept-Encoding") or "")
+        data = PAGE_GZ if gz else PAGE_BYTES
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("ETag", PAGE_ETAG)
+        self.send_header("Vary", "Accept-Encoding")
+        if gz:
+            self.send_header("Content-Encoding", "gzip")
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_GET(self):
         path = self.path.split("?")[0]
         try:
             if path in ("/", "/index.html"):
-                return self.send(200, PAGE, "text/html; charset=utf-8")
+                return self.send_page()
             if path == "/api/local":
-                return self.send(200, json.dumps(local()), "application/json")
+                return self.send(200, json.dumps(SNAP["local"] or local()), "application/json")
             if path == "/api/status":
                 return self.send(200, json.dumps(status()), "application/json")
             self.send(404, "not found", "text/plain")
@@ -264,10 +305,19 @@ async function refresh(){try{ST=await (await fetch('/api/status')).json();docume
  catch(e){document.getElementById('upd').textContent='status unavailable'}drawBoxes();drawServices()}
 function tick(){document.getElementById('clock').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
 document.getElementById('host').textContent='served by '+H;
-drawBoxes();drawServices();tick();refresh();setInterval(refresh,10000);setInterval(tick,10000);
+drawBoxes();drawServices();tick();refresh();setInterval(()=>{if(!document.hidden)refresh()},5000);setInterval(tick,10000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 </script></body></html>"""
 
 
+PAGE_BYTES = PAGE.encode()
+PAGE_GZ = gzip.compress(PAGE_BYTES, 9)
+PAGE_ETAG = '"' + hashlib.sha256(PAGE_BYTES).hexdigest()[:16] + '"'
+
+
 if __name__ == "__main__":
+    threading.Thread(target=collect_local, daemon=True).start()
+    if "=" in PEER:
+        threading.Thread(target=collect_peer, daemon=True).start()
     print(f"hub for {BOX} on :{PORT}; peer {PEER}", flush=True)
     Server(("0.0.0.0", PORT), Handler).serve_forever()

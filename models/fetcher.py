@@ -14,6 +14,7 @@ network and Tailscale, like every other port here.
 Standard library only.
 """
 import fnmatch
+import gzip
 import hashlib
 import http.server
 import json
@@ -143,7 +144,9 @@ def check(link):
     opts = options_for(files)
     for o in opts:
         o["here"] = have_bytes(MODELS, repo, o["pattern"]) >= o["bytes"]
-        o["on_nas"] = nas_ok() and have_bytes(NAS, repo, o["pattern"]) >= o["bytes"]
+        o["on_nas"] = (off_thread("nas_ok", nas_ok, False) and
+                       off_thread(("have", repo, o["pattern"]), lambda pat=o["pattern"]: have_bytes(NAS, repo, pat), 0)
+                       >= o["bytes"])
         o["selected"] = bool(sub) and (o["pattern"] == sub or fnmatch.fnmatch(sub, o["pattern"])
                                        or o["pattern"].startswith(sub.rstrip("/") + "/"))
     st = os.statvfs(MODELS)
@@ -181,6 +184,28 @@ def have_bytes(base, repo, pattern):
     if joined and (base / repo / joined).exists():
         total = max(total, (base / repo / joined).stat().st_size)
     return total
+
+
+def off_thread(key, fn, default, wait=2.0):
+    """fn() for a page request, waiting at most `wait` seconds. On NFS even a size check on a file
+    that is being written waits until that file's buffered data reaches the NAS (an hour over
+    Wi-Fi, if another program buffered gigabytes), and such a wait can't be interrupted. So the
+    call runs in a helper thread; a page gets the last answer instead of hanging, and a call
+    still stuck is never started twice."""
+    slot = NAS_CALLS.setdefault(key, {"t": None, "v": default})
+    if slot["t"] is None or not slot["t"].is_alive():
+        def go():
+            try:
+                slot["v"] = fn()
+            except Exception:
+                pass
+        slot["t"] = threading.Thread(target=go, daemon=True)
+        slot["t"].start()
+    slot["t"].join(wait)
+    return slot["v"]
+
+
+NAS_CALLS = {}
 
 
 def nas_ok():
@@ -247,8 +272,13 @@ def progress(j, base=None):
 
 
 def job_view(j):
-    copying_out = j.get("status") == "copying to NAS"
-    have = progress(j, NAS) if copying_out else progress(j)
+    jid = job_id(j["repo"], j["pattern"])
+    if str(j.get("status", "")).startswith("copying") and jid in COPIED:
+        have = COPIED[jid]               # counted by the copy itself: no file checks on the NAS
+    elif j.get("status") == "copying to NAS":
+        have = off_thread(("progress", j["repo"], j["pattern"]), lambda: progress(j, NAS), 0)
+    else:
+        have = progress(j)
     total = j.get("total") or 0
     status = j.get("status")
     if not status:  # started by pull.sh: infer from the files
@@ -326,19 +356,31 @@ def fetch_file(j, f):
     save_job(j)
 
 
-def copy_file(src, dest, jid):
-    """Copy with resume through <dest>.part (NAS to box, or box to NAS)."""
+COPIED = {}   # job id -> bytes copied so far, counted here so the page never has to ask the NAS
+
+
+def copy_file(src, dest, jid, base=0):
+    """Copy with resume through <dest>.part (NAS to box, or box to NAS). `base`: bytes of the
+    job's files already copied, so COPIED holds the whole job's progress."""
     if dest.exists() and dest.stat().st_size == src.stat().st_size:
+        COPIED[jid] = base + dest.stat().st_size
         return
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(dest.name + ".part")
     have = part.stat().st_size if part.exists() else 0
     with open(src, "rb") as s, open(part, "ab" if have else "wb") as d:
         s.seek(have)
+        n = 0
+        COPIED[jid] = base + have
         while chunk := s.read(16 << 20):
             if jid in cancelled:
                 raise Cancelled()
             d.write(chunk)
+            COPIED[jid] += len(chunk)
+            n += 1
+            if n % 32 == 0:      # flush every 512MB: unflushed NFS data makes every reader wait
+                d.flush()
+                os.fsync(d.fileno())
     os.replace(part, dest)
 
 
@@ -365,8 +407,10 @@ def run(j):
         if j["source"] == "nas":
             j["status"] = "copying from NAS"
             save_job(j)
+            base = 0
             for rel in sorted(files_matching(NAS, j["repo"], j["pattern"])):
-                copy_file(NAS / j["repo"] / rel, MODELS / j["repo"] / rel, jid)
+                copy_file(NAS / j["repo"] / rel, MODELS / j["repo"] / rel, jid, base)
+                base += (MODELS / j["repo"] / rel).stat().st_size
         else:
             j["status"] = "downloading"
             save_job(j)
@@ -379,9 +423,11 @@ def run(j):
         if j.get("push_nas") and j["source"] != "nas" and nas_ok():
             j["status"], j["note"] = "copying to NAS", ""
             save_job(j)
+            base = 0
             for rel in sorted(files_matching(MODELS, j["repo"], j["pattern"] if not j.get("parts")
                                              else PARTS.sub(".gguf", j["files"][0]))):
-                copy_file(MODELS / j["repo"] / rel, NAS / j["repo"] / rel, jid)
+                copy_file(MODELS / j["repo"] / rel, NAS / j["repo"] / rel, jid, base)
+                base += (MODELS / j["repo"] / rel).stat().st_size
         j["status"], j["note"], j["finished"] = "done", "", int(time.time())
     except Cancelled:
         j["status"], j["note"] = "cancelled", "stopped; Download again resumes it"
@@ -389,6 +435,7 @@ def run(j):
         j["status"], j["note"] = "failed", str(e)[:300]
     finally:
         cancelled.discard(jid)
+        COPIED.pop(jid, None)
         save_job(j)
 
 
@@ -492,12 +539,17 @@ def serve_it(body):
 def info():
     st = os.statvfs(MODELS)
     return {"box": BOX, "free": st.f_bavail * st.f_frsize, "size": st.f_blocks * st.f_frsize,
-            "nas": nas_ok(), "token": TOKEN_FILE.exists()}
+            "nas": off_thread("nas_ok", nas_ok, False), "token": TOKEN_FILE.exists()}
 
 
 # --------------------------------------------------------------------------- web
 
 class Handler(http.server.BaseHTTPRequestHandler):
+    # Keep connections open between requests: over a busy Wi-Fi each new connection costs a
+    # full round trip (300 ms+). Every reply sets Content-Length, which HTTP/1.1 needs.
+    protocol_version = "HTTP/1.1"
+    timeout = 60          # close idle connections so they don't hold threads forever
+
     def log_message(self, *a):
         pass
 
@@ -510,11 +562,35 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def send_page(self):
+        """The page, gzipped (18KB -> about 5KB) and cached by the browser until it changes."""
+        if self.headers.get("If-None-Match") == PAGE_ETAG:
+            self.send_response(304)
+            self.send_header("ETag", PAGE_ETAG)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        gz = "gzip" in (self.headers.get("Accept-Encoding") or "")
+        data = PAGE_GZ if gz else PAGE_BYTES
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-cache")      # always check, usually a 304
+        self.send_header("ETag", PAGE_ETAG)
+        self.send_header("Vary", "Accept-Encoding")
+        if gz:
+            self.send_header("Content-Encoding", "gzip")
+        self.end_headers()
+        self.wfile.write(data)
+
+
     def peer(self, method, box, path, body=None):
         url = PEERS[box].rstrip("/") + path
         req = urllib.request.Request(url, data=body, method=method, headers={"Content-Type": "application/json"})
+        # Status calls give up after 5s so one stuck box can't stall the page; actions get 60s.
+        quick = method == "GET" and path.split("?")[0] in ("/api/info", "/api/jobs", "/api/boxes")
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with urllib.request.urlopen(req, timeout=5 if quick else 60) as r:
                 self.send(r.status, r.read())
         except urllib.error.HTTPError as e:
             self.send(e.code, e.read())
@@ -533,7 +609,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path = m.group(2) if m else u.path
         try:
             if path in ("/", "/index.html"):
-                return self.send(200, PAGE.encode(), "text/html; charset=utf-8")
+                return self.send_page()
             if path == "/api/boxes":
                 return self.send(200, {"self": BOX, "boxes": sorted({BOX, *PEERS})})
             if path == "/api/info":
@@ -655,9 +731,10 @@ const gb=b=>b>=1e12?(b/1e12).toFixed(2)+' TB':b>=1e9?(b/1e9).toFixed(1)+' GB':(b
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dur=s=>s==null?'':s>=3600?Math.floor(s/3600)+' h '+Math.round(s%3600/60)+' min':s>=60?Math.round(s/60)+' min':Math.round(s)+' s';
 $('hub').href=`${location.protocol}//${location.hostname}/`;
-async function api(box,path,body){const r=await fetch(`/api/box/${box}${path}`,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+async function api(box,path,body,ms){const o=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
+ if(ms)o.signal=AbortSignal.timeout(ms);let r;try{r=await fetch(`/api/box/${box}${path}`,o)}catch(e){throw new Error(e.name==='TimeoutError'?`${box} did not answer in ${ms/1000}s`:e.message)}
  const j=await r.json().catch(()=>({error:r.statusText}));if(!r.ok)throw new Error(j.error||r.statusText);return j}
-async function init(){const b=await (await fetch('/api/boxes')).json();BOXES=b.boxes;TARGET=b.self;drawSeg();refresh();setInterval(refresh,3000);
+async function init(){const b=await (await fetch('/api/boxes')).json();BOXES=b.boxes;TARGET=b.self;drawSeg();loop();
  $('url').addEventListener('keydown',e=>{if(e.key==='Enter')doCheck()})}
 function drawSeg(){$('boxSeg').innerHTML=BOXES.map(b=>`<button class="${b===TARGET?'on':''}" onclick="pick('${b}')">${b}</button>`).join('')}
 function pick(b){TARGET=b;drawSeg();if(LAST)doCheck()}
@@ -697,8 +774,14 @@ async function act(box,what,repo,pattern,source,push_nas){try{const r=await api(
  catch(e){NOTE='Error: '+e.message;refresh()}}
 const ACTIVE=['queued','downloading','checking','joining','copying to NAS','copying from NAS','downloading (pull.sh)'];
 function stTag(s){return s==='done'?'t-ok':s==='failed'?'t-bad':['cancelled','queued'].includes(s)?'t-off':'t-info'}
-async function refresh(){const all=[],infos=[];await Promise.all(BOXES.map(async b=>{try{infos.push(await api(b,'/api/info'));(await api(b,'/api/jobs')).forEach(j=>all.push(j))}
- catch(e){infos.push({box:b,error:e.message})}}));
+// next refresh starts 3s after the last one finished (15s while the tab is hidden), so slow answers never pile up
+async function loop(){try{await refresh()}catch(e){}setTimeout(loop,document.hidden?15000:3000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+// each box is drawn as soon as it answers, so a slow box never holds back the other one
+const STATE={};
+async function refresh(){await Promise.all(BOXES.map(async b=>{try{const [inf,jobs]=await Promise.all([api(b,'/api/info',null,6000),api(b,'/api/jobs',null,6000)]);STATE[b]={info:inf,jobs}}
+ catch(e){STATE[b]={info:{box:b,error:e.message},jobs:(STATE[b]||{}).jobs||[]}}draw()}))}
+function draw(){const infos=Object.values(STATE).map(s=>s.info),all=Object.values(STATE).flatMap(s=>s.jobs);
  $('boxes').innerHTML=infos.sort((a,b)=>a.box.localeCompare(b.box)).map(i=>`<section class="card">${i.error?`<div class="boxcard"><h3>${mark(i.box,'down',24)}${esc(i.box)}</h3><span class="tag t-bad">unreachable</span></div><div class="sub">${esc(i.error)}</div>`:
   `<div class="boxcard"><h3>${mark(i.box,'ready',24)}${esc(i.box)}</h3><span class="meta">${gb(i.free)} free of ${gb(i.size)}</span></div>
   <div class="meter done"><i style="width:${(100*(1-i.free/i.size)).toFixed(1)}%"></i></div>
@@ -722,6 +805,11 @@ async function refresh(){const all=[],infos=[];await Promise.all(BOXES.map(async
  $('updated').textContent='Updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
 init();
 </script></body></html>"""
+
+
+PAGE_BYTES = PAGE.encode()
+PAGE_GZ = gzip.compress(PAGE_BYTES, 9)
+PAGE_ETAG = '"' + hashlib.sha256(PAGE_BYTES).hexdigest()[:16] + '"'
 
 
 if __name__ == "__main__":
