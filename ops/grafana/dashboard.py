@@ -109,12 +109,15 @@ y += 3
 
 # ---------------------------------------------------------------- one row per box
 P.append(row("$box", y, repeat="box")); y += 1
-P.append(stat("Status", (0, y, 3, 5), [target(B("min(up{job=~\"node|llama-swap\"})"))],
+# The box's own mark (assets/logo/<box>-on-dark.svg, baked into Grafana by ops/grafana/Dockerfile)
+P.append({"id": next(_id), "type": "text", "title": "", "transparent": True, "gridPos": {"x": 0, "y": y, "w": 2, "h": 5},
+          "options": {"mode": "html", "content": '<img src="/public/img/node-$box.svg" alt="$box" width="80" height="80">'}})
+P.append(stat("Status", (2, y, 2, 5), [target(B("min(up{job=~\"node|llama-swap\"})"))],
               desc="Up when both the box and its model server answer.", color="background",
               defaults={"mappings": [{"type": "value", "options": {"0": {"text": "DOWN", "color": "red"},
                                                                    "1": {"text": "UP", "color": "green"}}}],
                         "thresholds": thresholds(("red", None), ("green", 1))}))
-P.append(stat("Loaded now", (3, y, 7, 5),
+P.append(stat("Loaded now", (4, y, 6, 5),
               targets((B("bstar_model_loaded") + " == 1", "{{name}}"),
                       (B("bstar_cluster_serving") + " == 1", "Cluster mode: one model on both boxes"),
                       (B("bstar_llamaswap_up") + " == 0", "Model server stopped (lent to cluster?)")),

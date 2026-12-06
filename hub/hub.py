@@ -148,7 +148,8 @@ h2{font:600 11px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;col
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:24px 26px;transition:box-shadow .2s}
 .card:hover{box-shadow:0 2px 8px rgba(0,0,0,.04)}
 .boxname{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px}
-.boxname h3{font:400 26px/1.1 var(--serif);letter-spacing:-.02em;margin:0;color:var(--ink)}
+.boxname h3{font:400 26px/1.1 var(--serif);letter-spacing:-.02em;margin:0;color:var(--ink);display:flex;align-items:center;gap:12px}
+.mk{flex:none}.mk.pollux{color:#E08A1E}.mk.castor{color:#2B7BD0}.mk.idle{opacity:.45}.mk.down,.mk.off{color:#C9CED8}
 .facts{display:grid;grid-template-columns:110px 1fr;row-gap:8px;font-size:14px}
 .facts dt{color:var(--muted)}.facts dd{margin:0;min-width:0}
 .meter{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:7px}
@@ -226,6 +227,9 @@ const CMDS=[["./host/status.py","Everything at a glance: boxes, downloads, NAS c
  ["./cluster/rpc-worker.sh","Lend pollux's GPU to cluster mode, then on castor: ./cluster/serve.sh reap","pollux"],
  ["./cluster/down.sh","Leave cluster mode and go back to normal, on both boxes.","both"],
  ["./models/nas.sh list","What is on this box and on the NAS; push and pull copy models.","either box"]];
+// Node marks (assets/logo/*-small-mono.svg): pollux is the disc split by the ring, castor the ring holding the sliver.
+const MARK={"pollux":{"vb":"30 12 96 96","d":"M92.12 16.22A46 46 0 1 0 92.12 103.78A53 53 0 0 1 92.12 16.22ZM110.12 27.08A46 46 0 0 1 110.12 92.92A35 35 0 0 1 110.12 27.08Z"},"castor":{"vb":"70 9 104 104","d":"M71 60a51 51 0 1 0 102 0a51 51 0 1 0 -102 0ZM85 60a37 37 0 1 0 74 0a37 37 0 1 0 -74 0ZM113.12 30.3A46 46 0 0 1 113.12 89.7A31 31 0 0 1 113.12 30.3Z"}};
+function mark(n,st,px){const m=MARK[n];return m?`<svg class="mk ${n} ${st}" viewBox="${m.vb}" width="${px}" height="${px}" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${m.d}"/></svg>`:''}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const gb=b=>b>=1e12?(b/1e12).toFixed(2)+' TB':(b/1e9).toFixed(b>=1e11?0:1)+' GB';
 const gib=b=>(b/2**30).toFixed(b>=10*2**30?0:1)+' GiB';
@@ -243,14 +247,14 @@ function drawServices(){for(const [g,list] of Object.entries(SVC)){document.getE
  <div class="desc">${esc(s[1])}</div><div class="addr"><code>${esc(shown)}</code></div></div></li>`}).join('')}}
 function copy(t,el){navigator.clipboard.writeText(t).then(()=>{el.textContent='Copied';setTimeout(()=>el.textContent='Copy',1200)})}
 function drawBoxes(){const order=['castor','pollux'];document.getElementById('boxes').innerHTML=order.map((n,i)=>{const b=(ST&&ST.boxes[n])||{};
- if(!ST)return `<section class="card fade" style="--i:${i+2}"><div class="boxname"><h3>${n}</h3><span class="tag t-off">checking</span></div></section>`;
- if(b.down)return `<section class="card"><div class="boxname"><h3>${n}</h3><span class="tag t-down">unreachable</span></div><div class="desc">${esc(b.error||'')}</div></section>`;
+ if(!ST)return `<section class="card fade" style="--i:${i+2}"><div class="boxname"><h3>${mark(n,'off',28)}${n}</h3><span class="tag t-off">checking</span></div></section>`;
+ if(b.down)return `<section class="card"><div class="boxname"><h3>${mark(n,'down',28)}${n}</h3><span class="tag t-down">unreachable</span></div><div class="desc">${esc(b.error||'')}</div></section>`;
  const g=b.gpu_total?b.gpu_used/b.gpu_total:0;
  const loaded=b.cluster?'<span class="tag t-info">cluster mode</span>':!b.llm?'<span class="tag t-down">model server down</span>':
   b.loaded.length?b.loaded.map(m=>`<span class="mono">${esc(m)}</span>`).join(', '):'<span style="color:var(--muted)">nothing loaded</span>';
  const dls=(b.downloads||[]).map(d=>{const f=d.total?d.have/d.total:0;return `<div class="dl"><span class="mono">${esc(d.model.split('/')[1])}</span>
   <span style="color:var(--muted)"> · ${(f*100).toFixed(1)}% of ${gb(d.total)}${d.eta?' · about '+dur(d.eta)+' left':''}</span><div class="meter"><i style="width:${(f*100).toFixed(1)}%"></i></div></div>`}).join('');
- return `<section class="card"><div class="boxname"><h3>${n}</h3><span class="tag t-up">up</span></div><dl class="facts">
+ return `<section class="card"><div class="boxname"><h3>${mark(n,b.cluster||b.loaded.length?'ready':b.llm?'idle':'down',28)}${n}</h3><span class="tag t-up">up</span></div><dl class="facts">
  <dt>Loaded</dt><dd>${loaded}</dd>
  <dt>GPU memory</dt><dd>${gib(b.gpu_used||0)} of ${gib(b.gpu_total||0)}<div class="meter"><i style="width:${(g*100).toFixed(1)}%"></i></div></dd>
  <dt>Drive</dt><dd>${gb(b.disk_free)} free of ${gb(b.disk_size)}<div class="meter ok"><i style="width:${(100*(1-b.disk_free/b.disk_size)).toFixed(1)}%"></i></div></dd>

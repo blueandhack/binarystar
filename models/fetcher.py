@@ -616,7 +616,8 @@ label.chk{display:flex;gap:8px;align-items:center;cursor:pointer}input[type=chec
 .boxes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 @media(max-width:760px){.boxes{grid-template-columns:1fr}.opt{grid-template-columns:18px 1fr 80px}.opt .tags{grid-column:2/4;justify-content:flex-start}}
 .boxcard{display:flex;justify-content:space-between;align-items:center}
-.boxcard h3{font:400 22px/1.1 var(--serif);margin:0;color:var(--ink)}
+.boxcard h3{font:400 22px/1.1 var(--serif);margin:0;color:var(--ink);display:flex;align-items:center;gap:10px}
+.mk{flex:none}.mk.pollux{color:#E08A1E}.mk.castor{color:#2B7BD0}.mk.idle{opacity:.45}.mk.down,.mk.off{color:#C9CED8}
 .meter{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:8px}
 .meter i{display:block;height:100%;background:var(--ink);transition:width .6s cubic-bezier(.16,1,.3,1)}
 .meter.done i{background:#346538}.meter.failed i{background:#9F2F2D}.meter.queued i{background:#C9C8C3}
@@ -645,6 +646,10 @@ a{color:var(--ink)}
 <p class="foot">Each box downloads one model at a time over a single connection, so the home network stays usable. Files resume after a dropped
 connection and are checked against their SHA-256. Downloads continue if you close this page. Progress also appears in Grafana.</p>
 </main><script>
+// Node marks (assets/logo/*-small-mono.svg): pollux is the disc split by the ring, castor the ring holding the sliver.
+const MARK={"pollux":{"vb":"30 12 96 96","d":"M92.12 16.22A46 46 0 1 0 92.12 103.78A53 53 0 0 1 92.12 16.22ZM110.12 27.08A46 46 0 0 1 110.12 92.92A35 35 0 0 1 110.12 27.08Z"},"castor":{"vb":"70 9 104 104","d":"M71 60a51 51 0 1 0 102 0a51 51 0 1 0 -102 0ZM85 60a37 37 0 1 0 74 0a37 37 0 1 0 -74 0ZM113.12 30.3A46 46 0 0 1 113.12 89.7A31 31 0 0 1 113.12 30.3Z"}};
+function mark(n,st,px){const m=MARK[n];return m?`<svg class="mk ${n} ${st}" viewBox="${m.vb}" width="${px}" height="${px}" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${m.d}"/></svg>`:''}
+
 let BOXES=[],TARGET=null,LAST=null,SEL=null;const $=id=>document.getElementById(id);
 const gb=b=>b>=1e12?(b/1e12).toFixed(2)+' TB':b>=1e9?(b/1e9).toFixed(1)+' GB':(b/1e6).toFixed(0)+' MB';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -694,8 +699,8 @@ const ACTIVE=['queued','downloading','checking','joining','copying to NAS','copy
 function stTag(s){return s==='done'?'t-ok':s==='failed'?'t-bad':['cancelled','queued'].includes(s)?'t-off':'t-info'}
 async function refresh(){const all=[],infos=[];await Promise.all(BOXES.map(async b=>{try{infos.push(await api(b,'/api/info'));(await api(b,'/api/jobs')).forEach(j=>all.push(j))}
  catch(e){infos.push({box:b,error:e.message})}}));
- $('boxes').innerHTML=infos.sort((a,b)=>a.box.localeCompare(b.box)).map(i=>`<section class="card">${i.error?`<div class="boxcard"><h3>${esc(i.box)}</h3><span class="tag t-bad">unreachable</span></div><div class="sub">${esc(i.error)}</div>`:
-  `<div class="boxcard"><h3>${esc(i.box)}</h3><span class="meta">${gb(i.free)} free of ${gb(i.size)}</span></div>
+ $('boxes').innerHTML=infos.sort((a,b)=>a.box.localeCompare(b.box)).map(i=>`<section class="card">${i.error?`<div class="boxcard"><h3>${mark(i.box,'down',24)}${esc(i.box)}</h3><span class="tag t-bad">unreachable</span></div><div class="sub">${esc(i.error)}</div>`:
+  `<div class="boxcard"><h3>${mark(i.box,'ready',24)}${esc(i.box)}</h3><span class="meta">${gb(i.free)} free of ${gb(i.size)}</span></div>
   <div class="meter done"><i style="width:${(100*(1-i.free/i.size)).toFixed(1)}%"></i></div>
   <div class="sub" style="margin-top:10px">${i.nas?'NAS connected':'NAS not reachable'} · ${i.token?'Hugging Face token set':'No Hugging Face token'}</div>`}</section>`).join('');
  all.sort((a,b)=>(ACTIVE.includes(b.status)-ACTIVE.includes(a.status))||(b.started||0)-(a.started||0));

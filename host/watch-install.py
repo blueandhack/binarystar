@@ -143,7 +143,7 @@ def ago(t):
 
 def box_lines(b):
     s, found = state[b], net["boxes"].get(b)
-    head = f"{C['bold']}{b}{C['off']}"
+    head = f"{C['bold']}{ {'castor': C['blue'], 'pollux': C['amber']}.get(b, '')}{b}{C['off']}"
     if found and found[1]:
         return [f"{head}  {C['green']}✓ READY{C['off']}  at {found[0]}: log in with  ssh {b}"]
     if found:

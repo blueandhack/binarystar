@@ -1,5 +1,6 @@
 # Grafana wearing the Binary Star logo: menu and login logo, login background, favicon, and the
-# lockup the dashboard header shows (public/img/binarystar-lockup.svg).
+# lockup the dashboard header shows (public/img/binarystar-lockup.svg), and each box's mark
+# for its row (public/img/node-castor.svg, node-pollux.svg).
 # Grafana's open-source build has no setting for these, so this copies brand/ over Grafana's own
 # images. The globs also catch the hashed copies its web app loads (grafana_icon.8da070fb.svg and
 # so on), so it keeps working across versions; the build stops if a target disappears.
@@ -18,5 +19,6 @@ RUN set -e; cd /usr/share/grafana/public; \
     swap fav32.png img/fav32.png; \
     swap apple-touch-icon.png img/apple-touch-icon.png; \
     cp /tmp/brand/lockup.svg img/binarystar-lockup.svg; \
+    cp /tmp/brand/node-castor.svg /tmp/brand/node-pollux.svg img/; \
     rm -rf /tmp/brand
 USER 472

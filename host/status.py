@@ -33,6 +33,7 @@ def yellow(s): return c("33", s)
 def red(s): return c("31", s)
 def cyan(s): return c("36", s)
 def logo(): return c("38;5;215", "●") + c("38;5;117", "◯")   # the Binary Star mark: Pollux, Castor
+def boxname(b): return c({"castor": "1;38;5;117", "pollux": "1;38;5;215"}.get(b, "1"), b)   # each box in its logo colour
 
 
 def ssh_target(box):
@@ -103,7 +104,7 @@ def boxes():
     for b in BOXES:
         out = on(b, BOX_CMD)
         if out is None:
-            print(f"  {bold(b):<8} {red('UNREACHABLE')}  (ssh {ssh_target(b) or b} failed)")
+            print(f"  {boxname(b):<8} {red('UNREACHABLE')}  (ssh {ssh_target(b) or b} failed)")
             continue
         kv = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
         names = kv.get("containers", "").split()
@@ -123,7 +124,7 @@ def boxes():
         svc = green("all services up") if not missing else red("down: " + ", ".join(missing))
         if extra:
             svc += "  " + yellow("cluster: " + ", ".join(extra))
-        print(f"  {bold(b):<8} {svc}   {dim('up ' + dur(up))}")
+        print(f"  {boxname(b):<8} {svc}   {dim('up ' + dur(up))}")
         print(f"           loaded  {loaded}")
         if total and int(total):
             print(f"           GPU mem {bar(int(used) / int(total), 16)} {gb(used)} of {gb(total)}"

@@ -90,6 +90,22 @@
   },
   {
    "id": 3,
+   "type": "text",
+   "title": "",
+   "transparent": true,
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 2,
+    "h": 5
+   },
+   "options": {
+    "mode": "html",
+    "content": "<img src=\"/public/img/node-$box.svg\" alt=\"$box\" width=\"80\" height=\"80\">"
+   }
+  },
+  {
+   "id": 4,
    "type": "stat",
    "title": "Status",
    "description": "Up when both the box and its model server answer.",
@@ -98,9 +114,9 @@
     "uid": "${ds}"
    },
    "gridPos": {
-    "x": 0,
+    "x": 2,
     "y": 4,
-    "w": 3,
+    "w": 2,
     "h": 5
    },
    "targets": [
@@ -158,7 +174,7 @@
    }
   },
   {
-   "id": 4,
+   "id": 5,
    "type": "stat",
    "title": "Loaded now",
    "description": "Models llama-swap has in memory. It loads one on the first request and unloads it when idle.",
@@ -167,9 +183,9 @@
     "uid": "${ds}"
    },
    "gridPos": {
-    "x": 3,
+    "x": 4,
     "y": 4,
-    "w": 7,
+    "w": 6,
     "h": 5
    },
    "targets": [
@@ -214,7 +230,7 @@
    }
   },
   {
-   "id": 5,
+   "id": 6,
    "type": "gauge",
    "title": "GPU memory",
    "description": "Of the 120 GiB the kernel lets the GPU use.",
@@ -271,7 +287,7 @@
    }
   },
   {
-   "id": 6,
+   "id": 7,
    "type": "gauge",
    "title": "GPU temperature",
    "description": "",
@@ -326,7 +342,7 @@
    }
   },
   {
-   "id": 7,
+   "id": 8,
    "type": "stat",
    "title": "GPU power",
    "description": "",
@@ -373,7 +389,7 @@
    }
   },
   {
-   "id": 8,
+   "id": 9,
    "type": "stat",
    "title": "Writing speed",
    "description": "Tokens per second while a model is writing an answer, over the last minute.",
@@ -421,7 +437,7 @@
    }
   },
   {
-   "id": 9,
+   "id": 10,
    "type": "timeseries",
    "title": "Tokens per second",
    "description": "Average over each minute, idle time included. Reading is the prompt; writing is the answer.",
@@ -474,7 +490,7 @@
    }
   },
   {
-   "id": 10,
+   "id": 11,
    "type": "state-timeline",
    "title": "Which model was loaded",
    "description": "",
@@ -546,7 +562,7 @@
    }
   },
   {
-   "id": 11,
+   "id": 12,
    "type": "timeseries",
    "title": "GPU use and memory",
    "description": "",
@@ -647,7 +663,7 @@
    }
   },
   {
-   "id": 12,
+   "id": 13,
    "type": "row",
    "title": "Downloads",
    "collapsed": false,
@@ -660,7 +676,7 @@
    }
   },
   {
-   "id": 13,
+   "id": 14,
    "type": "bargauge",
    "title": "Downloading now",
    "description": "Models pull.sh is fetching. Finished ones are in the table.",
@@ -739,7 +755,7 @@
    }
   },
   {
-   "id": 14,
+   "id": 15,
    "type": "table",
    "title": "Every download",
    "description": "Stalled: partial files untouched for 5 minutes. pull.sh retries by itself.",
@@ -1020,7 +1036,7 @@
    ]
   },
   {
-   "id": 15,
+   "id": 16,
    "type": "timeseries",
    "title": "Download speed and Wi-Fi traffic",
    "description": "If Wi-Fi in is high but downloads are slow, something else on the box is using the network.",
@@ -1126,7 +1142,7 @@
    }
   },
   {
-   "id": 16,
+   "id": 17,
    "type": "row",
    "title": "Storage",
    "collapsed": false,
@@ -1139,7 +1155,7 @@
    }
   },
   {
-   "id": 17,
+   "id": 18,
    "type": "gauge",
    "title": "Space used",
    "description": "",
@@ -1201,7 +1217,7 @@
    }
   },
   {
-   "id": 18,
+   "id": 19,
    "type": "stat",
    "title": "Free space",
    "description": "",
@@ -1285,7 +1301,7 @@
    }
   },
   {
-   "id": 19,
+   "id": 20,
    "type": "table",
    "title": "Every model, and where it is stored",
    "description": "Sizes on each box's drive and on the NAS. An empty cell: not there.",
@@ -1384,7 +1400,7 @@
    ]
   },
   {
-   "id": 20,
+   "id": 21,
    "type": "bargauge",
    "title": "What fills each drive",
    "description": "",
@@ -1461,7 +1477,7 @@
    }
   },
   {
-   "id": 21,
+   "id": 22,
    "type": "timeseries",
    "title": "Drive reads and writes",
    "description": "Reads spike when a model loads; writes come from downloads and copies.",
@@ -1514,7 +1530,7 @@
    }
   },
   {
-   "id": 22,
+   "id": 23,
    "type": "row",
    "title": "Hardware",
    "collapsed": false,
@@ -1527,7 +1543,7 @@
    }
   },
   {
-   "id": 23,
+   "id": 24,
    "type": "timeseries",
    "title": "GPU use",
    "description": "",
@@ -1608,7 +1624,7 @@
    }
   },
   {
-   "id": 24,
+   "id": 25,
    "type": "timeseries",
    "title": "GPU power",
    "description": "",
@@ -1687,7 +1703,7 @@
    }
   },
   {
-   "id": 25,
+   "id": 26,
    "type": "timeseries",
    "title": "Temperatures",
    "description": "",
@@ -1750,7 +1766,7 @@
    }
   },
   {
-   "id": 26,
+   "id": 27,
    "type": "timeseries",
    "title": "System memory available",
    "description": "What the GPU's share leaves for the OS and containers.",
@@ -1830,7 +1846,7 @@
    }
   },
   {
-   "id": 27,
+   "id": 28,
    "type": "timeseries",
    "title": "Network",
    "description": "wlp99s0 is Wi-Fi, enp98s0 the 10GbE cable between the boxes.",
@@ -1883,7 +1899,7 @@
    }
   },
   {
-   "id": 28,
+   "id": 29,
    "type": "timeseries",
    "title": "CPU use",
    "description": "",
@@ -1964,7 +1980,7 @@
    }
   },
   {
-   "id": 29,
+   "id": 30,
    "type": "row",
    "title": "Speed tests (make bench)",
    "collapsed": false,
@@ -1977,7 +1993,7 @@
    }
   },
   {
-   "id": 30,
+   "id": 31,
    "type": "bargauge",
    "title": "Writing speed per model (latest run, averaged over prompts)",
    "description": "",
