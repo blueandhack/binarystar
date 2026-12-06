@@ -72,4 +72,9 @@ fi
 systemctl enable --now tailscaled
 echo "    then run: sudo tailscale up --ssh"
 
+echo "==> Login welcome (host/motd.py: the box's mark, loaded models and its pages)"
+repo="$(cd "$(dirname "$0")/.." && pwd)"
+ln -sf "${repo}/host/motd.py" /etc/update-motd.d/05-binarystar
+chmod 755 "${repo}/host/motd.py"
+
 echo "==> Done. Reboot, then check: cat /proc/cmdline; and see README 'Checks'."

@@ -63,9 +63,10 @@ preflight() {
 
 welcome() {
   clear
-  gum style --bold --align center --width 66 --margin "1 0 0 0" \
-    "$(gum style --foreground 215 '●')$(gum style --foreground 117 '◯')" "" \
-    "$(gum style --foreground 117 castor)  ·  $(gum style --foreground 215 pollux)"
+  echo
+  sed 's/^/               /' "$REPO/assets/logo/terminal/eclipse.ans"   # the mark, centred: (66 - 36) / 2
+  gum style --bold --align center --width 66 \
+    "" "$(gum style --foreground 215 pollux)  ·  $(gum style --foreground 117 castor)"
   box --align center --width 66 "$(gum style --foreground 215 --bold 'Binary Star · USB installer wizard')" "" \
     "Makes a USB stick that installs Ubuntu Server on a box" \
     "with no screen or keyboard: about 10 minutes here, 20 on the box." "" \

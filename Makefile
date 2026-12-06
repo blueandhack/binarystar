@@ -13,6 +13,7 @@ HUB     = docker compose -f hub/compose.yaml --env-file .env
 .PHONY: help up down restart logs status webui gateway monitor key bench check fetcher hub
 
 help:          ## list targets
+	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
 	@grep -hE '^[a-z-]+:.*##' Makefile | sed 's/:.*## /\t/'
 
 up:            ## build and start this box's model server, hub (:80), model fetcher (:8090) and node metrics
