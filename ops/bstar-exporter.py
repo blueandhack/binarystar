@@ -15,6 +15,8 @@ import fnmatch
 import json
 import os
 import pathlib
+import re
+import threading
 import time
 import urllib.request
 
@@ -123,29 +125,56 @@ def llama_metrics(out, url, model):
     except Exception:
         return
     for ln in text.splitlines():
-        if ln.startswith("llamacpp:"):
-            name, _, val = ln.partition(" ")
-            out.add("bstar_llm_" + name.split(":", 1)[1], val.strip(), "llama-server " + name, model=model)
+        # llamacpp:tokens_predicted_total 123
+        # llamacpp:spec_decode_num_accepted_tokens_per_pos_total{position="0"} 6   (with drafting on)
+        m = LLAMA_LINE.match(ln)
+        if m:
+            name, labels, val = m.groups()
+            extra = dict(LABEL.findall(labels or ""))
+            extra.pop("model", None)
+            out.add("bstar_llm_" + name, val, "llama-server llamacpp:" + name, model=model, **extra)
 
 
-NAS_CACHE = {"size": None, "avail": None, "models": {}}   # last NAS walk, reused between walks
+LLAMA_LINE = re.compile(r"^llamacpp:([a-zA-Z_][a-zA-Z0-9_]*)(?:\{(.*)\})?\s+(\S+)$")
+LABEL = re.compile(r'([a-zA-Z_][a-zA-Z0-9_]*)="((?:[^"\\]|\\.)*)"')
+
+
+NAS_CACHE = {"size": None, "avail": None, "models": {}, "at": None}   # last NAS walk, reused between walks
+
+
+def nas_walk():
+    """Size every model on the NAS. Runs in its own thread: on NFS, even a size check on a file
+    that is still being written waits until all of that file's buffered data reaches the NAS,
+    which over Wi-Fi can take an hour. rsync's hidden temporary files (".name.XXXXXX") are
+    skipped for the same reason; a model shows up once its copy is finished."""
+    try:
+        st = os.statvfs(NAS)
+        models = {m: sum(size for rel, size, _m in files_under(NAS / m)
+                         if not os.path.basename(rel).startswith("."))
+                  for m in model_dirs(NAS)}
+        NAS_CACHE.update(size=st.f_blocks * st.f_frsize, avail=st.f_bavail * st.f_frsize, models=models,
+                         at=time.time())
+    except OSError:
+        NAS_CACHE.update(size=None, avail=None, models={})
+
+
+NAS_THREAD = None
 
 
 def storage(out, nas_too):
+    global NAS_THREAD
     for m in model_dirs(MODELS):
         out.add("bstar_model_bytes", dir_bytes(MODELS / m), "model size", model=m, where="local")
-    if nas_too:
-        try:
-            st = os.statvfs(NAS)
-            NAS_CACHE.update(size=st.f_blocks * st.f_frsize, avail=st.f_bavail * st.f_frsize,
-                             models={m: dir_bytes(NAS / m) for m in model_dirs(NAS)})
-        except OSError:
-            NAS_CACHE.update(size=None, avail=None, models={})
+    if nas_too and (NAS_THREAD is None or not NAS_THREAD.is_alive()):   # never two walks at once
+        NAS_THREAD = threading.Thread(target=nas_walk, daemon=True)
+        NAS_THREAD.start()
     for m, b in NAS_CACHE["models"].items():
         out.add("bstar_model_bytes", b, "model size", model=m, where="nas")
     if NAS_CACHE["size"]:
         out.add("bstar_nas_size_bytes", NAS_CACHE["size"], "NAS volume size")
         out.add("bstar_nas_avail_bytes", NAS_CACHE["avail"], "NAS free space")
+    if NAS_CACHE.get("at"):
+        out.add("bstar_nas_walk_seconds", int(NAS_CACHE["at"]), "when the NAS was last sized")
 
 
 def downloads(out):
