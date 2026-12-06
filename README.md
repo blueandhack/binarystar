@@ -22,6 +22,7 @@ Speed is limited by memory bandwidth (about 215 GB/s measured), so the lab runs 
 | `hub/hub.py` | The hub on port 80: every service, its address and status | both |
 | `models/fetcher.py` | Web page on `:8090`: paste any Hugging Face link, check it, download it to either box | both |
 | `models/nas.sh` | Copies models to and from the Synology NAS | both |
+| `host/uplink.sh` | Finds which port has the link and which the router, on any port, and shares a router cable between the boxes (`make uplink`) | both |
 | `host/status.py` | One command that shows everything: boxes, loaded models, downloads, NAS copies, jobs | Mac or either box |
 | `gateway/` | LiteLLM gateway (`:4000`, per-app keys, usage logs) and Open WebUI (`:3000`) | pollux |
 | `cluster/` | Phase 3: one huge model split across both boxes over llama.cpp RPC, on castor `:8081` | both |
@@ -53,7 +54,7 @@ The box installs by itself, powers off, and is then reachable as `ssh <user>@cas
 git clone <this repo> ~/binarystar && cd ~/binarystar
 cp .env.example .env              # set NODE, LLM_CONFIG, MODELS_DIR, secrets
 sudo GTT_GB=120 ./host/setup.sh   # kernel limits, udev rules, Docker, Tailscale
-sudo ./host/direct-link.sh castor enp2s0   # or: pollux <iface>; find it with `ip -br link`
+sudo ./host/direct-link.sh                 # on each box; any port works (it installs bstar-uplink)
 sudo reboot
 sudo tailscale up --ssh
 make check
@@ -62,6 +63,30 @@ make check
 `setup.sh` adds `amdgpu.gttsize` and `ttm.pages_limit` sized to `GTT_GB`, plus `amd_iommu=off` as kyuz0's guide does. That last flag disables the NPU and DMA protection; set `IOMMU_OFF=0` to keep the IOMMU on. The guide was tested on newer kernels (Fedora 43 with 6.18, Ubuntu 25.10 with mainline 6.18). If GPU memory looks wrong on Ubuntu 24.04's stock kernel, try a newer one first.
 
 Never forward a model port to the internet. Reach the boxes over Tailscale.
+
+## Network: any cable, any port
+
+Wi-Fi is the slow part of this lab: about 10 MB/s for downloads and 15 MB/s to the NAS, with 300 ms pings when it's busy. Cables fix that, and the `bstar-uplink` service (`host/uplink.sh`, installed by `direct-link.sh` or `make uplink`) works out what each cable is for, so they can go into any port, in any order, at any time:
+
+```sh
+./host/uplink.sh               # this box: each port, its role, where traffic goes
+journalctl -u bstar-uplink     # every change, with times
+```
+
+Every 5 seconds each box looks at its Ethernet ports. A port that gets an address from the router (DHCP) is a **router port**. A port with a cable but no DHCP for 10 seconds is the **link** to the other box: it gets the box's link address (castor 10.77.0.1, pollux 10.77.0.2) and jumbo frames, and both move with the cable. Then the box picks a role:
+
+- **gateway**: one of its ports reaches the router, so it forwards the other box's traffic out of it (NAT; the router needs no setup).
+- **client**: no router cable, but the other box is a gateway, so IPv4 internet and LAN traffic goes over the link and out of that cable.
+- **wifi**: no router cable on either box.
+
+Both boxes cabled: each uses its own. Measured with a cable on pollux pulled and plugged back in: pollux noticed in 8 s and castor moved to Wi-Fi 22 s after the pull; pollux was a gateway again 16 s after the plug (most of it waiting for the router's DHCP) and castor back on the cable at 21 s.
+
+- Connections made to a box's Wi-Fi address are answered over Wi-Fi, so `ssh castor`, the hub and Grafana work either way.
+- Open connections keep their path; new ones take the new path. `sudo ss -K dst 192.168.1.50 dport = 2049` moves the NAS mount to the cable at once (it reconnects by itself).
+- A client has no IPv6 internet (the router can't route IPv6 to the link), so programs use IPv4 through the cable at once.
+- Nothing goes into netplan: the ports run DHCP from the installer's `en*` rule. `sudo ./host/uplink.sh uninstall` removes the service and its routes and rules.
+
+Measured 2026-12-06 with the cable on pollux: Hugging Face downloads 108–110 MB/s on both boxes (castor through pollux), NAS writes 76 MB/s, NAS ping 0.2–1 ms (was 60 ms). Copies to the NAS are capped just under the link (`nas.sh`: 60 MB/s on a cable, 12 MB/s on Wi-Fi), because an uncapped rsync to NFS buffers tens of GB in memory and stalls every other write on the box.
 
 ## Checking on things
 
@@ -177,6 +202,44 @@ python3 bench/bench.py --base http://castor:8080/v1 --model minimax-m2.5 --runs 
 ```
 
 Put your own prompts in `bench/prompts/*.txt`. Each run is appended to `bench/results/<date>.jsonl`. The first request is reported separately because it includes the model load. Run it against a box's `:8080`, not the gateway, so llama-server's exact timings come through.
+
+## Speed
+
+Writing speed on these boxes is capped by memory bandwidth (about 256 GB/s): every token reads the model's active weights once. Two flags, on every chat model, get past that where they can:
+
+- `-ub 2048 -b 2048`: reads prompts in bigger batches. Prompts read 25–60% faster; writing speed doesn't change.
+- `--spec-type ngram-mod` (tuned, see Edits below): guesses the next tokens by finding the same text earlier in the conversation, and the model checks a batch of guesses in one pass. When a model repeats text back (an agent rewriting a file it was shown), nearly every guess is right. Elsewhere it rarely guesses, so it costs almost nothing.
+
+Measured on 2026-12-05 (400 tokens out, temperature 0; "edit" = return 9,000 characters of `fetcher.py` with one function renamed):
+
+| Model | Prompt reading | Writing, new text | Writing, edit |
+|---|---|---|---|
+| Qwen3.6 35B-A3B | 1436 → 1794 tok/s | 61 → 62 tok/s | 61 → 299 tok/s |
+| Qwen3-Coder-Next 80B-A3B | 921 → 1361 tok/s | 49 → 51 tok/s | 49 → 233 tok/s |
+| gpt-oss-120b | 926 → 1160 tok/s | 54 tok/s | 54 tok/s |
+| MiniMax M2.5 (castor) | 335 → 536 tok/s | 33–35 tok/s | 33–35 tok/s |
+
+gpt-oss and MiniMax think before answering, so their output rarely repeats the prompt word for word and the guesses don't land. Both are already near the bandwidth limit.
+
+### Edits
+
+Rewriting a whole file, Qwen3.6, a 12,000-character slice of `fetcher.py` (about 3,300 tokens back), three tasks: rename one function, rename a variable used 14 times, add a docstring to every function:
+
+| Setup | Time for the three |
+|---|---|
+| no guessing | 176 s |
+| `ngram-mod`, llama.cpp defaults (start after 24 matching tokens, guess 48–64) | 45 s |
+| start after 12, guess 32–256 (now in `${fast}`) | 34 s |
+| start after 8 | 50 s (too many wrong guesses) |
+| guess at most 32 | 49 s |
+
+Qwen3-Coder-Next: 54 s with the defaults, 47 s with the tuned settings. `ngram-simple` and `ngram-map-k` land between the two.
+
+The bigger win is not rewriting the file at all. The same rename returned as two SEARCH/REPLACE blocks took 4.5 s (151 tokens out, applied exactly) against 58 s for an untuned whole-file rewrite. Use agents whose edit tool replaces exact strings (opencode, aider's `diff` format, Claude Code-style `Edit`), not ones that send whole files back. The guessing above then covers the cases where a model does copy text.
+
+Prompt reading between agent turns is fine on this build: over a six-turn, 17,700-token conversation each turn re-read only the new 20–70 tokens, with or without the model's thinking sent back. Lowering the checkpoint spacing (`-cms`) changed nothing. Older llama.cpp builds re-read the whole prompt every turn on Qwen3.5/3.6 and Coder-Next.
+
+What's left to try: a Qwen3.6 GGUF that keeps its multi-token-prediction layer (`unsloth/Qwen3.6-35B-A3B-MTP-GGUF`, about 23 GB), served with `--spec-type draft-mtp --spec-draft-n-max 2`. Others report Qwen3.6 on this chip going from about 95 to 125–166 tok/s on all text, not just edits. A separate draft model (EAGLE3) made gpt-oss slower in the same reports. The ROCm build reads prompts faster than Vulkan but writes slower on these MoE models, so the boxes stay on Vulkan.
 
 ## Experiments
 
