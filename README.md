@@ -1,0 +1,180 @@
+# Binary Star
+
+Two Minisforum MS-S1 MAX boxes (Ryzen AI Max+ 395, 128GB unified memory each), **castor** and **pollux**, serving local LLMs behind one OpenAI-compatible endpoint. Everything that runs on them is in this repo, so either box can be rebuilt with `make up`.
+
+**Start here: http://pollux.local** (or castor.local; over Tailscale, http://pollux). The hub lists every service with its address and a live up/down mark. It also shows what each box has loaded, GPU memory, disk and downloads, plus the commands worth remembering. `hub/hub.py` runs on port 80 on both boxes and starts with `make up`; `make hub` restarts it.
+
+Speed is limited by memory bandwidth (about 215 GB/s measured), so the lab runs mixture-of-experts models and skips dense 70B ones. The second box adds memory, not speed: a model that fits on one box runs faster there than split across two.
+
+## Layout
+
+| Path | What it is | Runs on |
+| --- | --- | --- |
+| `host/` | Phase 0 setup: kernel GPU-memory limits, device access, Docker, Tailscale, private link | both |
+| `llm/` | Model server: kyuz0's Strix Halo llama.cpp image plus llama-swap, on `:8080` | both |
+| `llm/config/` | Which models each box serves: `phase1.yaml`, `castor.yaml`, `pollux.yaml` | both |
+| `models/pull.sh` | Downloads the GGUF files the configs expect | both |
+| `hub/hub.py` | The hub on port 80: every service, its address and status | both |
+| `models/fetcher.py` | Web page on `:8090`: paste any Hugging Face link, check it, download it to either box | both |
+| `models/nas.sh` | Copies models to and from the Synology NAS | both |
+| `host/status.py` | One command that shows everything: boxes, loaded models, downloads, NAS copies, jobs | Mac or either box |
+| `gateway/` | LiteLLM gateway (`:4000`, per-app keys, usage logs) and Open WebUI (`:3000`) | pollux |
+| `cluster/` | Phase 3: one huge model split across both boxes over llama.cpp RPC, on castor `:8081` | both |
+| `ops/` | node_exporter on both, Prometheus (`:9090`) and Grafana (`:3001`) on pollux | both / pollux |
+| `bench/` | Speed test of a model against your own prompts | anywhere |
+
+## Phase 0: hardware and OS
+
+On each box: update the BIOS, set BIOS GPU memory (UMA) as low as it goes, and install headless Ubuntu or Fedora.
+
+To install with no screen, make the USB stick on a Mac with the wizard. It asks for the hostname, login, SSH key, Wi-Fi and which drive to erase, builds a self-installing Ubuntu Server 26.04.1 image, and writes and checks the stick:
+
+```sh
+./host/usb-wizard.sh              # run in the Terminal app; needs Homebrew
+```
+
+Keep a network cable from the box to the router during the install: the installer needs internet, and if it can't join Wi-Fi it stops where nobody can see it. The wizard can add Wi-Fi for afterwards. It lists networks to pick from and can use the password the Mac already saved.
+
+Watch both installs live from the Mac:
+
+```sh
+./host/watch-install.py           # each install step, the error log if one fails, then "ready: ssh castor"
+```
+
+The box installs by itself, powers off, and is then reachable as `ssh <user>@castor.local`. `host/make-autoinstall-iso.sh` is the same build without the menus. Plug one 10GbE port into the home LAN and run a short Cat6a cable between the second ports.
+
+```sh
+git clone <this repo> ~/binarystar && cd ~/binarystar
+cp .env.example .env              # set NODE, LLM_CONFIG, MODELS_DIR, secrets
+sudo GTT_GB=120 ./host/setup.sh   # kernel limits, udev rules, Docker, Tailscale
+sudo ./host/direct-link.sh castor enp2s0   # or: pollux <iface>; find it with `ip -br link`
+sudo reboot
+sudo tailscale up --ssh
+make check
+```
+
+`setup.sh` adds `amdgpu.gttsize` and `ttm.pages_limit` sized to `GTT_GB`, plus `amd_iommu=off` as kyuz0's guide does. That last flag disables the NPU and DMA protection; set `IOMMU_OFF=0` to keep the IOMMU on. The guide was tested on newer kernels (Fedora 43 with 6.18, Ubuntu 25.10 with mainline 6.18). If GPU memory looks wrong on Ubuntu 24.04's stock kernel, try a newer one first.
+
+Never forward a model port to the internet. Reach the boxes over Tailscale.
+
+## Checking on things
+
+```sh
+./host/status.py                  # from the Mac or either box; --watch refreshes every 30s
+```
+
+It shows whether each box and its services are up, which models are loaded, GPU memory and disk; every download with speed and time left; models missing from the NAS; and background jobs with their last log line. Grafana (Phase 4) shows the same over time.
+
+## Getting more models
+
+Open **http://pollux:8090** (or castor:8090; both pages show both boxes). Paste any Hugging Face link: a repo, a folder (`/tree/main/UD-Q4_K_XL`), or a file (`/blob/main/x.gguf`). The page lists each GGUF version with its size. It marks each as fitting one box, needing cluster mode, or too big, and as "tight" when it leaves little room for context. It also shows whether the box or the NAS already has it.
+
+Pick the box and press Download. Downloads run one at a time per box over a single connection, resume after dropped connections, check each file's SHA-256, join mradermacher-style `.partXofY` files, and can copy the result to the NAS. If the NAS already has the model, the page offers to copy it from there instead. **Serve on <box>** adds a finished model to that box's llama-swap config, and it is usable at `http://<box>:8080/v1` within seconds. For the gateway, also add it to `gateway/litellm.yaml`. The page has no login, so keep `:8090` on the home network and Tailscale. It starts with `make up`; `make fetcher` restarts it.
+
+## Phase 1: one box, one service (pollux)
+
+```sh
+./models/pull.sh phase1           # gpt-oss-120b, Qwen3-Coder-Next, Qwen3.6-35B-A3B
+make up                           # LLM_CONFIG=phase1.yaml
+make webui                        # Open WebUI on :3000, straight to llama-swap
+curl localhost:8080/v1/models
+```
+
+Point your editor and agents at `http://pollux:8080/v1`. llama-swap loads a model on its first request and unloads it after 30 idle minutes. Its web UI on `:8080` shows what is loaded.
+
+**Backends.** To try ROCm against Vulkan, set `LLM_IMAGE` to the `rocm-10.0` tag (kyuz0's current stable ROCm build; the 7.x images are gone), then run `make up`. Compare with `make bench MODEL=<id>`. Vulkan RADV usually wins on generation and ROCm on prompt processing. Pin whichever wins by its dated tag (`docker.io/kyuz0/amd-strix-halo-toolboxes` lists them).
+
+Leave the BIOS/OS power profile on high.
+
+## Phase 2: two specialized nodes
+
+| Node | `LLM_CONFIG` | Models |
+| --- | --- | --- |
+| castor | `castor.yaml` | `qwen3-coder-next`, `minimax-m2.5` (Q3_K_M, about 110GB, one at a time) |
+| pollux | `pollux.yaml` | `gpt-oss-120b` or `qwen3.6-35b-a3b`, plus `qwen3-embedding-0.6b` kept loaded beside them |
+
+```sh
+# castor
+./models/pull.sh castor && make up
+# pollux
+./models/pull.sh pollux && sed -i 's/^LLM_CONFIG=.*/LLM_CONFIG=pollux.yaml/' .env && make restart
+make gateway                      # LiteLLM on :4000, Open WebUI repointed at it
+make key APP=zed                  # one key per app; usage is logged per key
+```
+
+Clients now use `http://pollux:4000/v1` with their own key and any model id above. LiteLLM reaches castor over the private link. For Open WebUI's own key, run `make key APP=open-webui`, put it in `.env` as `OPENWEBUI_LITELLM_KEY`, then run `make gateway`.
+
+Open WebUI saves its connection the first time it starts, so after Phase 1 it keeps talking to llama-swap. If nobody has signed up yet, remove it and start it again: `docker rm -f open-webui && docker volume rm gateway_open-webui && make gateway`. If people already use it, change the URL to `http://litellm:4000/v1` under Admin → Settings → Connections instead.
+
+Not set up yet: Whisper/TTS and image generation on pollux. llama-swap can run any OpenAI-compatible server (whisper.cpp, stable-diffusion.cpp) as a model entry; add them to `pollux.yaml` and `gateway/litellm.yaml` when you pick the models.
+
+## Phase 3: cluster mode for huge models
+
+Cluster mode is something you switch on when needed, not the default. It takes both boxes away from normal service while it runs.
+
+```sh
+./models/pull.sh cluster          # on castor: MiniMax-M2.5-REAP-139B Q8_0, Qwen3.5-397B UD-Q4_K_XL
+./cluster/rpc-worker.sh           # on pollux: stops llama-swap, runs the RPC worker on the private link
+./cluster/serve.sh reap           # on castor: llama-server on :8081, model "cluster" in the gateway
+./cluster/down.sh                 # on both: back to normal
+```
+
+Expect about 15 tokens/s for the REAP-139B and 12 for the 397B. Networking costs about 15% of generation speed whatever the link, so the direct 10GbE cable is enough. Measured here: MiniMax-M2.5 Q3_K_M wrote 35 tokens/s on castor alone and 30 split across both boxes.
+
+To speed up the download, fetch one model on each box (`./models/pull.sh reap` on castor, `./models/pull.sh qwen397` on pollux), then copy pollux's to castor over the cable: `rsync -a /srv/models/unsloth/Qwen3.5-397B-A17B-GGUF/ castor-link:/srv/models/unsloth/Qwen3.5-397B-A17B-GGUF/`. The model files only need to be on castor: it sends pollux its share at load time. The worker keeps a copy of that share on pollux's disk (Docker volume `binarystar-rpc-cache`, about half of each model), so the next load is faster. Clear it with `docker volume rm binarystar-rpc-cache` when the space is needed.
+
+The 397B at UD-Q4_K_XL is 228 GiB of weights against 240 GiB of GPU memory across the two boxes. If it fails to start for lack of memory, lower its context in `serve.sh` or add `-ctk q8_0 -ctv q8_0`, as for MiniMax on castor.
+
+Changes from the plan:
+- llama.cpp replaced `-dio` with `--load-mode dio`, which `serve.sh` uses.
+- The RPC worker binary is now `ggml-rpc-server` (it was `rpc-server`). `rpc-worker.sh` accepts either.
+- kyuz0's images say they include llama.cpp RPC with RDMA support, but this was not confirmed by running them. If the worker reports no binary, build llama.cpp with `-DGGML_RPC=ON` as in AMD's two-node playbook.
+
+## Phase 4: ops
+
+```sh
+make monitor                      # on pollux: Prometheus :9090, Grafana :3001
+```
+
+Prometheus scrapes llama-swap's `/metrics` on both boxes (system readings, and GPU readings while a model is loaded) and node_exporter (CPU, memory, drive, network, and GPU temperature and power from hwmon). `make bench MODEL=<id>` results land in `ops/textfile/bench.prom` as `bstar_bench_tokens_per_second`. Grafana (`http://pollux:3001`, user `admin`, password `GRAFANA_ADMIN_PASSWORD`) opens with the **Binary Star** dashboard:
+
+- **One section per box:** up or down, which model is loaded, GPU memory against the 120 GiB limit, GPU temperature and power, live writing speed, tokens per second, and a timeline of which model was loaded when.
+- **Downloads:** progress, speed and time left for each `pull.sh` download, plus Wi-Fi traffic so you can tell a slow internet from a busy box.
+- **Storage:** space used and free on each drive and the NAS, every model and where it is stored, what fills each drive, and drive reads and writes. Reads spike when a model loads.
+- **Hardware:** GPU, CPU, temperatures, memory and network over time.
+- **Speed tests:** the latest `make bench` result per model.
+
+`ops/bstar-exporter.py` runs on both boxes with node_exporter (part of `make up`) and supplies the readings Prometheus has no other source for:
+
+- which models llama-swap has loaded, and their token counters
+- GPU use and memory, read from the driver. llama-swap reports these only while a model is loaded.
+- model sizes on the drive and the NAS
+- download progress. `pull.sh` records each download's expected size in `$MODELS_DIR/.downloads/`; to add one by hand, run `./models/pull.sh note <org/repo> <pattern>`.
+
+To change the dashboard, edit `ops/grafana/dashboard.py`, run it, and copy the JSON it writes to pollux. Grafana reloads it within a minute. For every host metric, also import dashboard 1860 (Node Exporter Full).
+
+Large models take 100–200GB each. They run from each box's own drive (`MODELS_DIR`, `/srv/models`). The Synology NAS keeps a copy of every model at `/mnt/nas/models` (NFS, mounted on first use), so each model comes over the internet once and over the home network after that:
+
+```sh
+./models/nas.sh list                                  # what's on this box and on the NAS
+./models/nas.sh push                                  # copy finished models to the NAS
+./models/nas.sh pull unsloth/Qwen3-Coder-Next-GGUF    # copy one back
+```
+
+## Benchmarks
+
+```sh
+make bench MODEL=qwen3-coder-next                     # on the box serving it
+python3 bench/bench.py --base http://castor:8080/v1 --model minimax-m2.5 --runs 5
+```
+
+Put your own prompts in `bench/prompts/*.txt`. Each run is appended to `bench/results/<date>.jsonl`. The first request is reported separately because it includes the model load. Run it against a box's `:8080`, not the gateway, so llama-server's exact timings come through.
+
+## Experiments
+
+- Local redaction for sotto: a local LLM or small PII model against Apple Foundation Models for removing secrets from prompts
+- GhostCVE triage: a local model reads advisories and changelogs and flags likely security fixes
+- Local coding agent: Qwen3-Coder-Next through the gateway against cloud models on real tasks
+- Fine-tuning: a LoRA on your own data with AMD's LLaMA Factory playbook
+- RAG over your own docs and notes, served from pollux with `qwen3-embedding-0.6b`
+- Benchmark harness: `bench/` against each new model release

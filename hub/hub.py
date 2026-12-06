@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""Binary Star hub: one page on port 80 listing every service in the lab, with live status.
+
+    http://pollux.local   or   http://castor.local   (over Tailscale: http://pollux)
+
+Shows both boxes (up, loaded models, GPU memory, disk, downloads), every web page and API with
+its address and an up/down mark, and the commands worth remembering. Runs on both boxes ("hub"
+in hub/compose.yaml); each checks its own services and asks the other box's hub over the cable.
+
+Standard library only.
+"""
+import http.server
+import json
+import os
+import pathlib
+import socket
+import socketserver
+import threading
+import time
+import urllib.request
+
+BOX = os.environ.get("BOX", "box")
+PEER = os.environ.get("PEER", "")            # e.g. pollux=http://10.77.0.2:80
+PORT = int(os.environ.get("PORT", "80"))
+NAS_HOST = os.environ.get("NAS_HOST", "192.168.1.50")
+GiB = 2**30
+
+# What each box runs: (port, path for the link). Status is a plain TCP check of the port.
+PORTS = {"castor": [8080, 8081, 8090], "pollux": [3000, 3001, 4000, 8080, 8090, 9090]}
+
+
+def tcp(host, port, timeout=1.5):
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def get_json(url, timeout=3):
+    with urllib.request.urlopen(url, timeout=timeout) as r:
+        return json.load(r)
+
+
+def local():
+    """Facts about this box, also served to the other box's hub."""
+    out = {"box": BOX, "time": int(time.time())}
+    try:
+        out["loaded"] = [m["model"] for m in get_json("http://127.0.0.1:8080/running")["running"]
+                         if m.get("state") == "ready"]
+        out["llm"] = True
+    except Exception:
+        out["loaded"], out["llm"] = [], False
+    out["cluster"] = tcp("127.0.0.1", 8081, 0.5)
+    for dev in sorted(pathlib.Path("/sys/class/drm").glob("card[0-9]/device")):
+        try:
+            out["gpu_used"] = int((dev / "mem_info_gtt_used").read_text())
+            out["gpu_total"] = int((dev / "mem_info_gtt_total").read_text())
+            break
+        except OSError:
+            continue
+    st = os.statvfs("/host-models") if os.path.isdir("/host-models") else os.statvfs("/")
+    out["disk_free"], out["disk_size"] = st.f_bavail * st.f_frsize, st.f_blocks * st.f_frsize
+    out["ports"] = {p: tcp("127.0.0.1", p, 0.5) for p in PORTS.get(BOX, [])}
+    try:
+        out["downloads"] = [{"model": j["repo"], "have": j["have"], "total": j["total"], "status": j["status"],
+                             "rate": j.get("rate", 0), "eta": j.get("eta")}
+                            for j in get_json("http://127.0.0.1:8090/api/jobs", 5)
+                            if j["status"] not in ("done", "failed", "cancelled")]
+    except Exception:
+        out["downloads"] = []
+    return out
+
+
+cache = {"t": 0, "data": None}
+cache_lock = threading.Lock()
+
+
+def status():
+    with cache_lock:
+        if time.time() - cache["t"] < 4 and cache["data"]:
+            return cache["data"]
+    boxes = {BOX: local()}
+    if "=" in PEER:
+        name, url = PEER.split("=", 1)
+        try:
+            boxes[name] = get_json(url.rstrip("/") + "/api/local", 6)
+        except Exception as e:
+            boxes[name] = {"box": name, "down": True, "error": str(e)}
+    data = {"self": BOX, "boxes": boxes, "nas": tcp(NAS_HOST, 5000), "nas_host": NAS_HOST, "time": int(time.time())}
+    with cache_lock:
+        cache.update(t=time.time(), data=data)
+    return data
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send(self, code, body, ctype):
+        data = body.encode() if isinstance(body, str) else body
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        try:
+            if path in ("/", "/index.html"):
+                return self.send(200, PAGE, "text/html; charset=utf-8")
+            if path == "/api/local":
+                return self.send(200, json.dumps(local()), "application/json")
+            if path == "/api/status":
+                return self.send(200, json.dumps(status()), "application/json")
+            self.send(404, "not found", "text/plain")
+        except Exception as e:
+            self.send(500, json.dumps({"error": str(e)}), "application/json")
+
+
+class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+PAGE = r"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Binary Star</title>
+<style>
+:root{--bg:#F7F6F3;--surface:#FFFFFF;--line:#EAEAEA;--text:#2F3437;--muted:#787774;--ink:#111111;
+--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;
+--serif:"New York","Iowan Old Style",Charter,Georgia,serif;--mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html{-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 var(--sans)}
+main{max-width:1040px;margin:0 auto;padding:56px 24px 96px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+h1{font:400 40px/1.1 var(--serif);letter-spacing:-.03em;margin:0;color:var(--ink)}
+.lede{color:var(--muted);margin:8px 0 0}
+.clock{font:500 13px/1.4 var(--mono);color:var(--muted);text-align:right}
+.clock b{display:block;font:400 22px/1.2 var(--mono);color:var(--ink)}
+h2{font:600 11px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:44px 0 14px}
+.grid{display:grid;gap:16px}.two{grid-template-columns:1fr 1fr}.bento{grid-template-columns:1.25fr 1fr}
+@media(max-width:760px){.two,.bento{grid-template-columns:1fr}header{flex-direction:column;align-items:flex-start}.clock{text-align:left}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:24px 26px;transition:box-shadow .2s}
+.card:hover{box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.boxname{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px}
+.boxname h3{font:400 26px/1.1 var(--serif);letter-spacing:-.02em;margin:0;color:var(--ink)}
+.facts{display:grid;grid-template-columns:110px 1fr;row-gap:8px;font-size:14px}
+.facts dt{color:var(--muted)}.facts dd{margin:0;min-width:0}
+.meter{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:7px}
+.meter i{display:block;height:100%;background:var(--ink);transition:width .6s cubic-bezier(.16,1,.3,1)}
+.meter.ok i{background:#346538}
+.tag{display:inline-block;font:600 10.5px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:5px 8px;border-radius:999px;white-space:nowrap}
+.t-up{background:#EDF3EC;color:#346538}.t-down{background:#FDEBEC;color:#9F2F2D}.t-off{background:#F1F1EF;color:var(--muted)}
+.t-warn{background:#FBF3DB;color:#956400}.t-info{background:#E1F3FE;color:#1F6C9F}
+.mono{font-family:var(--mono);font-size:13px}
+.svc{list-style:none;margin:0;padding:0}
+.svc li{display:grid;grid-template-columns:12px 1fr;gap:14px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.svc li:first-child{padding-top:2px}.svc li:last-child{border-bottom:0;padding-bottom:0}
+.dot{width:8px;height:8px;border-radius:2px;margin-top:7px;background:#D9D8D4}
+.dot.up{background:#4E8A55}.dot.down{background:#C2554F}
+.svc a{color:var(--ink);font-weight:600;text-decoration:none;border-bottom:1px solid transparent}
+.svc a:hover{border-bottom-color:var(--ink)}
+.desc{color:var(--muted);font-size:13.5px;margin-top:1px}
+.addr{margin-top:8px}
+.addr code{font:12.5px var(--mono);color:var(--text);background:#F7F6F3;border:1px solid var(--line);border-radius:4px;padding:2px 6px}
+button.copy{font:500 12px var(--sans);color:var(--muted);background:none;border:0;padding:0;cursor:pointer;flex:none}
+button.copy:hover{color:var(--ink)}
+.cmds{display:grid;grid-template-columns:auto 1fr;column-gap:22px;row-gap:12px;align-items:baseline;font-size:14px}
+kbd{font:12.5px var(--mono);background:#F7F6F3;border:1px solid var(--line);border-radius:4px;padding:3px 7px;color:var(--ink);white-space:nowrap}
+.cmds span{color:var(--muted)}.where{font:500 11px var(--sans);color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin-left:6px}
+.dl{margin-top:4px;font-size:13.5px}.dl+.dl{margin-top:12px}
+footer{margin-top:56px;color:var(--muted);font-size:13px;display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:18px}
+.fade{opacity:0;transform:translateY(12px);animation:in .6s cubic-bezier(.16,1,.3,1) forwards;animation-delay:calc(var(--i,0)*70ms)}
+@keyframes in{to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.fade{animation:none;opacity:1;transform:none}}
+</style></head><body><main>
+<header class="fade"><div><h1>Binary Star</h1><p class="lede">castor and pollux, two MS-S1 MAX boxes running local models. Everything they serve, in one place.</p></div>
+<div class="clock"><b id="clock">--:--</b><span id="upd">checking</span></div></header>
+
+<h2 class="fade" style="--i:1">Boxes</h2>
+<div class="grid two" id="boxes"></div>
+
+<h2 class="fade" style="--i:3">Services</h2>
+<div class="grid bento">
+ <div class="grid" style="align-content:start">
+  <section class="card fade" style="--i:4"><h2 style="margin-top:0">Use</h2><ul class="svc" id="g-use"></ul></section>
+  <section class="card fade" style="--i:6"><h2 style="margin-top:0">Watch</h2><ul class="svc" id="g-watch"></ul></section>
+ </div>
+ <div class="grid" style="align-content:start">
+  <section class="card fade" style="--i:5"><h2 style="margin-top:0">Model servers</h2><ul class="svc" id="g-llm"></ul></section>
+  <section class="card fade" style="--i:7"><h2 style="margin-top:0">Home network and accounts</h2><ul class="svc" id="g-net"></ul></section>
+ </div>
+</div>
+
+<h2 class="fade" style="--i:8">Commands</h2>
+<section class="card fade" style="--i:9"><div class="cmds" id="cmds"></div></section>
+
+<footer><span>Ports are open on the home network and Tailscale only. Never forward them to the internet.</span><span id="host"></span></footer>
+</main><script>
+const H=location.hostname, P=location.protocol;
+// Reach each box by the same kind of name this page was opened with: pollux.local, pollux (Tailscale), ...
+function host(box){const m=H.match(/^(castor|pollux)(.*)$/);return m?box+m[2]:box+'.local'}
+const SVC={
+ use:[["Chat","Open WebUI. Talk to any model from the browser.","pollux",3000,"/"],
+      ["Get models","Paste a Hugging Face link, check it, download it to either box.","pollux",8090,"/"],
+      ["API for apps","OpenAI-compatible gateway in front of both boxes. Each app gets its own key.","pollux",4000,"/v1",true],
+      ["Gateway admin","LiteLLM: keys, spend and request logs. Sign in with the master key.","pollux",4000,"/ui"]],
+ llm:[["castor","Coding and agent models: qwen3-coder-next, minimax-m2.5. Its page shows what is loaded.","castor",8080,"/ui"],
+      ["pollux","General chat and embeddings: gpt-oss-120b, qwen3.6-35b-a3b, qwen3-embedding.","pollux",8080,"/ui"],
+      ["Cluster mode","One huge model across both boxes. Up only while cluster mode is switched on.","castor",8081,"/",false,true]],
+ watch:[["Grafana","Dashboard: loaded models, speed, GPU, temperatures, downloads, storage.","pollux",3001,"/d/binarystar"],
+        ["Prometheus","Raw metrics behind Grafana, kept for 90 days.","pollux",9090,"/"]],
+ net:[["NAS","Synology DiskStation. Models are kept in /volume1/models.","nas",5000,"/"],
+      ["Tailscale","Reach the boxes from anywhere: machines, keys, SSH.","ext","https://login.tailscale.com/admin/machines"],
+      ["Hugging Face","Access tokens and gated-model licenses for the account on the boxes.","ext","https://huggingface.co/settings/tokens"]]};
+const CMDS=[["./host/status.py","Everything at a glance: boxes, downloads, NAS copies, jobs. Add --watch to refresh.","Mac"],
+ ["ssh castor","Log in. Same for pollux. The repo is in ~/binarystar.","Mac"],
+ ["make key APP=zed","New gateway key for an app.","pollux"],
+ ["make bench MODEL=gpt-oss-120b","Speed test a model; the result appears in Grafana.","either box"],
+ ["./cluster/rpc-worker.sh","Lend pollux's GPU to cluster mode, then on castor: ./cluster/serve.sh reap","pollux"],
+ ["./cluster/down.sh","Leave cluster mode and go back to normal, on both boxes.","both"],
+ ["./models/nas.sh list","What is on this box and on the NAS; push and pull copy models.","either box"]];
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const gb=b=>b>=1e12?(b/1e12).toFixed(2)+' TB':(b/1e9).toFixed(b>=1e11?0:1)+' GB';
+const gib=b=>(b/2**30).toFixed(b>=10*2**30?0:1)+' GiB';
+const dur=s=>s==null?'':s>=3600?Math.floor(s/3600)+' h '+Math.round(s%3600/60)+' min':Math.max(1,Math.round(s/60))+' min';
+let ST=null;
+function url(s){if(s[2]==='ext')return s[3];const h=s[2]==='nas'?(ST?ST.nas_host:'192.168.1.50'):host(s[2]);return `http://${h}:${s[3]}${s[4]}`}
+function state(s){if(!ST||s[2]==='ext')return '';if(s[2]==='nas')return ST.nas?'up':'down';
+ const b=ST.boxes[s[2]];if(!b||b.down)return 'down';return b.ports&&b.ports[s[3]]?'up':(s[6]?'off':'down')}
+function drawServices(){for(const [g,list] of Object.entries(SVC)){document.getElementById('g-'+g).innerHTML=list.map(s=>{
+ const u=url(s),st=state(s),shown=u.replace(/^https?:\/\//,'').replace(/\/$/,'');
+ return `<li><span class="dot ${st==='up'?'up':st==='down'?'down':''}" title="${st||'external'}"></span>
+ <div><div class="top"><span>${s[5]?`<span style="font-weight:600;color:var(--ink)">${esc(s[0])}</span>`:`<a href="${u}" target="_blank" rel="noopener">${esc(s[0])}</a>`}
+ ${st==='off'?' <span class="tag t-off">off</span>':st==='down'?' <span class="tag t-down">down</span>':''}</span>
+ <button class="copy" onclick="copy('${u}',this)">Copy address</button></div>
+ <div class="desc">${esc(s[1])}</div><div class="addr"><code>${esc(shown)}</code></div></div></li>`}).join('')}}
+function copy(t,el){navigator.clipboard.writeText(t).then(()=>{el.textContent='Copied';setTimeout(()=>el.textContent='Copy',1200)})}
+function drawBoxes(){const order=['castor','pollux'];document.getElementById('boxes').innerHTML=order.map((n,i)=>{const b=(ST&&ST.boxes[n])||{};
+ if(!ST)return `<section class="card fade" style="--i:${i+2}"><div class="boxname"><h3>${n}</h3><span class="tag t-off">checking</span></div></section>`;
+ if(b.down)return `<section class="card"><div class="boxname"><h3>${n}</h3><span class="tag t-down">unreachable</span></div><div class="desc">${esc(b.error||'')}</div></section>`;
+ const g=b.gpu_total?b.gpu_used/b.gpu_total:0;
+ const loaded=b.cluster?'<span class="tag t-info">cluster mode</span>':!b.llm?'<span class="tag t-down">model server down</span>':
+  b.loaded.length?b.loaded.map(m=>`<span class="mono">${esc(m)}</span>`).join(', '):'<span style="color:var(--muted)">nothing loaded</span>';
+ const dls=(b.downloads||[]).map(d=>{const f=d.total?d.have/d.total:0;return `<div class="dl"><span class="mono">${esc(d.model.split('/')[1])}</span>
+  <span style="color:var(--muted)"> · ${(f*100).toFixed(1)}% of ${gb(d.total)}${d.eta?' · about '+dur(d.eta)+' left':''}</span><div class="meter"><i style="width:${(f*100).toFixed(1)}%"></i></div></div>`}).join('');
+ return `<section class="card"><div class="boxname"><h3>${n}</h3><span class="tag t-up">up</span></div><dl class="facts">
+ <dt>Loaded</dt><dd>${loaded}</dd>
+ <dt>GPU memory</dt><dd>${gib(b.gpu_used||0)} of ${gib(b.gpu_total||0)}<div class="meter"><i style="width:${(g*100).toFixed(1)}%"></i></div></dd>
+ <dt>Drive</dt><dd>${gb(b.disk_free)} free of ${gb(b.disk_size)}<div class="meter ok"><i style="width:${(100*(1-b.disk_free/b.disk_size)).toFixed(1)}%"></i></div></dd>
+ ${dls?`<dt>Downloading</dt><dd>${dls}</dd>`:''}</dl></section>`}).join('')}
+document.getElementById('cmds').innerHTML=CMDS.map(c=>`<kbd>${esc(c[0])}</kbd><span>${esc(c[1])}<span class="where">${esc(c[2])}</span></span>`).join('');
+async function refresh(){try{ST=await (await fetch('/api/status')).json();document.getElementById('upd').textContent='updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+ catch(e){document.getElementById('upd').textContent='status unavailable'}drawBoxes();drawServices()}
+function tick(){document.getElementById('clock').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
+document.getElementById('host').textContent='served by '+H;
+drawBoxes();drawServices();tick();refresh();setInterval(refresh,10000);setInterval(tick,10000);
+</script></body></html>"""
+
+
+if __name__ == "__main__":
+    print(f"hub for {BOX} on :{PORT}; peer {PEER}", flush=True)
+    Server(("0.0.0.0", PORT), Handler).serve_forever()

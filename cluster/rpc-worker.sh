@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Phase 3, on pollux: stop the normal model server and lend this box's GPU to castor.
+#   ./cluster/rpc-worker.sh        # start
+#   ./cluster/down.sh              # stop and go back to normal service
+set -euo pipefail
+here="$(cd "$(dirname "$0")/.." && pwd)"
+set -a; . "$here/.env"; set +a
+
+docker compose -f "$here/llm/compose.yaml" --env-file "$here/.env" stop llm
+docker rm -f binarystar-rpc >/dev/null 2>&1 || true
+
+# Listens only on the private link. -c caches tensors on local disk so the next
+# load of the same model does not resend ~100GB over the cable.
+docker run -d --name binarystar-rpc --network host \
+  --device /dev/dri --device /dev/kfd --security-opt seccomp=unconfined \
+  -v binarystar-rpc-cache:/root/.cache/llama.cpp \
+  --entrypoint bash "binarystar/llm:${NODE}" -c '
+    bin=$(command -v ggml-rpc-server || command -v rpc-server) \
+      || { echo "no RPC server binary in this image; see README Phase 3" >&2; exit 1; }
+    exec "$bin" -H '"${POLLUX_LINK_IP}"' -p 50052 -c'
+
+sleep 3; docker logs binarystar-rpc

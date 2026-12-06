@@ -1,0 +1,27 @@
+# Phase 2, castor: coding and agent models, one loaded at a time.
+healthCheckTimeout: 900
+logLevel: info
+globalTTL: 3600
+
+macros:
+  server: >
+    llama-server --host 127.0.0.1 --port ${PORT}
+    -ngl 999 -fa on --load-mode none --jinja --metrics
+
+models:
+  qwen3-coder-next:
+    name: "Coding: Qwen3-Coder-Next 80B-A3B (UD-Q4_K_XL)"
+    cmd: |
+      ${server}
+      -m /models/unsloth/Qwen3-Coder-Next-GGUF/Qwen3-Coder-Next-UD-Q4_K_XL.gguf
+      -c 131072
+
+  minimax-m2.5:
+    name: "Agent: MiniMax M2.5 230B-A10B (Q3_K_M)"
+    # 102GiB of weights. With a 16-bit context cache (8.4GiB) the GPU ran out of memory at
+    # startup; the 8-bit cache (4.2GiB) fits, 108GiB of the 120GiB limit. --cache-ram caps the
+    # prompt cache in system RAM (default 8GiB), which the weights leave little of.
+    cmd: |
+      ${server}
+      -m /models/unsloth/MiniMax-M2.5-GGUF/Q3_K_M/MiniMax-M2.5-Q3_K_M-00001-of-00004.gguf
+      -c 32768 -ctk q8_0 -ctv q8_0 --cache-ram 4096

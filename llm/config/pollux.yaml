@@ -1,0 +1,48 @@
+# Phase 2, pollux: general chat and embeddings.
+# The embedding model stays loaded beside whichever chat model is in use.
+healthCheckTimeout: 600
+logLevel: info
+globalTTL: 3600
+
+macros:
+  server: >
+    llama-server --host 127.0.0.1 --port ${PORT}
+    -ngl 999 -fa on --load-mode none --jinja --metrics
+
+models:
+  gpt-oss-120b:
+    name: "General: gpt-oss 120B (MXFP4)"
+    cmd: |
+      ${server}
+      -m /models/ggml-org/gpt-oss-120b-GGUF/gpt-oss-120b-MXFP4.gguf
+      -c 131072
+
+  qwen3.6-35b-a3b:
+    name: "Fast: Qwen3.6 35B-A3B (UD-Q4_K_XL)"
+    cmd: |
+      ${server}
+      -m /models/unsloth/Qwen3.6-35B-A3B-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
+      -c 65536
+
+  qwen3-embedding-0.6b:
+    name: "Embeddings: Qwen3-Embedding 0.6B (Q8_0)"
+    ttl: 0
+    cmd: |
+      ${server}
+      -m /models/Qwen/Qwen3-Embedding-0.6B-GGUF/Qwen3-Embedding-0.6B-Q8_0.gguf
+      --embedding --pooling last -ub 8192 -c 8192
+
+routing:
+  router:
+    use: group
+    settings:
+      groups:
+        chat:                   # one chat model at a time
+          swap: true
+          exclusive: false      # loading one does not unload the embedder
+          members: [gpt-oss-120b, qwen3.6-35b-a3b]
+        always-on:
+          persistent: true
+          swap: false
+          exclusive: false
+          members: [qwen3-embedding-0.6b]

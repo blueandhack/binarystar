@@ -1,0 +1,1 @@
+Write a Python function that parses an nginx access log line in the default "combined" format into a dict with keys ip, time, method, path, status, bytes, referrer and user_agent. Return None for lines that do not match. Include three pytest tests.

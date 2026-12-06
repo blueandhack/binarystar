@@ -1,0 +1,15 @@
+# The hub (hub/hub.py): one page on port 80 listing every service, with live status.
+# Runs on both boxes: http://castor.local and http://pollux.local. Started by make up.
+services:
+  hub:
+    image: python:3.13-alpine
+    container_name: hub
+    restart: unless-stopped
+    network_mode: host               # port 80, and the other box's hub over the private link
+    command: ["python3", "-u", "/app/hub.py"]
+    environment:
+      BOX: ${NODE}
+      PEER: ${HUB_PEER}
+    volumes:
+      - ./hub.py:/app/hub.py:ro
+      - ${MODELS_DIR}:/host-models:ro

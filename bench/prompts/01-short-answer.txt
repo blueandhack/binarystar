@@ -1,0 +1,1 @@
+In three sentences, explain the difference between a mutex and a semaphore.

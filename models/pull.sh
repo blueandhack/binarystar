@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Download the GGUF files the configs expect into $MODELS_DIR/<repo>/...
+#
+#   ./models/pull.sh phase1      # the three starter models (~140GB)
+#   ./models/pull.sh castor      # coding and agent models
+#   ./models/pull.sh pollux      # general chat and embeddings
+#   ./models/pull.sh cluster     # the two-box models for Phase 3 (~390GB)
+#   ./models/pull.sh reap        # or one of them: reap (148GB) | qwen397 (245GB)
+#
+# Needs the Hugging Face CLI: pipx install 'huggingface_hub[cli]'
+set -euo pipefail
+here="$(cd "$(dirname "$0")/.." && pwd)"
+export PATH="$HOME/.local/bin:$PATH"   # pipx puts hf here; ssh commands do not load ~/.profile
+# shellcheck disable=SC1091
+[[ -f "$here/.env" ]] && set -a && . "$here/.env" && set +a
+dir="${MODELS_DIR:?set MODELS_DIR in .env}"
+
+# Plain HTTP downloads by default. Hugging Face's Xet downloader opens dozens of connections
+# per file; two boxes doing that swamped a home router (whole-house speed fell from 363 to
+# 9 Mbps and downloads stalled). Plain downloads use one connection and resume after a drop.
+# HF_HUB_DISABLE_XET=0 ./models/pull.sh ... turns Xet back on.
+xet_default="${HF_HUB_DISABLE_XET:-1}"
+
+curl_get() {  # repo file: one big file with curl (resumes after a drop), then checks its SHA-256
+  local repo="$1" file="$2" out="$dir/$1/$2" url info want_sha want_size hdr auth=()
+  [[ -f "$out" ]] && { echo "    already have $file"; return 0; }
+  info="$(curl -fsS "https://huggingface.co/api/models/$repo/tree/main" | python3 -c '
+import json, sys
+f = {e["path"]: e for e in json.load(sys.stdin)}.get(sys.argv[1], {})
+print((f.get("lfs") or {}).get("oid", ""), f.get("size", ""))' "$file")" || return 1
+  read -r want_sha want_size <<< "$info"
+  [[ -n "$want_sha" ]] || { echo "    no checksum published for $file" >&2; return 1; }
+  # The token goes in a private header file, not on curl's command line where any process can read it.
+  if [[ -f "$HOME/.cache/huggingface/token" ]]; then
+    hdr="$(mktemp)"; chmod 600 "$hdr"
+    printf 'Authorization: Bearer %s\n' "$(cat "$HOME/.cache/huggingface/token")" > "$hdr"
+    auth=(-H "@$hdr")
+  fi
+  url="https://huggingface.co/$repo/resolve/main/$file"
+  mkdir -p "$(dirname "$out")"
+  echo "    curl: $file ($(( want_size / 1073741824 )) GiB), resumes from $out.part"
+  curl -fL "${auth[@]}" -C - --retry 20 --retry-delay 30 --retry-all-errors \
+       --speed-limit 1048576 --speed-time 120 --progress-bar -o "$out.part" "$url" \
+    || { rm -f "${hdr:-}"; return 1; }
+  rm -f "${hdr:-}"
+  echo "    checking SHA-256 (a minute or two)"
+  if [[ "$(sha256sum "$out.part" | cut -d' ' -f1)" == "$want_sha" ]]; then
+    mv "$out.part" "$out"; echo "    verified $file"
+  else
+    echo "    checksum mismatch: deleting $file.part" >&2; rm -f "$out.part"; return 1
+  fi
+}
+
+note_size() {  # repo pattern: record the expected size, so Grafana can show progress
+  local f="$dir/.downloads/${1//\//__}.json"
+  mkdir -p "$dir/.downloads"
+  curl -fsS "https://huggingface.co/api/models/$1/tree/main?recursive=true" | python3 -c '
+import fnmatch, json, sys, time
+repo, pat = sys.argv[1:3]
+total = sum(e.get("size", 0) for e in json.load(sys.stdin)
+            if e["type"] == "file" and fnmatch.fnmatch(e["path"], pat))
+print(json.dumps({"repo": repo, "pattern": pat, "total": total, "started": int(time.time())}))' "$1" "$2" \
+    > "$f.tmp" && mv "$f.tmp" "$f" || rm -f "$f.tmp"
+}
+
+get() {  # repo include-pattern; retries, since a long download over home internet can drop
+  local try log; log="$(mktemp)"
+  note_size "$1" "$2" || true
+  export HF_HUB_DISABLE_XET="$xet_default"
+  for try in 1 2 3 4 5 6; do
+    echo "==> $1 ($2) attempt $try"
+    if hf download "$1" --include "$2" --local-dir "$dir/$1" 2>&1 | tee "$log"; then
+      rm -f "$log"; return 0
+    fi
+    # hf refuses plain downloads of files over 50GB, and Xet (its alternative) opened ~70
+    # connections, buffered gigabytes in memory and stalled here. A single named file goes
+    # through curl instead; a pattern (several files) falls back to Xet.
+    if grep -q "too large to be downloaded using the regular" "$log"; then
+      if [[ "$2" != *[*?[]* ]]; then
+        curl_get "$1" "$2" && { rm -f "$log"; return 0; }
+      else
+        echo "    file over 50GB in a pattern: switching to Xet"
+        export HF_HUB_DISABLE_XET=0
+        continue
+      fi
+    fi
+    echo "    download failed; retrying in 60s" >&2
+    sleep 60
+  done
+  rm -f "$log"
+  echo "    giving up on $1 after 6 attempts" >&2
+  return 1
+}
+
+gpt_oss()   { get ggml-org/gpt-oss-120b-GGUF        'gpt-oss-120b-MXFP4.gguf'; }
+coder()     { get unsloth/Qwen3-Coder-Next-GGUF     'Qwen3-Coder-Next-UD-Q4_K_XL.gguf'; }
+fast()      { get unsloth/Qwen3.6-35B-A3B-GGUF      'Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf'; }
+minimax()   { get unsloth/MiniMax-M2.5-GGUF         'Q3_K_M/*'; }
+embedder()  { get Qwen/Qwen3-Embedding-0.6B-GGUF    'Qwen3-Embedding-0.6B-Q8_0.gguf'; }
+reap()      { get mradermacher/MiniMax-M2.5-REAP-139B-A10B-GGUF 'MiniMax-M2.5-REAP-139B-A10B.Q8_0.gguf'; }
+qwen397()   { get unsloth/Qwen3.5-397B-A17B-GGUF    'UD-Q4_K_XL/*'; }
+
+case "${1:-}" in
+  phase1)  gpt_oss; coder; fast ;;
+  castor)  coder; minimax ;;
+  pollux)  gpt_oss; fast; embedder ;;
+  cluster) reap; qwen397 ;;
+  reap)    reap ;;
+  qwen397) qwen397 ;;
+  note)    note_size "$2" "$3"; exit ;;   # record a download's size without fetching it
+  *) sed -n '2,10p' "$0"; exit 1 ;;
+esac
+df -h "$dir"

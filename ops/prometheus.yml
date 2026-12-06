@@ -1,0 +1,18 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  # llama-swap's own /metrics: GPU use, memory and temperature (read from sysfs)
+  # plus request activity. Scraping it does not load a model.
+  - job_name: llama-swap
+    static_configs:
+      - targets: ["castor:8080", "pollux:8080"]
+
+  - job_name: node
+    static_configs:
+      - targets: ["castor:9100", "pollux:9100"]
+
+  # Cluster mode only: llama-server's own metrics on castor.
+  - job_name: cluster
+    static_configs:
+      - targets: ["castor:8081"]

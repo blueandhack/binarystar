@@ -1,0 +1,68 @@
+# Run on a box from the repo root. Reads NODE, LLM_CONFIG etc. from .env.
+include .env
+export
+
+LLM     = docker compose -f llm/compose.yaml --env-file .env
+GATEWAY = docker compose -f gateway/compose.yaml --env-file .env
+OPS     = docker compose -f ops/compose.yaml --env-file .env
+MODELS  = docker compose -f models/compose.yaml --env-file .env
+HUB_PEER = $(if $(filter castor,$(NODE)),pollux=http://$(POLLUX_LINK_IP):80,castor=http://$(CASTOR_LINK_IP):80)
+export HUB_PEER
+HUB     = docker compose -f hub/compose.yaml --env-file .env
+
+.PHONY: help up down restart logs status webui gateway monitor key bench check fetcher hub
+
+help:          ## list targets
+	@grep -hE '^[a-z-]+:.*##' Makefile | sed 's/:.*## /\t/'
+
+up:            ## build and start this box's model server, hub (:80), model fetcher (:8090) and node metrics
+	$(LLM) up -d --build
+	$(HUB) up -d
+	$(MODELS) up -d
+	$(OPS) --profile node up -d
+
+down:          ## stop everything this repo started on this box
+	-$(GATEWAY) down
+	-$(OPS) --profile monitor down
+	-$(MODELS) down
+	-$(HUB) down
+	$(LLM) down
+
+restart:       ## restart the model server (picks up a changed LLM_CONFIG)
+	$(LLM) up -d --force-recreate
+
+logs:          ## follow the model server's log
+	$(LLM) logs -f
+
+status:        ## which models are loaded right now
+	@curl -fsS localhost:8080/running && echo
+
+webui:         ## Phase 1: Open WebUI talking straight to this box's llama-swap
+	OPENWEBUI_API_BASE=http://host.docker.internal:8080/v1 OPENWEBUI_LITELLM_KEY=none \
+	  $(GATEWAY) up -d --no-deps open-webui
+
+gateway:       ## Phase 2, on pollux: LiteLLM + Open WebUI in front of both boxes
+	$(GATEWAY) up -d
+
+monitor:       ## Phase 4, on pollux: Prometheus (:9090) and Grafana (:3001)
+	$(OPS) --profile monitor up -d
+
+key:           ## make a per-app gateway key: make key APP=zed
+	@test -n "$(APP)" || (echo "usage: make key APP=<name>" && exit 1)
+	@curl -fsS localhost:4000/key/generate \
+	  -H "Authorization: Bearer $(LITELLM_MASTER_KEY)" -H 'Content-Type: application/json' \
+	  -d '{"key_alias":"$(APP)","metadata":{"app":"$(APP)"}}' \
+	  | python3 -c 'import json,sys;print(json.load(sys.stdin)["key"])'
+
+bench:         ## speed test one model on this box: make bench MODEL=gpt-oss-120b
+	@test -n "$(MODEL)" || (echo "usage: make bench MODEL=<id>" && exit 1)
+	python3 bench/bench.py --base http://localhost:8080/v1 --model $(MODEL) --textfile
+
+hub:           ## (re)start the hub page on port 80
+	$(HUB) up -d --force-recreate
+
+fetcher:       ## (re)start the model fetcher web page on :8090
+	$(MODELS) up -d --force-recreate
+
+check:         ## Phase 0 checks: kernel limits, GPU nodes, link, Tailscale
+	@./host/check.sh

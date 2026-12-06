@@ -1,0 +1,19 @@
+# The model fetcher (models/fetcher.py): a web page on :8090 to download any GGUF model from
+# Hugging Face, or copy one from the NAS, to either box. Runs on both boxes; started by make up.
+services:
+  fetcher:
+    image: python:3.13-alpine
+    container_name: fetcher
+    restart: unless-stopped
+    network_mode: host                 # internet, plus the other box's fetcher over the private link
+    user: "1000:1000"                  # files belong to the login user, like pull.sh's
+    command: ["python3", "-u", "/app/fetcher.py"]
+    environment:
+      BOX: ${NODE}
+      PEERS: castor=http://${CASTOR_LINK_IP}:8090,pollux=http://${POLLUX_LINK_IP}:8090
+    volumes:
+      - ./fetcher.py:/app/fetcher.py:ro
+      - ${MODELS_DIR}:/models
+      - ${NAS_MODELS_DIR:-/mnt/nas/models}:/nas:rslave
+      - ${HOME}/.cache/huggingface/token:/hf/token:ro
+      - ../llm/config/${LLM_CONFIG}:/llm-config/config.yaml

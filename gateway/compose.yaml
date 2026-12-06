@@ -1,0 +1,48 @@
+# Runs on pollux: the LiteLLM gateway (:4000) and Open WebUI (:3000).
+services:
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    container_name: litellm
+    restart: unless-stopped
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      DATABASE_URL: postgresql://litellm:${POSTGRES_PASSWORD}@litellm-db:5432/litellm
+    volumes:
+      - ./litellm.yaml:/app/config.yaml:ro
+    ports:
+      - "4000:4000"
+    extra_hosts:
+      - "castor:${CASTOR_LINK_IP}"     # over the private 10GbE link
+      - "pollux:host-gateway"
+    depends_on: [litellm-db]
+
+  litellm-db:
+    image: postgres:17
+    container_name: litellm-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: litellm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: litellm
+    volumes:
+      - litellm-db:/var/lib/postgresql/data
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    restart: unless-stopped
+    environment:
+      # Phase 1 sets OPENWEBUI_API_BASE=http://host.docker.internal:8080/v1 to talk to llama-swap directly.
+      OPENAI_API_BASE_URL: ${OPENWEBUI_API_BASE:-http://litellm:4000/v1}
+      OPENAI_API_KEY: ${OPENWEBUI_LITELLM_KEY:-${LITELLM_MASTER_KEY}}
+    volumes:
+      - open-webui:/app/backend/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "3000:8080"
+
+volumes:
+  litellm-db:
+  open-webui:

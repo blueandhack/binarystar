@@ -1,0 +1,24 @@
+# The model server on one box: llama-swap on :8080, OpenAI-compatible at /v1.
+# make up picks the config for this NODE and PHASE.
+services:
+  llm:
+    build:
+      context: .
+      args:
+        LLM_IMAGE: ${LLM_IMAGE}
+        LLAMA_SWAP_VERSION: ${LLAMA_SWAP_VERSION}
+    image: binarystar/llm:${NODE}
+    container_name: llm
+    restart: unless-stopped
+    devices:
+      - /dev/dri
+      - /dev/kfd
+    security_opt:
+      - seccomp=unconfined
+    ulimits:
+      memlock: -1
+    ports:
+      - "8080:8080"
+    volumes:
+      - ${MODELS_DIR}:/models:ro
+      - ./config/${LLM_CONFIG}:/config/llama-swap.yaml:ro

@@ -1,0 +1,33 @@
+# Phase 1: one box serves the three starter models, one loaded at a time.
+# Model ids here are the names clients send; keep them the same in castor/pollux.yaml.
+healthCheckTimeout: 600        # big models take minutes to load from disk
+logLevel: info
+globalTTL: 1800                # unload after 30 idle minutes
+
+macros:
+  # -fa on and --load-mode none are what kyuz0 recommends on Strix Halo.
+  server: >
+    llama-server --host 127.0.0.1 --port ${PORT}
+    -ngl 999 -fa on --load-mode none --jinja --metrics
+
+models:
+  gpt-oss-120b:
+    name: "General: gpt-oss 120B (MXFP4)"
+    cmd: |
+      ${server}
+      -m /models/ggml-org/gpt-oss-120b-GGUF/gpt-oss-120b-MXFP4.gguf
+      -c 131072
+
+  qwen3-coder-next:
+    name: "Coding: Qwen3-Coder-Next 80B-A3B (UD-Q4_K_XL)"
+    cmd: |
+      ${server}
+      -m /models/unsloth/Qwen3-Coder-Next-GGUF/Qwen3-Coder-Next-UD-Q4_K_XL.gguf
+      -c 131072
+
+  qwen3.6-35b-a3b:
+    name: "Fast: Qwen3.6 35B-A3B (UD-Q4_K_XL)"
+    cmd: |
+      ${server}
+      -m /models/unsloth/Qwen3.6-35B-A3B-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
+      -c 65536

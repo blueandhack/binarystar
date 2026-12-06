@@ -1,0 +1,62 @@
+# Profile "node" runs on both boxes: node_exporter (CPU, memory, temps, power via hwmon,
+# plus bench results and bstar-exporter's readings from ops/textfile). Profile "monitor" runs on pollux: Prometheus and Grafana.
+services:
+  node-exporter:
+    profiles: [node, monitor]
+    image: quay.io/prometheus/node-exporter:latest
+    container_name: node-exporter
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --collector.textfile.directory=/textfile
+    volumes:
+      - /:/host:ro,rslave
+      - ./textfile:/textfile:ro
+
+  # Which models are loaded, live tokens/s, model sizes here and on the NAS, download progress.
+  exporter:
+    profiles: [node, monitor]
+    image: python:3.13-alpine
+    container_name: bstar-exporter
+    restart: unless-stopped
+    network_mode: host
+    command: ["python3", "-u", "/app/bstar-exporter.py"]
+    volumes:
+      - ./bstar-exporter.py:/app/bstar-exporter.py:ro
+      - ${MODELS_DIR}:/models:ro
+      - ${NAS_MODELS_DIR:-/mnt/nas/models}:/nas:ro,rslave
+      - ./textfile:/textfile
+
+  prometheus:
+    profiles: [monitor]
+    image: prom/prometheus:latest
+    container_name: prometheus
+    restart: unless-stopped
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.retention.time=90d]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus:/prometheus
+    extra_hosts:
+      - "castor:${CASTOR_LINK_IP}"
+      - "pollux:host-gateway"
+    ports:
+      - "9090:9090"
+
+  grafana:
+    profiles: [monitor]
+    image: grafana/grafana:latest
+    container_name: grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana:/var/lib/grafana
+    ports:
+      - "3001:3000"
+
+volumes:
+  prometheus:
+  grafana:
