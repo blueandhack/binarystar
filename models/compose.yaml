@@ -10,10 +10,15 @@ services:
     command: ["python3", "-u", "/app/fetcher.py"]
     environment:
       BOX: ${NODE}
+      NAS: ${NAS_MODELS_DIR:-/mnt/nas/models}
       PEERS: castor=http://${CASTOR_LINK_IP}:8090,pollux=http://${POLLUX_LINK_IP}:8090
     volumes:
       - ./fetcher.py:/app/fetcher.py:ro
       - ${MODELS_DIR}:/models
-      - ${NAS_MODELS_DIR:-/mnt/nas/models}:/nas:rslave
+      # The folder that holds the NAS mount, not the mount itself, at the same path as on the
+      # host. Binding the NFS automount directly failed at boot ("no such device": Docker started
+      # before the network) and Docker does not retry. rslave passes the mount in when it appears,
+      # so the container starts whether or not the NAS is on.
+      - ${NAS_ROOT:-/mnt/nas}:${NAS_ROOT:-/mnt/nas}:rslave
       - ${HOME}/.cache/huggingface/token:/hf/token:ro
       - ../llm/config/${LLM_CONFIG}:/llm-config/config.yaml

@@ -23,10 +23,16 @@ services:
     restart: unless-stopped
     network_mode: host
     command: ["python3", "-u", "/app/bstar-exporter.py"]
+    environment:
+      NAS: ${NAS_MODELS_DIR:-/mnt/nas/models}
     volumes:
       - ./bstar-exporter.py:/app/bstar-exporter.py:ro
       - ${MODELS_DIR}:/models:ro
-      - ${NAS_MODELS_DIR:-/mnt/nas/models}:/nas:ro,rslave
+      # The folder that holds the NAS mount, not the mount itself, at the same path as on the
+      # host. Binding the NFS automount directly failed at boot ("no such device": Docker started
+      # before the network) and Docker does not retry. rslave passes the mount in when it appears,
+      # so the exporter starts whether or not the NAS is on.
+      - ${NAS_ROOT:-/mnt/nas}:${NAS_ROOT:-/mnt/nas}:ro,rslave
       - ./textfile:/textfile
 
   prometheus:
