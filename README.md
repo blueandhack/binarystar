@@ -159,11 +159,21 @@ Cluster mode is something you switch on when needed, not the default. It takes b
 ./cluster/down.sh                 # on both: back to normal
 ```
 
-Expect about 15 tokens/s for the REAP-139B and 12 for the 397B. Networking costs about 15% of generation speed whatever the link, so the direct 10GbE cable is enough. Measured here: MiniMax-M2.5 Q3_K_M wrote 35 tokens/s on castor alone and 30 split across both boxes.
+`serve.sh` runs with `${fast}`'s flags. Networking costs about 15% of generation speed whatever the link, so the direct 10GbE cable is enough. Measured here: MiniMax-M2.5 Q3_K_M wrote 35 tokens/s on castor alone and 30 split across both boxes.
+
+REAP-139B Q8_0 across both boxes, measured on 2026-12-06 (load 3–4 minutes with the worker's cache warm):
+
+| Setup | Writing, new text | Writing, edit | Prompt reading |
+|---|---|---|---|
+| as `serve.sh` ran it | 17 tok/s | 15.5 tok/s | 719 tok/s |
+| plus `${fast}` | 16–17 tok/s | 52 tok/s | 884 tok/s |
+
+`--split-mode tensor` (both GPUs work on every layer at once) is not implemented for MiniMax in this llama.cpp build; it refuses to load.
+
+The 397B at UD-Q4_K_XL does not fit. Twice, pollux's worker ran out of memory while taking its half: the first time the kernel killed it (and other processes on pollux with it), the second time, at 16k context with an 8-bit context cache, pollux stopped answering on every network and had to be restarted by hand. 228 GiB of weights leaves about 6 GiB a box for the context, the working buffers and the OS. `serve.sh` now refuses anything over 200 GiB (`CLUSTER_MAX_GB`). Use a smaller file: UD-IQ4_XS (177 GiB) or UD-Q3_K_XL (167 GiB) leaves 20–25 GiB a box under the 114 GiB limit.
 
 To speed up the download, fetch one model on each box (`./models/pull.sh reap` on castor, `./models/pull.sh qwen397` on pollux), then copy pollux's to castor over the cable: `rsync -a /srv/models/unsloth/Qwen3.5-397B-A17B-GGUF/ castor-link:/srv/models/unsloth/Qwen3.5-397B-A17B-GGUF/`. The model files only need to be on castor: it sends pollux its share at load time. The worker keeps a copy of that share on pollux's disk (Docker volume `binarystar-rpc-cache`, about half of each model), so the next load is faster. Clear it with `docker volume rm binarystar-rpc-cache` when the space is needed.
 
-The 397B at UD-Q4_K_XL is 228 GiB of weights against 240 GiB of GPU memory across the two boxes. If it fails to start for lack of memory, lower its context in `serve.sh` or add `-ctk q8_0 -ctv q8_0`, as for MiniMax on castor.
 
 Changes from the plan:
 - llama.cpp replaced `-dio` with `--load-mode dio`, which `serve.sh` uses.
