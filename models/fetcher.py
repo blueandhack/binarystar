@@ -569,6 +569,7 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 PAGE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Get models · Binary Star</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B0D12'/%3E%3Cg transform='translate(6.00 12.59) scale(0.34667) translate(-26 -4)'%3E%3Cmask id='m' maskUnits='userSpaceOnUse' x='26' y='4' width='150' height='112'%3E%3Crect x='26' y='4' width='150' height='112' fill='%23fff'/%3E%3Ccircle cx='122' cy='60' r='44' fill='none' stroke='%23000' stroke-width='22'/%3E%3C/mask%3E%3Ccircle cx='78' cy='60' r='46' fill='%23F5A742' mask='url(%23m)'/%3E%3Ccircle cx='122' cy='60' r='44' fill='none' stroke='%238CCBFF' stroke-width='12'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 :root{--bg:#F7F6F3;--surface:#FFFFFF;--line:#EAEAEA;--text:#2F3437;--muted:#787774;--ink:#111111;
 --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;
@@ -577,7 +578,7 @@ PAGE = r"""<!doctype html>
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 var(--sans)}
 main{max-width:1040px;margin:0 auto;padding:40px 24px 96px}
 nav{display:flex;justify-content:space-between;align-items:center;font-size:13.5px;color:var(--muted);margin-bottom:36px}
-nav a{color:var(--muted);text-decoration:none}nav a:hover{color:var(--ink)}
+nav a{color:var(--muted);text-decoration:none}#hub{display:inline-flex;align-items:center;gap:8px}nav a:hover{color:var(--ink)}
 h1{font:400 38px/1.1 var(--serif);letter-spacing:-.03em;margin:0;color:var(--ink)}
 .lede{color:var(--muted);margin:8px 0 28px;max-width:640px}
 h2{font:600 11px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:40px 0 14px}
@@ -626,7 +627,7 @@ a{color:var(--ink)}
 .fade{opacity:0;transform:translateY(12px);animation:in .6s cubic-bezier(.16,1,.3,1) forwards;animation-delay:calc(var(--i,0)*70ms)}
 @keyframes in{to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.fade{animation:none;opacity:1;transform:none}}
 </style></head><body><main>
-<nav class="fade"><a id="hub" href="/">Binary Star</a><span id="updated"></span></nav>
+<nav class="fade"><a id="hub" href="/"><svg class="mark" viewBox="26 4 150 112" width="24" height="18" aria-hidden="true"><mask id="bs-gap" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112"><rect x="26" y="4" width="150" height="112" fill="#fff"/><circle cx="122" cy="60" r="44" fill="none" stroke="#000" stroke-width="22"/></mask><circle cx="78" cy="60" r="46" fill="#E08A1E" mask="url(#bs-gap)"/><circle cx="122" cy="60" r="44" fill="none" stroke="#2B7BD0" stroke-width="12"/></svg>Binary Star</a><span id="updated"></span></nav>
 <h1 class="fade" style="--i:1">Get models</h1>
 <p class="lede fade" style="--i:2">Paste a Hugging Face link. The page lists every GGUF version with its size and whether it fits, then downloads the one you pick.</p>
 <section class="card fade" style="--i:3">

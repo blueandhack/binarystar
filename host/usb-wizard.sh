@@ -18,12 +18,12 @@ RECOMMENDED_ISO="ubuntu-26.04.1-live-server-amd64.iso"
 RECOMMENDED_URL="https://releases.ubuntu.com/26.04/$RECOMMENDED_ISO"
 
 # ---------- look and feel ----------
-title()  { gum style --foreground 212 --bold --margin "1 0 0 0" "$*"; }
+title()  { gum style --foreground 215 --bold --margin "1 0 0 0" "$*"; }
 say()    { gum style --margin "0 2" "$*"; }
 ok()     { gum style --foreground 42 "  ✓ $*"; }
 warn()   { gum style --foreground 214 "  ! $*"; }
 bad()    { gum style --foreground 196 "  ✗ $*"; }
-box()    { gum style --border rounded --border-foreground 212 --padding "1 2" --margin "1 0" "$@"; }
+box()    { gum style --border rounded --border-foreground 215 --padding "1 2" --margin "1 0" "$@"; }
 alert()  { gum style --border double --border-foreground 196 --padding "1 2" --margin "1 0" "$@"; }
 quit()   { echo >&2; say "Stopped. Nothing was erased." >&2; kill -USR1 "$MAINPID" 2>/dev/null; exit 1; }
 choose() { gum choose --cursor "› " --header "$1" "${@:2}" || quit; }
@@ -63,11 +63,10 @@ preflight() {
 
 welcome() {
   clear
-  gum style --foreground 212 --bold --align center --width 66 --margin "1 0 0 0" \
-    "✦                                       ✦" \
-    "·   ·   castor  ⟲  pollux   ·   ·" \
-    "✦                                       ✦"
-  box --align center --width 66 "$(gum style --foreground 212 --bold 'Binary Star · USB installer wizard')" "" \
+  gum style --bold --align center --width 66 --margin "1 0 0 0" \
+    "$(gum style --foreground 215 '●')$(gum style --foreground 117 '◯')" "" \
+    "$(gum style --foreground 117 castor)  ·  $(gum style --foreground 215 pollux)"
+  box --align center --width 66 "$(gum style --foreground 215 --bold 'Binary Star · USB installer wizard')" "" \
     "Makes a USB stick that installs Ubuntu Server on a box" \
     "with no screen or keyboard: about 10 minutes here, 20 on the box." "" \
     "$(gum style --foreground 240 'Arrows + Enter to pick · type to search lists · Ctrl-C quits')"

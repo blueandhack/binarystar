@@ -128,6 +128,7 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 PAGE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Binary Star</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B0D12'/%3E%3Cg transform='translate(6.00 12.59) scale(0.34667) translate(-26 -4)'%3E%3Cmask id='m' maskUnits='userSpaceOnUse' x='26' y='4' width='150' height='112'%3E%3Crect x='26' y='4' width='150' height='112' fill='%23fff'/%3E%3Ccircle cx='122' cy='60' r='44' fill='none' stroke='%23000' stroke-width='22'/%3E%3C/mask%3E%3Ccircle cx='78' cy='60' r='46' fill='%23F5A742' mask='url(%23m)'/%3E%3Ccircle cx='122' cy='60' r='44' fill='none' stroke='%238CCBFF' stroke-width='12'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 :root{--bg:#F7F6F3;--surface:#FFFFFF;--line:#EAEAEA;--text:#2F3437;--muted:#787774;--ink:#111111;
 --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;
@@ -136,7 +137,8 @@ PAGE = r"""<!doctype html>
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 var(--sans)}
 main{max-width:1040px;margin:0 auto;padding:56px 24px 96px}
 header{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;padding-bottom:28px;border-bottom:1px solid var(--line)}
-h1{font:400 40px/1.1 var(--serif);letter-spacing:-.03em;margin:0;color:var(--ink)}
+h1{font:400 40px/1.1 var(--serif);letter-spacing:-.03em;margin:0;color:var(--ink);display:flex;align-items:center;gap:14px}
+h1 .mark{flex:none}
 .lede{color:var(--muted);margin:8px 0 0}
 .clock{font:500 13px/1.4 var(--mono);color:var(--muted);text-align:right}
 .clock b{display:block;font:400 22px/1.2 var(--mono);color:var(--ink)}
@@ -178,7 +180,7 @@ footer{margin-top:56px;color:var(--muted);font-size:13px;display:flex;justify-co
 @keyframes in{to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.fade{animation:none;opacity:1;transform:none}}
 </style></head><body><main>
-<header class="fade"><div><h1>Binary Star</h1><p class="lede">castor and pollux, two MS-S1 MAX boxes running local models. Everything they serve, in one place.</p></div>
+<header class="fade"><div><h1><svg class="mark" viewBox="26 4 150 112" width="48" height="36" aria-hidden="true"><mask id="bs-gap" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112"><rect x="26" y="4" width="150" height="112" fill="#fff"/><circle cx="122" cy="60" r="44" fill="none" stroke="#000" stroke-width="15"/></mask><circle cx="78" cy="60" r="46" fill="#E08A1E" mask="url(#bs-gap)"/><circle cx="122" cy="60" r="44" fill="none" stroke="#2B7BD0" stroke-width="7"/></svg>Binary Star</h1><p class="lede">castor and pollux, two MS-S1 MAX boxes running local models. Everything they serve, in one place.</p></div>
 <div class="clock"><b id="clock">--:--</b><span id="upd">checking</span></div></header>
 
 <h2 class="fade" style="--i:1">Boxes</h2>

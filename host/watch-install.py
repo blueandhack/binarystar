@@ -132,7 +132,7 @@ def scan_forever():
 
 
 # ---------- screen ----------
-C = {"pink": "\033[38;5;212m", "green": "\033[32m", "yellow": "\033[33m", "red": "\033[31m",
+C = {"amber": "\033[38;5;215m", "blue": "\033[38;5;117m", "green": "\033[32m", "yellow": "\033[33m", "red": "\033[31m",
      "dim": "\033[2m", "bold": "\033[1m", "off": "\033[0m"}
 
 
@@ -168,7 +168,7 @@ def box_lines(b):
 
 def draw(ip):
     with lock:
-        lines = [f"{C['pink']}{C['bold']}  ✦ ✦  Binary Star · install watch{C['off']}   "
+        lines = [f"  {C['amber']}●{C['blue']}◯{C['off']}  {C['bold']}Binary Star · install watch{C['off']}   "
                  f"{C['dim']}{time.strftime('%H:%M:%S')}   this Mac: {ip or 'no network'}, listening on :{PORT}{C['off']}", ""]
         for b in state:
             if b in BOXES or state[b]["last"]:

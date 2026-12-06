@@ -32,6 +32,7 @@ def green(s): return c("32", s)
 def yellow(s): return c("33", s)
 def red(s): return c("31", s)
 def cyan(s): return c("36", s)
+def logo(): return c("38;5;215", "●") + c("38;5;117", "◯")   # the Binary Star mark: Pollux, Castor
 
 
 def ssh_target(box):
@@ -240,7 +241,7 @@ def main():
     while True:
         if watch and COLOR:
             print("\033[2J\033[H", end="")
-        print(bold(cyan("Binary Star")) + dim(f"  {time.strftime('%Y-%m-%d %H:%M:%S')}  from {ME}") + "\n")
+        print(logo() + " " + bold("Binary Star") + dim(f"  {time.strftime('%Y-%m-%d %H:%M:%S')}  from {ME}") + "\n")
         for section in (boxes, downloads, nas, jobs):
             section()
         print(dim("Grafana http://pollux:3001 · get models http://pollux:8090 · chat http://pollux:3000"))
