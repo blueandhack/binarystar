@@ -23,7 +23,19 @@ command -v rsync >/dev/null || sudo apt-get install -y -q rsync
 
 # -rlt: no owners or permissions (the NAS maps every user to its admin); --partial resumes big files.
 copy() { rsync -rlt --partial --info=progress2,stats1 --human-readable \
-           --exclude '*.incomplete' --exclude '*.lock' "$1" "$2"; }
+           --exclude '*.incomplete' --exclude '*.lock' "${@:3}" "$1" "$2"; }
+
+# Copies to the NAS are capped just under what the link to it carries. Uncapped, rsync reads the
+# drive far faster than NFS can send, and Linux holds the difference in memory: tens of GB, which
+# then slows every other write on the box and makes any look at that file wait until it is sent
+# (on castor over Wi-Fi: the fetcher page hung, downloads stopped). Measured: ~76 MB/s over
+# pollux's cable, ~15 MB/s over Wi-Fi. Override with NAS_BWLIMIT (rsync units, e.g. 40m; 0 = off).
+push_limit() {
+  local host dev
+  host="$(findmnt -no SOURCE -t nfs,nfs4 "$nas_dir" 2>/dev/null | head -1 | cut -d: -f1)"
+  dev="$(ip route get "${host:-192.168.1.50}" 2>/dev/null | grep -o 'dev [^ ]*' | cut -d' ' -f2)"
+  case "$dev" in wl*) echo "--bwlimit=${NAS_BWLIMIT:-12m}" ;; *) echo "--bwlimit=${NAS_BWLIMIT:-60m}" ;; esac
+}
 
 models_in() {   # prints org/repo for every model folder under $1
   find "$1" -mindepth 2 -maxdepth 2 -type d -not -path '*/.*' 2>/dev/null | sed "s|^$1/||" | sort
@@ -39,9 +51,9 @@ case "${1:-}" in
   push)
     if [[ -n "${2:-}" ]]; then
       [[ -d "$local_dir/$2" ]] || { echo "Not on this box: $2 (see: nas.sh list)" >&2; exit 1; }
-      echo "==> $local_dir/$2 -> NAS"; mkdir -p "$nas_dir/$2"; copy "$local_dir/$2/" "$nas_dir/$2/"
+      echo "==> $local_dir/$2 -> NAS ($(push_limit))"; mkdir -p "$nas_dir/$2"; copy "$local_dir/$2/" "$nas_dir/$2/" "$(push_limit)"
     else
-      echo "==> $local_dir -> NAS $nas_dir"; copy "$local_dir/" "$nas_dir/"
+      echo "==> $local_dir -> NAS $nas_dir ($(push_limit))"; copy "$local_dir/" "$nas_dir/" "$(push_limit)"
     fi ;;
   pull)
     m="${2:?usage: nas.sh pull <org/repo>|all}"
