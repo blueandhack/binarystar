@@ -65,5 +65,8 @@ hub:           ## (re)start the hub page on port 80
 fetcher:       ## (re)start the model fetcher web page on :8090
 	$(MODELS) up -d --force-recreate
 
+uplink:        ## find the link and router ports, share a router cable (run once on each box; automatic after)
+	sudo ./host/uplink.sh install
+
 check:         ## Phase 0 checks: kernel limits, GPU nodes, link, Tailscale
 	@./host/check.sh

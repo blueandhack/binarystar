@@ -93,6 +93,7 @@ d=$(ls -d /sys/class/drm/card[0-9]/device | head -1)
 echo "gtt=$(cat $d/mem_info_gtt_used 2>/dev/null) $(cat $d/mem_info_gtt_total 2>/dev/null)"
 echo "disk=$(df -B1 --output=avail,size /srv/models 2>/dev/null | tail -1)"
 echo "uptime=$(cut -d. -f1 /proc/uptime)"
+echo "uplink=$(cat /run/bstar-uplink 2>/dev/null)"
 """
 WANT = {"castor": ["llm", "fetcher", "bstar-exporter", "node-exporter"],
         "pollux": ["llm", "fetcher", "bstar-exporter", "node-exporter", "litellm", "litellm-db", "open-webui",
@@ -124,7 +125,9 @@ def boxes():
         svc = green("all services up") if not missing else red("down: " + ", ".join(missing))
         if extra:
             svc += "  " + yellow("cluster: " + ", ".join(extra))
-        print(f"  {boxname(b):<8} {svc}   {dim('up ' + dur(up))}")
+        net = {"gateway": green("own cable, shared"), "client": cyan("cable via the other box"),
+               "wifi": yellow("Wi-Fi")}.get(kv.get("uplink", ""), dim("Wi-Fi (uplink service off)"))
+        print(f"  {boxname(b):<8} {svc}   {dim('up ' + dur(up))}   network: {net}")
         print(f"           loaded  {loaded}")
         if total and int(total):
             print(f"           GPU mem {bar(int(used) / int(total), 16)} {gb(used)} of {gb(total)}"

@@ -1849,7 +1849,7 @@
    "id": 28,
    "type": "timeseries",
    "title": "Network",
-   "description": "wlp99s0 is Wi-Fi, enp98s0 the 10GbE cable between the boxes.",
+   "description": "wlp99s0 is Wi-Fi. The 10GbE link and the router cable can be on either Ethernet port (see ./host/uplink.sh).",
    "datasource": {
     "type": "prometheus",
     "uid": "${ds}"

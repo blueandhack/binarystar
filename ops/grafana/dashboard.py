@@ -273,7 +273,7 @@ P.append(ts("System memory available", (0, y, 8, 7), [target(box("llamaswap_memo
 P.append(ts("Network", (8, y, 8, 7),
             targets((box('rate(node_network_receive_bytes_total{device=~"wlp.*|enp.*"}[2m]) * 8'), "{{box}} {{device}} in"),
                     (box('rate(node_network_transmit_bytes_total{device=~"wlp.*|enp.*"}[2m]) * 8'), "{{box}} {{device}} out")),
-            "bps", "wlp99s0 is Wi-Fi, enp98s0 the 10GbE cable between the boxes.", fill=0))
+            "bps", "wlp99s0 is Wi-Fi. The 10GbE link and the router cable can be on either Ethernet port (see ./host/uplink.sh).", fill=0))
 P.append(ts("CPU use", (16, y, 8, 7),
             [target(box('100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])))'), "{{box}}")],
             "percent", defaults={"min": 0, "max": 100}, overrides=by_box()))
