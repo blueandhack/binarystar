@@ -45,7 +45,7 @@ gateway:       ## Phase 2, on pollux: LiteLLM + Open WebUI in front of both boxe
 	$(GATEWAY) up -d
 
 monitor:       ## Phase 4, on pollux: Prometheus (:9090) and Grafana (:3001)
-	$(OPS) --profile monitor up -d
+	$(OPS) --profile monitor up -d --build
 
 key:           ## make a per-app gateway key: make key APP=zed
 	@test -n "$(APP)" || (echo "usage: make key APP=<name>" && exit 1)

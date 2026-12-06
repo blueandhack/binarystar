@@ -86,8 +86,26 @@ def ovr(name, **props):  # field override by display name
             "properties": [{"id": k.replace("__", "."), "value": v} for k, v in props.items()]}
 
 
+# Brand colours from the logo (assets/logo/): Castor is the blue ring, Pollux the amber disc.
+CASTOR, POLLUX, CASTOR_DEEP = "#8CCBFF", "#F5A742", "#2B7BD0"
+
+
+def by_box(fmt="^{}"):  # colour each series by its box; fmt is a regex around the box name
+    return [{"matcher": {"id": "byRegexp", "options": fmt.format(b)},
+             "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": c}}]}
+            for b, c in (("castor", CASTOR), ("pollux", POLLUX))]
+
+
 P = []
 y = 0
+
+# ---------------------------------------------------------------- header: the logo
+# The image is baked into Grafana by ops/grafana/Dockerfile.
+P.append({"id": next(_id), "type": "text", "title": "", "transparent": True,
+          "gridPos": {"x": 0, "y": y, "w": 24, "h": 3},
+          "options": {"mode": "html",
+                      "content": '<img src="/public/img/binarystar-lockup.svg" alt="Binary Star" height="64">'}})
+y += 3
 
 # ---------------------------------------------------------------- one row per box
 P.append(row("$box", y, repeat="box")); y += 1
@@ -102,7 +120,7 @@ P.append(stat("Loaded now", (3, y, 7, 5),
                       (B("bstar_llamaswap_up") + " == 0", "Model server stopped (lent to cluster?)")),
               desc="Models llama-swap has in memory. It loads one on the first request and unloads it when idle.",
               color="background", text="name",
-              defaults={"noValue": "Idle: nothing loaded", "color": {"mode": "fixed", "fixedColor": "#3d71d9"}}))
+              defaults={"noValue": "Idle: nothing loaded", "color": {"mode": "fixed", "fixedColor": CASTOR_DEEP}}))
 P.append(panel("gauge", "GPU memory", (10, y, 4, 5), [target(B('bstar_gpu_memory_used_bytes'))], "bytes",
                "Of the 120 GiB the kernel lets the GPU use.",
                defaults={"min": 0, "max": 120 * GiB, "decimals": 0,
@@ -113,13 +131,13 @@ P.append(panel("gauge", "GPU temperature", (14, y, 3, 5), [target(B('node_hwmon_
                                     "thresholds": thresholds(("green", None), ("orange", 75), ("red", 90))},
                options={"reduceOptions": {"calcs": ["lastNotNull"]}}))
 P.append(stat("GPU power", (17, y, 3, 5), [target(B('node_hwmon_power_average_watt{chip=~"0000:00:08_1.*"}'))], "watt", graph="area",
-              defaults={"color": {"mode": "fixed", "fixedColor": "orange"}, "decimals": 0}))
+              defaults={"color": {"mode": "fixed", "fixedColor": POLLUX}, "decimals": 0}))
 P.append(stat("Writing speed", (20, y, 4, 5),
               [target(f'sum({B("rate(bstar_llm_tokens_predicted_total[1m])")}) / '
                       f'sum({B("rate(bstar_llm_tokens_predicted_seconds_total[1m])")})')],
               "none", "Tokens per second while a model is writing an answer, over the last minute.",
               graph="area", defaults={"noValue": "idle", "decimals": 1, "unit": "suffix: tok/s",
-                                      "color": {"mode": "fixed", "fixedColor": "purple"}}))
+                                      "color": {"mode": "fixed", "fixedColor": CASTOR}}))
 y += 5
 P.append(ts("Tokens per second", (0, y, 8, 8),
             targets((B("rate(bstar_llm_tokens_predicted_total[1m])"), "{{model}} written"),
@@ -138,8 +156,8 @@ P.append(ts("GPU use and memory", (16, y, 8, 8),
             targets((B('bstar_gpu_busy_percent'), "GPU use"), (B('bstar_gpu_memory_used_bytes'), "GPU memory")),
             "percent", defaults={"min": 0},
             overrides=[ovr("GPU memory", unit="bytes", custom__axisPlacement="right", max=120 * GiB,
-                           color={"mode": "fixed", "fixedColor": "blue"}),
-                       ovr("GPU use", max=100, color={"mode": "fixed", "fixedColor": "orange"})]))
+                           color={"mode": "fixed", "fixedColor": CASTOR}),
+                       ovr("GPU use", max=100, color={"mode": "fixed", "fixedColor": POLLUX})]))
 y += 8
 
 # ---------------------------------------------------------------- downloads
@@ -150,6 +168,7 @@ P.append(panel("bargauge", "Downloading now", (0, y, 10, 8),
                "percent", "Models pull.sh is fetching. Finished ones are in the table.",
                defaults={"min": 0, "max": 100, "decimals": 1, "noValue": "No downloads running",
                          "color": {"mode": "continuous-BlPu"}},
+               overrides=by_box(),
                options={"orientation": "horizontal", "displayMode": "gradient", "showUnfilled": True,
                         "valueMode": "color", "namePlacement": "top",
                         "reduceOptions": {"calcs": ["lastNotNull"]}}))
@@ -190,7 +209,7 @@ P.append(ts("Download speed and Wi-Fi traffic", (0, y, 24, 7),
             targets((box("rate(bstar_download_bytes[2m]) > 0"), "{{box}} · {{model}}"),
                     (box('rate(node_network_receive_bytes_total{device=~"wlp.*"}[2m])'), "{{box}} Wi-Fi in (everything)")),
             "Bps", "If Wi-Fi in is high but downloads are slow, something else on the box is using the network.",
-            overrides=[{"matcher": {"id": "byRegexp", "options": ".*Wi-Fi.*"},
+            overrides=by_box() + [{"matcher": {"id": "byRegexp", "options": ".*Wi-Fi.*"},
                         "properties": [{"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [6, 4]}},
                                        {"id": "custom.fillOpacity", "value": 0}]}]))
 y += 7
@@ -207,7 +226,7 @@ P.append(stat("Free space", (7, y, 5, 8),
               targets((box('node_filesystem_avail_bytes{mountpoint="/"}'), "{{box}}"),
                       ("max(bstar_nas_avail_bytes)", "NAS")),
               "bytes", graph="area", text="value_and_name", defaults={"decimals": 1, "color": {"mode": "fixed", "fixedColor": "green"}},
-              options={"orientation": "horizontal"}))
+              overrides=by_box(), options={"orientation": "horizontal"}))
 P.append(panel("table", "Every model, and where it is stored", (12, y, 12, 8),
                [target('sum by (model, loc) (label_replace(bstar_model_bytes{where="local"}, "loc", "$1", "instance", "([a-z]+):.*"))'
                        ' or label_replace(max by (model) (bstar_model_bytes{where="nas"}), "loc", "NAS", "", "")',
@@ -224,7 +243,7 @@ P.append(panel("table", "Every model, and where it is stored", (12, y, 12, 8),
 y += 8
 P.append(panel("bargauge", "What fills each drive", (0, y, 12, 9),
                [target(box('bstar_model_bytes{where="local"}'), "{{box}} · {{model}}")], "bytes",
-               defaults={"min": 0, "decimals": 0, "color": {"mode": "continuous-GrYlRd"}},
+               defaults={"min": 0, "decimals": 0, "color": {"mode": "continuous-GrYlRd"}}, overrides=by_box(),
                options={"orientation": "horizontal", "displayMode": "gradient", "showUnfilled": True,
                         "namePlacement": "left", "valueMode": "color", "reduceOptions": {"calcs": ["lastNotNull"]}}))
 P.append(ts("Drive reads and writes", (12, y, 12, 9),
@@ -236,8 +255,9 @@ y += 9
 # ---------------------------------------------------------------- hardware
 P.append(row("Hardware", y)); y += 1
 P.append(ts("GPU use", (0, y, 8, 7), [target(box('bstar_gpu_busy_percent'), "{{box}}")], "percent",
-            defaults={"min": 0, "max": 100}))
-P.append(ts("GPU power", (8, y, 8, 7), [target(box('node_hwmon_power_average_watt{chip=~"0000:00:08_1.*"}'), "{{box}}")], "watt"))
+            defaults={"min": 0, "max": 100}, overrides=by_box()))
+P.append(ts("GPU power", (8, y, 8, 7), [target(box('node_hwmon_power_average_watt{chip=~"0000:00:08_1.*"}'), "{{box}}")], "watt",
+            overrides=by_box()))
 P.append(ts("Temperatures", (16, y, 8, 7),
             targets((box('node_hwmon_temp_celsius{chip=~"0000:00:08_1.*",sensor="temp1"}'), "{{box}} GPU"),
                     (box('node_hwmon_temp_celsius{chip="pci0000:00_0000:00:18_3",sensor="temp1"}'), "{{box}} CPU"),
@@ -246,14 +266,14 @@ P.append(ts("Temperatures", (16, y, 8, 7),
             "celsius", fill=0))
 y += 7
 P.append(ts("System memory available", (0, y, 8, 7), [target(box("llamaswap_memory_available_bytes"), "{{box}}")],
-            "bytes", "What the GPU's share leaves for the OS and containers.", defaults={"min": 0}))
+            "bytes", "What the GPU's share leaves for the OS and containers.", defaults={"min": 0}, overrides=by_box()))
 P.append(ts("Network", (8, y, 8, 7),
             targets((box('rate(node_network_receive_bytes_total{device=~"wlp.*|enp.*"}[2m]) * 8'), "{{box}} {{device}} in"),
                     (box('rate(node_network_transmit_bytes_total{device=~"wlp.*|enp.*"}[2m]) * 8'), "{{box}} {{device}} out")),
             "bps", "wlp99s0 is Wi-Fi, enp98s0 the 10GbE cable between the boxes.", fill=0))
 P.append(ts("CPU use", (16, y, 8, 7),
             [target(box('100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])))'), "{{box}}")],
-            "percent", defaults={"min": 0, "max": 100}))
+            "percent", defaults={"min": 0, "max": 100}, overrides=by_box()))
 y += 7
 
 # ---------------------------------------------------------------- speed tests
@@ -262,6 +282,7 @@ P.append(panel("bargauge", "Writing speed per model (latest run, averaged over p
                [target(box('avg by (instance, model) (bstar_bench_tokens_per_second{phase="generation"})'),
                        "{{model}} on {{box}}", instant=True)],
                defaults={"unit": "suffix: tok/s", "min": 0, "decimals": 1, "color": {"mode": "continuous-BlPu"}},
+               overrides=by_box(" on {}$"),
                options={"orientation": "horizontal", "displayMode": "gradient", "showUnfilled": True,
                         "namePlacement": "left", "valueMode": "color", "reduceOptions": {"calcs": ["lastNotNull"]}}))
 

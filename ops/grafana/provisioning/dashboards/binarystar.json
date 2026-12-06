@@ -60,20 +60,36 @@
  "panels": [
   {
    "id": 1,
+   "type": "text",
+   "title": "",
+   "transparent": true,
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 3
+   },
+   "options": {
+    "mode": "html",
+    "content": "<img src=\"/public/img/binarystar-lockup.svg\" alt=\"Binary Star\" height=\"64\">"
+   }
+  },
+  {
+   "id": 2,
    "type": "row",
    "title": "$box",
    "collapsed": false,
    "panels": [],
    "gridPos": {
     "x": 0,
-    "y": 0,
+    "y": 3,
     "w": 24,
     "h": 1
    },
    "repeat": "box"
   },
   {
-   "id": 2,
+   "id": 3,
    "type": "stat",
    "title": "Status",
    "description": "Up when both the box and its model server answer.",
@@ -83,7 +99,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 1,
+    "y": 4,
     "w": 3,
     "h": 5
    },
@@ -142,7 +158,7 @@
    }
   },
   {
-   "id": 3,
+   "id": 4,
    "type": "stat",
    "title": "Loaded now",
    "description": "Models llama-swap has in memory. It loads one on the first request and unloads it when idle.",
@@ -152,7 +168,7 @@
    },
    "gridPos": {
     "x": 3,
-    "y": 1,
+    "y": 4,
     "w": 7,
     "h": 5
    },
@@ -178,7 +194,7 @@
      "noValue": "Idle: nothing loaded",
      "color": {
       "mode": "fixed",
-      "fixedColor": "#3d71d9"
+      "fixedColor": "#2B7BD0"
      }
     },
     "overrides": []
@@ -198,7 +214,7 @@
    }
   },
   {
-   "id": 4,
+   "id": 5,
    "type": "gauge",
    "title": "GPU memory",
    "description": "Of the 120 GiB the kernel lets the GPU use.",
@@ -208,7 +224,7 @@
    },
    "gridPos": {
     "x": 10,
-    "y": 1,
+    "y": 4,
     "w": 4,
     "h": 5
    },
@@ -255,7 +271,7 @@
    }
   },
   {
-   "id": 5,
+   "id": 6,
    "type": "gauge",
    "title": "GPU temperature",
    "description": "",
@@ -265,7 +281,7 @@
    },
    "gridPos": {
     "x": 14,
-    "y": 1,
+    "y": 4,
     "w": 3,
     "h": 5
    },
@@ -310,7 +326,7 @@
    }
   },
   {
-   "id": 6,
+   "id": 7,
    "type": "stat",
    "title": "GPU power",
    "description": "",
@@ -320,7 +336,7 @@
    },
    "gridPos": {
     "x": 17,
-    "y": 1,
+    "y": 4,
     "w": 3,
     "h": 5
    },
@@ -336,7 +352,7 @@
      "unit": "watt",
      "color": {
       "mode": "fixed",
-      "fixedColor": "orange"
+      "fixedColor": "#F5A742"
      },
      "decimals": 0
     },
@@ -357,7 +373,7 @@
    }
   },
   {
-   "id": 7,
+   "id": 8,
    "type": "stat",
    "title": "Writing speed",
    "description": "Tokens per second while a model is writing an answer, over the last minute.",
@@ -367,7 +383,7 @@
    },
    "gridPos": {
     "x": 20,
-    "y": 1,
+    "y": 4,
     "w": 4,
     "h": 5
    },
@@ -385,7 +401,7 @@
      "decimals": 1,
      "color": {
       "mode": "fixed",
-      "fixedColor": "purple"
+      "fixedColor": "#8CCBFF"
      }
     },
     "overrides": []
@@ -405,7 +421,7 @@
    }
   },
   {
-   "id": 8,
+   "id": 9,
    "type": "timeseries",
    "title": "Tokens per second",
    "description": "Average over each minute, idle time included. Reading is the prompt; writing is the answer.",
@@ -415,7 +431,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 6,
+    "y": 9,
     "w": 8,
     "h": 8
    },
@@ -458,7 +474,7 @@
    }
   },
   {
-   "id": 9,
+   "id": 10,
    "type": "state-timeline",
    "title": "Which model was loaded",
    "description": "",
@@ -468,7 +484,7 @@
    },
    "gridPos": {
     "x": 8,
-    "y": 6,
+    "y": 9,
     "w": 8,
     "h": 8
    },
@@ -530,7 +546,7 @@
    }
   },
   {
-   "id": 10,
+   "id": 11,
    "type": "timeseries",
    "title": "GPU use and memory",
    "description": "",
@@ -540,7 +556,7 @@
    },
    "gridPos": {
     "x": 16,
-    "y": 6,
+    "y": 9,
     "w": 8,
     "h": 8
    },
@@ -593,7 +609,7 @@
         "id": "color",
         "value": {
          "mode": "fixed",
-         "fixedColor": "blue"
+         "fixedColor": "#8CCBFF"
         }
        }
       ]
@@ -612,7 +628,7 @@
         "id": "color",
         "value": {
          "mode": "fixed",
-         "fixedColor": "orange"
+         "fixedColor": "#F5A742"
         }
        }
       ]
@@ -631,20 +647,20 @@
    }
   },
   {
-   "id": 11,
+   "id": 12,
    "type": "row",
    "title": "Downloads",
    "collapsed": false,
    "panels": [],
    "gridPos": {
     "x": 0,
-    "y": 14,
+    "y": 17,
     "w": 24,
     "h": 1
    }
   },
   {
-   "id": 12,
+   "id": 13,
    "type": "bargauge",
    "title": "Downloading now",
    "description": "Models pull.sh is fetching. Finished ones are in the table.",
@@ -654,7 +670,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 15,
+    "y": 18,
     "w": 10,
     "h": 8
    },
@@ -676,7 +692,38 @@
       "mode": "continuous-BlPu"
      }
     },
-    "overrides": []
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^castor"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^pollux"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
    },
    "options": {
     "orientation": "horizontal",
@@ -692,7 +739,7 @@
    }
   },
   {
-   "id": 13,
+   "id": 14,
    "type": "table",
    "title": "Every download",
    "description": "Stalled: partial files untouched for 5 minutes. pull.sh retries by itself.",
@@ -702,7 +749,7 @@
    },
    "gridPos": {
     "x": 10,
-    "y": 15,
+    "y": 18,
     "w": 14,
     "h": 8
    },
@@ -973,7 +1020,7 @@
    ]
   },
   {
-   "id": 14,
+   "id": 15,
    "type": "timeseries",
    "title": "Download speed and Wi-Fi traffic",
    "description": "If Wi-Fi in is high but downloads are slow, something else on the box is using the network.",
@@ -983,7 +1030,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 23,
+    "y": 26,
     "w": 24,
     "h": 7
    },
@@ -1013,6 +1060,36 @@
      }
     },
     "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^castor"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^pollux"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     },
      {
       "matcher": {
        "id": "byRegexp",
@@ -1049,20 +1126,20 @@
    }
   },
   {
-   "id": 15,
+   "id": 16,
    "type": "row",
    "title": "Storage",
    "collapsed": false,
    "panels": [],
    "gridPos": {
     "x": 0,
-    "y": 30,
+    "y": 33,
     "w": 24,
     "h": 1
    }
   },
   {
-   "id": 16,
+   "id": 17,
    "type": "gauge",
    "title": "Space used",
    "description": "",
@@ -1072,7 +1149,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 31,
+    "y": 34,
     "w": 7,
     "h": 8
    },
@@ -1124,7 +1201,7 @@
    }
   },
   {
-   "id": 17,
+   "id": 18,
    "type": "stat",
    "title": "Free space",
    "description": "",
@@ -1134,7 +1211,7 @@
    },
    "gridPos": {
     "x": 7,
-    "y": 31,
+    "y": 34,
     "w": 5,
     "h": 8
    },
@@ -1159,7 +1236,38 @@
       "fixedColor": "green"
      }
     },
-    "overrides": []
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^castor"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^pollux"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
    },
    "options": {
     "reduceOptions": {
@@ -1177,7 +1285,7 @@
    }
   },
   {
-   "id": 18,
+   "id": 19,
    "type": "table",
    "title": "Every model, and where it is stored",
    "description": "Sizes on each box's drive and on the NAS. An empty cell: not there.",
@@ -1187,7 +1295,7 @@
    },
    "gridPos": {
     "x": 12,
-    "y": 31,
+    "y": 34,
     "w": 12,
     "h": 8
    },
@@ -1276,7 +1384,7 @@
    ]
   },
   {
-   "id": 19,
+   "id": 20,
    "type": "bargauge",
    "title": "What fills each drive",
    "description": "",
@@ -1286,7 +1394,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 39,
+    "y": 42,
     "w": 12,
     "h": 9
    },
@@ -1306,7 +1414,38 @@
       "mode": "continuous-GrYlRd"
      }
     },
-    "overrides": []
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^castor"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^pollux"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
    },
    "options": {
     "orientation": "horizontal",
@@ -1322,7 +1461,7 @@
    }
   },
   {
-   "id": 20,
+   "id": 21,
    "type": "timeseries",
    "title": "Drive reads and writes",
    "description": "Reads spike when a model loads; writes come from downloads and copies.",
@@ -1332,7 +1471,7 @@
    },
    "gridPos": {
     "x": 12,
-    "y": 39,
+    "y": 42,
     "w": 12,
     "h": 9
    },
@@ -1375,20 +1514,20 @@
    }
   },
   {
-   "id": 21,
+   "id": 22,
    "type": "row",
    "title": "Hardware",
    "collapsed": false,
    "panels": [],
    "gridPos": {
     "x": 0,
-    "y": 48,
+    "y": 51,
     "w": 24,
     "h": 1
    }
   },
   {
-   "id": 22,
+   "id": 23,
    "type": "timeseries",
    "title": "GPU use",
    "description": "",
@@ -1398,7 +1537,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 49,
+    "y": 52,
     "w": 8,
     "h": 7
    },
@@ -1424,7 +1563,38 @@
      "min": 0,
      "max": 100
     },
-    "overrides": []
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^castor"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^pollux"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
    },
    "options": {
     "legend": {
@@ -1438,7 +1608,7 @@
    }
   },
   {
-   "id": 23,
+   "id": 24,
    "type": "timeseries",
    "title": "GPU power",
    "description": "",
@@ -1448,7 +1618,7 @@
    },
    "gridPos": {
     "x": 8,
-    "y": 49,
+    "y": 52,
     "w": 8,
     "h": 7
    },
@@ -1472,7 +1642,38 @@
       }
      }
     },
-    "overrides": []
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^castor"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^pollux"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
    },
    "options": {
     "legend": {
@@ -1486,7 +1687,7 @@
    }
   },
   {
-   "id": 24,
+   "id": 25,
    "type": "timeseries",
    "title": "Temperatures",
    "description": "",
@@ -1496,7 +1697,7 @@
    },
    "gridPos": {
     "x": 16,
-    "y": 49,
+    "y": 52,
     "w": 8,
     "h": 7
    },
@@ -1549,7 +1750,7 @@
    }
   },
   {
-   "id": 25,
+   "id": 26,
    "type": "timeseries",
    "title": "System memory available",
    "description": "What the GPU's share leaves for the OS and containers.",
@@ -1559,7 +1760,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 56,
+    "y": 59,
     "w": 8,
     "h": 7
    },
@@ -1584,7 +1785,38 @@
      },
      "min": 0
     },
-    "overrides": []
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^castor"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^pollux"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
    },
    "options": {
     "legend": {
@@ -1598,7 +1830,7 @@
    }
   },
   {
-   "id": 26,
+   "id": 27,
    "type": "timeseries",
    "title": "Network",
    "description": "wlp99s0 is Wi-Fi, enp98s0 the 10GbE cable between the boxes.",
@@ -1608,7 +1840,7 @@
    },
    "gridPos": {
     "x": 8,
-    "y": 56,
+    "y": 59,
     "w": 8,
     "h": 7
    },
@@ -1651,7 +1883,7 @@
    }
   },
   {
-   "id": 27,
+   "id": 28,
    "type": "timeseries",
    "title": "CPU use",
    "description": "",
@@ -1661,7 +1893,7 @@
    },
    "gridPos": {
     "x": 16,
-    "y": 56,
+    "y": 59,
     "w": 8,
     "h": 7
    },
@@ -1687,7 +1919,38 @@
      "min": 0,
      "max": 100
     },
-    "overrides": []
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^castor"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^pollux"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
    },
    "options": {
     "legend": {
@@ -1701,20 +1964,20 @@
    }
   },
   {
-   "id": 28,
+   "id": 29,
    "type": "row",
    "title": "Speed tests (make bench)",
    "collapsed": false,
    "panels": [],
    "gridPos": {
     "x": 0,
-    "y": 63,
+    "y": 66,
     "w": 24,
     "h": 1
    }
   },
   {
-   "id": 29,
+   "id": 30,
    "type": "bargauge",
    "title": "Writing speed per model (latest run, averaged over prompts)",
    "description": "",
@@ -1724,7 +1987,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 64,
+    "y": 67,
     "w": 24,
     "h": 7
    },
@@ -1746,7 +2009,38 @@
       "mode": "continuous-BlPu"
      }
     },
-    "overrides": []
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": " on castor$"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": " on pollux$"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
    },
    "options": {
     "orientation": "horizontal",

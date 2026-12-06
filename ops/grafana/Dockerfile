@@ -1,0 +1,22 @@
+# Grafana wearing the Binary Star logo: menu and login logo, login background, favicon, and the
+# lockup the dashboard header shows (public/img/binarystar-lockup.svg).
+# Grafana's open-source build has no setting for these, so this copies brand/ over Grafana's own
+# images. The globs also catch the hashed copies its web app loads (grafana_icon.8da070fb.svg and
+# so on), so it keeps working across versions; the build stops if a target disappears.
+# Images only: Grafana checks its scripts against integrity hashes, so its text stays as it is.
+ARG GRAFANA_VERSION=latest
+FROM grafana/grafana:${GRAFANA_VERSION}
+USER root
+COPY brand/ /tmp/brand/
+RUN set -e; cd /usr/share/grafana/public; \
+    swap() { src=$1; shift; n=0; \
+      for f in "$@"; do if [ -f "$f" ]; then cp "/tmp/brand/$src" "$f"; n=$((n+1)); fi; done; \
+      [ "$n" -gt 0 ] || { echo "brand: nothing to replace with $src" >&2; exit 1; }; }; \
+    swap icon.svg        img/grafana_icon.svg  build/img/grafana_icon.svg  build/static/img/grafana_icon.*.svg; \
+    swap login-dark.svg  img/g8_login_dark.svg build/img/g8_login_dark.svg build/static/img/g8_login_dark.*.svg; \
+    swap login-light.svg img/g8_login_light.svg build/img/g8_login_light.svg build/static/img/g8_login_light.*.svg; \
+    swap fav32.png img/fav32.png; \
+    swap apple-touch-icon.png img/apple-touch-icon.png; \
+    cp /tmp/brand/lockup.svg img/binarystar-lockup.svg; \
+    rm -rf /tmp/brand
+USER 472

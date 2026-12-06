@@ -44,13 +44,18 @@ services:
     ports:
       - "9090:9090"
 
+  # Official Grafana plus the Binary Star logo, favicon and login background (grafana/Dockerfile).
+  # Dark theme, and the Binary Star dashboard as everyone's home page.
   grafana:
     profiles: [monitor]
-    image: grafana/grafana:latest
+    build: ./grafana
+    image: binarystar/grafana
     container_name: grafana
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_DEFAULT_THEME: dark
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/binarystar.json
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana:/var/lib/grafana
