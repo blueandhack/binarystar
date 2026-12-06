@@ -37,8 +37,8 @@ TOKEN_FILE = pathlib.Path(os.environ.get("HF_TOKEN_FILE", "/hf/token"))
 LLM_CONFIG = pathlib.Path(os.environ.get("LLM_CONFIG_FILE", "/llm-config/config.yaml"))
 PORT = int(os.environ.get("PORT", "8090"))
 GiB = 2**30
-ONE_BOX = 110 * GiB      # weights that fit one box's 120 GiB GPU limit with room for context
-CLUSTER = 232 * GiB      # both boxes together (2 x 120 GiB) over llama.cpp RPC, minus a little context
+ONE_BOX = 104 * GiB      # weights that fit one box's 114 GiB GPU limit with room for context
+CLUSTER = 200 * GiB      # both boxes together over llama.cpp RPC; the limit cluster/serve.sh enforces
 JOBS = MODELS / ".downloads"
 HF = "https://huggingface.co"
 
@@ -123,7 +123,7 @@ def options_for(files):
         g["fits"] = ("vision add-on" if g["mmproj"] else
                      "one box" if g["bytes"] <= ONE_BOX else
                      "cluster mode" if g["bytes"] <= CLUSTER else "too big")
-        g["tight"] = (100 * GiB < g["bytes"] <= ONE_BOX) or (215 * GiB < g["bytes"] <= CLUSTER)
+        g["tight"] = (96 * GiB < g["bytes"] <= ONE_BOX) or (185 * GiB < g["bytes"] <= CLUSTER)
         out.append(g)
     return sorted(out, key=lambda g: (g["mmproj"], g["bytes"]))
 

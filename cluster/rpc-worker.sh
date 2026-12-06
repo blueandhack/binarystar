@@ -11,7 +11,8 @@ docker rm -f binarystar-rpc >/dev/null 2>&1 || true
 
 # Listens only on the private link. -c caches tensors on local disk so the next
 # load of the same model does not resend ~100GB over the cable.
-docker run -d --name binarystar-rpc --network host \
+# --oom-score-adj 1000: if memory runs out, the kernel kills this first (see llm/compose.yaml).
+docker run -d --name binarystar-rpc --network host --oom-score-adj 1000 \
   --device /dev/dri --device /dev/kfd --security-opt seccomp=unconfined \
   -v binarystar-rpc-cache:/root/.cache/llama.cpp \
   --entrypoint bash "binarystar/llm:${NODE}" -c '

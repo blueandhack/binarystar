@@ -53,14 +53,23 @@ The box installs by itself, powers off, and is then reachable as `ssh <user>@cas
 ```sh
 git clone <this repo> ~/binarystar && cd ~/binarystar
 cp .env.example .env              # set NODE, LLM_CONFIG, MODELS_DIR, secrets
-sudo GTT_GB=120 ./host/setup.sh   # kernel limits, udev rules, Docker, Tailscale
+sudo ./host/setup.sh              # kernel limits, crash reboot, udev rules, Docker, Tailscale
 sudo ./host/direct-link.sh                 # on each box; any port works (it installs bstar-uplink)
 sudo reboot
 sudo tailscale up --ssh
 make check
 ```
 
-`setup.sh` adds `amdgpu.gttsize` and `ttm.pages_limit` sized to `GTT_GB`, plus `amd_iommu=off` as kyuz0's guide does. That last flag disables the NPU and DMA protection; set `IOMMU_OFF=0` to keep the IOMMU on. The guide was tested on newer kernels (Fedora 43 with 6.18, Ubuntu 25.10 with mainline 6.18). If GPU memory looks wrong on Ubuntu 24.04's stock kernel, try a newer one first.
+`setup.sh` adds `amdgpu.gttsize` and `ttm.pages_limit` sized to `GTT_GB` (default 114 GiB, which leaves the OS about 8 GiB), plus `amd_iommu=off` as kyuz0's guide does. That last flag disables the NPU and DMA protection; set `IOMMU_OFF=0` to keep the IOMMU on. The guide was tested on newer kernels (Fedora 43 with 6.18, Ubuntu 25.10 with mainline 6.18). If GPU memory looks wrong on Ubuntu 24.04's stock kernel, try a newer one first.
+
+The GPU and the OS share the same memory, and memory the GPU holds is not counted against any process. When a model filled the GPU at a 120 GiB limit, the kernel killed Wi-Fi, the NAS client, LiteLLM, Postgres and Grafana before the model server, then crashed; Ubuntu's crash-dump kernel then hung, and the box stayed off the network until someone pressed its power button. Four settings keep that from happening again:
+
+- the 114 GiB limit above;
+- the model servers (`llm`, the cluster server and the RPC worker) run with `oom_score_adj` 1000, so when memory runs out they are killed first and the rest of the box keeps running;
+- `setup.sh` turns kdump off and sets `kernel.panic = 10`, so a kernel crash reboots the box after 10 seconds;
+- the board's hardware watchdog (`sp5100_tco`, which Ubuntu blacklists; `bstar-watchdog.service` loads it) resets the box if the kernel freezes without crashing. systemd feeds it every 30 seconds, so it fires only when nothing runs at all. Tested on castor: left unfed, the board reset itself after 60 seconds and booted normally.
+
+The watchdog does not catch a box that is alive but useless (for example, every service killed for lack of memory). The first two settings are what prevent that. `make check` shows all four.
 
 Never forward a model port to the internet. Reach the boxes over Tailscale.
 
@@ -169,7 +178,7 @@ make monitor                      # on pollux: Prometheus :9090, Grafana :3001
 
 Prometheus scrapes llama-swap's `/metrics` on both boxes (system readings, and GPU readings while a model is loaded) and node_exporter (CPU, memory, drive, network, and GPU temperature and power from hwmon). `make bench MODEL=<id>` results land in `ops/textfile/bench.prom` as `bstar_bench_tokens_per_second`. Grafana (`http://pollux:3001`, user `admin`, password `GRAFANA_ADMIN_PASSWORD`) opens with the **Binary Star** dashboard:
 
-- **One section per box:** up or down, which model is loaded, GPU memory against the 120 GiB limit, GPU temperature and power, live writing speed, tokens per second, and a timeline of which model was loaded when.
+- **One section per box:** up or down, which model is loaded, GPU memory against the 114 GiB limit, GPU temperature and power, live writing speed, tokens per second, and a timeline of which model was loaded when.
 - **Downloads:** progress, speed and time left for each `pull.sh` download, plus Wi-Fi traffic so you can tell a slow internet from a busy box.
 - **Storage:** space used and free on each drive and the NAS, every model and where it is stored, what fills each drive, and drive reads and writes. Reads spike when a model loads.
 - **Hardware:** GPU, CPU, temperatures, memory and network over time.

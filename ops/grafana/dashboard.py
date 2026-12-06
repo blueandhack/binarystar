@@ -125,9 +125,9 @@ P.append(stat("Loaded now", (4, y, 6, 5),
               color="background", text="name",
               defaults={"noValue": "Idle: nothing loaded", "color": {"mode": "fixed", "fixedColor": CASTOR_DEEP}}))
 P.append(panel("gauge", "GPU memory", (10, y, 4, 5), [target(B('bstar_gpu_memory_used_bytes'))], "bytes",
-               "Of the 120 GiB the kernel lets the GPU use.",
-               defaults={"min": 0, "max": 120 * GiB, "decimals": 0,
-                         "thresholds": thresholds(("green", None), ("orange", 105 * GiB), ("red", 115 * GiB))},
+               "Of the 114 GiB the kernel lets the GPU use (host/setup.sh, GTT_GB).",
+               defaults={"min": 0, "max": 114 * GiB, "decimals": 0,
+                         "thresholds": thresholds(("green", None), ("orange", 100 * GiB), ("red", 110 * GiB))},
                options={"showThresholdMarkers": True, "reduceOptions": {"calcs": ["lastNotNull"]}}))
 P.append(panel("gauge", "GPU temperature", (14, y, 3, 5), [target(B('node_hwmon_temp_celsius{chip=~"0000:00:08_1.*",sensor="temp1"}'))],
                "celsius", defaults={"min": 20, "max": 100,

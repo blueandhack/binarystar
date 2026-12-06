@@ -10,6 +10,10 @@ services:
     image: binarystar/llm:${NODE}
     container_name: llm
     restart: unless-stopped
+    # GPU memory is shared with the OS but not counted against any process, so when it runs
+    # out the kernel would kill small, important processes (Wi-Fi, NFS, sshd) before the
+    # model server. 1000 makes the model server always go first; that frees its GPU memory.
+    oom_score_adj: 1000
     devices:
       - /dev/dri
       - /dev/kfd

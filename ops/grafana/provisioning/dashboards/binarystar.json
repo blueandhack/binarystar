@@ -233,7 +233,7 @@
    "id": 6,
    "type": "gauge",
    "title": "GPU memory",
-   "description": "Of the 120 GiB the kernel lets the GPU use.",
+   "description": "Of the 114 GiB the kernel lets the GPU use (host/setup.sh, GTT_GB).",
    "datasource": {
     "type": "prometheus",
     "uid": "${ds}"
@@ -255,7 +255,7 @@
     "defaults": {
      "unit": "bytes",
      "min": 0,
-     "max": 128849018880,
+     "max": 122406567936,
      "decimals": 0,
      "thresholds": {
       "mode": "absolute",
@@ -266,11 +266,11 @@
        },
        {
         "color": "orange",
-        "value": 112742891520
+        "value": 107374182400
        },
        {
         "color": "red",
-        "value": 123480309760
+        "value": 118111600640
        }
       ]
      }

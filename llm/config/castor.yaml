@@ -46,7 +46,7 @@ models:
   minimax-m2.5:
     name: "Agent: MiniMax M2.5 230B-A10B (Q3_K_M)"
     # 102GiB of weights. With a 16-bit context cache (8.4GiB) the GPU ran out of memory at
-    # startup; the 8-bit cache (4.2GiB) fits, 108GiB of the 120GiB limit. --cache-ram caps the
+    # startup; the 8-bit cache (4.2GiB) fits, 108GiB of the 114GiB limit. --cache-ram caps the
     # prompt cache in system RAM (default 8GiB), which the weights leave little of.
     cmd: |
       ${server}
