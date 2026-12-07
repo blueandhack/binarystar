@@ -350,3 +350,7 @@ How Halogen runs behind llama-swap. Its image cannot be merged into the llm imag
 - Fine-tuning: a LoRA on your own data with AMD's LLaMA Factory playbook
 - RAG over your own docs and notes, served from pollux with `qwen3-embedding-0.6b`
 - Benchmark harness: `bench/` against each new model release
+
+## License
+
+MIT, see [LICENSE](LICENSE). It covers this repo only: the models, llama.cpp, llama-swap, Loom, Halogen (proprietary, free to use under its own EULA), LiteLLM, Open WebUI and Grafana keep their own licenses.
