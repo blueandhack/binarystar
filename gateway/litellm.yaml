@@ -5,6 +5,8 @@ model_list:
   # castor: coding and agent models
   - model_name: qwen3-coder-next
     litellm_params: { model: openai/qwen3-coder-next, api_base: "http://castor:8080/v1", api_key: none }
+  - model_name: qwen4-35b
+    litellm_params: { model: openai/qwen4-35b, api_base: "http://castor:8080/v1", api_key: none }
   - model_name: minimax-m2.5
     litellm_params: { model: openai/minimax-m2.5, api_base: "http://castor:8080/v1", api_key: none }
 
