@@ -4,8 +4,8 @@
 #   ./models/pull.sh phase1      # the three starter models (~140GB)
 #   ./models/pull.sh castor      # coding and agent models
 #   ./models/pull.sh pollux      # general chat and embeddings
-#   ./models/pull.sh cluster     # the two-box models for Phase 3 (~390GB)
-#   ./models/pull.sh reap        # or one of them: reap (148GB) | qwen397 (245GB)
+#   ./models/pull.sh cluster     # the two-box models for Phase 3 (~340GB)
+#   ./models/pull.sh reap        # or one of them: reap (148GB) | qwen397 (190GB)
 #
 # Needs the Hugging Face CLI: pipx install 'huggingface_hub[cli]'
 set -euo pipefail
@@ -100,7 +100,8 @@ qwen4()     { get AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF 'Qwen4-35B-A3B-Uncens
 minimax()   { get unsloth/MiniMax-M2.5-GGUF         'Q3_K_M/*'; }
 embedder()  { get Qwen/Qwen3-Embedding-0.6B-GGUF    'Qwen3-Embedding-0.6B-Q8_0.gguf'; }
 reap()      { get mradermacher/MiniMax-M2.5-REAP-139B-A10B-GGUF 'MiniMax-M2.5-REAP-139B-A10B.Q8_0.gguf'; }
-qwen397()   { get unsloth/Qwen3.5-397B-A17B-GGUF    'UD-Q4_K_XL/*'; }
+# UD-IQ4_XS (177 GiB): UD-Q4_K_XL (228 GiB) is too big for both boxes; it froze pollux.
+qwen397()   { get unsloth/Qwen3.5-397B-A17B-GGUF    'UD-IQ4_XS/*'; }
 
 case "${1:-}" in
   phase1)  gpt_oss; coder; fast ;;

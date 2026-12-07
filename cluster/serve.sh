@@ -2,14 +2,14 @@
 # Phase 3, on castor: serve one model split across both boxes, on :8081.
 # Start ./cluster/rpc-worker.sh on pollux first.
 #   ./cluster/serve.sh reap       # MiniMax-M2.5-REAP-139B Q8_0, about 17 tokens/s
-#   ./cluster/serve.sh qwen397    # Qwen3.5-397B-A17B UD-Q4_K_XL: too big, refused (see README)
+#   ./cluster/serve.sh qwen397    # Qwen3.5-397B-A17B UD-IQ4_XS (177 GiB), about 14 tokens/s
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 set -a; . "$here/.env"; set +a
 
 case "${1:-}" in
   reap)    model=/models/mradermacher/MiniMax-M2.5-REAP-139B-A10B-GGUF/MiniMax-M2.5-REAP-139B-A10B.Q8_0.gguf; ctx=65536 ;;
-  qwen397) model=/models/unsloth/Qwen3.5-397B-A17B-GGUF/UD-Q4_K_XL/Qwen3.5-397B-A17B-UD-Q4_K_XL-00001-of-00006.gguf; ctx=65536 ;;
+  qwen397) model=/models/unsloth/Qwen3.5-397B-A17B-GGUF/UD-IQ4_XS/Qwen3.5-397B-A17B-UD-IQ4_XS-00001-of-00005.gguf; ctx=65536 ;;
   *) sed -n '2,6p' "$0"; exit 1 ;;
 esac
 
