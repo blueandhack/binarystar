@@ -250,7 +250,7 @@ const H=location.hostname, P=location.protocol;
 function host(box){const m=H.match(/^(castor|pollux)(.*)$/);return m?box+m[2]:box+'.local'}
 const SVC={
  use:[["Chat","Open WebUI. Talk to any model from the browser.","pollux",3000,"/"],
-      ["Get models","Paste a Hugging Face link, check it, download it to either box.","pollux",8090,"/"],
+      ["Models","The library on the NAS and both boxes, with model cards. Paste a Hugging Face link to get a new one.","pollux",8090,"/"],
       ["API for apps","OpenAI-compatible gateway in front of both boxes. Each app gets its own key.","pollux",4000,"/v1",true],
       ["Gateway admin","LiteLLM: keys, spend and request logs. Sign in with the master key.","pollux",4000,"/ui"]],
  llm:[["castor","Coding and agent models: qwen3-coder-next, minimax-m2.5. Its page shows what is loaded.","castor",8080,"/ui"],

@@ -20,7 +20,7 @@ Speed is limited by memory bandwidth (about 215 GB/s measured), so the lab runs 
 | `llm/config/` | Which models each box serves: `phase1.yaml`, `castor.yaml`, `pollux.yaml` | both |
 | `models/pull.sh` | Downloads the GGUF files the configs expect | both |
 | `hub/hub.py` | The hub on port 80: every service, its address and status | both |
-| `models/fetcher.py` | Web page on `:8090`: paste any Hugging Face link, check it, download it to either box | both |
+| `models/fetcher.py` | Web page on `:8090`: the model library (NAS and both boxes, with model cards), and downloads from any Hugging Face link | both |
 | `models/nas.sh` | Copies models to and from the Synology NAS | both |
 | `host/uplink.sh` | Finds which port has the link and which the router, on any port, and shares a router cable between the boxes (`make uplink`) | both |
 | `host/status.py` | One command that shows everything: boxes, loaded models, downloads, NAS copies, jobs | Mac or either box |
@@ -107,7 +107,11 @@ It shows whether each box and its services are up, which models are loaded, GPU 
 
 ## Getting more models
 
-Open **http://pollux:8090** (or castor:8090; both pages show both boxes). Paste any Hugging Face link: a repo, a folder (`/tree/main/UD-Q4_K_XL`), or a file (`/blob/main/x.gguf`). The page lists each GGUF version with its size. It marks each as fitting one box, needing cluster mode, or too big, and as "tight" when it leaves little room for context. It also shows whether the box or the NAS already has it.
+Open **http://pollux:8090** (or castor:8090; both pages show both boxes).
+
+**Library** lists every model on the NAS and on both boxes: where each version is, which are served, the size, and, once opened, the model card: maker, architecture, parameters, context, license, base model, downloads, and the Hugging Face README. Cards are fetched by the box that serves the page and kept for a week in `$MODELS_DIR/.library`. Loom packages show their settings from `model.json` and the card of the loom-fun repo they came from. Each version offers **Copy to <box>** (from the NAS), **Copy to NAS** (when only a box has it) and **Serve on <box>**. A version over one box's limit is offered only to castor, where cluster mode runs. The NAS keeps a copy of everything, so a model a box no longer needs can be deleted from it and copied back in minutes.
+
+To get a new model, paste any Hugging Face link: a repo, a folder (`/tree/main/UD-Q4_K_XL`), or a file (`/blob/main/x.gguf`). The page lists each GGUF version with its size. It marks each as fitting one box, needing cluster mode, or too big, and as "tight" when it leaves little room for context. It also shows whether the box or the NAS already has it.
 
 Pick the box and press Download. Downloads run one at a time per box over a single connection, resume after dropped connections, check each file's SHA-256, join mradermacher-style `.partXofY` files, and can copy the result to the NAS. If the NAS already has the model, the page offers to copy it from there instead. **Serve on <box>** adds a finished model to that box's llama-swap config, and it is usable at `http://<box>:8080/v1` within seconds. For the gateway, also add it to `gateway/litellm.yaml`. The page has no login, so keep `:8090` on the home network and Tailscale. It starts with `make up`; `make fetcher` restarts it.
 

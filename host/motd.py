@@ -53,7 +53,7 @@ def main():
     text = ["", f"{b}{c}{box}{o}", f"{d}{role}{o}", "",
             f"{d}models{o}   {models()}",
             f"{d}hub{o}      http://{box}/",
-            f"{d}fetch{o}    http://{box}:8090/"]
+            f"{d}library{o}  http://{box}:8090/"]
     if box == "pollux":
         text.append(f"{d}grafana{o}  http://{box}:3001/")
     text += ["", f"{d}Binary Star · make help · ./host/status.py{o}"]

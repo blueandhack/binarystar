@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Model fetcher: a web page on :8090 to download any GGUF model from Hugging Face to either box.
 
-Paste a Hugging Face link (or org/repo). The page checks it first: which GGUF versions it has,
+The library lists every model on the NAS and on both boxes, each with its model card (the
+Hugging Face facts and README, cached for a week), and copies a version from the NAS to a box or
+from a box to the NAS. Paste a Hugging Face link (or org/repo) to get a new one. The page checks it first: which GGUF versions it has,
 their sizes, whether there is room on the drive, whether it fits one box's GPU memory or needs
 cluster mode, and whether this box or the NAS already has it. Then it downloads the chosen
 version one file at a time (resumes after drops, checks each file's SHA-256), optionally copies
@@ -290,8 +292,8 @@ def job_view(j):
     span = samples[-1][0] - samples[0][0]
     rate = (samples[-1][1] - samples[0][1]) / span if span >= 5 else 0.0
     served = False
-    if status == "done" and LLM_CONFIG.exists():
-        served = f"/models/{j['repo']}/" in LLM_CONFIG.read_text()
+    if status == "done":
+        served = f"/models/{j['repo']}/" in served_text()
     return {**j, "box": BOX, "have": have, "rate": rate, "status": status, "served": served,
             "eta": (total - have) / rate if rate > 0 and total > have else None}
 
@@ -404,7 +406,10 @@ def join_parts(j):
 def run(j):
     jid = job_id(j["repo"], j["pattern"])
     try:
-        if j["source"] == "nas":
+        if j["source"] == "box":
+            if not nas_ok():
+                raise RuntimeError("The NAS is not reachable.")
+        elif j["source"] == "nas":
             j["status"] = "copying from NAS"
             save_job(j)
             base = 0
@@ -420,7 +425,7 @@ def run(j):
                 fetch_file(j, tree[p])
             if j.get("parts"):
                 join_parts(j)
-        if j.get("push_nas") and j["source"] != "nas" and nas_ok():
+        if (j.get("push_nas") or j["source"] == "box") and j["source"] != "nas" and nas_ok():
             j["status"], j["note"] = "copying to NAS", ""
             save_job(j)
             base = 0
@@ -459,15 +464,18 @@ def start_job(body):
         if source == "hf" else None
     if source == "hf" and not opt:
         raise ValueError("That version is no longer in the repo; check the link again.")
-    if source == "nas":
-        files = sorted(files_matching(NAS, repo, pattern))
-        total = sum((NAS / repo / f).stat().st_size for f in files)
+    if source in ("nas", "box"):        # NAS to this box, or this box to the NAS
+        base = NAS if source == "nas" else MODELS
+        files = sorted(files_matching(base, repo, pattern))
+        if not files:
+            raise ValueError(f"No files for {repo} ({pattern}) on {'the NAS' if source == 'nas' else BOX}.")
+        total = sum((base / repo / f).stat().st_size for f in files)
         opt = {"files": files, "bytes": total, "parts": False}
     free = os.statvfs(MODELS)
-    if opt["bytes"] - have_bytes(MODELS, repo, pattern) > free.f_bavail * free.f_frsize:
+    if source != "box" and opt["bytes"] - have_bytes(MODELS, repo, pattern) > free.f_bavail * free.f_frsize:
         raise ValueError(f"Not enough space on {BOX}: needs {opt['bytes'] / GiB:.0f} GiB.")
     j = {"repo": repo, "pattern": pattern, "total": opt["bytes"], "files": opt["files"], "parts": opt["parts"],
-         "source": source, "push_nas": bool(body.get("push_nas")), "status": "queued", "note": "",
+         "source": source, "push_nas": bool(body.get("push_nas")) or source == "box", "status": "queued", "note": "",
          "started": int(time.time()), "by": "fetcher"}
     with lock:
         old = job_file(repo)
@@ -536,10 +544,154 @@ def serve_it(body):
     return {"id": mid, "already": False}
 
 
+def served_text():
+    """This box's llama-swap config without its comments (they mention models that are not served)."""
+    if not LLM_CONFIG.exists():
+        return ""
+    return "\n".join(ln for ln in LLM_CONFIG.read_text().splitlines() if not ln.lstrip().startswith("#"))
+
+
 def info():
     st = os.statvfs(MODELS)
     return {"box": BOX, "free": st.f_bavail * st.f_frsize, "size": st.f_blocks * st.f_frsize,
             "nas": off_thread("nas_ok", nas_ok, False), "token": TOKEN_FILE.exists()}
+
+
+# --------------------------------------------------------------------------- library
+
+HIDDEN_FILE = re.compile(r"(^\.|\.part$|\.incomplete$|\.joining$)")
+CARDS = MODELS / ".library"        # model cards fetched from Hugging Face, one JSON file per model
+CARD_DAYS = 7
+
+
+def model_folders(base):
+    """org/repo for every model folder under base: two levels, like models/nas.sh."""
+    out = []
+    try:
+        for org in sorted(base.iterdir()):
+            if org.is_dir() and not org.name.startswith("."):
+                out += [f"{org.name}/{d.name}" for d in sorted(org.iterdir())
+                        if d.is_dir() and not d.name.startswith(".")]
+    except OSError:
+        pass
+    return out
+
+
+def folder_files(base, repo):
+    """[{path, size}] for a model folder's finished files (hidden and partial files left out)."""
+    root, out = base / repo, []
+    for dirpath, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        for f in files:
+            if HIDDEN_FILE.search(f):
+                continue
+            full = os.path.join(dirpath, f)
+            try:
+                out.append({"path": os.path.relpath(full, root), "size": os.stat(full).st_size})
+            except OSError:
+                pass
+    return out
+
+
+def loom_json(base, repo):
+    """A Loom package's model.json (AMD's engine; see README, "Engines"), or None for GGUF folders."""
+    try:
+        return json.loads((base / repo / "model.json").read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def versions(base, repo):
+    """The versions a folder holds: one per GGUF quantization, or the whole folder for a Loom package."""
+    files = folder_files(base, repo)
+    if (base / repo / "model.json").exists():
+        return [{"label": "Loom package", "pattern": "*", "bytes": sum(f["size"] for f in files),
+                 "files": len(files), "loom": True}]
+    return [{"label": o["label"], "pattern": o["pattern"], "bytes": o["bytes"], "files": len(o["files"]),
+             "fits": o["fits"], "mmproj": o["mmproj"]} for o in options_for(files)]
+
+
+def scan(base):
+    return [{"repo": r, "versions": versions(base, r)} for r in model_folders(base)]
+
+
+NAS_SCAN = {"t": 0, "v": None}
+
+
+def nas_library():
+    """The NAS listing, read at most every 30 s (each read stats every file over NFS)."""
+    if NAS_SCAN["v"] is None or time.time() - NAS_SCAN["t"] > 30:
+        NAS_SCAN["v"], NAS_SCAN["t"] = scan(NAS), time.time()
+    return NAS_SCAN["v"]
+
+
+def library(with_nas):
+    """This box's models (and which of them its llama-swap config serves), plus the NAS's if asked."""
+    cfg = served_text()
+    local = scan(MODELS)
+    for m in local:
+        m["served"] = bool(re.search(rf"/models/{re.escape(m['repo'])}(/|\s|$)", cfg))
+    out = {"box": BOX, "local": local, "nas_ok": off_thread("nas_ok", nas_ok, False), "nas": None}
+    if with_nas and out["nas_ok"]:
+        out["nas"] = off_thread("nas_library", nas_library, None, wait=8)   # None: still reading
+    return out
+
+
+def card(repo):
+    """What the library shows about a model: Hugging Face's facts and README. Loom packages are
+    looked up under the loom-fun repo they came from, plus the settings in their model.json."""
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+        raise ValueError("Not a model folder.")
+    f = CARDS / (repo.replace("/", "__") + ".json")
+    try:
+        c = json.loads(f.read_text())
+        if time.time() - c.get("fetched", 0) < CARD_DAYS * 86400:
+            return c
+    except (OSError, ValueError):
+        pass
+    lj = loom_json(MODELS, repo) or off_thread(("loom_json", repo), lambda: loom_json(NAS, repo), None, wait=4)
+    hf_repo, loom = repo, None
+    if not lj and repo.startswith("loom/"):
+        raise ValueError(f"{BOX} has no copy of this Loom package to read, and neither has the NAS.")
+    if lj:
+        doc = ((lj.get("origins") or {}).get("document") or {}).get("url", "")
+        m = re.search(r"huggingface\.co/([\w.-]+/[\w.-]+)/", doc)
+        hf_repo = m.group(1) if m else None
+        preset = next(iter((lj.get("presets") or {}).values()), {})
+        ex = preset.get("execution") or {}
+        loom = {"name": (lj.get("model") or {}).get("name"), "id": (lj.get("model") or {}).get("id"),
+                "base": ((lj.get("model") or {}).get("origin") or {}).get("repository")
+                or ((lj.get("origins") or {}).get("checkpoint") or {}).get("repository"),
+                "presets": list(lj.get("presets") or {}), "context": ex.get("context_capacity"),
+                "max_tokens": ex.get("max_tokens"), "draft_depth": ex.get("draft_depth")}
+    c = {"repo": repo, "hf_repo": hf_repo, "loom": loom, "fetched": int(time.time())}
+    if hf_repo:
+        try:
+            info = hf_json(f"/api/models/{hf_repo}")
+        except urllib.error.HTTPError as e:
+            raise ValueError(f"Hugging Face has no {hf_repo} ({e.code}).")
+        except OSError as e:
+            raise ValueError(f"Hugging Face did not answer: {e}")
+        cd, gg = info.get("cardData") or {}, info.get("gguf") or {}
+        base = cd.get("base_model") or []
+        c.update({"pipeline": info.get("pipeline_tag") or cd.get("pipeline_tag"),
+                  "license": cd.get("license") or "", "base_model": [base] if isinstance(base, str) else base,
+                  "architecture": gg.get("architecture"), "params": gg.get("total"),
+                  "context": gg.get("context_length"), "downloads": info.get("downloads", 0),
+                  "likes": info.get("likes", 0), "updated": info.get("lastModified"),
+                  "created": info.get("createdAt"), "gated": bool(info.get("gated")),
+                  "tags": [x for x in info.get("tags", []) if ":" not in x][:12]})
+        try:
+            with opener.open(hf_request(f"{HF}/{hf_repo}/raw/main/README.md"), timeout=30) as r:
+                text = r.read(400_000).decode("utf-8", "replace")
+            c["readme"] = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S)[:120_000]
+        except (urllib.error.HTTPError, OSError):
+            c["readme"] = ""
+    CARDS.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(c))
+    os.replace(tmp, f)
+    return c
 
 
 # --------------------------------------------------------------------------- web
@@ -616,6 +768,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(200, info())
             if path == "/api/check":
                 return self.send(200, check(q.get("url", [""])[0]))
+            if path == "/api/library":
+                return self.send(200, library(q.get("nas", ["0"])[0] == "1"))
+            if path == "/api/card":
+                return self.send(200, card(q.get("repo", [""])[0]))
             if path == "/api/jobs":
                 return self.send(200, [job_view(j) for j in load_jobs()])
             if method == "POST":
@@ -644,7 +800,7 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 PAGE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Get models · Binary Star</title>
+<title>Models · Binary Star</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B0D12'/%3E%3Cg transform='translate(6.00 12.59) scale(0.34667) translate(-26 -4)'%3E%3Cmask id='m' maskUnits='userSpaceOnUse' x='26' y='4' width='150' height='112'%3E%3Crect x='26' y='4' width='150' height='112' fill='%23fff'/%3E%3Ccircle cx='122' cy='60' r='44' fill='none' stroke='%23000' stroke-width='22'/%3E%3C/mask%3E%3Ccircle cx='78' cy='60' r='46' fill='%23F5A742' mask='url(%23m)'/%3E%3Ccircle cx='122' cy='60' r='44' fill='none' stroke='%238CCBFF' stroke-width='12'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 :root{--bg:#F7F6F3;--surface:#FFFFFF;--line:#EAEAEA;--text:#2F3437;--muted:#787774;--ink:#111111;
@@ -703,11 +859,39 @@ tr:last-child td{border-bottom:0}th{font:600 11px var(--sans);letter-spacing:.06
 .foot{color:var(--muted);font-size:13px;margin-top:20px;max-width:720px}
 a{color:var(--ink)}
 .fade{opacity:0;transform:translateY(12px);animation:in .6s cubic-bezier(.16,1,.3,1) forwards;animation-delay:calc(var(--i,0)*70ms)}
-@keyframes in{to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.fade{animation:none;opacity:1;transform:none}}
+@keyframes in{to{opacity:1;transform:none}}
+.libhead{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.lib{margin-top:14px;border-top:1px solid var(--line)}
+.lrow{display:grid;grid-template-columns:1fr auto 92px 14px;gap:16px;align-items:center;padding:14px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.lrow:hover{background:#FBFBFA}.lrow.open{background:#F7F6F3}
+.lname{font:500 15px/1.35 var(--sans);color:var(--ink);word-break:break-word}
+.chev{font:400 17px/1 var(--mono);color:var(--muted);text-align:center}
+.ldetail{padding:4px 4px 30px;border-bottom:1px solid var(--line)}
+.dhead{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;margin-top:18px}
+.dhead h3{font:400 24px/1.2 var(--serif);letter-spacing:-.02em;margin:0;color:var(--ink);word-break:break-word}
+.dhead a{color:var(--muted);font-size:13px}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 24px;margin:20px 0 24px}
+.facts dt{font:600 10.5px/1 var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:7px}
+.facts dd{margin:0;font-size:14px;color:var(--ink);word-break:break-word}.facts dd a{color:var(--ink)}
+table.vers td{padding:11px 8px;font-size:13.5px;vertical-align:middle}
+button.sm{padding:7px 11px;font-size:12.5px}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.readme{margin-top:26px;border-top:1px solid var(--line);padding-top:4px;max-height:600px;overflow:auto;font-size:14px;line-height:1.65;color:var(--text)}
+.readme h3{font:400 21px/1.25 var(--serif);letter-spacing:-.01em;color:var(--ink);margin:26px 0 8px}
+.readme h4,.readme h5,.readme h6{font:600 15px/1.3 var(--sans);color:var(--ink);margin:22px 0 6px}
+.readme p,.readme ul,.readme ol{margin:0 0 12px}.readme ul,.readme ol{padding-left:22px}
+.readme pre{background:#F7F6F3;border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow:auto;font:12.5px/1.5 var(--mono);margin:0 0 14px}
+.readme code{font:12.5px var(--mono);background:#F1F1EF;padding:1px 5px;border-radius:4px}.readme pre code{background:none;padding:0}
+.readme .tw{overflow:auto;margin:0 0 14px}
+.readme table.mdt th,.readme table.mdt td{padding:6px 10px;border-bottom:1px solid var(--line);font:13px/1.45 var(--sans);text-transform:none;letter-spacing:0;color:var(--text);vertical-align:top}
+.readme table.mdt th{font-weight:600;color:var(--ink)}
+.readme blockquote{margin:0 0 12px;padding-left:14px;border-left:2px solid var(--line);color:var(--muted)}
+.readme hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+@media(max-width:760px){.facts{grid-template-columns:1fr 1fr}.lrow{grid-template-columns:1fr 80px 14px}.lrow .tags{grid-column:1/4;grid-row:2;justify-content:flex-start}}@media(prefers-reduced-motion:reduce){.fade{animation:none;opacity:1;transform:none}}
 </style></head><body><main>
 <nav class="fade"><a id="hub" href="/">Binary Star</a><span id="updated"></span></nav>
-<h1 class="fade" style="--i:1"><svg class="mark" viewBox="26 4 150 112" width="46" height="34" aria-hidden="true"><mask id="bs-gap" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112"><rect x="26" y="4" width="150" height="112" fill="#fff"/><circle cx="122" cy="60" r="44" fill="none" stroke="#000" stroke-width="15"/></mask><circle cx="78" cy="60" r="46" fill="#E08A1E" mask="url(#bs-gap)"/><circle cx="122" cy="60" r="44" fill="none" stroke="#2B7BD0" stroke-width="7"/></svg>Get models</h1>
-<p class="lede fade" style="--i:2">Paste a Hugging Face link. The page lists every GGUF version with its size and whether it fits, then downloads the one you pick.</p>
+<h1 class="fade" style="--i:1"><svg class="mark" viewBox="26 4 150 112" width="46" height="34" aria-hidden="true"><mask id="bs-gap" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112"><rect x="26" y="4" width="150" height="112" fill="#fff"/><circle cx="122" cy="60" r="44" fill="none" stroke="#000" stroke-width="15"/></mask><circle cx="78" cy="60" r="46" fill="#E08A1E" mask="url(#bs-gap)"/><circle cx="122" cy="60" r="44" fill="none" stroke="#2B7BD0" stroke-width="7"/></svg>Models</h1>
+<p class="lede fade" style="--i:2">Every model on the NAS and on both boxes, with its model card. Paste a Hugging Face link to get a new one: the page lists every GGUF version with its size and whether it fits, then downloads the one you pick.</p>
 <section class="card fade" style="--i:3">
  <div class="row"><input type="text" id="url" placeholder="https://huggingface.co/unsloth/Qwen3-Coder-Next-GGUF" autofocus spellcheck="false">
  <button id="checkBtn" onclick="doCheck()">Check</button></div>
@@ -715,18 +899,22 @@ a{color:var(--ink)}
  <label class="chk"><input type="checkbox" id="pushNas" checked> Copy to the NAS when done</label></div>
  <div id="result"></div>
 </section>
-<h2 class="fade" style="--i:4">Boxes</h2>
-<div class="boxes fade" style="--i:5" id="boxes"></div>
+<h2 class="fade" style="--i:4">Library</h2>
+<section class="card fade" style="--i:5"><div class="libhead"><input type="text" id="q" placeholder="Filter by name, maker or architecture" spellcheck="false">
+ <span class="meta" id="libsum"></span></div><div id="libnote"></div><div class="lib" id="lib"><div class="empty">Reading the NAS and both boxes</div></div></section>
 <h2 class="fade" style="--i:6">Downloads</h2>
 <section class="card fade" style="--i:7" id="jobs"><div class="empty">Loading</div></section>
-<p class="foot">Each box downloads one model at a time over a single connection, so the home network stays usable. Files resume after a dropped
+<h2 class="fade" style="--i:8">Boxes</h2>
+<div class="boxes fade" style="--i:9" id="boxes"></div>
+<p class="foot">Models run from each box's own drive; the NAS keeps a copy of each so it is downloaded from the internet once.
+Model cards come from Hugging Face and are kept for a week. Each box downloads or copies one model at a time over a single connection, so the home network stays usable. Files resume after a dropped
 connection and are checked against their SHA-256. Downloads continue if you close this page. Progress also appears in Grafana.</p>
 </main><script>
 // Node marks (assets/logo/*-small-mono.svg): pollux is the disc split by the ring, castor the ring holding the sliver.
 const MARK={"pollux":{"vb":"30 12 96 96","d":"M92.12 16.22A46 46 0 1 0 92.12 103.78A53 53 0 0 1 92.12 16.22ZM110.12 27.08A46 46 0 0 1 110.12 92.92A35 35 0 0 1 110.12 27.08Z"},"castor":{"vb":"70 9 104 104","d":"M71 60a51 51 0 1 0 102 0a51 51 0 1 0 -102 0ZM85 60a37 37 0 1 0 74 0a37 37 0 1 0 -74 0ZM113.12 30.3A46 46 0 0 1 113.12 89.7A31 31 0 0 1 113.12 30.3Z"}};
 function mark(n,st,px){const m=MARK[n];return m?`<svg class="mk ${n} ${st}" viewBox="${m.vb}" width="${px}" height="${px}" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${m.d}"/></svg>`:''}
 
-let BOXES=[],TARGET=null,LAST=null,SEL=null;const $=id=>document.getElementById(id);
+let BOXES=[],TARGET=null,SELF=null,LAST=null,SEL=null;const $=id=>document.getElementById(id);
 const gb=b=>b>=1e12?(b/1e12).toFixed(2)+' TB':b>=1e9?(b/1e9).toFixed(1)+' GB':(b/1e6).toFixed(0)+' MB';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dur=s=>s==null?'':s>=3600?Math.floor(s/3600)+' h '+Math.round(s%3600/60)+' min':s>=60?Math.round(s/60)+' min':Math.round(s)+' s';
@@ -734,7 +922,8 @@ $('hub').href=`${location.protocol}//${location.hostname}/`;
 async function api(box,path,body,ms){const o=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
  if(ms)o.signal=AbortSignal.timeout(ms);let r;try{r=await fetch(`/api/box/${box}${path}`,o)}catch(e){throw new Error(e.name==='TimeoutError'?`${box} did not answer in ${ms/1000}s`:e.message)}
  const j=await r.json().catch(()=>({error:r.statusText}));if(!r.ok)throw new Error(j.error||r.statusText);return j}
-async function init(){const b=await (await fetch('/api/boxes')).json();BOXES=b.boxes;TARGET=b.self;drawSeg();loop();
+async function init(){const b=await (await fetch('/api/boxes')).json();BOXES=b.boxes;TARGET=SELF=b.self;drawSeg();loop();loadLib();
+ $('q').addEventListener('input',drawLib);setInterval(()=>{if(!document.hidden&&!OPEN.size)loadLib()},60000);
  $('url').addEventListener('keydown',e=>{if(e.key==='Enter')doCheck()})}
 function drawSeg(){$('boxSeg').innerHTML=BOXES.map(b=>`<button class="${b===TARGET?'on':''}" onclick="pick('${b}')">${b}</button>`).join('')}
 function pick(b){TARGET=b;drawSeg();if(LAST)doCheck()}
@@ -792,17 +981,107 @@ function draw(){const infos=Object.values(STATE).map(s=>s.info),all=Object.value
  h+='<table><tr><th>Model</th><th style="width:32%">Progress</th><th style="text-align:right">Speed</th><th style="text-align:right">Left</th><th></th></tr>'+all.map(j=>{
   const pct=j.total?Math.min(100,100*j.have/j.total):0,cls=j.status==='done'?'done':j.status==='failed'?'failed':j.status==='queued'?'queued':'';
   const mine=j.by==='fetcher',a=(w,label,cls2,extra='')=>`<button class="${cls2}" style="padding:7px 11px;font-size:12.5px" onclick="act('${esc(j.box)}','${w}','${esc(j.repo)}','${esc(j.pattern)}'${extra})">${label}</button>`;
-  return `<tr><td><div class="name">${esc(j.repo)}</div><div class="sub">${esc(j.pattern)} · ${esc(j.box)}${j.source==='nas'?' · from NAS':''}${mine?'':' · pull.sh'}</div></td>
+  return `<tr><td><div class="name">${esc(j.repo)}</div><div class="sub">${esc(j.pattern)} · ${esc(j.box)}${j.source==='nas'?' · from NAS':j.source==='box'?' · to NAS':''}${mine?'':' · pull.sh'}</div></td>
   <td><div class="row" style="gap:8px"><span class="tag ${stTag(j.status)}">${esc(j.status.replace(' (pull.sh)',''))}</span><span class="sub">${gb(j.have)} of ${gb(j.total)} · ${pct.toFixed(1)}%</span></div>
   <div class="meter ${cls}"><i style="width:${pct.toFixed(1)}%"></i></div>${j.note?`<div class="sub" style="margin-top:6px">${esc(j.note)}</div>`:''}</td>
   <td class="num">${j.rate>0?gb(j.rate)+'/s':''}</td><td class="num">${dur(j.eta)}</td><td style="text-align:right;white-space:nowrap">
   ${mine&&ACTIVE.includes(j.status)?a('cancel','Stop','quiet'):''}
   ${mine&&['failed','cancelled'].includes(j.status)?a('download','Resume','',`,'${j.source}',${!!j.push_nas}`):''}
   ${j.status==='done'&&j.served?`<span class="tag t-ok" title="In ${esc(j.box)}'s llama-swap model list">served on ${esc(j.box)}</span>`:''}
-  ${j.status==='done'&&!j.served?a('serve','Serve on '+esc(j.box),'quiet'):''}
+  ${j.status==='done'&&!j.served&&j.total<=104*2**30?a('serve','Serve on '+esc(j.box),'quiet'):''}
   ${mine&&['done','failed','cancelled'].includes(j.status)?`<button class="link" title="Remove from this list. The files stay." onclick="act('${esc(j.box)}','forget','${esc(j.repo)}','${esc(j.pattern)}')">Remove</button>`:''}
   </td></tr>`}).join('')+'</table>';$('jobs').innerHTML=h;
  $('updated').textContent='Updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+// ---------------------------------------------------------------- library
+// Each box lists its own models; this box also lists the NAS. A version counts as "on" a place
+// when that place holds all of its bytes; a smaller copy is still being downloaded or copied.
+const LIBS={},CARD={},OPEN=new Set();let LIBNOTE='',ACTS=[];
+async function loadLib(){await Promise.all(BOXES.map(async b=>{try{LIBS[b]=await api(b,'/api/library'+(b===SELF?'?nas=1':''),null,15000)}
+ catch(e){LIBS[b]={box:b,error:e.message,local:[]}}}));drawLib();
+ const s=LIBS[SELF]||{};if(s.nas_ok&&s.nas==null)setTimeout(loadLib,4000);else prefetch()}
+function libModels(){const m={},add=(where,list)=>(list||[]).forEach(x=>{const e=m[x.repo]||(m[x.repo]={repo:x.repo,v:{},served:{}});
+  if(x.served)e.served[where]=1;x.versions.forEach(v=>{const k=v.pattern,ev=e.v[k]||(e.v[k]={label:v.label,pattern:k,bytes:0,at:{},loom:!!v.loom,mmproj:!!v.mmproj});
+  ev.bytes=Math.max(ev.bytes,v.bytes);ev.at[where]=v.bytes})});
+ add('NAS',(LIBS[SELF]||{}).nas);BOXES.forEach(b=>add(b,(LIBS[b]||{}).local));
+ return Object.values(m).filter(e=>Object.keys(e.v).length).sort((a,b)=>a.repo.split('/')[1].localeCompare(b.repo.split('/')[1]))}
+const full=(v,w)=>v.at[w]!=null&&v.at[w]>=v.bytes*0.999;
+const fmtP=p=>!p?'':p>=1e9?(p/1e9).toFixed(p<1e10?1:0)+'B':Math.round(p/1e6)+'M';
+const fmtC=n=>!n?'':n>=1048576?(n/1048576).toFixed(n%1048576?1:0)+'M':Math.round(n/1024)+'k';
+const fmtD=s=>s?new Date(s).toLocaleDateString([], {year:'numeric',month:'short',day:'numeric'}):'';
+function where(e){const places=['NAS',...BOXES],t=[];places.forEach(p=>{const vs=Object.values(e.v),n=vs.filter(v=>full(v,p)).length,part=vs.some(v=>v.at[p]!=null&&!full(v,p));
+  if(n||part)t.push(`<span class="tag ${p==='NAS'?'t-info':part&&!n?'t-warn':'t-ok'}">${esc(p)}${part&&!n?' partial':''}</span>`)});
+ BOXES.forEach(b=>{if(e.served[b])t.push(`<span class="tag t-ok" title="In ${esc(b)}'s llama-swap model list">served on ${esc(b)}</span>`)});return t.join('')}
+function drawLib(){const q=$('q').value.trim().toLowerCase(),all=libModels(),nas=(LIBS[SELF]||{}).nas;
+ const list=all.filter(e=>!q||(e.repo+' '+((CARD[e.repo]||{}).architecture||'')).toLowerCase().includes(q));
+ const onNas=all.reduce((s,e)=>s+Object.values(e.v).reduce((t,v)=>t+(v.at.NAS||0),0),0);
+ $('libsum').textContent=`${all.length} models${nas?' · '+gb(onNas)+' on the NAS':(LIBS[SELF]||{}).nas_ok===false?' · NAS not reachable':' · reading the NAS'}`;
+ $('libnote').innerHTML=LIBNOTE?`<div class="msg ${LIBNOTE.startsWith('Error')?'err':'ok'}">${esc(LIBNOTE)} <button class="link" onclick="LIBNOTE='';drawLib()">Dismiss</button></div>`:'';
+ const down=BOXES.filter(b=>(LIBS[b]||{}).error);
+ ACTS=[];$('lib').innerHTML=(down.length?`<div class="msg err">${down.map(b=>esc(b)+': '+esc(LIBS[b].error)).join('; ')}</div>`:'')+
+  (list.length?list.map(e=>{const c=CARD[e.repo]||{},[org,name]=e.repo.split('/'),vs=Object.values(e.v),open=OPEN.has(e.repo);
+   const sub=[org,vs.length+' version'+(vs.length>1?'s':''),c.architecture,fmtP(c.params)&&fmtP(c.params)+' parameters',c.loom?'Loom':''].filter(Boolean).join(' · ');
+   return `<div class="lrow ${open?'open':''}" onclick="toggle(${JSON.stringify(e.repo).replace(/"/g,'&quot;')})"><div><div class="lname">${esc(name)}</div><div class="sub">${esc(sub)}</div></div>
+   <div class="tags">${where(e)}</div><div class="size">${gb(Math.max(...vs.map(v=>v.bytes)))}</div><span class="chev">${open?'−':'+'}</span></div>
+   ${open?`<div class="ldetail" data-repo="${esc(e.repo)}">${detail(e)}</div>`:''}`}).join(''):`<div class="empty">${q?'No model matches.':'No models yet.'}</div>`)}
+// The card is read where the model is: this box if it or the NAS has it, else the box that does.
+function cardBox(repo){const e=libModels().find(x=>x.repo===repo);if(!e)return SELF;const vs=Object.values(e.v),has=p=>vs.some(v=>v.at[p]!=null);
+ return has(SELF)||has('NAS')?SELF:BOXES.find(has)||SELF}
+function toggle(repo){OPEN.has(repo)?OPEN.delete(repo):OPEN.add(repo);drawLib();if(OPEN.has(repo)&&!CARD[repo])getCard(repo)}
+async function getCard(repo){try{CARD[repo]=await api(cardBox(repo),'/api/card?repo='+encodeURIComponent(repo),null,60000)}catch(e){CARD[repo]={error:e.message}}
+ const el=document.querySelector(`.ldetail[data-repo="${CSS.escape(repo)}"]`),e=libModels().find(x=>x.repo===repo);if(el&&e)el.innerHTML=detail(e)}
+async function prefetch(){for(const e of libModels())if(!CARD[e.repo]){try{CARD[e.repo]=await api(cardBox(e.repo),'/api/card?repo='+encodeURIComponent(e.repo),null,60000)}catch(x){}}
+ if(!OPEN.size)drawLib()}
+function act2(i){const [box,what,repo,pattern,source,msg]=ACTS[i];LIBNOTE='';
+ api(box,'/api/'+what,{repo,pattern,source,push_nas:source==='box'}).then(r=>{LIBNOTE=what==='serve'?(r.already?`Already on ${box}'s model list as ${r.id}.`:
+  `Added to ${box} as ${r.id}: use it at http://${box}:8080/v1. For the gateway, also add it to gateway/litellm.yaml.`):msg;refresh();loadLib()})
+  .catch(x=>{LIBNOTE='Error: '+x.message;drawLib()})}
+function btn(label,a){ACTS.push(a);return `<button class="quiet sm" onclick="event.stopPropagation();act2(${ACTS.length-1})">${esc(label)}</button>`}
+function detail(e){const c=CARD[e.repo],vs=Object.values(e.v),[org,name]=e.repo.split('/');let h='';
+ const hf=c&&c.hf_repo?`<a href="https://huggingface.co/${esc(c.hf_repo)}" target="_blank" rel="noopener">Open on Hugging Face</a>`:'';
+ h+=`<div class="dhead"><h3>${esc(c&&c.loom&&c.loom.name||name)}</h3>${hf}</div>`;
+ if(!c)h+='<div class="msg wait">Loading the model card</div>';
+ else if(c.error)h+=`<div class="msg err">${esc(c.error)}</div>`;
+ else{const L=c.loom,f=[['Made by',org==='loom'?'loom-fun (Loom package)':org],['Architecture',c.architecture],['Parameters',fmtP(c.params)],
+   ['Context',fmtC(L&&L.context||c.context)+(L&&L.context?' (package)':c.context?' (trained)':'')],['License',c.license],['Task',c.pipeline],
+   ['Base model',(L&&L.base?[L.base]:c.base_model||[]).map(b=>`<a href="https://huggingface.co/${esc(b)}" target="_blank" rel="noopener">${esc(b)}</a>`).join('<br>'),1],
+   ['Updated',fmtD(c.updated)],['Downloads',c.downloads!=null?Number(c.downloads).toLocaleString():''],['Likes',c.likes!=null?String(c.likes):''],
+   ...(L?[['Loom model id',L.id],['Presets',(L.presets||[]).join(', ')],['Reply limit',L.max_tokens?Number(L.max_tokens).toLocaleString()+' tokens':'']]:[])];
+  h+='<dl class="facts">'+f.filter(x=>x[1]).map(([k,v,raw])=>`<div><dt>${k}</dt><dd>${raw?v:esc(v)}</dd></div>`).join('')+'</dl>'}
+ h+='<table class="vers"><tr><th>Version</th><th style="text-align:right">Size</th><th>Where</th><th></th></tr>'+vs.sort((a,b)=>a.bytes-b.bytes).map(v=>{
+  const tg=['NAS',...BOXES].filter(p=>v.at[p]!=null).map(p=>full(v,p)?`<span class="tag ${p==='NAS'?'t-info':'t-ok'}">${esc(p)}</span>`:
+   `<span class="tag t-warn">${esc(p)} ${Math.floor(100*v.at[p]/v.bytes)}%</span>`).join(' ');
+  // Over one box's limit, a version only runs in cluster mode, which serves from castor.
+  const big=v.bytes>104*2**30,b=[];BOXES.forEach(x=>{if(v.at[x]==null&&full(v,'NAS')&&(!big||x==='castor'))b.push(btn('Copy to '+x,[x,'download',e.repo,v.pattern,'nas',`Queued on ${x}: copying ${v.label} from the NAS. Progress is under Downloads.`]))});
+  if(!full(v,'NAS')&&(LIBS[SELF]||{}).nas_ok){const src=BOXES.find(x=>full(v,x));if(src)b.push(btn('Copy to NAS',[src,'download',e.repo,v.pattern,'box',`Queued on ${src}: copying ${v.label} to the NAS. Progress is under Downloads.`]))}
+  BOXES.forEach(x=>{if(full(v,x)&&!v.loom&&!v.mmproj&&!e.served[x]&&v.bytes<=104*2**30)b.push(btn('Serve on '+x,[x,'serve',e.repo,v.pattern]))});
+  const fit=v.mmproj?'vision add-on':!big?'':v.bytes<=200*2**30?'cluster mode':'too big to run';
+  return `<tr><td><div class="name">${esc(v.label)}</div>${fit?`<div class="sub">${fit}</div>`:''}</td><td class="num">${gb(v.bytes)}</td><td>${tg}</td><td><div class="acts">${b.join('')}</div></td></tr>`}).join('')+'</table>';
+ if(c&&!c.error)h+=c.readme?`<div class="readme">${md(c.readme)}</div>`:'<div class="sub" style="margin-top:18px">This model has no model card.</div>';
+ return h}
+// A small Markdown reader for model cards: headings, paragraphs, lists, quotes, code and tables.
+// Raw HTML is dropped and images are left out, so a card can't load anything into the page.
+function inl(s){return s.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[\s*\]\([^)]*\)/g,'').replace(/^\s*\[!(\w+)\]\s*/,(m,k)=>'<b>'+k[0]+k.slice(1).toLowerCase()+':</b> ').replace(/`([^`]+)`/g,'<code>$1</code>')
+ .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1')
+ .replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/(^|[\s(])\*([^*\s][^*]*)\*/g,'$1<i>$2</i>')}
+function mdTable(rows){const cells=r=>r.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim()),body=rows.filter(r=>!/^\s*\|?\s*:?-{2,}/.test(r));
+ if(!body.length)return '';const [h,...rest]=body;
+ return '<div class="tw"><table class="mdt"><tr>'+cells(h).map(c=>'<th>'+inl(esc(c))+'</th>').join('')+'</tr>'+rest.map(r=>'<tr>'+cells(r).map(c=>'<td>'+inl(esc(c))+'</td>').join('')+'</tr>').join('')+'</table></div>'}
+function md(src){src=src.replace(/\r/g,'').replace(/<!--[\s\S]*?-->/g,'').replace(/<(script|style)\b[\s\S]*?<\/\1>/gi,'').replace(/<(br|hr|p|div)\b[^>]*>/gi,'\n')
+ .replace(/<\/?(a|b|i|u|s|em|strong|p|div|span|img|br|hr|h[1-6]|center|table|thead|tbody|tr|td|th|ul|ol|li|sup|sub|small|big|details|summary|picture|source|video|audio|iframe|font|figure|figcaption|section|article|header|footer|nav|kbd|mark|del|ins|svg|path|g)\b[^>]*>/gi,'')
+ .replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+ const L=src.split('\n'),o=[],LI=/^\s*([-*+]|\d+\.)\s+/;let i=0;
+ while(i<L.length){const l=L[i];let m;
+  if(/^\s*```/.test(l)){const c=[];i++;while(i<L.length&&!/^\s*```/.test(L[i]))c.push(L[i++]);i++;o.push('<pre><code>'+esc(c.join('\n'))+'</code></pre>');continue}
+  if((m=l.match(/^\s*(#{1,6})\s+(.*)/))){const n=Math.min(6,m[1].length+2);o.push(`<h${n}>${inl(esc(m[2].replace(/\s#+\s*$/,'')))}</h${n}>`);i++;continue}
+  if(/^\s*\|/.test(l)){const r=[];while(i<L.length&&/^\s*\|/.test(L[i]))r.push(L[i++]);o.push(mdTable(r));continue}
+  if(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l)){o.push('<hr>');i++;continue}
+  if(LI.test(l)){const it=[],ol=/^\s*\d+\./.test(l);while(i<L.length&&LI.test(L[i]))it.push(L[i++].replace(LI,''));
+   o.push(`<${ol?'ol':'ul'}>`+it.map(x=>'<li>'+inl(esc(x))+'</li>').join('')+`</${ol?'ol':'ul'}>`);continue}
+  if(/^\s*>/.test(l)){const q=[];while(i<L.length&&/^\s*>/.test(L[i]))q.push(L[i++].replace(/^\s*>\s?/,''));o.push('<blockquote>'+inl(esc(q.join(' ')))+'</blockquote>');continue}
+  if(!l.trim()){i++;continue}
+  const p=[l];i++;while(i<L.length&&L[i].trim()&&!/^\s*(```|#{1,6}\s|\||>)/.test(L[i])&&!LI.test(L[i]))p.push(L[i++]);
+  o.push('<p>'+inl(esc(p.map(x=>x.trim()).join(' ')))+'</p>')}
+ return o.join('')}
 init();
 </script></body></html>"""
 
