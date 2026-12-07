@@ -10,7 +10,7 @@ HUB_PEER = $(if $(filter castor,$(NODE)),pollux=http://$(POLLUX_LINK_IP):80,cast
 export HUB_PEER
 HUB     = docker compose -f hub/compose.yaml --env-file .env
 
-.PHONY: help up down restart logs status webui gateway monitor key bench check fetcher hub
+.PHONY: help up down restart logs status webui gateway monitor key bench check fetcher hub uplink firewall
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -67,6 +67,9 @@ fetcher:       ## (re)start the model fetcher web page on :8090
 
 uplink:        ## find the link and router ports, share a router cable (run once on each box; automatic after)
 	sudo ./host/uplink.sh install
+
+firewall:      ## let the pages and models answer only Tailscale and the link, not the home network (once per box)
+	sudo ./host/firewall.sh install
 
 check:         ## Phase 0 checks: kernel limits, GPU nodes, link, Tailscale
 	@./host/check.sh
