@@ -31,9 +31,9 @@ copy() { rsync -rlt --partial --info=progress2,stats1 --human-readable \
 # (on castor over Wi-Fi: the fetcher page hung, downloads stopped). Measured: ~76 MB/s over
 # pollux's cable, ~15 MB/s over Wi-Fi. Override with NAS_BWLIMIT (rsync units, e.g. 40m; 0 = off).
 push_limit() {
-  local host dev
+  local host dev=
   host="$(findmnt -no SOURCE -t nfs,nfs4 "$nas_dir" 2>/dev/null | head -1 | cut -d: -f1)"
-  dev="$(ip route get "${host:-192.168.1.50}" 2>/dev/null | grep -o 'dev [^ ]*' | cut -d' ' -f2)"
+  [ -n "$host" ] && dev="$(ip route get "$host" 2>/dev/null | grep -o 'dev [^ ]*' | cut -d' ' -f2)"
   case "$dev" in wl*) echo "--bwlimit=${NAS_BWLIMIT:-12m}" ;; *) echo "--bwlimit=${NAS_BWLIMIT:-60m}" ;; esac
 }
 

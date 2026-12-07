@@ -1,0 +1,66 @@
+# Notes for coding agents
+
+Binary Star is a two-box home lab (castor and pollux) that serves local LLMs. The README explains
+every part. These notes cover what an agent most needs: this repo is **public**, so nothing that
+belongs to one home goes into it, and the boxes are changed by copying files, not by git.
+
+## Keep home-specific values out of the repo
+
+Each value below lives on the boxes, or is asked for when a script runs. Code reads it from there;
+docs and examples use a placeholder. Never write the real value into a tracked file, a commit
+message or a code default.
+
+| Value | Where it lives | In the repo, write |
+|---|---|---|
+| Passwords and keys (LiteLLM master key, Postgres, Grafana, Open WebUI secret) | `.env` on each box (gitignored) | the `change-me` placeholders in `.env.example` |
+| Hugging Face token | `~/.cache/huggingface/token` on each box | nothing; read the file |
+| NAS address | NFS line in each box's `/etc/fstab`, and `NAS_HOST` in `.env` | `<NAS address>`; scripts read `/etc/fstab` (`findmnt --fstab -t nfs,nfs4`) |
+| Other home-network addresses (a Mac, the router) | nowhere; found at run time | `<this Mac's address>`, or an obvious example like `192.168.1.50` |
+| Tailscale | the tailnet | the box names `castor` and `pollux` (MagicDNS), never `100.x` or `fd7a:` addresses or the tailnet's `*.ts.net` name |
+| Wi-Fi name and password, login password, SSH key, timezone | asked by `host/usb-wizard.sh` on the Mac | nothing; never write them to a file in the repo |
+| People | none | no real names, emails or usernames in files or examples |
+
+These are project names, not personal data, and stay as they are: `castor`, `pollux`, the link
+network `10.77.0.0/30` (`CASTOR_LINK_IP`, `POLLUX_LINK_IP`, `<box>-link` in `/etc/hosts`), and the
+hardware (MINISFORUM MS-S1 MAX, a Synology NAS).
+
+When you run commands on a box, real addresses show up in their output. Use them to do the work,
+but put placeholders in what you commit.
+
+Before each commit, check the staged changes:
+
+```sh
+git diff --cached | grep -nE '^\+' | grep -nE '192\.168\.[0-9]+\.[0-9]+|\b100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+|fd7a:115c|\.ts\.net|\b(sk|hf|ghp|tskey)[-_][A-Za-z0-9]{12,}|BEGIN [A-Z ]*PRIVATE KEY|@[a-z0-9-]+\.(com|net|org)'
+```
+
+An address in a placeholder such as `192.168.1.50` is fine; anything else this finds needs a look.
+
+## Changing a home-specific setting
+
+| To change | Edit on each box | Then run |
+|---|---|---|
+| NAS address | `/etc/fstab` NFS line, and `NAS_HOST` in `.env` | `sudo systemctl daemon-reload && sudo systemctl restart mnt-nas-models.automount`, `make hub`, `sudo ./host/firewall.sh install` |
+| A key or password | `.env` | the matching target: `make gateway` (LiteLLM, Open WebUI), `make monitor` (Grafana) |
+| A port the home network may reach | `LAN_TCP` in `host/firewall.sh` (in the repo; it is not personal) | `sudo ./host/firewall.sh install` |
+| Link addresses | `CASTOR_LINK_IP` / `POLLUX_LINK_IP` in `.env`, and `/etc/hosts` | `make up` |
+
+## Deploying to the boxes
+
+- `~/binarystar` on castor and pollux is a plain copy, not a git checkout, and the repo has no
+  remote. Deploy by copying committed files over ssh (`ssh castor`, `ssh pollux`), never uncommitted
+  work that isn't yours.
+- Before overwriting a file on a box, check that it still matches the version you started from
+  (compare checksums), so an edit made on the box isn't lost.
+- Then restart what reads it: `make hub`, `make fetcher` (both boxes), `make gateway` and
+  `make monitor` (pollux), `make restart` for a llama-swap config, `make up` after an `llm/`
+  image change.
+- `host/uplink.sh` and `host/firewall.sh` run as services from a copy in `/usr/local/sbin`.
+  `sudo ./host/firewall.sh install` reloads the firewall at once. Reinstalling `uplink.sh` briefly
+  resets the routing between the boxes, so do it only for a change to its logic.
+- After a firewall change, check that ssh still works over the home network (`ssh castor` uses
+  `castor.local`) and that the pages still open over Tailscale. For a risky change, first schedule
+  an undo: `sudo systemd-run --on-active=180 nft delete table inet bstar_fw`.
+
+## Commits
+
+Conventional Commits: `type(scope): subject`, for example `fix(hub): ...` or `feat(host): ...`.

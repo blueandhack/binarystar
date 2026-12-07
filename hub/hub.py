@@ -24,7 +24,7 @@ import urllib.request
 BOX = os.environ.get("BOX", "box")
 PEER = os.environ.get("PEER", "")            # e.g. pollux=http://10.77.0.2:80
 PORT = int(os.environ.get("PORT", "80"))
-NAS_HOST = os.environ.get("NAS_HOST", "192.168.1.50")
+NAS_HOST = os.environ.get("NAS_HOST", "")    # the NAS's address, from NAS_HOST in .env; empty: no NAS card status
 GiB = 2**30
 
 # What each box runs: (port, path for the link). Status is a plain TCP check of the port.
@@ -83,7 +83,7 @@ def collect_local():
     while True:
         try:
             SNAP["local"] = local()
-            SNAP["nas"] = tcp(NAS_HOST, 5000)
+            SNAP["nas"] = tcp(NAS_HOST, 5000) if NAS_HOST else None
         except Exception as e:
             print("hub: local status failed:", e, flush=True)
         time.sleep(3)
@@ -285,7 +285,7 @@ let ST=null;
 // The model servers, the Models page and Prometheus have no login, so the firewall (host/firewall.sh) keeps them
 // to Tailscale and the link: from a .local page they open by the box's Tailscale name.
 const TAILNET_ONLY=[8080,8081,8090,9090];
-function url(s){if(s[2]==='ext')return s[3];let h=s[2]==='nas'?(ST?ST.nas_host:'192.168.1.50'):host(s[2]);if(TAILNET_ONLY.includes(s[3])&&h.endsWith('.local'))h=s[2];return `http://${h}:${s[3]}${s[4]}`}
+function url(s){if(s[2]==='ext')return s[3];if(s[2]==='nas'&&!(ST&&ST.nas_host))return '#';let h=s[2]==='nas'?ST.nas_host:host(s[2]);if(TAILNET_ONLY.includes(s[3])&&h.endsWith('.local'))h=s[2];return `http://${h}:${s[3]}${s[4]}`}
 function state(s){if(!ST||s[2]==='ext')return '';if(s[2]==='nas')return ST.nas?'up':'down';
  const b=ST.boxes[s[2]];if(!b||b.down)return 'down';return b.ports&&b.ports[s[3]]?'up':(s[6]?'off':'down')}
 function drawServices(){for(const [g,list] of Object.entries(SVC)){document.getElementById('g-'+g).innerHTML=list.map(s=>{

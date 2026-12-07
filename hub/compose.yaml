@@ -10,6 +10,7 @@ services:
     environment:
       BOX: ${NODE}
       PEER: ${HUB_PEER}
+      NAS_HOST: ${NAS_HOST:-}          # the NAS card's link and up/down check
     volumes:
       - ./hub.py:/app/hub.py:ro
       - ${MODELS_DIR}:/host-models:ro

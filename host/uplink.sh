@@ -271,7 +271,7 @@ run() {
 }
 
 status() {
-  local role ports p n
+  local role ports p n nas
   role=$(cat "$STATE" 2>/dev/null || echo "not running")
   ports=$(cat "$PORTS_FILE" 2>/dev/null)
   identity
@@ -285,7 +285,8 @@ status() {
     n=${p%%=*}
     echo "  port $n: ${p#*=}$(carrier "$n" && echo ", $(speed "$n") Mb/s")"
   done
-  for p in 1.1.1.1 192.168.1.50 "$PEER"; do
+  nas=$(findmnt --fstab -t nfs,nfs4 -no SOURCE 2>/dev/null | head -1 | cut -d: -f1)   # the NAS, from /etc/fstab
+  for p in 1.1.1.1 $nas "$PEER"; do
     [ -n "$p" ] && echo "  to $p: $(ip route get "$p" 2>/dev/null | head -1 | sed 's/ uid.*//')"
   done
 }

@@ -17,7 +17,7 @@
 #   WIFI_IFACE      Wi-Fi device name (default wlp99s0, the MS-S1 MAX's; Ubuntu won't match Wi-Fi by pattern)
 #   WIFI_AUTH       psk (WPA2, or WPA2/WPA3 mixed; default) | sae (WPA3 only)
 #   WIFI_COUNTRY    two-letter Wi-Fi country code, e.g. US (unlocks all 5/6 GHz channels)
-#   REPORT_URL      e.g. http://192.168.1.60:48765/castor: the installer sends its progress
+#   REPORT_URL      e.g. http://<this Mac's address>:48765/castor: the installer sends its progress
 #                   and any error there; ./host/watch-install.py shows it
 #   PASSWORD_HASH_FILE, WIFI_PASS_FILE   files holding the answers, so nothing is asked
 #

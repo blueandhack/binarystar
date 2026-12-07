@@ -93,7 +93,7 @@ Every 5 seconds each box looks at its Ethernet ports. A port that gets an addres
 Both boxes cabled: each uses its own. Measured with a cable on pollux pulled and plugged back in: pollux noticed in 8 s and castor moved to Wi-Fi 22 s after the pull; pollux was a gateway again 16 s after the plug (most of it waiting for the router's DHCP) and castor back on the cable at 21 s.
 
 - Connections made to a box's Wi-Fi address are answered over Wi-Fi, so `ssh castor`, the hub and Grafana work either way.
-- Open connections keep their path; new ones take the new path. `sudo ss -K dst 192.168.1.50 dport = 2049` moves the NAS mount to the cable at once (it reconnects by itself).
+- Open connections keep their path; new ones take the new path. `sudo ss -K dst <NAS address> dport = 2049` moves the NAS mount to the cable at once (it reconnects by itself).
 - A client has no IPv6 internet (the router can't route IPv6 to the link), so programs use IPv4 through the cable at once.
 - Nothing goes into netplan: the ports run DHCP from the installer's `en*` rule. `sudo ./host/uplink.sh uninstall` removes the service and its routes and rules.
 
@@ -233,6 +233,18 @@ Large models take 100–200GB each. They run from each box's own drive (`MODELS_
 ./models/nas.sh list                                  # what's on this box and on the NAS
 ./models/nas.sh push                                  # copy finished models to the NAS
 ./models/nas.sh pull unsloth/Qwen3-Coder-Next-GGUF    # copy one back
+```
+
+The NAS's address is set in two places on each box, and nowhere in this repo: the NFS line in `/etc/fstab`, which `nas.sh`, the firewall and `uplink.sh status` read, and `NAS_HOST` in `.env`, for the hub's NAS card. To set it up or move it:
+
+```sh
+# /etc/fstab, one line (mounted on first use; nofail so a missing NAS never stops a boot)
+<NAS address>:/volume1/models /mnt/nas/models nfs defaults,_netdev,nofail,x-systemd.automount,x-systemd.idle-timeout=600,x-systemd.mount-timeout=30 0 0
+
+sudo systemctl daemon-reload && sudo systemctl restart mnt-nas-models.automount
+# then NAS_HOST=<NAS address> in .env, and:
+make hub
+sudo ./host/firewall.sh install      # it lets the NAS in by the address in /etc/fstab
 ```
 
 ## Benchmarks
