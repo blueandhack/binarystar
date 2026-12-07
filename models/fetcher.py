@@ -887,7 +887,21 @@ button.sm{padding:7px 11px;font-size:12.5px}
 .readme table.mdt th{font-weight:600;color:var(--ink)}
 .readme blockquote{margin:0 0 12px;padding-left:14px;border-left:2px solid var(--line);color:var(--muted)}
 .readme hr{border:0;border-top:1px solid var(--line);margin:20px 0}
-@media(max-width:760px){.facts{grid-template-columns:1fr 1fr}.lrow{grid-template-columns:1fr 80px 14px}.lrow .tags{grid-column:1/4;grid-row:2;justify-content:flex-start}}@media(prefers-reduced-motion:reduce){.fade{animation:none;opacity:1;transform:none}}
+@media(max-width:900px){.lrow{grid-template-columns:1fr 84px 14px;row-gap:8px}.lrow .tags{grid-column:1/2;grid-row:2;justify-content:flex-start}}
+@media(max-width:760px){.facts{grid-template-columns:1fr 1fr}}
+/* Big screens: use the width. Phones: tighter margins, fields that shrink, tables stacked as cards. */
+@media(min-width:1440px){main{max-width:1200px}}
+@media(min-width:1920px){main{max-width:1400px;padding-top:56px}body{font-size:16px}}
+@media(max-width:600px){main{padding:24px 14px 64px}h1{font-size:32px}.card{padding:18px 16px}
+ input[type=text]{min-width:0;width:100%}.card>.row{flex-direction:column;align-items:stretch}.libhead input{flex:1 1 100%}
+ .controls{gap:14px}.seg{margin-left:6px}
+ .lrow{gap:10px}.readme{max-height:70vh}.dhead h3{font-size:21px}
+ table.vers,table.vers tbody,table.vers tr,table.vers td{display:block}table.vers tr:first-child{display:none}
+ table.vers tr{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ table.vers td{padding:0;border:0}table.vers td:nth-child(3),table.vers td:nth-child(4){grid-column:1/3}.acts{justify-content:flex-start}
+ #jobs table,#jobs tbody,#jobs tr,#jobs td{display:block}#jobs tr:first-child{display:none}
+ #jobs tr{padding:14px 0;border-bottom:1px solid var(--line)}#jobs tr:last-child{border-bottom:0}#jobs td{padding:3px 0;border:0;text-align:left!important}
+ #jobs td.num:empty{display:none}#jobs td.num{display:inline-block;margin-right:14px}}@media(prefers-reduced-motion:reduce){.fade{animation:none;opacity:1;transform:none}}
 </style></head><body><main>
 <nav class="fade"><a id="hub" href="/">Binary Star</a><span id="updated"></span></nav>
 <h1 class="fade" style="--i:1"><svg class="mark" viewBox="26 4 150 112" width="46" height="34" aria-hidden="true"><mask id="bs-gap" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112"><rect x="26" y="4" width="150" height="112" fill="#fff"/><circle cx="122" cy="60" r="44" fill="none" stroke="#000" stroke-width="15"/></mask><circle cx="78" cy="60" r="46" fill="#E08A1E" mask="url(#bs-gap)"/><circle cx="122" cy="60" r="44" fill="none" stroke="#2B7BD0" stroke-width="7"/></svg>Models</h1>

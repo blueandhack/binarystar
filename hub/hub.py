@@ -221,6 +221,12 @@ footer{margin-top:56px;color:var(--muted);font-size:13px;display:flex;justify-co
 .fade{opacity:0;transform:translateY(12px);animation:in .6s cubic-bezier(.16,1,.3,1) forwards;animation-delay:calc(var(--i,0)*70ms)}
 @keyframes in{to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.fade{animation:none;opacity:1;transform:none}}
+/* Big screens: use the width. Phones: tighter margins, commands stacked under their names. */
+@media(min-width:1440px){main{max-width:1240px}}
+@media(min-width:1920px){main{max-width:1440px;padding-top:72px}body{font-size:16px}.bento,.bento>.grid{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){main{padding:28px 14px 64px}h1{font-size:32px}.card{padding:18px 16px}
+ .cmds{grid-template-columns:1fr;row-gap:4px}.cmds span{margin-bottom:12px}kbd{white-space:normal;overflow-wrap:anywhere}
+ .facts{grid-template-columns:96px 1fr}footer{flex-direction:column;gap:6px}.boxname h3{font-size:23px}}
 </style></head><body><main>
 <header class="fade"><div><h1><svg class="mark" viewBox="26 4 150 112" width="48" height="36" aria-hidden="true"><mask id="bs-gap" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112"><rect x="26" y="4" width="150" height="112" fill="#fff"/><circle cx="122" cy="60" r="44" fill="none" stroke="#000" stroke-width="15"/></mask><circle cx="78" cy="60" r="46" fill="#E08A1E" mask="url(#bs-gap)"/><circle cx="122" cy="60" r="44" fill="none" stroke="#2B7BD0" stroke-width="7"/></svg>Binary Star</h1><p class="lede">castor and pollux, two MS-S1 MAX boxes running local models. Everything they serve, in one place.</p></div>
 <div class="clock"><b id="clock">--:--</b><span id="upd">checking</span></div></header>
@@ -253,7 +259,7 @@ const SVC={
       ["Models","The library on the NAS and both boxes, with model cards. Paste a Hugging Face link to get a new one.","pollux",8090,"/"],
       ["API for apps","OpenAI-compatible gateway in front of both boxes. Each app gets its own key.","pollux",4000,"/v1",true],
       ["Gateway admin","LiteLLM: keys, spend and request logs. Sign in with the master key.","pollux",4000,"/ui"]],
- llm:[["castor","Coding and agent models: qwen3-coder-next, minimax-m2.5. Its page shows what is loaded.","castor",8080,"/ui"],
+ llm:[["castor","Coding and agent models: qwen3-coder-next, qwen4-35b, qwen4-35b-a3b (Loom), minimax-m2.5. Its page shows what is loaded.","castor",8080,"/ui"],
       ["pollux","General chat and embeddings: gpt-oss-120b, qwen3.6-35b-a3b, qwen3-embedding.","pollux",8080,"/ui"],
       ["Cluster mode","One huge model across both boxes. Up only while cluster mode is switched on.","castor",8081,"/",false,true]],
  watch:[["Grafana","Dashboard: loaded models, speed, GPU, temperatures, downloads, storage.","pollux",3001,"/d/binarystar"],
