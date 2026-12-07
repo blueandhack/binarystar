@@ -16,5 +16,7 @@ COPY --from=swap /usr/local/bin/llama-swap /usr/local/bin/llama-swap
 RUN python3 -m venv /opt/loom \
  && /opt/loom/bin/pip install --no-cache-dir "hrx-loom==${LOOM_VERSION}" \
  && ln -s /opt/loom/bin/loom-serve /usr/local/bin/loom-serve
+# Halogen models run in their own containers, started through halogen-ctl (halogen/ctl.py).
+COPY halogen/run.py /usr/local/bin/halogen-run
 EXPOSE 8080
 ENTRYPOINT ["llama-swap", "--listen", "0.0.0.0:8080", "--config", "/config/llama-swap.yaml", "--watch-config"]

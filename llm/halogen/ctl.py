@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""halogen-ctl: starts and stops Halogen containers for llama-swap, and nothing else.
+
+Halogen (README, "Engines") ships as its own image with its own Python and ROCm, so it cannot run
+inside the llm image the way llama.cpp and Loom do. llama-swap starts each model as a process in
+its own container; for a Halogen model that process is halogen-run (run.py), which asks this
+service, over a socket file shared by the two containers, to start one model on one port.
+
+Only this container sees Docker's socket. It accepts a model folder from MODELS below, a port
+number and a model id, nothing else, so whatever might take over the llm container can start
+these containers and no others.
+
+One connection is one model run:
+  client -> {"folder": "/models/peonist-ai/halogen-qwen4-35b-a3b-ht4", "port": 5800, "id": "qwen4-35b-a3b"}\\n
+  service -> the container's log, line by line
+  client closes its side (llama-swap stopping the model) -> container stopped and removed,
+  "halogen-ctl: stopped" sent, connection closed. If the container exits by itself the
+  connection is closed, so llama-swap sees the model process end.
+
+The container shares the llm container's network, so Halogen's API answers llama-swap at
+127.0.0.1:<port> and is reachable from outside only through llama-swap.
+"""
+import json, os, re, socket, socketserver, stat, subprocess, sys, threading
+
+SOCK = "/run/halogen/ctl.sock"
+IMAGE = os.environ.get("HALOGEN_IMAGE", "ghcr.io/peonist-ai/halogen-flash-server:0.22.2")
+MODELS_DIR = os.environ["MODELS_DIR"]          # the host path; Docker resolves the mounts
+LLM = os.environ.get("LLM_CONTAINER", "llm")
+LABEL = "binarystar.halogen=1"
+
+# model folder (under MODELS_DIR, as models/pull.sh halogen fetches it) -> Halogen settings, and
+# whether its tokenizer/ is mounted at /tokenizer (the docs ask that for Qwen4, not Flash-Next)
+MODELS = {
+    "peonist-ai/halogen-qwen4-35b-a3b-ht4": {
+        "tokenizer": True,
+        "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-ht4.hgn", "HALOGEN_VISION_TOWER": "1"},
+    },
+    "peonist-ai/halogen-qwen3.8-flash-next": {"tokenizer": False, "env": {}},
+}
+MODEL_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
+
+
+def gpu_groups():
+    """The host's group ids for the GPU device files: the image has no "render" group to add by name."""
+    paths = ["/host-dev/kfd"]
+    if os.path.isdir("/host-dev/dri"):
+        paths += [os.path.join("/host-dev/dri", f) for f in os.listdir("/host-dev/dri") if f.startswith("renderD")]
+    return sorted({str(os.stat(p).st_gid) for p in paths if os.path.exists(p)} | {"44"})
+
+
+def docker(*args, **kw):
+    return subprocess.run(["docker", *args], capture_output=True, text=True, **kw)
+
+
+def run_args(folder, port, model_id):
+    m = MODELS[folder]
+    path = os.path.join(MODELS_DIR, folder)
+    args = ["run", "-d", "--name", f"halogen-{model_id}", "--label", LABEL,
+            "--network", f"container:{LLM}", "--ipc=host",
+            "--device", "/dev/kfd", "--device", "/dev/dri",
+            "--ulimit", "memlock=-1:-1", "--oom-score-adj", "1000",
+            "-v", f"{path}:/models:ro"]
+    for g in gpu_groups():
+        args += ["--group-add", g]
+    if m["tokenizer"]:
+        args += ["-v", f"{path}/tokenizer:/tokenizer:ro"]
+    env = {"HALOGEN_API_PORT": str(port), "HALOGEN_MODEL_ID": model_id, **m["env"]}
+    for k, v in env.items():
+        args += ["-e", f"{k}={v}"]
+    return args + [IMAGE]
+
+
+def remove(name):
+    docker("stop", "-t", "20", name, timeout=60)
+    docker("rm", "-f", name, timeout=60)
+
+
+class Handler(socketserver.StreamRequestHandler):
+    def handle(self):
+        conn = self.request
+        def say(text):
+            try:
+                conn.sendall(text.encode() if isinstance(text, str) else text)
+            except OSError:
+                pass
+        conn.settimeout(10)
+        try:
+            req = json.loads(self.rfile.readline(1024))
+            folder, port, model_id = str(req["folder"]), int(req["port"]), str(req["id"])
+        except Exception:
+            return say("halogen-ctl: bad request\n")
+        folder = folder.removeprefix("/models/").strip("/")
+        if folder not in MODELS or not 1024 <= port <= 65535 or not MODEL_ID.match(model_id):
+            return say(f"halogen-ctl: refusing {folder!r} as {model_id!r} on {port}; known: {', '.join(MODELS)}\n")
+        conn.settimeout(None)
+        name = f"halogen-{model_id}"
+        docker("rm", "-f", name)
+        started = docker(*run_args(folder, port, model_id))
+        if started.returncode:
+            return say(f"halogen-ctl: docker run failed: {started.stderr.strip()}\n")
+        say(f"halogen-ctl: started {name} ({IMAGE}) for port {port}\n")
+
+        done = threading.Event()
+        logs = subprocess.Popen(["docker", "logs", "-f", name], stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT)
+        def pump():                       # container log -> client; ends when the container does
+            for line in logs.stdout:
+                say(line)
+            done.set()
+        def watch():                      # client closed its side (or died) -> stop
+            try:
+                while conn.recv(1024):
+                    pass
+            except OSError:
+                pass
+            done.set()
+        threading.Thread(target=pump, daemon=True).start()
+        threading.Thread(target=watch, daemon=True).start()
+        done.wait()
+        remove(name)
+        logs.kill()
+        say("halogen-ctl: stopped\n")
+
+
+class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+    daemon_threads = True
+
+
+def main():
+    # Containers left from before a restart of this service have no client any more.
+    stale = docker("ps", "-aq", "--filter", f"label={LABEL}").stdout.split()
+    for cid in stale:
+        remove(cid)
+    if os.path.exists(SOCK) and stat.S_ISSOCK(os.stat(SOCK).st_mode):
+        os.unlink(SOCK)
+    os.makedirs(os.path.dirname(SOCK), exist_ok=True)
+    with Server(SOCK, Handler) as srv:
+        os.chmod(SOCK, 0o660)
+        print(f"halogen-ctl: {len(MODELS)} models, image {IMAGE}, groups {gpu_groups()}, listening on {SOCK}", flush=True)
+        srv.serve_forever()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

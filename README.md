@@ -16,9 +16,10 @@ Speed is limited by memory bandwidth (about 215 GB/s measured), so the lab runs 
 | Path | What it is | Runs on |
 | --- | --- | --- |
 | `host/` | Phase 0 setup: kernel GPU-memory limits, device access, Docker, Tailscale, private link, and the login welcome (`motd.py`) | both |
-| `llm/` | Model server: kyuz0's Strix Halo llama.cpp image plus llama-swap, on `:8080` | both |
+| `llm/` | Model server: kyuz0's Strix Halo llama.cpp image plus llama-swap and Loom, on `:8080` | both |
+| `llm/halogen/` | `halogen-ctl`, which starts Halogen containers for llama-swap (README, Engines) | both |
 | `llm/config/` | Which models each box serves: `phase1.yaml`, `castor.yaml`, `pollux.yaml` | both |
-| `models/pull.sh` | Downloads the GGUF files the configs expect | both |
+| `models/pull.sh` | Downloads the model files the configs expect | both |
 | `hub/hub.py` | The hub on port 80: every service, its address and status | both |
 | `models/fetcher.py` | Web page on `:8090`: the model library (NAS and both boxes, with model cards), and downloads from any Hugging Face link | both |
 | `models/nas.sh` | Copies models to and from the Synology NAS | both |
@@ -109,7 +110,7 @@ It shows whether each box and its services are up, which models are loaded, GPU 
 
 Open **http://pollux:8090** (or castor:8090; both pages show both boxes).
 
-**Library** lists every model on the NAS and on both boxes: where each version is, which are served, the size, and, once opened, the model card: maker, architecture, parameters, context, license, base model, downloads, and the Hugging Face README. Cards are fetched by the box that serves the page and kept for a week in `$MODELS_DIR/.library`. Loom packages show their settings from `model.json` and the card of the loom-fun repo they came from. Each version offers **Copy to <box>** (from the NAS), **Copy to NAS** (when only a box has it) and **Serve on <box>**. A version over one box's limit is offered only to castor, where cluster mode runs. The NAS keeps a copy of everything, so a model a box no longer needs can be deleted from it and copied back in minutes.
+**Library** lists every model on the NAS and on both boxes: where each version is, which are served, the size, and, once opened, the model card: maker, architecture, parameters, context, license, base model, downloads, and the Hugging Face README. Cards are fetched by the box that serves the page and kept for a week in `$MODELS_DIR/.library`. Loom packages show their settings from `model.json` and the card of the loom-fun repo they came from; Halogen packages (`.hgn` files) are listed as one version each. Each version offers **Copy to <box>** (from the NAS), **Copy to NAS** (when only a box has it) and **Serve on <box>**. A version over one box's limit is offered only to castor, where cluster mode runs. The NAS keeps a copy of everything, so a model a box no longer needs can be deleted from it and copied back in minutes.
 
 To get a new model, paste any Hugging Face link: a repo, a folder (`/tree/main/UD-Q4_K_XL`), or a file (`/blob/main/x.gguf`). The page lists each GGUF version with its size. It marks each as fitting one box, needing cluster mode, or too big, and as "tight" when it leaves little room for context. It also shows whether the box or the NAS already has it.
 
@@ -134,7 +135,7 @@ Leave the BIOS/OS power profile on high.
 
 | Node | `LLM_CONFIG` | Models |
 | --- | --- | --- |
-| castor | `castor.yaml` | `qwen3-coder-next`, `qwen4-35b`, `qwen4-35b-a3b` (on Loom, see Engines), `minimax-m2.5` (Q3_K_M, about 110GB), one at a time |
+| castor | `castor.yaml` | `qwen3-coder-next`, `qwen4-35b`, `qwen4-35b-a3b` and `qwen3.8-flash-next` (on Halogen, see Engines), `minimax-m2.5` (Q3_K_M, about 110GB), one at a time |
 | pollux | `pollux.yaml` | `gpt-oss-120b` or `qwen3.6-35b-a3b`, plus `qwen3-embedding-0.6b` kept loaded beside them |
 
 ```sh
@@ -284,28 +285,35 @@ A separate draft model (EAGLE3) made gpt-oss slower in others' reports on this c
 
 ### Engines
 
-Two engines built for these AMD chips were tested against llama.cpp on 2026-12-06 with the same files on castor (thinking off, 400 tokens out; "edit" = return 12,000 characters of `fetcher.py` with one function renamed; "first word" = an 8,700-token prompt; "follow-up" = the next turn of that chat):
+Three engines built for these AMD chips were tested against llama.cpp on 2026-12-06 on castor (thinking off, 400 tokens out; "edit" = return 12,000 characters of `fetcher.py` with one function renamed; "first word" = an 8,700-token prompt; "follow-up" = the next turn of that chat):
 
 - **Loom** (`hrx-loom` on PyPI, Apache-2.0): AMD's engine. It runs ready-made packages from huggingface.co/loom-fun (program, tokenizer and GGUF weights). It is in the model-server image beside llama.cpp, so a config entry can run `loom-serve` instead of `llama-server` (`${loom}`).
 - **Gufo** (`ghcr.io/gufo-org/toolboxes/gufo-runtime`): runs ordinary GGUF files. Tested only.
+- **Halogen** (`ghcr.io/peonist-ai/halogen-flash-server`, by Peonist; free licence that allows commercial use, not open source): its own image with its own ROCm, running its own `.hgn` files from huggingface.co/peonist-ai (`./models/pull.sh halogen`). Each file comes with a lookup table read from disk as needed and a small draft model.
 
 | Model and engine | Code | Prose | Edit | Prompt reading | First word | Follow-up, 28k chat |
 |---|---|---|---|---|---|---|
 | Qwen4 UD-Q4_K_XL, llama.cpp `${fast-mtp}` | 65 tok/s | 69 tok/s | **354 tok/s** | ~1,200 tok/s | 7.3 s | 0.2 s (8k chat) |
 | Qwen4 UD-Q4_K_XL, Gufo (MTP) | 100 tok/s | 92 tok/s | 282 tok/s | ~3,150 tok/s | 2.9 s | 0.08 s (8k chat) |
-| Qwen4 UD-Q4_K_XL, Loom (MTP) | **105–111 tok/s** | **91–94 tok/s** | 167 tok/s | **~3,850 tok/s** | **2.3 s** | **0.06 s** |
+| Qwen4 UD-Q4_K_XL, Loom (MTP) | 105–111 tok/s | 91–94 tok/s | 167 tok/s | **~3,850 tok/s** | **2.3 s** | **0.06 s** |
+| Qwen4 ht4, Halogen | **137–140 tok/s** | **109 tok/s** | 231–241 tok/s | **~3,800–3,900 tok/s** | **2.1–2.3 s** | **0.07 s** |
 | Qwen3.6, llama.cpp `${fast-mtp}` (UD-Q4_K_XL) | 91 tok/s | 87 tok/s | **413 tok/s** | ~1,800 tok/s | 4.9 s | **0.2 s** |
 | Qwen3.6, Loom (Q4_K_M + DFlash draft model) | **114–122 tok/s** | **99–103 tok/s** | 116 tok/s | **~2,900 tok/s** | **3.0 s** | 11 s |
 
-Every engine returned the edit exactly and made the tool call. With two requests at once, Loom finished both in 4.9 s, Gufo in 6.5 s and llama.cpp in 8.8 s.
+Every engine returned the edit exactly and made the tool call. Halogen's Qwen4 sometimes puts a sentence before the code, depending on the prompt; the code itself was exact in all 9 tries. With two requests at once, Halogen finished both in 4.3 s, Loom in 4.9 s, Gufo in 6.5 s and llama.cpp in 8.8 s.
+
+Halogen also runs Qwen3.8-Flash-Next, a bigger model with no llama.cpp or Loom version: 101 tok/s on code, 75 on prose, 144 on the edit (exact), ~2,250 tok/s prompt reading, follow-ups in 0.12 s. That is about twice Qwen3-Coder-Next on llama.cpp.
 
 What is in use:
 
-- `qwen4-35b-a3b` on castor runs on Loom: the official Qwen4 (`qwen4-35b` is AtomicChat's uncensored remake, which has no Loom package and stays on llama.cpp). It takes about 34 GiB at small contexts and up to 64 GiB (`--memory_bytes`); 1M context. Loom leaves thinking off unless the request asks for it (`reasoning_effort`, or `chat_template_kwargs: {enable_thinking: true}`); the thinking comes back in `reasoning_content`.
+- `qwen4-35b-a3b` on castor runs on Halogen: the official Qwen4 (`qwen4-35b` is AtomicChat's uncensored remake, which has no Halogen or Loom package and stays on llama.cpp). It holds 38 GiB (weights, a context pool shared by 4 conversations, working memory) plus a 19 GiB lookup table in the file cache, has a 256k context and takes images. Thinking is off unless the request asks for it (`reasoning_effort`, or `chat_template_kwargs: {enable_thinking: true}`); the thinking comes back in `reasoning_content`. Its Loom package is kept on the NAS, and `castor.yaml` has the lines to go back to Loom.
+- `qwen3.8-flash-next` on castor runs on Halogen. It holds 89 GiB plus a 48 GiB lookup table in the file cache, so nothing else loads beside it; the first request waits about 45 s for it to load. 256k context.
 - `qwen3.6-35b-a3b` on pollux stays on llama.cpp. Loom's Qwen3.6 package (an older format than Qwen4's) keeps only the first ~4k tokens of a chat between turns, so each follow-up re-reads the rest: 1.7 s at 8k tokens, 5.2 s at 17k, 11 s at 28k, against 0.2 s on llama.cpp. Agents resend the whole chat every turn. Adding `checkpoint_capacity` to its preset helped only the first chat after a load; `continuation_epochs` broke it. The package is kept on the NAS only (Library, **Copy to pollux**, or `./models/pull.sh loom-qwen3.6`), and `pollux.yaml` has the lines to try it again.
-- llama.cpp stays ahead on whole-file rewrites: its ngram guessing copies text, and Loom has nothing like it.
+- llama.cpp stays ahead on whole-file rewrites: its ngram guessing copies text. Gufo and Halogen come next; Loom has nothing like it.
 
 Two quirks of Loom 0.3.0 behind llama-swap. It answers only to its own model id, so each entry sets `useModelName`. It drops a request that carries two `Accept-Encoding` headers, and llama-swap sends two when the client asks for nothing but `identity`, `br` or `*`. Python's `urllib` does that by default and gets a 502. Browsers, curl, the OpenAI SDKs and LiteLLM (so the gateway) are fine; `bench/bench.py` asks for `gzip, deflate`.
+
+How Halogen runs behind llama-swap. Its image cannot be merged into the llm image, so each Halogen model runs in a container of its own, started by `halogen-ctl` (`llm/halogen/ctl.py`), a small service beside llama-swap and the only container with Docker's socket. llama-swap's command for the model is `halogen-run <id> <port> <folder>`, which asks `halogen-ctl` over a socket file to start that folder, prints the container's log and stays running. `halogen-ctl` accepts only the folders in its own list, a port and a model id, so a compromised llm container can start those containers and nothing else. When llama-swap unloads the model, `halogen-run` waits until the container has stopped (up to the entry's `unloadTimeout`), so the next model never loads beside it. The container shares the llm container's network, so its API is reachable only through llama-swap. To serve another Halogen model, add its folder to `MODELS` in `ctl.py` and an entry like `qwen4-35b-a3b`'s to the config. Its `/metrics` uses llama.cpp's names, so Grafana shows it like any other model.
 
 ## Experiments
 

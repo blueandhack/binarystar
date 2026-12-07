@@ -56,14 +56,29 @@ models:
       ${fast-mtp}
 
   qwen4-35b-a3b:
-    name: "Fast: Qwen4 35B-A3B (UD-Q4_K_XL, Loom)"
-    # The official Qwen4 (qwen4-35b above is AtomicChat's uncensored version). Loom with the
-    # model's MTP head: 111 tok/s on code and ~3,850 tok/s prompt reading, against 65 and ~1,200
-    # for llama.cpp on the same file. 1M context; about 33 GiB at 28k, 39 GiB at 256k.
-    cmd: |
-      ${loom} --model=/models/loom/Qwen4-35B-A3B-UD-Q4_K_XL-loom --memory_bytes=64gib
+    name: "Fast: Qwen4 35B-A3B (Halogen)"
+    # The official Qwen4 (qwen4-35b above is AtomicChat's uncensored version) on Halogen
+    # (README, "Engines"): 137 tok/s on code, ~240 on whole-file edits, ~3,850 tok/s prompt
+    # reading, follow-up turns in 0.07 s. 38 GiB held (weights 17, context pool 12), plus a
+    # 19 GiB lookup table read through the file cache. 256k context; images on.
+    # Halogen runs in its own container, started through halogen-ctl (llm/halogen/ctl.py);
+    # unloadTimeout lets it stop before the next model loads.
+    # Loom ran it before (105-111 tok/s on code, 167 on edits), and still can:
+    #   cmd: ${loom} --model=/models/loom/Qwen4-35B-A3B-UD-Q4_K_XL-loom --memory_bytes=64gib
+    #   useModelName: "loom-fun-Qwen4-35B-A3B-UD-Q4_K_XL-loom"
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/peonist-ai/halogen-qwen4-35b-a3b-ht4
     checkEndpoint: /v1/models
-    useModelName: "loom-fun-Qwen4-35B-A3B-UD-Q4_K_XL-loom"
+    unloadTimeout: 60
+
+  qwen3.8-flash-next:
+    name: "Big: Qwen3.8-Flash-Next (Halogen)"
+    # Halogen only (README, "Engines"): 101 tok/s on code, 144 on whole-file edits, ~2,250 tok/s
+    # prompt reading, follow-up turns in 0.12 s; about twice qwen3-coder-next on llama.cpp. Holds
+    # 89 GiB (weights 62, context pool 14, working memory 12) plus a 48 GiB lookup table read
+    # through the file cache, so it needs castor to itself. 256k context.
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/peonist-ai/halogen-qwen3.8-flash-next
+    checkEndpoint: /v1/models
+    unloadTimeout: 60
 
   minimax-m2.5:
     name: "Agent: MiniMax M2.5 230B-A10B (Q3_K_M)"

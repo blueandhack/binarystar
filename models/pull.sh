@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Download the GGUF files the configs expect into $MODELS_DIR/<repo>/...
+# Download the model files the configs expect into $MODELS_DIR/<repo>/...
 #
 #   ./models/pull.sh phase1      # the three starter models (~140GB)
 #   ./models/pull.sh castor      # coding and agent models
@@ -7,6 +7,8 @@
 #   ./models/pull.sh cluster     # the two-box models for Phase 3 (~340GB)
 #   ./models/pull.sh reap        # or one of them: reap (148GB) | qwen397 (190GB)
 #   ./models/pull.sh loom-qwen3.6  # Loom's Qwen3.6 package (22GB), only to try it (pollux.yaml)
+#   ./models/pull.sh loom-qwen4  # Loom's Qwen4 package (37GB), to go back to Loom (castor.yaml)
+#   ./models/pull.sh halogen     # Halogen's Qwen4-35B-A3B (37GB) and Qwen3.8-Flash-Next (111GB)
 #
 # Needs the Hugging Face CLI: pipx install 'huggingface_hub[cli]'. Loom packages (AMD's engine,
 # README "Engines") go to $MODELS_DIR/loom/<name> through loom-fetch, run with pipx.
@@ -121,18 +123,30 @@ d["presets"]["chat"]["execution"]["max_tokens"] = 65536
 json.dump(d, open(p, "w"), indent=2)
 PY
 }
+# Halogen (README "Engines") reads its own .hgn files. Qwen4: checkpoint, lookup table, draft head,
+# vision tower and tokenizer. Flash-Next: only what its default checkpoint (v2) uses; the repo also
+# holds older and optional checkpoints (289 GiB in all).
+halogen_qwen4() { get peonist-ai/halogen-qwen4-35b-a3b-ht4 '*'; }
+halogen_flash() {
+  local r=peonist-ai/halogen-qwen3.8-flash-next f
+  for f in qwen38-flash-next-v2.hgn qwen38-flash-next-ngram.hgn qwen38-flash-next-drafter-r2-ht4.hgn 'tokenizer/*'; do
+    get "$r" "$f"
+  done
+}
 # UD-IQ4_XS (177 GiB): UD-Q4_K_XL (228 GiB) is too big for both boxes; it froze pollux.
 qwen397()   { get unsloth/Qwen3.5-397B-A17B-GGUF    'UD-IQ4_XS/*'; }
 
 case "${1:-}" in
   phase1)  gpt_oss; coder; fast ;;
-  castor)  coder; qwen4; qwen4_loom; minimax ;;
+  castor)  coder; qwen4; halogen_qwen4; minimax ;;
   pollux)  gpt_oss; fast; embedder ;;
   cluster) reap; qwen397 ;;
   reap)    reap ;;
   qwen397) qwen397 ;;
   loom-qwen3.6) qwen36_loom ;;
+  loom-qwen4) qwen4_loom ;;
+  halogen) halogen_qwen4; halogen_flash ;;
   note)    note_size "$2" "$3"; exit ;;   # record a download's size without fetching it
-  *) sed -n '2,13p' "$0"; exit 1 ;;
+  *) sed -n '2,15p' "$0"; exit 1 ;;
 esac
 df -h "$dir"

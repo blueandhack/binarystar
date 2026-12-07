@@ -27,3 +27,24 @@ services:
     volumes:
       - ${MODELS_DIR}:/models:ro
       - ./config/${LLM_CONFIG}:/config/llama-swap.yaml:ro
+      - halogen-ctl:/run/halogen
+
+  # Starts and stops Halogen containers for llama-swap (halogen/ctl.py). The only container
+  # here with Docker's socket; it takes a model name from its own list and a port, nothing else.
+  halogen-ctl:
+    build: ./halogen
+    image: binarystar/halogen-ctl
+    container_name: halogen-ctl
+    restart: unless-stopped
+    environment:
+      MODELS_DIR: ${MODELS_DIR}
+      HALOGEN_IMAGE: ${HALOGEN_IMAGE:-ghcr.io/peonist-ai/halogen-flash-server:0.22.2}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - halogen-ctl:/run/halogen
+      # only to read the GPU devices' group ids, which the Halogen containers need
+      - /dev/kfd:/host-dev/kfd:ro
+      - /dev/dri:/host-dev/dri:ro
+
+volumes:
+  halogen-ctl:

@@ -9,6 +9,8 @@ model_list:
     litellm_params: { model: openai/qwen4-35b, api_base: "http://castor:8080/v1", api_key: none }
   - model_name: qwen4-35b-a3b
     litellm_params: { model: openai/qwen4-35b-a3b, api_base: "http://castor:8080/v1", api_key: none }
+  - model_name: qwen3.8-flash-next
+    litellm_params: { model: openai/qwen3.8-flash-next, api_base: "http://castor:8080/v1", api_key: none }
   - model_name: minimax-m2.5
     litellm_params: { model: openai/minimax-m2.5, api_base: "http://castor:8080/v1", api_key: none }
 
