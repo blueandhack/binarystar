@@ -30,7 +30,7 @@ Speed is limited by memory bandwidth (about 215 GB/s measured), so the lab runs 
 | `cluster/` | Phase 3: one huge model split across both boxes over llama.cpp RPC, on castor `:8081` | both |
 | `ops/` | node_exporter on both, Prometheus (`:9090`) and Grafana (`:3001`) on pollux | both / pollux |
 | `bench/` | Speed test of a model against your own prompts | anywhere |
-| `assets/logo/` | The logo as SVG: mark, lockups for light and dark backgrounds, favicon, and each box's own mark (`pollux-*.svg`: the disc split by the ring; `castor-*.svg`: the ring holding the sliver). `*-small-*` is drawn heavier for 32 px and below; `terminal/` holds the marks as terminal art; `animated/` the intro animation (pollux and castor orbit and lock into the Eclipse), once or looping, whose opening also plays in the hub's and Models page's headers | |
+| `assets/logo/` | The logo as SVG: mark, lockups for light and dark backgrounds, favicon, and each box's own mark (`pollux-*.svg`: the disc split by the ring; `castor-*.svg`: the ring holding the sliver). `*-small-*` is drawn heavier for 32 px and below; `terminal/` holds the marks as terminal art; `animated/` the intro animation (pollux and castor orbit and lock into the Eclipse), once or looping, whose opening also plays in the hub's and Models page's headers; `model-icons/` each box's mark as the chat page shows it beside a model | |
 
 ## Phase 0: hardware and OS
 
@@ -161,6 +161,8 @@ make key APP=zed                  # one key per app; usage is logged per key
 ```
 
 Clients now use `http://pollux:4000/v1` with their own key and any model id above. LiteLLM reaches castor over the private link. For Open WebUI's own key, run `make key APP=open-webui`, put it in `.env` as `OPENWEBUI_LITELLM_KEY`, then run `make gateway`.
+
+**Which model is which.** In an app, the model is its id (`"model": "qwen4-35b-a3b"`); `GET http://pollux:4000/v1/models` with the app's key lists them all. The hub's **Models** section shows every id beside its name, what it is for, its context and whether it is loaded, with a button to copy the id. The names and one-line descriptions live in the llama-swap configs (`name`, `description` in `llm/config/*.yaml`), so llama-swap's page, the hub and the chat page all show the same ones. `make gateway` (or `make webui-models` after a change) copies them into Open WebUI with each box's mark as the model's icon (`assets/logo/model-icons`), puts the usual first choice at the top of the menu, makes `qwen4-35b-a3b` the default for new chats unless another default was already chosen, and hides the embedding model from the menu. It works through Open WebUI's own code in its container, so it needs one signed-up user. The API ids do not change. Open WebUI shows itself as "Binary Star (Open WebUI)"; its own logo stays, as its license asks. `WEBUI_SECRET_KEY` in `.env` keeps everyone signed in when the container is recreated.
 
 Open WebUI saves its connection the first time it starts, so after Phase 1 it keeps talking to llama-swap. If nobody has signed up yet, remove it and start it again: `docker rm -f open-webui && docker volume rm gateway_open-webui && make gateway`. If people already use it, change the URL to `http://litellm:4000/v1` under Admin → Settings → Connections instead.
 

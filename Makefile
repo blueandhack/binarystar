@@ -10,7 +10,7 @@ HUB_PEER = $(if $(filter castor,$(NODE)),pollux=http://$(POLLUX_LINK_IP):80,cast
 export HUB_PEER
 HUB     = docker compose -f hub/compose.yaml --env-file .env
 
-.PHONY: help up down restart logs status webui gateway monitor key bench check fetcher hub uplink firewall
+.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -44,6 +44,10 @@ webui:         ## Phase 1: Open WebUI talking straight to this box's llama-swap
 
 gateway:       ## Phase 2, on pollux: LiteLLM + Open WebUI in front of both boxes
 	$(GATEWAY) up -d
+	-python3 gateway/webui-models.py
+
+webui-models:  ## on pollux: plain names, descriptions and box icons for the models on the chat page
+	python3 gateway/webui-models.py
 
 monitor:       ## Phase 4, on pollux: Prometheus (:9090) and Grafana (:3001)
 	$(OPS) --profile monitor up -d --build

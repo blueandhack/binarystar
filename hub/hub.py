@@ -53,6 +53,12 @@ def local():
         out["llm"] = True
     except Exception:
         out["loaded"], out["llm"] = [], False
+    try:
+        out["models"] = [{"id": m["id"], "name": m.get("name") or m["id"], "desc": m.get("description") or "",
+                          "ctx": m.get("context_length")}
+                         for m in get_json("http://127.0.0.1:8080/v1/models")["data"]]
+    except Exception:
+        out["models"] = []
     out["cluster"] = tcp("127.0.0.1", 8081, 0.5)
     for dev in sorted(pathlib.Path("/sys/class/drm").glob("card[0-9]/device")):
         try:
@@ -219,6 +225,14 @@ button.copy:hover{color:var(--ink)}
 kbd{font:12.5px var(--mono);background:#F7F6F3;border:1px solid var(--line);border-radius:4px;padding:3px 7px;color:var(--ink);white-space:nowrap}
 .cmds span{color:var(--muted)}.where{font:500 11px var(--sans);color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin-left:6px}
 .dl{margin-top:4px;font-size:13.5px}.dl+.dl{margin-top:12px}
+.api{margin:-4px 0 16px;font-size:14px;max-width:820px}
+.api code{font:12.5px var(--mono);color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+.mdl{list-style:none;margin:0;padding:0}
+.mdl li{display:grid;grid-template-columns:18px 1fr;gap:14px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line)}
+.mdl li:first-child{padding-top:2px}.mdl li:last-child{border-bottom:0;padding-bottom:0}
+.mdl .mk{margin-top:3px}.mdl b{font-weight:600;color:var(--ink)}
+.mdl .id{margin-top:6px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.mdl .id code{font:12.5px var(--mono);color:var(--text);background:#F7F6F3;border:1px solid var(--line);border-radius:4px;padding:2px 6px}
 footer{margin-top:56px;color:var(--muted);font-size:13px;display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:18px}
 .fade{opacity:0;transform:translateY(12px);animation:in .6s cubic-bezier(.16,1,.3,1) forwards;animation-delay:calc(var(--i,0)*70ms)}
 @keyframes in{to{opacity:1;transform:none}}
@@ -235,6 +249,12 @@ footer{margin-top:56px;color:var(--muted);font-size:13px;display:flex;justify-co
 
 <h2 class="fade" style="--i:1">Boxes</h2>
 <div class="grid two" id="boxes"></div>
+
+<h2 class="fade" style="--i:2">Models</h2>
+<p class="lede api fade" style="--i:2">In an app, set <code>model</code> to the id below and send it to the gateway at <code>http://pollux:4000/v1</code>
+with the app's own key, made on pollux with <code>make key APP=name</code>. <code>GET /v1/models</code> lists every id.
+In Chat, pick a model by its name; the mark shows which box runs it.</p>
+<div class="grid two" id="models"></div>
 
 <h2 class="fade" style="--i:3">Services</h2>
 <div class="grid bento">
@@ -297,7 +317,11 @@ function drawServices(){for(const [g,list] of Object.entries(SVC)){document.getE
  ${st==='off'?' <span class="tag t-off">off</span>':st==='down'?' <span class="tag t-down">down</span>':''}</span>
  <button class="copy" onclick="copy('${u}',this)">Copy address</button></div>
  <div class="desc">${esc(s[1])}</div><div class="addr"><code>${esc(shown)}</code></div></div></li>`}).join('')}}
-function copy(t,el){navigator.clipboard.writeText(t).then(()=>{el.textContent='Copied';setTimeout(()=>el.textContent='Copy',1200)})}
+// The clipboard API needs HTTPS or localhost; this page is plain HTTP on the home network, so fall back to a hidden text box.
+function copy(t,el){const was=el.textContent,done=()=>{el.textContent='Copied';setTimeout(()=>el.textContent=was,1200)};
+ if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).then(done);
+ const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();
+ try{document.execCommand('copy');done()}finally{ta.remove()}}
 function drawBoxes(){const order=['castor','pollux'];document.getElementById('boxes').innerHTML=order.map((n,i)=>{const b=(ST&&ST.boxes[n])||{};
  if(!ST)return `<section class="card fade" style="--i:${i+2}"><div class="boxname"><h3>${mark(n,'off',28)}${n}</h3><span class="tag t-off">checking</span></div></section>`;
  if(b.down)return `<section class="card"><div class="boxname"><h3>${mark(n,'down',28)}${n}</h3><span class="tag t-down">unreachable</span></div><div class="desc">${esc(b.error||'')}</div></section>`;
@@ -311,12 +335,24 @@ function drawBoxes(){const order=['castor','pollux'];document.getElementById('bo
  <dt>GPU memory</dt><dd>${gib(b.gpu_used||0)} of ${gib(b.gpu_total||0)}<div class="meter"><i style="width:${(g*100).toFixed(1)}%"></i></div></dd>
  <dt>Drive</dt><dd>${gb(b.disk_free)} free of ${gb(b.disk_size)}<div class="meter ok"><i style="width:${(100*(1-b.disk_free/b.disk_size)).toFixed(1)}%"></i></div></dd>
  ${dls?`<dt>Downloading</dt><dd>${dls}</dd>`:''}</dl></section>`}).join('')}
+const CLUSTER={id:'cluster',name:'Cluster: one huge model on both boxes',desc:'Answers only while cluster mode is on: Qwen3.5 397B or MiniMax REAP 139B across both boxes.'};
+// Same order as the chat menu (gateway/webui-models.py, ORDER): the usual first choice first.
+const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','qwen3-coder-next','qwen3.6-35b-a3b','gpt-oss-120b','qwen4-35b','minimax-m2.5','cluster','qwen3-embedding-0.6b'];
+const rank=id=>{const i=ORDER.indexOf(id);return i<0?ORDER.length:i};
+const ctxk=n=>n?Math.round(n/1024)+'k context':'';
+function drawModels(){document.getElementById('models').innerHTML=['castor','pollux'].map(n=>{const b=(ST&&ST.boxes[n])||{};
+ let ms=b.models||[];if(n==='castor'&&ST)ms=ms.concat([CLUSTER]);ms=ms.slice().sort((a,b)=>rank(a.id)-rank(b.id)||a.id.localeCompare(b.id));
+ const rows=ms.map(m=>{const on=m.id==='cluster'?b.cluster:(b.loaded||[]).includes(m.id);
+  return `<li>${mark(n,on?'ready':'idle',18)}<div><div class="top"><b>${esc(m.name)}</b>${on?'<span class="tag t-up">loaded</span>':m.id==='cluster'?'<span class="tag t-off">cluster mode only</span>':''}</div>
+  <div class="desc">${esc(m.desc)}</div><div class="id"><code>${esc(m.id)}</code><span>${ctxk(m.ctx)}</span><button class="copy" onclick="copy('${esc(m.id)}',this)">Copy id</button></div></div></li>`}).join('');
+ return `<section class="card"><div class="boxname"><h3>${mark(n,'ready',22)}${n}</h3></div>${rows?`<ul class="mdl">${rows}</ul>`:
+  `<div class="desc">${!ST?'checking':b.down?'unreachable':'model server down'}</div>`}</section>`}).join('')}
 document.getElementById('cmds').innerHTML=CMDS.map(c=>`<kbd>${esc(c[0])}</kbd><span>${esc(c[1])}<span class="where">${esc(c[2])}</span></span>`).join('');
 async function refresh(){try{ST=await (await fetch('/api/status')).json();document.getElementById('upd').textContent='updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
- catch(e){document.getElementById('upd').textContent='status unavailable'}drawBoxes();drawServices()}
+ catch(e){document.getElementById('upd').textContent='status unavailable'}drawBoxes();drawModels();drawServices()}
 function tick(){document.getElementById('clock').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
 document.getElementById('host').textContent='served by '+H;
-drawBoxes();drawServices();tick();refresh();setInterval(()=>{if(!document.hidden)refresh()},5000);setInterval(tick,10000);
+drawBoxes();drawModels();drawServices();tick();refresh();setInterval(()=>{if(!document.hidden)refresh()},5000);setInterval(tick,10000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 </script></body></html>"""
 
