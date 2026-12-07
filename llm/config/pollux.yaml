@@ -59,7 +59,7 @@ models:
     cmd: |
       ${server}
       -m /models/unsloth/Qwen3.6-35B-A3B-MTP-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
-      -c 65536
+      -c 262144
       ${fast-mtp}
 
   qwen3-embedding-0.6b:

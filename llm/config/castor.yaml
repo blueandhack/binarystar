@@ -42,7 +42,7 @@ models:
     cmd: |
       ${server}
       -m /models/unsloth/Qwen3-Coder-Next-GGUF/Qwen3-Coder-Next-UD-Q4_K_XL.gguf
-      -c 131072
+      -c 262144
       ${fast}
 
   qwen4-35b:
