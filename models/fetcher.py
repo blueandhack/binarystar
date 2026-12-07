@@ -602,11 +602,15 @@ def loom_json(base, repo):
 
 
 def versions(base, repo):
-    """The versions a folder holds: one per GGUF quantization, or the whole folder for a Loom package."""
+    """The versions a folder holds: one per GGUF quantization, or the whole folder for a Loom or
+    Halogen package."""
     files = folder_files(base, repo)
     if (base / repo / "model.json").exists():
         return [{"label": "Loom package", "pattern": "*", "bytes": sum(f["size"] for f in files),
-                 "files": len(files), "loom": True}]
+                 "files": len(files), "loom": True, "package": True}]
+    if any(f["path"].endswith(".hgn") for f in files):     # Halogen's own format (README, "Engines")
+        return [{"label": "Halogen package", "pattern": "*", "bytes": sum(f["size"] for f in files),
+                 "files": len(files), "package": True}]
     return [{"label": o["label"], "pattern": o["pattern"], "bytes": o["bytes"], "files": len(o["files"]),
              "fits": o["fits"], "mmproj": o["mmproj"]} for o in options_for(files)]
 
@@ -1014,7 +1018,7 @@ async function loadLib(){await Promise.all(BOXES.map(async b=>{try{LIBS[b]=await
  catch(e){LIBS[b]={box:b,error:e.message,local:[]}}}));drawLib();
  const s=LIBS[SELF]||{};if(s.nas_ok&&s.nas==null)setTimeout(loadLib,4000);else prefetch()}
 function libModels(){const m={},add=(where,list)=>(list||[]).forEach(x=>{const e=m[x.repo]||(m[x.repo]={repo:x.repo,v:{},served:{}});
-  if(x.served)e.served[where]=1;x.versions.forEach(v=>{const k=v.pattern,ev=e.v[k]||(e.v[k]={label:v.label,pattern:k,bytes:0,at:{},loom:!!v.loom,mmproj:!!v.mmproj});
+  if(x.served)e.served[where]=1;x.versions.forEach(v=>{const k=v.pattern,ev=e.v[k]||(e.v[k]={label:v.label,pattern:k,bytes:0,at:{},package:!!v.package,mmproj:!!v.mmproj});
   ev.bytes=Math.max(ev.bytes,v.bytes);ev.at[where]=v.bytes})});
  add('NAS',(LIBS[SELF]||{}).nas);BOXES.forEach(b=>add(b,(LIBS[b]||{}).local));
  return Object.values(m).filter(e=>Object.keys(e.v).length).sort((a,b)=>a.repo.split('/')[1].localeCompare(b.repo.split('/')[1]))}
@@ -1067,7 +1071,7 @@ function detail(e){const c=CARD[e.repo],vs=Object.values(e.v),[org,name]=e.repo.
   // Over one box's limit, a version only runs in cluster mode, which serves from castor.
   const big=v.bytes>104*2**30,b=[];BOXES.forEach(x=>{if(v.at[x]==null&&full(v,'NAS')&&(!big||x==='castor'))b.push(btn('Copy to '+x,[x,'download',e.repo,v.pattern,'nas',`Queued on ${x}: copying ${v.label} from the NAS. Progress is under Downloads.`]))});
   if(!full(v,'NAS')&&(LIBS[SELF]||{}).nas_ok){const src=BOXES.find(x=>full(v,x));if(src)b.push(btn('Copy to NAS',[src,'download',e.repo,v.pattern,'box',`Queued on ${src}: copying ${v.label} to the NAS. Progress is under Downloads.`]))}
-  BOXES.forEach(x=>{if(full(v,x)&&!v.loom&&!v.mmproj&&!e.served[x]&&v.bytes<=104*2**30)b.push(btn('Serve on '+x,[x,'serve',e.repo,v.pattern]))});
+  BOXES.forEach(x=>{if(full(v,x)&&!v.package&&!v.mmproj&&!e.served[x]&&v.bytes<=104*2**30)b.push(btn('Serve on '+x,[x,'serve',e.repo,v.pattern]))});
   const fit=v.mmproj?'vision add-on':!big?'':v.bytes<=200*2**30?'cluster mode':'too big to run';
   return `<tr><td><div class="name">${esc(v.label)}</div>${fit?`<div class="sub">${fit}</div>`:''}</td><td class="num">${gb(v.bytes)}</td><td>${tg}</td><td><div class="acts">${b.join('')}</div></td></tr>`}).join('')+'</table>';
  if(c&&!c.error)h+=c.readme?`<div class="readme">${md(c.readme)}</div>`:'<div class="sub" style="margin-top:18px">This model has no model card.</div>';
