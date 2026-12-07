@@ -19,6 +19,7 @@ import fnmatch
 import gzip
 import hashlib
 import http.server
+import ipaddress
 import json
 import os
 import pathlib
@@ -753,7 +754,34 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except Exception as e:
             self.send(502, {"error": f"{box} did not answer: {e}"})
 
+    def trusted(self, method):
+        """Turn away requests a web page on another site could send through a browser.
+
+        The page has no login, so the browser is the way in: any site open on the Mac could
+        post a form here (CSRF), or point its own name at this box (DNS rebinding) and read it.
+        Host must be an address or a bare/.local/.ts.net name, never someone's domain. A POST
+        must be JSON (a cross-site page can only send that after a CORS check, which this
+        server never passes) and, when the browser names its Origin, come from this host.
+        """
+        host = (self.headers.get("Host") or "").strip().lower()
+        name = urllib.parse.urlsplit("//" + host).hostname or ""
+        try:
+            ipaddress.ip_address(name)
+            ok_host = True
+        except ValueError:
+            ok_host = bool(name) and ("." not in name or name.endswith((".local", ".ts.net")))
+        if not ok_host:
+            return False
+        if method != "POST":
+            return True
+        if not (self.headers.get("Content-Type") or "").lower().startswith("application/json"):
+            return False
+        origin = self.headers.get("Origin")
+        return origin is None or urllib.parse.urlsplit(origin).netloc.lower() == host
+
     def route(self, method):
+        if not self.trusted(method):
+            return self.send(403, {"error": "request refused: open this page by the box's name or address"})
         u = urllib.parse.urlparse(self.path)
         q = urllib.parse.parse_qs(u.query)
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0)) if method == "POST" else None
