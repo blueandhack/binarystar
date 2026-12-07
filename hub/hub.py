@@ -249,7 +249,7 @@ footer{margin-top:56px;color:var(--muted);font-size:13px;display:flex;justify-co
 <h2 class="fade" style="--i:8">Commands</h2>
 <section class="card fade" style="--i:9"><div class="cmds" id="cmds"></div></section>
 
-<footer><span>Ports are open on the home network and Tailscale only. Never forward them to the internet.</span><span id="host"></span></footer>
+<footer><span>The hub, chat, Grafana and the gateway answer on the home network and Tailscale; the model servers, Models and Prometheus on Tailscale only. Never forward any of them to the internet.</span><span id="host"></span></footer>
 </main><script>
 const H=location.hostname, P=location.protocol;
 // Reach each box by the same kind of name this page was opened with: pollux.local, pollux (Tailscale), ...
@@ -282,7 +282,10 @@ const gb=b=>b>=1e12?(b/1e12).toFixed(2)+' TB':(b/1e9).toFixed(b>=1e11?0:1)+' GB'
 const gib=b=>(b/2**30).toFixed(b>=10*2**30?0:1)+' GiB';
 const dur=s=>s==null?'':s>=3600?Math.floor(s/3600)+' h '+Math.round(s%3600/60)+' min':Math.max(1,Math.round(s/60))+' min';
 let ST=null;
-function url(s){if(s[2]==='ext')return s[3];const h=s[2]==='nas'?(ST?ST.nas_host:'192.168.1.50'):host(s[2]);return `http://${h}:${s[3]}${s[4]}`}
+// The model servers, the Models page and Prometheus have no login, so the firewall (host/firewall.sh) keeps them
+// to Tailscale and the link: from a .local page they open by the box's Tailscale name.
+const TAILNET_ONLY=[8080,8081,8090,9090];
+function url(s){if(s[2]==='ext')return s[3];let h=s[2]==='nas'?(ST?ST.nas_host:'192.168.1.50'):host(s[2]);if(TAILNET_ONLY.includes(s[3])&&h.endsWith('.local'))h=s[2];return `http://${h}:${s[3]}${s[4]}`}
 function state(s){if(!ST||s[2]==='ext')return '';if(s[2]==='nas')return ST.nas?'up':'down';
  const b=ST.boxes[s[2]];if(!b||b.down)return 'down';return b.ports&&b.ports[s[3]]?'up':(s[6]?'off':'down')}
 function drawServices(){for(const [g,list] of Object.entries(SVC)){document.getElementById('g-'+g).innerHTML=list.map(s=>{

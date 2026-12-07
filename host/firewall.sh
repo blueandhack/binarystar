@@ -13,11 +13,12 @@
 #   from this box itself      lo
 #   from the NAS              the NFS server in /etc/fstab (lock callbacks, restart notices)
 #
-# From the home network (Wi-Fi or a router cable) only these get in: ssh (22, for castor.local /
-# pollux.local), ping, IPv6 neighbour discovery, DHCP, mDNS and Tailscale's direct connections
-# (UDP 41641). Everything else from there is dropped: llama-swap :8080, cluster :8081, the hub :80,
-# the fetcher :8090, Open WebUI :3000, Grafana :3001, LiteLLM :4000, Prometheus :9090,
-# node-exporter :9100, rpcbind :111. Open them over Tailscale instead (http://castor:8090 etc.).
+# From the home network (Wi-Fi or a router cable) only these get in: ssh (22), the hub (80) and the
+# pages that have their own login, Open WebUI (3000), Grafana (3001) and LiteLLM (4000), so
+# http://castor.local/ and http://pollux.local/ work; plus ping, IPv6 neighbour discovery, DHCP, mDNS
+# and Tailscale's direct connections (UDP 41641). The ones with no login are dropped from there:
+# llama-swap :8080, cluster :8081, the fetcher :8090, Prometheus :9090, node-exporter :9100,
+# rpcbind :111. Open those over Tailscale (http://castor:8090 etc.); the hub links them that way.
 #
 # The rules guard only traffic addressed to this box, before Docker's port forwarding, so they cover
 # published container ports too (ufw can't: Docker's forwarding goes around it). Traffic the box
@@ -35,7 +36,7 @@ set -u
 
 TABLE="inet bstar_fw"
 LINKNET=10.77.0.0/30
-LAN_TCP="22"                     # ssh
+LAN_TCP="22, 80, 3000, 3001, 4000"   # ssh, hub, Open WebUI, Grafana, LiteLLM (all but the hub need a login)
 LAN_UDP="68, 546, 5353, 41641"   # DHCP, DHCPv6, mDNS, Tailscale direct
 
 nas_hosts() {   # the NFS servers this box mounts (IPv4 addresses, comma separated)

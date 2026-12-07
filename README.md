@@ -24,7 +24,7 @@ Speed is limited by memory bandwidth (about 215 GB/s measured), so the lab runs 
 | `models/fetcher.py` | Web page on `:8090`: the model library (NAS and both boxes, with model cards), and downloads from any Hugging Face link | both |
 | `models/nas.sh` | Copies models to and from the Synology NAS | both |
 | `host/uplink.sh` | Finds which port has the link and which the router, on any port, and shares a router cable between the boxes (`make uplink`) | both |
-| `host/firewall.sh` | Host firewall: the pages and model servers answer Tailscale and the link only; the home network gets ssh (`make firewall`) | both |
+| `host/firewall.sh` | Host firewall: the model servers, fetcher and Prometheus answer Tailscale and the link only; the home network gets ssh, the hub and the pages with a login (`make firewall`) | both |
 | `host/status.py` | One command that shows everything: boxes, loaded models, downloads, NAS copies, jobs | Mac or either box |
 | `gateway/` | LiteLLM gateway (`:4000`, per-app keys, usage logs) and Open WebUI (`:3000`) | pollux |
 | `cluster/` | Phase 3: one huge model split across both boxes over llama.cpp RPC, on castor `:8081` | both |
@@ -101,7 +101,7 @@ Measured 2026-12-06 with the cable on pollux: Hugging Face downloads 108–110 M
 
 ### Firewall
 
-`host/firewall.sh` (the `bstar-firewall` service, `make firewall` once on each box) loads its own nftables table at boot. llama-swap, the hub, the fetcher, Prometheus and node-exporter have no login, so from the home network only ssh, ping, DHCP, mDNS and Tailscale's direct connections get in; every page and model port answers over Tailscale (`http://castor:8090`, `http://pollux:3000`) and the link. It filters before Docker's port forwarding, so published container ports are covered too (ufw can't do that), and it leaves the traffic pollux routes for castor alone.
+`host/firewall.sh` (the `bstar-firewall` service, `make firewall` once on each box) loads its own nftables table at boot. llama-swap, the fetcher, Prometheus and node-exporter have no login, so they answer only over Tailscale (`http://castor:8090`) and the link. From the home network, ssh, the hub (`http://castor.local/`) and the pages with their own login (Open WebUI, Grafana, LiteLLM) get in, plus ping, DHCP, mDNS and Tailscale's direct connections; a `.local` hub links the others by their Tailscale name. It filters before Docker's port forwarding, so published container ports are covered too (ufw can't do that), and it leaves the traffic pollux routes for castor alone.
 
 ```bash
 sudo ./host/firewall.sh status          # on or off, and how much it dropped
