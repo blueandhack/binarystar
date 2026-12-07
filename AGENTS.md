@@ -46,9 +46,9 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
 
 ## Deploying to the boxes
 
-- `~/binarystar` on castor and pollux is a plain copy, not a git checkout, and the repo has no
-  remote. Deploy by copying committed files over ssh (`ssh castor`, `ssh pollux`), never uncommitted
-  work that isn't yours.
+- The repo is public on GitHub (`blueandhack/binarystar`); `~/binarystar` on castor and pollux is
+  a plain copy, not a git checkout. Deploy by copying committed files over ssh (`ssh castor`,
+  `ssh pollux`), never uncommitted work that isn't yours.
 - Before overwriting a file on a box, check that it still matches the version you started from
   (compare checksums), so an edit made on the box isn't lost.
 - Then restart what reads it: `make hub`, `make fetcher` (both boxes), `make gateway` and
