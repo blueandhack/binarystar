@@ -7,6 +7,7 @@ services:
       args:
         LLM_IMAGE: ${LLM_IMAGE}
         LLAMA_SWAP_VERSION: ${LLAMA_SWAP_VERSION}
+        LOOM_VERSION: ${LOOM_VERSION:-0.3.0}
     image: binarystar/llm:${NODE}
     container_name: llm
     restart: unless-stopped

@@ -6,8 +6,10 @@
 #   ./models/pull.sh pollux      # general chat and embeddings
 #   ./models/pull.sh cluster     # the two-box models for Phase 3 (~340GB)
 #   ./models/pull.sh reap        # or one of them: reap (148GB) | qwen397 (190GB)
+#   ./models/pull.sh loom-qwen3.6  # Loom's Qwen3.6 package (22GB), only to try it (pollux.yaml)
 #
-# Needs the Hugging Face CLI: pipx install 'huggingface_hub[cli]'
+# Needs the Hugging Face CLI: pipx install 'huggingface_hub[cli]'. Loom packages (AMD's engine,
+# README "Engines") go to $MODELS_DIR/loom/<name> through loom-fetch, run with pipx.
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 export PATH="$HOME/.local/bin:$PATH"   # pipx puts hf here; ssh commands do not load ~/.profile
@@ -92,6 +94,13 @@ get() {  # repo include-pattern; retries, since a long download over home intern
   return 1
 }
 
+loom_get() {  # repo:preset name: a Loom package (program, tokenizer and GGUF weights) into loom/<name>
+  echo "==> loom-fun/$1"
+  mkdir -p "$dir/loom"
+  (cd "$dir/loom" && pipx run --spec "hrx-loom[hf]==${LOOM_VERSION:-0.3.0}" loom-fetch \
+     "huggingface:loom-fun/$1" --materialize=copy --no-input --output="$2")
+}
+
 gpt_oss()   { get ggml-org/gpt-oss-120b-GGUF        'gpt-oss-120b-MXFP4.gguf'; }
 coder()     { get unsloth/Qwen3-Coder-Next-GGUF     'Qwen3-Coder-Next-UD-Q4_K_XL.gguf'; }
 # The MTP repo: same weights plus the layer that guesses the next tokens (see ${fast-mtp}).
@@ -100,17 +109,30 @@ qwen4()     { get AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF 'Qwen4-35B-A3B-Uncens
 minimax()   { get unsloth/MiniMax-M2.5-GGUF         'Q3_K_M/*'; }
 embedder()  { get Qwen/Qwen3-Embedding-0.6B-GGUF    'Qwen3-Embedding-0.6B-Q8_0.gguf'; }
 reap()      { get mradermacher/MiniMax-M2.5-REAP-139B-A10B-GGUF 'MiniMax-M2.5-REAP-139B-A10B.Q8_0.gguf'; }
+# The official Qwen4 (qwen4 above is an uncensored remake) as a Loom package, with its MTP layer.
+qwen4_loom() { loom_get Qwen4-35B-A3B-UD-Q4_K_XL-loom:vision-mtp Qwen4-35B-A3B-UD-Q4_K_XL-loom; }
+# Its reply limit defaults to 4,096 tokens; raise it to 65,536 like Qwen4's.
+qwen36_loom() {
+  loom_get ggml-org-Qwen3.6-35B-A3B-loom:chat Qwen3.6-35B-A3B
+  python3 - "$dir/loom/Qwen3.6-35B-A3B/model.json" <<'PY'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p))
+d["presets"]["chat"]["execution"]["max_tokens"] = 65536
+json.dump(d, open(p, "w"), indent=2)
+PY
+}
 # UD-IQ4_XS (177 GiB): UD-Q4_K_XL (228 GiB) is too big for both boxes; it froze pollux.
 qwen397()   { get unsloth/Qwen3.5-397B-A17B-GGUF    'UD-IQ4_XS/*'; }
 
 case "${1:-}" in
   phase1)  gpt_oss; coder; fast ;;
-  castor)  coder; qwen4; minimax ;;
+  castor)  coder; qwen4; qwen4_loom; minimax ;;
   pollux)  gpt_oss; fast; embedder ;;
   cluster) reap; qwen397 ;;
   reap)    reap ;;
   qwen397) qwen397 ;;
+  loom-qwen3.6) qwen36_loom ;;
   note)    note_size "$2" "$3"; exit ;;   # record a download's size without fetching it
-  *) sed -n '2,10p' "$0"; exit 1 ;;
+  *) sed -n '2,13p' "$0"; exit 1 ;;
 esac
 df -h "$dir"

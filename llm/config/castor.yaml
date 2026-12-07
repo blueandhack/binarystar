@@ -24,6 +24,18 @@ macros:
     -ub 2048 -b 2048 --spec-type ngram-mod,draft-mtp --spec-draft-n-max 2
     --spec-ngram-mod-n-match 12 --spec-ngram-mod-n-min 32 --spec-ngram-mod-n-max 256
 
+  # AMD's Loom engine (in the image beside llama.cpp). It reads prompts 1.6-3x faster and writes
+  # 20-50% faster than llama.cpp on the models it has packages for (README, "Engines"), but has
+  # no text-copy guessing, so whole-file rewrites are 2.5-3.5x slower. Packages come from
+  # huggingface.co/loom-fun via models/pull.sh into $MODELS_DIR/loom. Elastic memory: it takes
+  # what the context needs, up to --memory_bytes. Loom answers only to its own model id, so
+  # each entry sets useModelName to it. Loom (0.3.0) drops a request that carries two
+  # Accept-Encoding headers, and llama-swap sends two when the client asks for only identity, br
+  # or *, as Python's urllib does: such a client gets a 502 and should ask for "gzip, deflate".
+  loom: >
+    loom-serve --listen=127.0.0.1:${PORT}
+    --device=amdgpu://?completion_spin_ns=4294967295
+
 models:
   qwen3-coder-next:
     name: "Coding: Qwen3-Coder-Next 80B-A3B (UD-Q4_K_XL)"
@@ -42,6 +54,16 @@ models:
       -m /models/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/Qwen4-35B-A3B-Uncensored-Q8_0-00001-of-00002.gguf
       -c 262144
       ${fast-mtp}
+
+  qwen4-35b-a3b:
+    name: "Fast: Qwen4 35B-A3B (UD-Q4_K_XL, Loom)"
+    # The official Qwen4 (qwen4-35b above is AtomicChat's uncensored version). Loom with the
+    # model's MTP head: 111 tok/s on code and ~3,850 tok/s prompt reading, against 65 and ~1,200
+    # for llama.cpp on the same file. 1M context; about 33 GiB at 28k, 39 GiB at 256k.
+    cmd: |
+      ${loom} --model=/models/loom/Qwen4-35B-A3B-UD-Q4_K_XL-loom --memory_bytes=64gib
+    checkEndpoint: /v1/models
+    useModelName: "loom-fun-Qwen4-35B-A3B-UD-Q4_K_XL-loom"
 
   minimax-m2.5:
     name: "Agent: MiniMax M2.5 230B-A10B (Q3_K_M)"

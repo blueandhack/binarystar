@@ -119,7 +119,9 @@ def models(out):
 
 
 def llama_metrics(out, url, model):
-    """Re-export llama-server's own counters (tokens, requests) with a model label."""
+    """Re-export llama-server's own counters (tokens, requests) with a model label.
+    Loom's token counters are re-exported under the llama.cpp names, so the token-rate panels
+    show its models too. Loom gives no generation time, so the writing-speed panel does not."""
     try:
         text = fetch(url)
     except Exception:
@@ -133,9 +135,17 @@ def llama_metrics(out, url, model):
             extra = dict(LABEL.findall(labels or ""))
             extra.pop("model", None)
             out.add("bstar_llm_" + name, val, "llama-server llamacpp:" + name, model=model, **extra)
+            continue
+        m = LOOM_LINE.match(ln)
+        if m:
+            name = LOOM_NAMES[m.group(1)]
+            out.add("bstar_llm_" + name, m.group(2), "llama-server llamacpp:" + name, model=model)
 
 
 LLAMA_LINE = re.compile(r"^llamacpp:([a-zA-Z_][a-zA-Z0-9_]*)(?:\{(.*)\})?\s+(\S+)$")
+# loom_serve_model_output_tokens_total{model="...",kind="text",incarnation="1"} 135
+LOOM_LINE = re.compile(r"^loom_serve_model_(input_tokens_total|output_tokens_total)\{[^}]*\}\s+(\S+)$")
+LOOM_NAMES = {"input_tokens_total": "prompt_tokens_total", "output_tokens_total": "tokens_predicted_total"}
 LABEL = re.compile(r'([a-zA-Z_][a-zA-Z0-9_]*)="((?:[^"\\]|\\.)*)"')
 
 

@@ -130,7 +130,7 @@ Leave the BIOS/OS power profile on high.
 
 | Node | `LLM_CONFIG` | Models |
 | --- | --- | --- |
-| castor | `castor.yaml` | `qwen3-coder-next`, `qwen4-35b`, `minimax-m2.5` (Q3_K_M, about 110GB), one at a time |
+| castor | `castor.yaml` | `qwen3-coder-next`, `qwen4-35b`, `qwen4-35b-a3b` (on Loom, see Engines), `minimax-m2.5` (Q3_K_M, about 110GB), one at a time |
 | pollux | `pollux.yaml` | `gpt-oss-120b` or `qwen3.6-35b-a3b`, plus `qwen3-embedding-0.6b` kept loaded beside them |
 
 ```sh
@@ -277,6 +277,31 @@ The bigger win is not rewriting the file at all. The same rename returned as two
 Prompt reading between agent turns is fine on this build: over a six-turn, 17,700-token conversation each turn re-read only the new 20–70 tokens, with or without the model's thinking sent back. Lowering the checkpoint spacing (`-cms`) changed nothing. Older llama.cpp builds re-read the whole prompt every turn on Qwen3.5/3.6 and Coder-Next.
 
 A separate draft model (EAGLE3) made gpt-oss slower in others' reports on this chip, so it isn't set up. The ROCm build reads prompts faster than Vulkan but writes slower on these MoE models, so the boxes stay on Vulkan.
+
+### Engines
+
+Two engines built for these AMD chips were tested against llama.cpp on 2026-12-06 with the same files on castor (thinking off, 400 tokens out; "edit" = return 12,000 characters of `fetcher.py` with one function renamed; "first word" = an 8,700-token prompt; "follow-up" = the next turn of that chat):
+
+- **Loom** (`hrx-loom` on PyPI, Apache-2.0): AMD's engine. It runs ready-made packages from huggingface.co/loom-fun (program, tokenizer and GGUF weights). It is in the model-server image beside llama.cpp, so a config entry can run `loom-serve` instead of `llama-server` (`${loom}`).
+- **Gufo** (`ghcr.io/gufo-org/toolboxes/gufo-runtime`): runs ordinary GGUF files. Tested only.
+
+| Model and engine | Code | Prose | Edit | Prompt reading | First word | Follow-up, 28k chat |
+|---|---|---|---|---|---|---|
+| Qwen4 UD-Q4_K_XL, llama.cpp `${fast-mtp}` | 65 tok/s | 69 tok/s | **354 tok/s** | ~1,200 tok/s | 7.3 s | 0.2 s (8k chat) |
+| Qwen4 UD-Q4_K_XL, Gufo (MTP) | 100 tok/s | 92 tok/s | 282 tok/s | ~3,150 tok/s | 2.9 s | 0.08 s (8k chat) |
+| Qwen4 UD-Q4_K_XL, Loom (MTP) | **105–111 tok/s** | **91–94 tok/s** | 167 tok/s | **~3,850 tok/s** | **2.3 s** | **0.06 s** |
+| Qwen3.6, llama.cpp `${fast-mtp}` (UD-Q4_K_XL) | 91 tok/s | 87 tok/s | **413 tok/s** | ~1,800 tok/s | 4.9 s | **0.2 s** |
+| Qwen3.6, Loom (Q4_K_M + DFlash draft model) | **114–122 tok/s** | **99–103 tok/s** | 116 tok/s | **~2,900 tok/s** | **3.0 s** | 11 s |
+
+Every engine returned the edit exactly and made the tool call. With two requests at once, Loom finished both in 4.9 s, Gufo in 6.5 s and llama.cpp in 8.8 s.
+
+What is in use:
+
+- `qwen4-35b-a3b` on castor runs on Loom: the official Qwen4 (`qwen4-35b` is AtomicChat's uncensored remake, which has no Loom package and stays on llama.cpp). It takes about 34 GiB at small contexts and up to 64 GiB (`--memory_bytes`); 1M context. Loom leaves thinking off unless the request asks for it (`reasoning_effort`, or `chat_template_kwargs: {enable_thinking: true}`); the thinking comes back in `reasoning_content`.
+- `qwen3.6-35b-a3b` on pollux stays on llama.cpp. Loom's Qwen3.6 package (an older format than Qwen4's) keeps only the first ~4k tokens of a chat between turns, so each follow-up re-reads the rest: 1.7 s at 8k tokens, 5.2 s at 17k, 11 s at 28k, against 0.2 s on llama.cpp. Agents resend the whole chat every turn. Adding `checkpoint_capacity` to its preset helped only the first chat after a load; `continuation_epochs` broke it. The package is kept on the NAS only (Library, **Copy to pollux**, or `./models/pull.sh loom-qwen3.6`), and `pollux.yaml` has the lines to try it again.
+- llama.cpp stays ahead on whole-file rewrites: its ngram guessing copies text, and Loom has nothing like it.
+
+Two quirks of Loom 0.3.0 behind llama-swap. It answers only to its own model id, so each entry sets `useModelName`. It drops a request that carries two `Accept-Encoding` headers, and llama-swap sends two when the client asks for nothing but `identity`, `br` or `*`. Python's `urllib` does that by default and gets a 502. Browsers, curl, the OpenAI SDKs and LiteLLM (so the gateway) are fine; `bench/bench.py` asks for `gzip, deflate`.
 
 ## Experiments
 

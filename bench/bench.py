@@ -32,7 +32,11 @@ def chat(base, model, prompt, max_tokens, key):
         "temperature": 0,
     }).encode()
     req = urllib.request.Request(base.rstrip("/") + "/chat/completions", data=body,
+                                 # urllib's default "Accept-Encoding: identity" makes llama-swap send
+                                 # that header twice, and Loom drops such requests. Nothing compresses
+                                 # these replies, so asking for gzip is safe.
                                  headers={"Content-Type": "application/json",
+                                          "Accept-Encoding": "gzip, deflate",
                                           "Authorization": f"Bearer {key}"})
     t0 = time.monotonic()
     with urllib.request.urlopen(req, timeout=3600) as r:
