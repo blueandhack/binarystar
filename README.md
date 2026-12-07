@@ -1,7 +1,7 @@
 <h1>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/lockup-on-dark.svg">
-    <img src="assets/logo/lockup-on-light.svg" alt="Binary Star" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/animated/intro-on-dark.svg">
+    <img src="assets/logo/animated/intro-on-light.svg" alt="Binary Star: pollux and castor orbit each other and lock into the logo" width="540">
   </picture>
 </h1>
 
@@ -28,7 +28,7 @@ Speed is limited by memory bandwidth (about 215 GB/s measured), so the lab runs 
 | `cluster/` | Phase 3: one huge model split across both boxes over llama.cpp RPC, on castor `:8081` | both |
 | `ops/` | node_exporter on both, Prometheus (`:9090`) and Grafana (`:3001`) on pollux | both / pollux |
 | `bench/` | Speed test of a model against your own prompts | anywhere |
-| `assets/logo/` | The logo as SVG: mark, lockups for light and dark backgrounds, favicon, and each box's own mark (`pollux-*.svg`: the disc split by the ring; `castor-*.svg`: the ring holding the sliver). `*-small-*` is drawn heavier for 32 px and below; `terminal/` holds the marks as terminal art | |
+| `assets/logo/` | The logo as SVG: mark, lockups for light and dark backgrounds, favicon, and each box's own mark (`pollux-*.svg`: the disc split by the ring; `castor-*.svg`: the ring holding the sliver). `*-small-*` is drawn heavier for 32 px and below; `terminal/` holds the marks as terminal art; `animated/` the intro animation (pollux and castor orbit and lock into the Eclipse), once or looping | |
 
 ## Phase 0: hardware and OS
 
