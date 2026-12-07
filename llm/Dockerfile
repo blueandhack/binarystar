@@ -5,7 +5,7 @@
 ARG LLM_IMAGE=docker.io/kyuz0/amd-strix-halo-toolboxes:vulkan-radv
 
 FROM alpine:3 AS swap
-ARG LLAMA_SWAP_VERSION=279
+ARG LLAMA_SWAP_VERSION=280
 RUN apk add --no-cache curl tar \
  && curl -fsSL "https://github.com/mostlygeek/llama-swap/releases/download/v${LLAMA_SWAP_VERSION}/llama-swap_${LLAMA_SWAP_VERSION}_linux_amd64.tar.gz" \
     | tar -xz -C /usr/local/bin llama-swap
