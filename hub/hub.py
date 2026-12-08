@@ -5,7 +5,8 @@
 
 Shows both boxes (up, loaded models, GPU memory, disk, downloads), every web page and API with
 its address and an up/down mark, and the commands worth remembering. The same facts are tools for
-the chat page at /mcp (an MCP server). Runs on both boxes ("hub"
+the chat page at /mcp (an MCP server). Its only controls are Load and Unload buttons for the image
+models (CONTROL), so the page needs no login. Runs on both boxes ("hub"
 in hub/compose.yaml); each checks its own services and asks the other box's hub over the cable.
 
 Standard library only.
@@ -28,6 +29,12 @@ PORT = int(os.environ.get("PORT", "80"))
 NAS_HOST = os.environ.get("NAS_HOST", "")    # the NAS's address, from NAS_HOST in .env; empty: no NAS card status
 GiB = 2**30
 
+# The models the page's Load and Unload buttons may switch: pollux's image models (README, "Images"),
+# which hold ~28 GiB while loaded. Nothing else: the page has no login on the home network. A button
+# on the other box's hub is passed on to this box's over the cable.
+CONTROL = {"qwen-image-edit", "z-image-turbo"}
+IMAGES_EXCLUSIVE = os.environ.get("IMAGES_EXCLUSIVE", "true").lower() == "true"
+
 # What each box runs: (port, path for the link). Status is a plain TCP check of the port.
 PORTS = {"castor": [8080, 8081, 8090], "pollux": [3000, 3001, 4000, 8080, 8090, 9090]}
 
@@ -47,10 +54,11 @@ def get_json(url, timeout=3):
 
 def local():
     """Facts about this box, also served to the other box's hub."""
-    out = {"box": BOX, "time": int(time.time())}
+    out = {"box": BOX, "time": int(time.time()), "images_exclusive": IMAGES_EXCLUSIVE}
     try:
-        out["loaded"] = [m["model"] for m in get_json("http://127.0.0.1:8080/running")["running"]
-                         if m.get("state") == "ready"]
+        running = get_json("http://127.0.0.1:8080/running")["running"]
+        out["loaded"] = [m["model"] for m in running if m.get("state") == "ready"]
+        out["starting"] = [m["model"] for m in running if m.get("state") == "starting"]
         out["llm"] = True
     except Exception:
         out["loaded"], out["llm"] = [], False
@@ -245,6 +253,34 @@ def mcp(msg):
     return {"jsonrpc": "2.0", "id": mid, "result": result}
 
 
+def control(action, model):
+    """Load or unload one of CONTROL on whichever box serves it. Loading returns at once and goes on in
+    the background (it takes 10-40 s); the page shows "loading" until llama-swap reports it ready."""
+    if model not in CONTROL or action not in ("load", "unload"):
+        return 400, {"error": "only the image models can be loaded or unloaded here"}
+    mine = {m["id"] for m in (SNAP["local"] or local()).get("models") or []}
+    if model not in mine:
+        if "=" not in PEER:
+            return 404, {"error": f"{model} is not on this box"}
+        req = urllib.request.Request(PEER.split("=", 1)[1].rstrip("/") + "/api/model", method="POST",
+                                     data=json.dumps({"action": action, "model": model}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, json.load(r)
+    if action == "unload":
+        req = urllib.request.Request(f"http://127.0.0.1:8080/api/models/unload/{model}", method="POST", data=b"")
+        urllib.request.urlopen(req, timeout=30).read()
+    else:
+        def load():
+            try:     # any request through /upstream/<model>/ makes llama-swap start it
+                urllib.request.urlopen(f"http://127.0.0.1:8080/upstream/{model}/v1/models", timeout=600).read()
+            except Exception as e:
+                print(f"load {model}: {e}", flush=True)
+        threading.Thread(target=load, daemon=True).start()
+    SNAP["local"] = local()
+    return 200, {"ok": True, "action": action, "model": model}
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     # Keep connections open between requests: over a busy Wi-Fi each new connection costs a
     # full round trip (300 ms+). Every reply sets Content-Length, which HTTP/1.1 needs.
@@ -297,6 +333,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send(500, json.dumps({"error": str(e)}), "application/json")
 
     def do_POST(self):
+        if self.path.split("?")[0] == "/api/model":
+            # JSON only: a web page elsewhere cannot send that here without a CORS preflight, which
+            # this server does not answer, so only this page's own buttons get through.
+            if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+                return self.send(415, json.dumps({"error": "send JSON"}), "application/json")
+            try:
+                req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                code, out = control(req.get("action"), req.get("model"))
+            except Exception as e:
+                code, out = 502, {"error": str(e)}
+            return self.send(code, json.dumps(out), "application/json")
         if self.path.split("?")[0] != "/mcp":
             return self.send(404, "not found", "text/plain")
         try:
@@ -488,12 +535,21 @@ const CLUSTER={id:'cluster',name:'Cluster: one huge model on both boxes',desc:'A
 // Same order as the chat menu (gateway/webui-models.py, ORDER): the usual first choice first.
 const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','qwen3.8-flash-next-1m','qwen3-coder-next','qwen3.6-35b-a3b','gpt-oss-120b','qwen4-35b','qwen3.8-flash-next-uncensored','minimax-m2.5','cluster','qwen-image-edit','z-image-turbo','qwen3-embedding-0.6b','qwen3-reranker-0.6b','qwen3.5-4b'];
 const rank=id=>{const i=ORDER.indexOf(id);return i<0?ORDER.length:i};
+// Load and Unload buttons for the image models (CONTROL in hub.py).
+const CONTROL=['qwen-image-edit','z-image-turbo'];
+async function ctl(action,id,el){el.disabled=true;el.textContent=action==='load'?'Loading…':'Unloading…';
+ try{const r=await fetch('/api/model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,model:id})});
+  if(!r.ok)el.textContent=((await r.json()).error||'failed')}catch(e){el.textContent='failed'}setTimeout(refresh,1500)}
 const ctxk=n=>n?Math.round(n/1024)+'k context':'';
 function drawModels(){document.getElementById('models').innerHTML=['castor','pollux'].map((n,i)=>{const b=(ST&&ST.boxes[n])||{};
  let ms=b.models||[];if(n==='castor'&&ST)ms=ms.concat([CLUSTER]);ms=ms.slice().sort((a,b)=>rank(a.id)-rank(b.id)||a.id.localeCompare(b.id));
  const rows=ms.map(m=>{const on=m.id==='cluster'?b.cluster:(b.loaded||[]).includes(m.id);
-  return `<li>${mark(n,on?'ready':'idle',18)}<div><div class="top"><b>${esc(m.name)}</b>${on?'<span class="tag t-up">loaded</span>':m.id==='cluster'?'<span class="tag t-off">cluster mode only</span>':''}</div>
-  <div class="desc">${esc(m.desc)}</div><div class="id"><code>${esc(m.id)}</code><span>${ctxk(m.ctx)}</span><button class="copy" onclick="copy('${esc(m.id)}',this)">Copy id</button></div></div></li>`}).join('');
+  const starting=(b.starting||[]).includes(m.id),c=CONTROL.includes(m.id);
+  const btn=!c?'':starting?'<button class="copy" disabled>Loading…</button>':
+   `<button class="copy" onclick="ctl('${on?'unload':'load'}','${esc(m.id)}',this)">${on?'Unload':'Load'}</button>`;
+  const note=c?(b.images_exclusive?' Loading it unloads pollux\'s chat model.':' Loads beside pollux\'s chat model.'):'';
+  return `<li>${mark(n,on?'ready':'idle',18)}<div><div class="top"><b>${esc(m.name)}</b>${on?'<span class="tag t-up">loaded</span>':starting?'<span class="tag t-off">loading</span>':m.id==='cluster'?'<span class="tag t-off">cluster mode only</span>':''}</div>
+  <div class="desc">${esc(m.desc)}${note}</div><div class="id"><code>${esc(m.id)}</code><span>${ctxk(m.ctx)}</span><button class="copy" onclick="copy('${esc(m.id)}',this)">Copy id</button>${btn}</div></div></li>`}).join('');
  return `<section ${card(i+3)}><div class="boxname"><h3>${mark(n,'ready',22)}${n}</h3></div>${rows?`<ul class="mdl">${rows}</ul>`:
   `<div class="desc">${!ST?'checking':b.down?'unreachable':'model server down'}</div>`}</section>`}).join('')}
 document.getElementById('cmds').innerHTML=CMDS.map(c=>`<kbd>${esc(c[0])}</kbd><span>${esc(c[1])}<span class="where">${esc(c[2])}</span></span>`).join('');

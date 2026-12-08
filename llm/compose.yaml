@@ -22,6 +22,9 @@ services:
       - seccomp=unconfined
     ulimits:
       memlock: -1
+    environment:
+      # pollux.yaml's groups: whether a chat model and an image model take each other's place.
+      IMAGES_EXCLUSIVE: ${IMAGES_EXCLUSIVE:-true}
     ports:
       - "8080:8080"
     volumes:

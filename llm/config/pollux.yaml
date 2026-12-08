@@ -120,8 +120,9 @@ models:
       -m /models/ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0.gguf
       -c 65536 --reasoning-budget 0
 
-  # Image models for the chat page (README, "Images"), run by stable-diffusion.cpp. One at a time,
-  # and loading one unloads pollux's chat model: the edit model with its text encoder takes ~35 GB.
+  # Image models for the chat page (README, "Images"), run by stable-diffusion.cpp. One at a time;
+  # whether loading one unloads pollux's chat model is IMAGES_EXCLUSIVE (the groups below). The edit
+  # model with its text encoder holds ~28 GiB.
   qwen-image-edit:
     name: "Images: Qwen-Image-Edit 2511"
     description: "Makes pictures, and edits or combines the ones you give it. Few content filters."
@@ -156,13 +157,17 @@ routing:
     use: group
     settings:
       groups:
-        chat:                   # one chat model at a time
+        # One chat model at a time, and one image model. IMAGES_EXCLUSIVE in .env (default true; the
+        # llm service passes it in) decides whether they also take each other's place: true, loading
+        # either unloads the other (pollux has room for the largest pair, gpt-oss-120b and the edit model,
+        # only just); false, both stay loaded. Either way the always-on group stays: it is persistent.
+        chat:
           swap: true
-          exclusive: false      # loading one does not unload the embedder
-          members: [gpt-oss-120b, qwen3.6-35b-a3b]
-        images:                 # one image model at a time, in place of pollux's chat model
+          exclusive: ${env.IMAGES_EXCLUSIVE}
+          members: [gpt-oss-120b, qwen3.6-35b-a3b, qwen3.8-flash-next-uncensored]
+        images:
           swap: true
-          exclusive: true
+          exclusive: ${env.IMAGES_EXCLUSIVE}
           members: [qwen-image-edit, z-image-turbo]
         always-on:
           persistent: true
