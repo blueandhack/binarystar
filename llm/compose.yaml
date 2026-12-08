@@ -29,7 +29,7 @@ services:
       - ./config/${LLM_CONFIG}:/config/llama-swap.yaml:ro
       - halogen-ctl:/run/halogen
 
-  # Starts and stops Halogen containers for llama-swap (halogen/ctl.py). The only container
+  # Starts and stops Halogen and Gufo containers for llama-swap (halogen/ctl.py). The only container
   # here with Docker's socket; it takes a model name from its own list and a port, nothing else.
   halogen-ctl:
     build: ./halogen
@@ -39,6 +39,7 @@ services:
     environment:
       MODELS_DIR: ${MODELS_DIR}
       HALOGEN_IMAGE: ${HALOGEN_IMAGE:-ghcr.io/peonist-ai/halogen-flash-server:0.22.2}
+      GUFO_IMAGE: ${GUFO_IMAGE:-ghcr.io/gufo-org/toolboxes/gufo-runtime@sha256:2269090349dbe09830f5baf1f8e8c3f2327531fe59b0a0933d0a4cd1afb29e23}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - halogen-ctl:/run/halogen

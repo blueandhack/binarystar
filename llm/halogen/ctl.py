@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""halogen-ctl: starts and stops Halogen containers for llama-swap, and nothing else.
+"""halogen-ctl: starts and stops Halogen and Gufo containers for llama-swap, and nothing else.
 
-Halogen (README, "Engines") ships as its own image with its own Python and ROCm, so it cannot run
-inside the llm image the way llama.cpp and Loom do. llama-swap starts each model as a process in
-its own container; for a Halogen model that process is halogen-run (run.py), which asks this
+Halogen and Gufo (README, "Engines") each ship as their own image with their own runtime, so they
+cannot run inside the llm image the way llama.cpp and Loom do. llama-swap starts each model as a process in
+its own container; for a Halogen or Gufo model that process is halogen-run (run.py), which asks this
 service, over a socket file shared by the two containers, to start one model on one port.
 
 Only this container sees Docker's socket. It accepts a model folder from MODELS below, a port
@@ -18,19 +18,22 @@ One connection is one model run:
   "halogen-ctl: stopped" sent, connection closed. If the container exits by itself the
   connection is closed, so llama-swap sees the model process end.
 
-The container shares the llm container's network, so Halogen's API answers llama-swap at
+The container shares the llm container's network, so the engine's API answers llama-swap at
 127.0.0.1:<port> and is reachable from outside only through llama-swap.
 """
 import json, os, re, socket, socketserver, stat, subprocess, sys, threading
 
 SOCK = "/run/halogen/ctl.sock"
 IMAGE = os.environ.get("HALOGEN_IMAGE", "ghcr.io/peonist-ai/halogen-flash-server:0.22.2")
+GUFO_IMAGE = os.environ.get("GUFO_IMAGE", "ghcr.io/gufo-org/toolboxes/gufo-runtime@sha256:2269090349dbe09830f5baf1f8e8c3f2327531fe59b0a0933d0a4cd1afb29e23")
 MODELS_DIR = os.environ["MODELS_DIR"]          # the host path; Docker resolves the mounts
 LLM = os.environ.get("LLM_CONTAINER", "llm")
 LABEL = "binarystar.halogen=1"
 
-# model folder (under MODELS_DIR, as models/pull.sh halogen fetches it) -> Halogen settings, and
-# whether its tokenizer/ is mounted at /tokenizer (the docs ask that for Qwen4, not Flash-Next)
+# model folder (under MODELS_DIR, as models/pull.sh fetches it) -> its engine and settings.
+# Halogen: environment, and whether its tokenizer/ is mounted at /tokenizer (the docs ask that for
+# Qwen4, not Flash-Next). Gufo ("engine": "gufo"): the GGUF file in the folder (the first shard)
+# and the rest of the `gufo serve llm` command line.
 MODELS = {
     "peonist-ai/halogen-qwen4-35b-a3b-ht4": {
         "tokenizer": True,
@@ -45,6 +48,15 @@ MODELS = {
         # rescales every prompt (Halogen measured +0.4-0.6% perplexity on short text), so it is its own
         # model entry, not the default (README, "Engines").
         "variants": {"1m": {"HALOGEN_ROPE_YARN": "4", "HALOGEN_CTX": "1048576"}},
+    },
+    "SC117/Qwen4-35B-A3B-abliterated-UD-GGUF": {
+        "engine": "gufo",
+        "file": "UD-Q4_K_XL/Qwen4-35B-A3B-abliterated-UD-Q4_K_XL-00001-of-00002.gguf",
+        # Qwen4's built-in guessing layer (MTP); DFlash2 was 5-8% faster on new text but not exact
+        # on whole-file edits. One request at a time, at the model's native 1M context (Gufo's
+        # default; it takes memory as the context grows: 36 GiB loaded, 51 GiB after a 996k prompt).
+        # Thinking off unless the request asks for it, like qwen4-35b-a3b on Halogen.
+        "args": ["--speculative", "mtp", "-j", "1", "--think", "off"],
     },
 }
 MODEL_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -72,6 +84,10 @@ def run_args(folder, port, model_id, variant=None):
             "-v", f"{path}:/models:ro"]
     for g in gpu_groups():
         args += ["--group-add", g]
+    if m.get("engine") == "gufo":
+        return args + ["--security-opt", "seccomp=unconfined", GUFO_IMAGE,
+                       "gufo", "serve", "llm", "-m", f"/models/{m['file']}",
+                       "-i", "127.0.0.1", "-p", str(port), "--served-model-name", model_id, *m["args"]]
     if m["tokenizer"]:
         args += ["-v", f"{path}/tokenizer:/tokenizer:ro"]
     env = {"HALOGEN_API_PORT": str(port), "HALOGEN_MODEL_ID": model_id, **m["env"],
@@ -111,7 +127,8 @@ class Handler(socketserver.StreamRequestHandler):
         started = docker(*run_args(folder, port, model_id, variant))
         if started.returncode:
             return say(f"halogen-ctl: docker run failed: {started.stderr.strip()}\n")
-        say(f"halogen-ctl: started {name} ({IMAGE}{', ' + variant if variant else ''}) for port {port}\n")
+        image = GUFO_IMAGE if MODELS[folder].get("engine") == "gufo" else IMAGE
+        say(f"halogen-ctl: started {name} ({image}{', ' + variant if variant else ''}) for port {port}\n")
 
         done = threading.Event()
         logs = subprocess.Popen(["docker", "logs", "-f", name], stdout=subprocess.PIPE,
@@ -149,7 +166,7 @@ def main():
     os.makedirs(os.path.dirname(SOCK), exist_ok=True)
     with Server(SOCK, Handler) as srv:
         os.chmod(SOCK, 0o660)
-        print(f"halogen-ctl: {len(MODELS)} models, image {IMAGE}, groups {gpu_groups()}, listening on {SOCK}", flush=True)
+        print(f"halogen-ctl: {len(MODELS)} models, images {IMAGE} and {GUFO_IMAGE}, groups {gpu_groups()}, listening on {SOCK}", flush=True)
         srv.serve_forever()
 
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""halogen-run MODEL_ID PORT FOLDER [VARIANT]: llama-swap's command for a Halogen model (see ctl.py).
+"""halogen-run MODEL_ID PORT FOLDER [VARIANT]: llama-swap's command for a Halogen or Gufo model (see ctl.py).
 
 Asks halogen-ctl to start the model in FOLDER (/models/<org>/<repo>, one ctl.py knows) with its
 API on PORT, answering to MODEL_ID, with VARIANT's settings if given (one of
 that model's "variants" in ctl.py, such as 1m). Prints the container's log and stays running while the model runs. On SIGTERM
 (llama-swap unloading or swapping the model) it tells halogen-ctl to stop the container and waits
-until it has, so the next model does not load while Halogen still holds its memory. The entry's unloadTimeout must cover that wait."""
+until it has, so the next model does not load while the engine still holds its memory. The entry's unloadTimeout must cover that wait."""
 import json, signal, socket, sys
 
 SOCK = "/run/halogen/ctl.sock"

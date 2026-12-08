@@ -109,7 +109,7 @@ coder()     { get unsloth/Qwen3-Coder-Next-GGUF     'Qwen3-Coder-Next-UD-Q4_K_XL
 fast()      { get unsloth/Qwen3.6-35B-A3B-MTP-GGUF  'Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf'; }
 # Uncensored models (README, "Uncensored models"): Qwen4 with its guessing layer in a separate file,
 # and Flash-Next at IQ3_S (weights, a 27 GiB lookup table, and a separate draft head).
-qwen4()     { get OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF '*Q8_0.gguf'; }
+qwen4()     { get SC117/Qwen4-35B-A3B-abliterated-UD-GGUF 'UD-Q4_K_XL/*'; }   # run by Gufo (ctl.py)
 flash_unc() { get SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF 'IQ3_S/*'
               get SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF 'mtp-Qwen3.8-Flash-Next-Q4_0.gguf'; }
 minimax()   { get unsloth/MiniMax-M2.5-GGUF         'Q3_K_M/*'; }

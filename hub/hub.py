@@ -281,7 +281,7 @@ const SVC={
       ["Models","The library on the NAS and both boxes, with model cards. Paste a Hugging Face link to get a new one.","pollux",8090,"/"],
       ["API for apps","OpenAI-compatible gateway in front of both boxes. Each app gets its own key.","pollux",4000,"/v1",true],
       ["Gateway admin","LiteLLM: keys, spend and request logs. Sign in with the master key.","pollux",4000,"/ui"]],
- llm:[["castor","Coding and agent models: qwen3-coder-next, qwen4-35b, qwen4-35b-a3b and qwen3.8-flash-next (Halogen), minimax-m2.5. Its page shows what is loaded.","castor",8080,"/ui"],
+ llm:[["castor","Coding and agent models: qwen3-coder-next, qwen4-35b (Gufo), qwen4-35b-a3b and qwen3.8-flash-next (Halogen), minimax-m2.5. Its page shows what is loaded.","castor",8080,"/ui"],
       ["pollux","General chat and embeddings: gpt-oss-120b, qwen3.6-35b-a3b, qwen3.8-flash-next-uncensored, qwen3-embedding.","pollux",8080,"/ui"],
       ["Cluster mode","One huge model across both boxes. Up only while cluster mode is switched on.","castor",8081,"/",false,true]],
  watch:[["Grafana","Dashboard: loaded models, speed, GPU, temperatures, downloads, storage.","pollux",3001,"/d/binarystar"],
