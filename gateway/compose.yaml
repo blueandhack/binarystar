@@ -40,6 +40,7 @@ services:
       # Phase 1 sets OPENWEBUI_API_BASE=http://host.docker.internal:8080/v1 to talk to llama-swap directly.
       OPENAI_API_BASE_URL: ${OPENWEBUI_API_BASE:-http://litellm:4000/v1}
       OPENAI_API_KEY: ${OPENWEBUI_LITELLM_KEY:-${LITELLM_MASTER_KEY}}
+      ENABLE_OLLAMA_API: "false"       # no Ollama here
       # Shown as "Binary Star (Open WebUI)". Model names and icons: make webui-models.
       WEBUI_NAME: Binary Star
       # Signs sign-in sessions. Without it a new one is made each time the container is recreated, which

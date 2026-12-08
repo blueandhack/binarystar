@@ -13,7 +13,11 @@ Models only the gateway knows (cluster) are described here. The embedding model 
 the chat menu; apps still reach it through the API.
 
 It also turns on web search through the searxng container (gateway/compose.yaml), unless a search
-engine was already chosen in the admin page (Admin -> Settings -> Web Search).
+engine was already chosen in the admin page (Admin -> Settings -> Web Search), marks which models
+read images, and sets when each model's long chats are summarised (context compaction).
+
+SETTINGS below is applied once, the first time this runs, and again only after SETTINGS_VERSION
+goes up; a change made later in the admin page stays until then.
 """
 import base64, json, os, pathlib, subprocess, sys, urllib.request
 
@@ -31,10 +35,34 @@ ORDER = ["qwen4-35b-a3b", "qwen3.8-flash-next", "qwen3.8-flash-next-1m", "qwen3-
 DEFAULT = "qwen4-35b-a3b"      # for new chats, unless a default was already chosen in the admin page
 WEB_SEARCH = {"web.search.enable": True, "web.search.engine": "searxng",
               "web.search.searxng_query_url": "http://searxng:8080/search?q=<query>"}
+VISION = {"qwen4-35b-a3b"}     # the only model here that reads images; the others get no image button
+# Context in tokens, for models llama-swap doesn't report it for until they have loaded (-c in llm/config,
+# cluster/serve.sh). A chat is summarised once it reaches COMPACT_AT of its model's context.
+CONTEXT = {"minimax-m2.5": 32768, "qwen3.8-flash-next": 262144, "qwen3.8-flash-next-1m": 1048576, "cluster": 65536}
+COMPACT_AT = 0.75
+SETTINGS_VERSION = 1
+SETTINGS = {
+    "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
+    "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button
+    # Documents, knowledge and web pages are searched with the always-on embedding model on pollux,
+    # through LiteLLM, instead of a small English-only model on Open WebUI's CPU. The key is set on
+    # every run, from the container's own OPENAI_API_KEY.
+    "rag.embedding_engine": "openai",
+    "rag.embedding_model": "qwen3-embedding-0.6b",
+    "rag.openai.api_base_url": "http://litellm:4000/v1",
+    "rag.embedding_batch_size": 16,
+    "rag.embedding_query_prefix": "Instruct: Given a question, retrieve passages that answer it\nQuery: ",
+    "rag.chunk_size": 2000,                       # characters; the embedder reads up to 8k tokens
+    "rag.chunk_overlap": 200,
+    "rag.enable_hybrid_search": True,             # keyword (BM25) matches as well as meaning
+    "web.search.result_count": 5,
+    "chat.context_compaction.enable": True,       # summarise the start of a chat that nears its context
+    "chat.context_compaction.token_cap": 1048576, # lets each model's own threshold (below) above the 80k default
+}
 
 # Runs inside the open-webui container, reading the list from stdin.
 INSIDE = r'''
-import asyncio, json, sys
+import asyncio, json, os, sys
 from open_webui.models.models import Models, ModelForm
 from open_webui.models.users import Users
 from open_webui.models.config import Config
@@ -49,28 +77,39 @@ async def main():
         current = await Models.get_model_by_id(m["id"])
         meta = dict((current.meta.model_dump() if current else {}) or {})
         meta.update(description=m["description"], profile_image_url=m["icon"])
+        meta["capabilities"] = {**(meta.get("capabilities") or {}), "vision": m["vision"]}
         if not current and m.get("hidden"):
             meta["hidden"] = True                      # kept on later updates; change it in the admin page
-        form = ModelForm(id=m["id"], base_model_id=None, name=m["name"], meta=meta,
-                         params=current.params.model_dump() if current else {},
+        params = dict((current.params.model_dump() if current else {}) or {})
+        if m.get("compact_at"):
+            params["compact_token_threshold"] = m["compact_at"]
+        form = ModelForm(id=m["id"], base_model_id=None, name=m["name"], meta=meta, params=params,
                          access_grants=[{"principal_type": "user", "principal_id": "*", "permission": "read"}])
         if current:
             await Models.update_model_by_id(m["id"], form, user_id=owner.id)
         else:
             await Models.insert_new_model(form, owner.id)
-        print(f"  {m['id']:<22} {m['name']}{'  (hidden from chat)' if m.get('hidden') else ''}")
+        notes = ["reads images"] * m["vision"] + ["hidden from chat"] * bool(m.get("hidden"))
+        print(f"  {m['id']:<22} {m['name']}{'  (' + ', '.join(notes) + ')' if notes else ''}")
     ids = {m["id"] for m in data}
     settings = {"ui.model_order_list": [i for i in req["order"] if i in ids] + sorted(ids - set(req["order"]))}
     if not await Config.get("ui.default_models"):
         settings["ui.default_models"] = req["default"]
     if not await Config.get("web.search.engine"):
         settings.update(req["web_search"])
+    applied = await Config.get("binarystar.settings_version") or 0
+    if applied < req["settings_version"]:
+        settings.update(req["settings"], **{"binarystar.settings_version": req["settings_version"]})
+    if (settings.get("rag.openai.api_base_url") or await Config.get("rag.openai.api_base_url")) == "http://litellm:4000/v1":
+        settings["rag.openai.api_key"] = os.environ.get("OPENAI_API_KEY", "")
     await Config.upsert(settings)
     print("  order:", ", ".join(settings["ui.model_order_list"]))
     if "ui.default_models" in settings:
         print("  default for new chats:", req["default"])
     if "web.search.engine" in settings:
         print("  web search: on, through searxng")
+    if "binarystar.settings_version" in settings:
+        print(f"  settings version {req['settings_version']} applied:", ", ".join(req["settings"]))
 
 asyncio.run(main())
 '''
@@ -91,17 +130,21 @@ def main():
             continue
         for m in data:
             models.append({"id": m["id"], "box": box, "name": m.get("name") or m["id"],
-                           "description": m.get("description") or ""})
+                           "description": m.get("description") or "", "ctx": m.get("context_length")})
     models += EXTRA
     for m in models:
         m["icon"] = icon(m["box"])
         m["hidden"] = m["id"] in HIDDEN
+        m["vision"] = m["id"] in VISION
+        ctx = m.get("ctx") or CONTEXT.get(m["id"])
+        m["compact_at"] = int(ctx * COMPACT_AT) if ctx and not m["hidden"] else None
     print(f"open-webui: naming {len(models)} models")
     # Open WebUI's code needs its secret key: from .env (WEBUI_SECRET_KEY), or else the file its start
     # script made in the container.
     subprocess.run(["docker", "exec", "-i", "-w", "/app/backend", "open-webui", "sh", "-c",
                     'WEBUI_SECRET_KEY="${WEBUI_SECRET_KEY:-$(cat .webui_secret_key)}" exec python3 -c "$1"', "sh", INSIDE],
-                   input=json.dumps({"models": models, "order": ORDER, "default": DEFAULT, "web_search": WEB_SEARCH}).encode(), check=True)
+                   input=json.dumps({"models": models, "order": ORDER, "default": DEFAULT, "web_search": WEB_SEARCH,
+                                     "settings": SETTINGS, "settings_version": SETTINGS_VERSION}).encode(), check=True)
 
 
 if __name__ == "__main__":
