@@ -53,7 +53,8 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
   (compare checksums), so an edit made on the box isn't lost.
 - Then restart what reads it: `make hub`, `make fetcher` (both boxes), `make gateway` and
   `make monitor` (pollux), `make restart` for a llama-swap config, `make up` after an `llm/`
-  image change.
+  image change. LiteLLM reads `gateway/litellm.yaml` only when it starts; `make gateway` restarts
+  it when that file has changed and leaves it running when it hasn't.
 - `host/uplink.sh` and `host/firewall.sh` run as services from a copy in `/usr/local/sbin`.
   `sudo ./host/firewall.sh install` reloads the firewall at once. Reinstalling `uplink.sh` briefly
   resets the routing between the boxes, so do it only for a change to its logic.
