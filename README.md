@@ -229,6 +229,14 @@ To change the dashboard, edit `ops/grafana/dashboard.py`, run it, and copy the J
 
 Grafana runs from a small image of its own (`ops/grafana/Dockerfile`): the official one with the Binary Star logo, favicon and login background copied over Grafana's, a dark theme, and this dashboard as the home page. Charts with one line per box draw castor in blue and pollux in amber, the logo's colours. `make monitor` rebuilds the image, so a new Grafana version or a change in `ops/grafana/brand/` takes effect the next time you run it.
 
+Grafana reads `GRAFANA_ADMIN_PASSWORD` only on its first start, when it creates its database; after that, changing it in `.env` does nothing. To change the password, put the new one in `.env` on pollux, then run this in `~/binarystar`:
+
+```sh
+sed -n 's/^GRAFANA_ADMIN_PASSWORD=//p' .env | tr -d '\n' | docker exec -i grafana grafana cli admin reset-admin-password --password-from-stdin
+```
+
+`POSTGRES_PASSWORD` is the same: Postgres keeps the password it started with. Change it with `docker exec litellm-db psql -U litellm -c "ALTER USER litellm PASSWORD '$(sed -n 's/^POSTGRES_PASSWORD=//p' .env)'"`, then `make gateway` so LiteLLM connects with it.
+
 Large models take 100–200GB each. They run from each box's own drive (`MODELS_DIR`, `/srv/models`). The Synology NAS keeps a copy of every model at `/mnt/nas/models` (NFS, mounted on first use), so each model comes over the internet once and over the home network after that:
 
 ```sh

@@ -40,7 +40,9 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
 | To change | Edit on each box | Then run |
 |---|---|---|
 | NAS address | `/etc/fstab` NFS line, and `NAS_HOST` in `.env` | `sudo systemctl daemon-reload && sudo systemctl restart mnt-nas-models.automount`, `make hub`, `sudo ./host/firewall.sh install` |
-| A key or password | `.env` | the matching target: `make gateway` (LiteLLM, Open WebUI), `make monitor` (Grafana) |
+| LiteLLM master key, Open WebUI secret | `.env` | `make gateway` |
+| Grafana admin password (pollux) | `GRAFANA_ADMIN_PASSWORD` in `.env`. Grafana reads it only on its first start, so `make monitor` alone changes nothing | `sed -n 's/^GRAFANA_ADMIN_PASSWORD=//p' .env \| tr -d '\n' \| docker exec -i grafana grafana cli admin reset-admin-password --password-from-stdin` |
+| Postgres password (pollux) | `POSTGRES_PASSWORD` in `.env`. Postgres reads it only on its first start | `docker exec litellm-db psql -U litellm -c "ALTER USER litellm PASSWORD '$(sed -n 's/^POSTGRES_PASSWORD=//p' .env)'"`, then `make gateway` |
 | A port the home network may reach | `LAN_TCP` in `host/firewall.sh` (in the repo; it is not personal) | `sudo ./host/firewall.sh install` |
 | Link addresses | `CASTOR_LINK_IP` / `POLLUX_LINK_IP` in `.env`, and `/etc/hosts` | `make up` |
 
