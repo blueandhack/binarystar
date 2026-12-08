@@ -936,16 +936,80 @@ button.sm{padding:7px 11px;font-size:12.5px}
  #jobs table,#jobs tbody,#jobs tr,#jobs td{display:block}#jobs tr:first-child{display:none}
  #jobs tr{padding:14px 0;border-bottom:1px solid var(--line)}#jobs tr:last-child{border-bottom:0}#jobs td{padding:3px 0;border:0;text-align:left!important}
  #jobs td.num:empty{display:none}#jobs td.num{display:inline-block;margin-right:14px}}@media(prefers-reduced-motion:reduce){.fade{animation:none;opacity:1;transform:none}}
+/* Guide: three tabs under the download box. */
+.gtabs{margin:0 0 4px;margin-left:0}.gpane{margin-top:22px}
+.gintro{margin:0 0 16px;max-width:760px}.gnote{color:var(--muted);font-size:13.5px;margin:16px 0 0;max-width:760px}
+table.gt td{font-size:14px;padding:11px 8px}table.gt td:first-child{color:var(--ink);font-weight:500;width:22%}table.gt td:nth-child(3){color:var(--muted);white-space:nowrap}table.gt td:nth-child(2) code{white-space:nowrap}
+.gpane code{font:12.5px var(--mono);background:#F1F1EF;padding:1px 5px;border-radius:4px;color:var(--ink)}
+ol.gl{margin:0;padding-left:20px;max-width:780px}ol.gl li{margin:0 0 12px;padding-left:4px}ol.gl b{color:var(--ink)}
+.gctl{display:flex;gap:24px;flex-wrap:wrap;align-items:center;margin:20px 0 14px;font-size:14px;color:var(--muted)}
+.gctl label{display:flex;gap:10px;align-items:center}
+.gctl select,.gctl input{font:13px var(--mono);color:var(--ink);background:var(--surface);border:1px solid #DCDBD7;border-radius:6px;padding:8px 10px;outline:none}
+.gctl select:focus,.gctl input:focus{border-color:var(--ink)}.gctl input{width:230px}
+.gseg{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}
+.gseg button{background:var(--surface);color:var(--muted);border:1px solid #DCDBD7;padding:8px 13px;font-weight:500;font-size:13px}
+.gseg button:hover{background:var(--surface);color:var(--ink);border-color:var(--ink)}.gseg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.gcode{border:1px solid var(--line);border-radius:8px;margin:0 0 14px;overflow:hidden}
+.ghead{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 14px;background:#FBFBFA;border-bottom:1px solid var(--line);font:12.5px var(--mono);color:var(--muted)}
+.gcode pre{margin:0;padding:14px 16px;overflow:auto;font:12.5px/1.55 var(--mono);color:var(--ink);background:var(--surface)}
+button.copy{font:500 12px var(--sans);color:var(--muted);background:none;border:0;padding:0;cursor:pointer;flex:none}button.copy:hover{color:var(--ink);background:none}
+ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--muted);font-size:13.5px;max-width:780px}ul.gnotes li{margin:0 0 6px}
+.gpane a{color:var(--ink)}
+@media(max-width:600px){table.gt,table.gt tbody,table.gt tr,table.gt td{display:block}table.gt tr:first-child{display:none}
+ table.gt tr{padding:12px 0;border-bottom:1px solid var(--line)}table.gt td{padding:2px 0;border:0;width:auto!important}.gctl input{width:100%}.gctl label{flex:1 1 100%}}
 </style></head><body><main>
 <nav class="fade"><a id="hub" href="/">Binary Star</a><span id="updated"></span></nav>
 <h1 class="fade" style="--i:1"><svg class="mark" viewBox="26 4 150 112" width="46" height="34" aria-hidden="true" style="overflow:visible"><g class="ix-a ix-all"><g class="ix-a ix-orbit"><g class="ix-a ix-pol"><path fill="#E08A1E" fill-rule="evenodd" d="M94.49 17.06A46 46 0 1 0 94.49 102.94A51 51 0 0 1 94.49 17.06ZM108.49 25.56A46 46 0 0 1 108.49 94.44A37 37 0 0 1 108.49 25.56Z"/></g><g class="ix-a ix-cas"><path class="ix-a ix-hand" fill="#2B7BD0" d="M110.91 27.86A46 46 0 0 1 110.91 92.14A34 34 0 0 1 110.91 27.86Z"/><circle class="ix-a ix-ring" cx="122" cy="60" r="44" fill="none" stroke="#2B7BD0"/></g></g><circle class="ix-a ix-echo" cx="122" cy="60" r="44" fill="none" stroke="#2B7BD0" stroke-width="1.5"/></g></svg>Models</h1>
-<p class="lede fade" style="--i:2">Every model on the NAS and on both boxes, with its model card. Paste a Hugging Face link to get a new one: the page lists every GGUF version with its size and whether it fits, then downloads the one you pick.</p>
+<p class="lede fade" style="--i:2">Every model on the NAS and on both boxes, with its model card. Paste a Hugging Face link to get a new one: the page lists every GGUF version with its size and whether it fits, then downloads the one you pick. The guide below says which model to use for what, what makes a model worth downloading, and how to connect a coding agent.</p>
 <section class="card fade" style="--i:3">
  <div class="row"><input type="text" id="url" placeholder="https://huggingface.co/unsloth/Qwen3-Coder-Next-GGUF" autofocus spellcheck="false">
  <button id="checkBtn" onclick="doCheck()">Check</button></div>
  <div class="controls"><span>Download to<span class="seg" id="boxSeg"></span></span>
  <label class="chk"><input type="checkbox" id="pushNas" checked> Copy to the NAS when done</label></div>
  <div id="result"></div>
+</section>
+<h2 class="fade" style="--i:4">Guide</h2>
+<section class="card fade" style="--i:4" id="guide"><div class="seg gtabs" id="gTabs"><button class="on" data-t="g-use" onclick="gTab('g-use')">Which model to use</button><button data-t="g-new" onclick="gTab('g-new')">Downloading a new one</button><button data-t="g-agent" onclick="gTab('g-agent')">Connect an agent</button></div>
+<div class="gpane" id="g-use">
+ <p class="gintro">Every model below is already served. Apps reach them all through the gateway with one key; the model id picks which one answers. Each box runs one chat model at a time, so asking for another unloads the current one (the next request waits while it loads, 10–60 s). If several people share a box, agree on one.</p>
+ <table class="gt">
+  <tr><th>For</th><th>Model id</th><th>Box</th><th>Why</th></tr>
+  <tr><td>Agents, coding, everyday chat</td><td><code>qwen4-35b-a3b</code></td><td>castor</td><td>The first choice. ~130 tok/s, answers start at once, 1M context, reads images, reliable tool calls.</td></tr>
+  <tr><td>Hard problems</td><td><code>qwen3.8-flash-next</code></td><td>castor</td><td>A bigger, smarter model at ~100 tok/s. Takes all of castor; the first request waits ~45 s.</td></tr>
+  <tr><td>A whole codebase or book in one prompt</td><td><code>qwen3.8-flash-next-1m</code></td><td>castor</td><td>Flash-Next stretched to 1M tokens. Slightly worse on short prompts, so use it only for long ones. <code>qwen4-35b-a3b</code> also takes 1M and reads faster.</td></tr>
+  <tr><td>Agents that rewrite whole files</td><td><code>qwen3-coder-next</code></td><td>castor</td><td>Copies unchanged code back at ~340 tok/s, but writes new code at ~50. Prefer agents that send small edits instead.</td></tr>
+  <tr><td>Chat while castor is busy</td><td><code>qwen3.6-35b-a3b</code></td><td>pollux</td><td>~100 tok/s, 256k context. A good second agent model.</td></tr>
+  <tr><td>Step-by-step reasoning</td><td><code>gpt-oss-120b</code></td><td>pollux</td><td>Thinks before answering. ~50 tok/s, 128k context.</td></tr>
+  <tr><td>No refusals, fast</td><td><code>qwen4-35b</code></td><td>castor</td><td>Qwen4 with the refusals removed, as fast as the original. 1M context, no images.</td></tr>
+  <tr><td>No refusals, harder questions</td><td><code>qwen3.8-flash-next-uncensored</code></td><td>pollux</td><td>Smarter, but slow to read long prompts (~550 tok/s). Keep prompts short.</td></tr>
+  <tr><td>Search and RAG</td><td><code>qwen3-embedding-0.6b</code></td><td>pollux</td><td>Embeddings only (<code>/v1/embeddings</code>). Always loaded.</td></tr>
+ </table>
+ <p class="gnote">Most models think briefly before answering (<code>qwen4-35b</code> does not unless asked). Sending <code>"reasoning_effort": "none"</code> turns thinking off on every model here, which is fastest for routine edits; <code>"high"</code> asks for more. Speeds are for one request at a time; the hub's Models section shows what is loaded right now.</p>
+</div>
+
+<div class="gpane" id="g-new" hidden>
+ <p class="gintro">Paste a Hugging Face link above and the page tags each version as fitting one box, needing cluster mode, or too big. What else decides whether a model is worth the download:</p>
+ <ol class="gl">
+  <li><b>Memory.</b> One box gives the GPU about 114 GiB. Weights up to ~104 GiB fit with room for context; a model marked <i>tight</i> needs a shorter context. Up to ~200 GiB runs across both boxes in cluster mode, at a fraction of the speed.</li>
+  <li><b>Speed is memory bandwidth.</b> Each new token reads every active weight once, at ~256 GB/s. Roughly: tok/s ≈ 180 ÷ GB of active weights. Mixture-of-experts models with few active parameters are fast (35B-A3B at Q4: ~1.8 GB active, ~100 tok/s); dense models are slow (a dense 70B at Q4: ~40 GB, ~5 tok/s). Look for <code>A3B</code>, <code>A10B</code> and similar in the name.</li>
+  <li><b>Quantization.</b> Start with <code>Q4_K_M</code> or Unsloth's <code>UD-Q4_K_XL</code>: near full quality at a quarter of the size. Use <code>Q8_0</code> only when it still fits and speed matters less; below Q3 quality drops quickly. Unsloth, bartowski and ggml-org publish reliable files.</li>
+  <li><b>Agents need tool calls.</b> Pick instruct or coder models whose card shows a chat template with tools; check the model card for "tool calling" or "function calling". Base models and most role-play fine-tunes are not for agents.</li>
+  <li><b>Faster versions.</b> A model with a built-in guessing layer (MTP, <code>nextn</code>) or a matching small draft model writes 1.5–2× faster. Models that Halogen, Loom or Gufo can run read prompts 2–3× faster than llama.cpp (README, Engines).</li>
+  <li><b>Context.</b> The model's native length is on its card. A longer window costs memory only as it fills, but models get worse past their native length unless the card says otherwise.</li>
+ </ol>
+ <p class="gnote">After the download, <b>Serve on castor/pollux</b> adds it to that box's llama-swap. To reach it through the gateway, add it to <code>gateway/litellm.yaml</code> and run <code>make gateway</code> on pollux.</p>
+</div>
+<div class="gpane" id="g-agent" hidden>
+ <ol class="gl">
+  <li><b>Get a key.</b> One per person or app, so the gateway logs usage separately. Whoever runs the boxes makes it on pollux with <code>make key APP=&lt;name&gt;</code>. Treat it like a password.</li>
+  <li><b>Addresses.</b> Apps that speak OpenAI's API use <code id="gwOpenai">http://pollux:4000/v1</code>; Claude Code uses <code id="gwAnth">http://pollux:4000</code> (no <code>/v1</code>). Without Tailscale, from the home network, the host is <code>pollux.local</code>.</li>
+  <li><b>Pick a model and your agent</b>, then copy the settings. Paste your key below to put it into the settings; it stays in this page and is never sent anywhere.</li>
+ </ol>
+ <div class="gctl"><label>Model <select id="gModel" onchange="drawAgent()"></select></label>
+  <label>Key <input type="password" id="gKey" placeholder="optional" autocomplete="off" spellcheck="false" oninput="drawAgent()"></label></div>
+ <div class="gseg" id="gHar" role="tablist"></div>
+ <div id="gSnip"></div>
+</div>
 </section>
 <h2 class="fade" style="--i:4">Library</h2>
 <section class="card fade" style="--i:5"><div class="libhead"><input type="text" id="q" placeholder="Filter by name, maker or architecture" spellcheck="false">
@@ -1130,6 +1194,90 @@ function md(src){src=src.replace(/\r/g,'').replace(/<!--[\s\S]*?-->/g,'').replac
   const p=[l];i++;while(i<L.length&&L[i].trim()&&!/^\s*(```|#{1,6}\s|\||>)/.test(L[i])&&!LI.test(L[i]))p.push(L[i++]);
   o.push('<p>'+inl(esc(p.map(x=>x.trim()).join(' ')))+'</p>')}
  return o.join('')}
+// Guide: which model to use, what to download, and how to point a coding agent at the gateway.
+// The model list mirrors llm/config/*.yaml (context = each entry's -c, or the model's native length on Halogen and Gufo).
+const GM=[
+ {id:'qwen4-35b-a3b',name:'Qwen4 35B',ctx:1048576,out:32768,think:1,img:1},
+ {id:'qwen3.8-flash-next',name:'Qwen3.8 Flash-Next',ctx:262144,out:32768,think:1},
+ {id:'qwen3.8-flash-next-1m',name:'Qwen3.8 Flash-Next 1M',ctx:1048576,out:32768,think:1},
+ {id:'qwen3-coder-next',name:'Qwen3-Coder-Next 80B',ctx:262144,out:32768,think:0},
+ {id:'qwen3.6-35b-a3b',name:'Qwen3.6 35B',ctx:262144,out:32768,think:1},
+ {id:'gpt-oss-120b',name:'gpt-oss 120B',ctx:131072,out:32768,think:1},
+ {id:'qwen4-35b',name:'Qwen4 35B uncensored',ctx:1048576,out:32768,think:1},
+ {id:'qwen3.8-flash-next-uncensored',name:'Qwen3.8 Flash-Next uncensored',ctx:262144,out:32768,think:1},
+ {id:'minimax-m2.5',name:'MiniMax M2.5 230B',ctx:32768,out:8192,think:1}];
+const GW=location.hostname.endsWith('.local')?'pollux.local':'pollux';
+const KEYVAR='LITELLM_API_KEY';
+let GTAB='g-use',HAR='pi';
+// JSON as people write it: lists of plain values, and small objects of plain values, on one line.
+const pj=o=>JSON.stringify(o,null,2).replace(/\[\n\s*([^\[\]{}]*?)\n\s*\]/g,(_,x)=>'['+x.split(/,\n\s*/).join(', ')+']')
+ .replace(/\{\n\s*([^\[\]{}]*?)\n\s*\}/g,(m,x)=>{const one='{ '+x.split(/,\n\s*/).join(', ')+' }';return one.length<=72?one:m});
+const HARS={
+ pi:{name:'pi',run:(m,k,b)=>({
+  lead:`pi (<a href="https://github.com/earendil-works/pi" target="_blank" rel="noopener">earendil-works/pi</a>; install with <code>npm i -g @earendil-works/pi-coding-agent</code>) reads extra models from one file. Add this provider, or merge it into the file you have:`,
+  blocks:[{file:'~/.pi/agent/models.json',code:pj({providers:{binarystar:{baseUrl:b+'/v1',api:'openai-completions',apiKey:'$'+KEYVAR,
+    models:[{id:m.id,name:m.name,reasoning:!!m.think,input:m.img?['text','image']:['text'],contextWindow:m.ctx,maxTokens:m.out,
+     cost:{input:0,output:0,cacheRead:0,cacheWrite:0},compat:{thinkingFormat:'openai',supportsReasoningEffort:true}}]}}})},
+   {file:'Shell (add to ~/.zshrc or ~/.bashrc)',code:`export ${KEYVAR}=${k}\npi --model binarystar/${m.id}`}],
+  notes:[`Inside pi, <code>/model</code> switches models (and rereads the file) and <code>/thinking</code> sets how much it thinks. <code>pi --list-models</code> shows what it found.`,
+   `Leave out <code>contextWindow</code> and pi assumes 128k.`]})},
+ opencode:{name:'OpenCode',run:(m,k,b)=>({
+  lead:`<a href="https://opencode.ai" target="_blank" rel="noopener">OpenCode</a> takes providers in its config file, globally or per project (<code>opencode.json</code> in the repo). This is the V2 format; OpenCode still reads the older one.`,
+  blocks:[{file:'~/.config/opencode/opencode.json',code:pj({$schema:'https://opencode.ai/config.json',model:'binarystar/'+m.id,
+    providers:{binarystar:{name:'Binary Star',package:'@opencode/ai/providers/openai-compatible',settings:{baseURL:b+'/v1',apiKey:'{env:'+KEYVAR+'}'},
+     models:{[m.id]:{capabilities:{tools:true,input:m.img?['text','image']:['text'],output:['text'],...(m.think?{reasoning:{supported:true,effort:['low','medium','high']}}:{})},
+      limit:{context:m.ctx,output:m.out}}}}}})},
+   {file:'Shell',code:`export ${KEYVAR}=${k}\nopencode`}],
+  notes:[`<code>/models</code> switches models in a session; <code>binarystar/${esc(m.id)}#high</code> picks a thinking level.`,
+   `Set <code>limit</code>: for a model it does not know, OpenCode assumes 200k context.`]})},
+ claude:{name:'Claude Code',run:(m,k,b)=>({
+  lead:`Claude Code speaks Anthropic's API, which the gateway also answers. Put this in your user settings, not in a project's <code>.claude/settings.json</code>, so the key is never committed. Anthropic does not support Claude Code with other models; it works, but some features (effort levels, tool search) stay off.`,
+  blocks:[{file:'~/.claude/settings.json',code:pj({env:Object.assign({ANTHROPIC_BASE_URL:b,ANTHROPIC_AUTH_TOKEN:k,ANTHROPIC_MODEL:m.id,
+    ANTHROPIC_DEFAULT_OPUS_MODEL:m.id,ANTHROPIC_DEFAULT_SONNET_MODEL:m.id,ANTHROPIC_DEFAULT_HAIKU_MODEL:m.id,CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:'1'},
+    m.ctx<1000000?{CLAUDE_CODE_MAX_CONTEXT_TOKENS:String(m.ctx)}:{})})}],
+  notes:[`The base URL has no <code>/v1</code>: Claude Code adds <code>/v1/messages</code> itself.`,
+   `The Haiku setting is the model for background jobs such as naming a session; it must be one the gateway serves, or those calls fail. Use the same model as the main one so the box does not swap models between calls.`,
+   `To keep your Anthropic account for other work, put the same lines in a separate file and start with <code>claude --settings ~/.claude/binarystar.json</code>.`]})},
+ codex:{name:'Codex CLI',run:(m,k,b)=>({
+  lead:`OpenAI's Codex CLI now talks only the Responses API (<code>wire_api = "responses"</code>), which the gateway answers. Providers belong in your user config; Codex ignores them in a project's <code>.codex/config.toml</code>.`,
+  blocks:[{file:'~/.codex/config.toml',code:`model = "${m.id}"\nmodel_provider = "binarystar"\nmodel_context_window = ${m.ctx}\n${m.think?'model_reasoning_effort = "medium"\n':''}\n[model_providers.binarystar]\nname = "Binary Star"\nbase_url = "${b}/v1"\nenv_key = "${KEYVAR}"\nwire_api = "responses"`},
+   {file:'Shell',code:`export ${KEYVAR}=${k}\ncodex`}],
+  notes:[`<code>/model</code> or <code>codex -m &lt;id&gt;</code> switches models. To keep OpenAI as your default, put these lines in <code>~/.codex/binarystar.config.toml</code> and start with <code>codex --profile binarystar</code>.`]})},
+ aider:{name:'Aider',run:(m,k,b)=>({
+  lead:`<a href="https://aider.chat" target="_blank" rel="noopener">Aider</a> reaches the gateway as an OpenAI-compatible server; the model id gets an <code>openai/</code> prefix.`,
+  blocks:[{file:'Shell',code:`export OPENAI_API_BASE=${b}/v1\nexport OPENAI_API_KEY=${k}\naider --model openai/${m.id} --edit-format diff`},
+   {file:'~/.aider.model.metadata.json',code:pj({['openai/'+m.id]:{max_input_tokens:m.ctx,max_output_tokens:m.out,input_cost_per_token:0,output_cost_per_token:0,litellm_provider:'openai',mode:'chat'}})}],
+  notes:[`<code>--edit-format diff</code> sends only the changed lines, much faster than whole files. The metadata file tells aider the context size; without it aider warns about an unknown model.`]})},
+ continue:{name:'Continue',run:(m,k,b)=>({
+  lead:`<a href="https://continue.dev" target="_blank" rel="noopener">Continue</a> (VS Code, JetBrains) reads models from its config file. Add this under <code>models:</code>.`,
+  blocks:[{file:'~/.continue/config.yaml',code:`name: Binary Star\nversion: 0.0.1\nschema: v1\nmodels:\n  - name: ${m.name}\n    provider: openai\n    model: ${m.id}\n    apiBase: ${b}/v1\n    apiKey: ${k}\n    roles: [chat, edit, apply]\n    capabilities: [tool_use${m.img?', image_input':''}]\n    defaultCompletionOptions:\n      contextLength: ${m.ctx}\n      maxTokens: ${m.out}`}],
+  notes:[`<code>tool_use</code> is what Agent mode needs; Continue does not detect it for these model ids. Pick the model in the dropdown under the chat box.`]})},
+ cline:{name:'Cline',run:(m,k,b)=>({
+  lead:`<a href="https://cline.bot" target="_blank" rel="noopener">Cline</a> (VS Code) is set up in its settings panel (the gear icon):`,
+  blocks:[{file:'Settings',code:`API Provider        OpenAI Compatible\nBase URL            ${b}/v1\nAPI Key             ${k}\nModel ID            ${m.id}\nContext Window Size ${m.ctx}\nMax Output Tokens   ${m.out}\nSupports Images     ${m.img?'yes':'no'}`}],
+  notes:[`Press Verify after filling them in. Set the context window, or Cline assumes a small one and trims the conversation early.`]})},
+ other:{name:'Other apps',run:(m,k,b)=>({
+  lead:`Anything that takes an OpenAI-compatible base URL works the same way: base URL, key, model id. To check a key and see every model:`,
+  blocks:[{file:'Shell',code:`curl ${b}/v1/models -H "Authorization: Bearer ${k}"`},
+   {file:'Python (pip install openai)',code:`from openai import OpenAI\nclient = OpenAI(base_url="${b}/v1", api_key="${k}")\nr = client.chat.completions.create(\n    model="${m.id}",\n    messages=[{"role": "user", "content": "Hello"}],\n    reasoning_effort="none",  # skip thinking; "high" for more\n)\nprint(r.choices[0].message.content)`}],
+  notes:[`The gateway also answers OpenAI's Responses API (<code>/v1/responses</code>) and Anthropic's Messages API (<code>/v1/messages</code>), with tool calls and streaming.`]})}};
+function gTab(t){GTAB=t;document.querySelectorAll('#gTabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+ document.querySelectorAll('.gpane').forEach(p=>p.hidden=p.id!==t);if(t==='g-agent')drawAgent()}
+function gHar(h){HAR=h;drawAgent()}
+function drawAgent(){const sel=$('gModel');if(!sel.options.length)sel.innerHTML=GM.map(m=>`<option value="${m.id}">${m.id}</option>`).join('');
+ const m=GM.find(x=>x.id===sel.value)||GM[0],k=$('gKey').value.trim()||'<your key>',b=`http://${GW}:4000`;
+ $('gwOpenai').textContent=b+'/v1';$('gwAnth').textContent=b;
+ $('gHar').innerHTML=Object.entries(HARS).map(([h,v])=>`<button class="${h===HAR?'on':''}" onclick="gHar('${h}')">${v.name}</button>`).join('');
+ const r=HARS[HAR].run(m,k,b);GBLOCKS=r.blocks.map(x=>x.code);
+ $('gSnip').innerHTML=`<p class="gintro">${r.lead}</p>`+r.blocks.map((x,i)=>`<div class="gcode"><div class="ghead"><span>${esc(x.file)}</span><button class="copy" onclick="gCopy(${i},this)">Copy</button></div><pre>${esc(x.code)}</pre></div>`).join('')
+  +`<ul class="gnotes">${r.notes.map(n=>`<li>${n}</li>`).join('')}</ul>`}
+let GBLOCKS=[];
+function gCopy(i,el){copy(GBLOCKS[i],el)}
+// The clipboard API needs HTTPS or localhost; this page is plain HTTP on the home network, so fall back to a hidden text box.
+function copy(t,el){const was=el.textContent,done=()=>{el.textContent='Copied';setTimeout(()=>el.textContent=was,1200)};
+ if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).then(done);
+ const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();
+ try{document.execCommand('copy');done()}finally{ta.remove()}}
 init();
 </script></body></html>"""
 

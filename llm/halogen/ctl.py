@@ -55,7 +55,7 @@ MODELS = {
         # Qwen4's built-in guessing layer (MTP); DFlash2 was 5-8% faster on new text but not exact
         # on whole-file edits. One request at a time, at the model's native 1M context (Gufo's
         # default; it takes memory as the context grows: 36 GiB loaded, 51 GiB after a 996k prompt).
-        # Thinking off unless the request asks for it, like qwen4-35b-a3b on Halogen.
+        # Thinking off unless the request asks for it (reasoning_effort), so answers start at once.
         "args": ["--speculative", "mtp", "-j", "1", "--think", "off"],
     },
 }
