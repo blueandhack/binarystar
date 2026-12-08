@@ -263,6 +263,35 @@ make hub
 sudo ./host/firewall.sh install      # it lets the NAS in by the address in /etc/fstab
 ```
 
+### Backups
+
+Everything the chat page knows lives in one Docker volume on pollux, and LiteLLM's keys and usage logs in one Postgres database. `ops/backup.sh` copies both to the NAS every night:
+
+```sh
+sudo ./ops/backup.sh install      # on pollux, once: runs nightly at about 04:00 (bstar-backup.timer)
+make backup                       # back up now
+./ops/backup.sh status            # last run, next run, and the backups on the NAS
+```
+
+Each night makes a folder `/mnt/nas/models/backups/pollux/<date>/`, holding `open-webui.tar.gz` (chats, users, settings, memories, knowledge, uploaded files and the document-search index) and `litellm.sql.gz`. The databases are copied with SQLite's backup call and `pg_dump`, so a copy taken mid-chat is still whole. The 2.6 GB of models Open WebUI downloads for itself (`cache/`) are left out. The newest 14 folders are kept. Set `BACKUP_DIR` or `BACKUP_KEEP` in `.env` to change the folder or the count. If the NAS isn't mounted, the run fails and writes nothing. Each successful run records its time and size in `ops/textfile/backup.prom` (`bstar_backup_last_success_timestamp_seconds`).
+
+To restore, in `~/binarystar` on pollux:
+
+```sh
+b=/mnt/nas/models/backups/pollux/<date>
+docker stop open-webui
+docker run --rm -v gateway_open-webui:/data -v "$b":/b:ro alpine \
+  sh -c 'find /data -mindepth 1 -maxdepth 1 ! -name cache -exec rm -rf {} + && tar -xzf /b/open-webui.tar.gz -C /data'
+docker start open-webui
+
+docker stop litellm
+docker exec litellm-db psql -U litellm -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;' litellm
+gunzip -c "$b/litellm.sql.gz" | docker exec -i litellm-db psql -q -v ON_ERROR_STOP=1 -U litellm litellm
+docker start litellm
+```
+
+`.env` isn't backed up: keep its passwords and keys somewhere safe yourself.
+
 ## Benchmarks
 
 ```sh

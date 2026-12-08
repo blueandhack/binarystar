@@ -10,7 +10,7 @@ HUB_PEER = $(if $(filter castor,$(NODE)),pollux=http://$(POLLUX_LINK_IP):80,cast
 export HUB_PEER
 HUB     = docker compose -f hub/compose.yaml --env-file .env
 
-.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall
+.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall backup
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -51,6 +51,9 @@ webui-models:  ## on pollux: plain names, descriptions and box icons for the mod
 
 monitor:       ## Phase 4, on pollux: Prometheus (:9090) and Grafana (:3001)
 	$(OPS) --profile monitor up -d --build
+
+backup:        ## on pollux: back up the chat page and LiteLLM to the NAS now (nightly: sudo ./ops/backup.sh install)
+	./ops/backup.sh run
 
 key:           ## make a per-app gateway key: make key APP=zed
 	@test -n "$(APP)" || (echo "usage: make key APP=<name>" && exit 1)
