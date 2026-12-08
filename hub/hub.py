@@ -170,7 +170,7 @@ def status():
 # model can answer "what's loaded?" or "is castor busy?". MCP's Streamable HTTP transport, the
 # plain-JSON half of it: each POST carries one JSON-RPC message and gets one JSON answer.
 SERVICES = {3000: "chat page (Open WebUI)", 3001: "Grafana", 4000: "LiteLLM gateway", 8080: "llama-swap",
-            8081: "cluster model", 8090: "model fetcher", 9090: "Prometheus"}
+            8090: "model fetcher", 9090: "Prometheus"}     # 8081, the cluster model, is "cluster mode"
 TOOLS = [
     {"name": "lab_status",
      "description": "Live status of the Binary Star home lab (castor and pollux): whether each box is up, the models "
@@ -200,8 +200,8 @@ def lab_status():
         for d in b.get("downloads", []):
             lines.append(f"  downloading {d['model']}: {d['have'] / GiB:.1f} of {d['total'] / GiB:.1f} GiB ({d['status']})")
         ports = b.get("ports", {})
-        lines.append("  services: " + ", ".join(f"{SERVICES.get(int(p), p)} {'up' if up else 'DOWN'}"
-                                               for p, up in ports.items()))
+        lines.append("  services: " + ", ".join(f"{SERVICES[int(p)]} {'up' if up else 'DOWN'}"
+                                               for p, up in ports.items() if int(p) in SERVICES))
     if st["nas"] is not None:
         lines.append("NAS: " + ("up" if st["nas"] else "no answer"))
     return "\n".join(lines)
