@@ -16,6 +16,7 @@ import os
 import pathlib
 import socket
 import socketserver
+import struct
 import threading
 import time
 import urllib.request
@@ -69,6 +70,7 @@ def local():
     st = os.statvfs("/host-models") if os.path.isdir("/host-models") else os.statvfs("/")
     out["disk_free"], out["disk_size"] = st.f_bavail * st.f_frsize, st.f_blocks * st.f_frsize
     out["ports"] = {p: tcp("127.0.0.1", p, 0.5) for p in PORTS.get(BOX, [])}
+    out["chat_https"] = SNAP["chat_https"]
     try:
         out["downloads"] = [{"model": j["repo"], "have": j["have"], "total": j["total"], "status": j["status"],
                              "rate": j.get("rate", 0), "eta": j.get("eta")}
@@ -81,7 +83,57 @@ def local():
 
 # Gathered in the background every 3s, so a page request never waits on a slow box, port
 # check or fetcher: it gets the latest snapshot at once.
-SNAP = {"local": None, "nas": False, "peer": None, "peer_t": 0.0, "peer_err": "no answer yet"}
+SNAP = {"local": None, "nas": False, "peer": None, "peer_t": 0.0, "peer_err": "no answer yet", "chat_https": None}
+
+
+def dns_name(r, i):
+    """The name at offset i of DNS message r, and the offset just past it (follows compression)."""
+    labels, end = [], None
+    while r[i]:
+        if r[i] >= 0xC0:
+            end = end or i + 2
+            i = ((r[i] & 0x3F) << 8) | r[i + 1]
+            continue
+        labels.append(r[i + 1:i + 1 + r[i]].decode())
+        i += 1 + r[i]
+    return ".".join(labels), end or i + 1
+
+
+def tailnet_name():
+    """This box's MagicDNS name (pollux.<tailnet>.ts.net), asked of Tailscale's own resolver by its
+    Tailscale address, so the tailnet's name never has to be written down anywhere."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.settimeout(2)
+        s.connect(("100.100.100.100", 53))
+        ip = s.getsockname()[0]
+        q = ".".join(reversed(ip.split("."))) + ".in-addr.arpa"
+        s.send(struct.pack(">HHHHHH", 0x6273, 0x0100, 1, 0, 0, 0)
+               + b"".join(bytes([len(p)]) + p.encode() for p in q.split(".")) + b"\0" + struct.pack(">HH", 12, 1))
+        r = s.recv(512)
+    i = dns_name(r, 12)[1] + 4                          # past the question
+    for _ in range(struct.unpack(">H", r[6:8])[0]):     # the answers
+        i = dns_name(r, i)[1]
+        rtype, _, _, rdlen = struct.unpack(">HHIH", r[i:i + 10])
+        i += 10
+        if rtype == 12:
+            return dns_name(r, i)[0]
+        i += rdlen
+    return None
+
+
+def collect_chat_https():
+    """The chat page's HTTPS address, when it is served over Tailscale HTTPS (README, "Chat page settings":
+    tailscale serve). Browsers allow the microphone only there, so the hub links it."""
+    while True:
+        url = None
+        try:
+            name = tailnet_name()
+            if name and get_json(f"https://{name}/health", 5).get("status"):
+                url = f"https://{name}"
+        except Exception:
+            pass
+        SNAP["chat_https"] = url
+        time.sleep(60)
 
 
 def collect_local():
@@ -305,7 +357,9 @@ const card=i=>FIRST?`class="card fade" style="--i:${i}"`:'class="card"';
 // The model servers, the Models page and Prometheus have no login, so the firewall (host/firewall.sh) keeps them
 // to Tailscale and the link: from a .local page they open by the box's Tailscale name.
 const TAILNET_ONLY=[8080,8081,8090,9090];
-function url(s){if(s[2]==='ext')return s[3];if(s[2]==='nas'&&!(ST&&ST.nas_host))return '#';let h=s[2]==='nas'?ST.nas_host:host(s[2]);if(TAILNET_ONLY.includes(s[3])&&h.endsWith('.local'))h=s[2];return `http://${h}:${s[3]}${s[4]}`}
+function url(s){if(s[2]==='ext')return s[3];
+ // The chat page over Tailscale HTTPS when the box serves it there: the microphone works only on HTTPS.
+ if(s[3]===3000&&ST&&ST.boxes[s[2]]&&ST.boxes[s[2]].chat_https)return ST.boxes[s[2]].chat_https+s[4];if(s[2]==='nas'&&!(ST&&ST.nas_host))return '#';let h=s[2]==='nas'?ST.nas_host:host(s[2]);if(TAILNET_ONLY.includes(s[3])&&h.endsWith('.local'))h=s[2];return `http://${h}:${s[3]}${s[4]}`}
 function state(s){if(!ST||s[2]==='ext')return '';if(s[2]==='nas')return ST.nas?'up':'down';
  const b=ST.boxes[s[2]];if(!b||b.down)return 'down';return b.ports&&b.ports[s[3]]?'up':(s[6]?'off':'down')}
 function drawServices(){for(const [g,list] of Object.entries(SVC)){document.getElementById('g-'+g).innerHTML=list.map(s=>{
@@ -358,6 +412,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()}
 
 if __name__ == "__main__":
     threading.Thread(target=collect_local, daemon=True).start()
+    if 3000 in PORTS.get(BOX, []):
+        threading.Thread(target=collect_chat_https, daemon=True).start()
     if "=" in PEER:
         threading.Thread(target=collect_peer, daemon=True).start()
     print(f"hub for {BOX} on :{PORT}; peer {PEER}", flush=True)
