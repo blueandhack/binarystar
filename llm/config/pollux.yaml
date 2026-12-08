@@ -1,4 +1,4 @@
-# Phase 2, pollux: general chat, embeddings, reranking and the chat page's helper model.
+# Phase 2, pollux: general chat, embeddings, reranking, the chat page's helper model and images.
 # The embedding, reranking and helper models stay loaded beside whichever chat model is in use.
 healthCheckTimeout: 600
 logLevel: info
@@ -33,6 +33,13 @@ macros:
   # each entry sets useModelName to it. Loom (0.3.0) drops a request that carries two
   # Accept-Encoding headers, and llama-swap sends two when the client asks for only identity, br
   # or *, as Python's urllib does: such a client gets a 502 and should ask for "gzip, deflate".
+  # stable-diffusion.cpp's server, for the image models (README, "Images"). It answers the OpenAI
+  # image routes (/v1/images/generations and /v1/images/edits) and takes its defaults from these flags.
+  # No --diffusion-fa: on this Vulkan build it made some sizes come out blank white (Z-Image at
+  # 1536x1024 and 1280x1280) and was no faster.
+  sd: >
+    sd-server --listen-ip 127.0.0.1 --listen-port ${PORT}
+
   loom: >
     loom-serve --listen=127.0.0.1:${PORT}
     --device=amdgpu://?completion_spin_ns=4294967295
@@ -113,6 +120,37 @@ models:
       -m /models/ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0.gguf
       -c 65536 --reasoning-budget 0
 
+  # Image models for the chat page (README, "Images"), run by stable-diffusion.cpp. One at a time,
+  # and loading one unloads pollux's chat model: the edit model with its text encoder takes ~35 GB.
+  qwen-image-edit:
+    name: "Images: Qwen-Image-Edit 2511"
+    description: "Makes pictures, and edits or combines the ones you give it. Few content filters."
+    ttl: 900
+    checkEndpoint: /v1/models
+    # Qwen's 20B image model with lightx2v's 4-step Lightning LoRA merged in, converted to Q8_0 (README,
+    # "Images"). Its text encoder, Qwen2.5-VL 7B, also looks at the pictures it is given (--llm_vision).
+    # qwen_image_zero_cond_t is required for 2511 edits (sd.cpp's docs).
+    cmd: |
+      ${sd}
+      --diffusion-model /models/lightx2v/Qwen-Image-Edit-2511-Lightning/qwen-image-edit-2511-lightning-4step-Q8_0.gguf
+      --llm /models/mradermacher/Qwen2.5-VL-7B-Instruct-GGUF/Qwen2.5-VL-7B-Instruct.Q8_0.gguf
+      --llm_vision /models/mradermacher/Qwen2.5-VL-7B-Instruct-GGUF/Qwen2.5-VL-7B-Instruct.mmproj-Q8_0.gguf
+      --vae /models/Comfy-Org/Qwen-Image_ComfyUI/split_files/vae/qwen_image_vae.safetensors
+      --model-args qwen_image_zero_cond_t=true
+      --sampling-method euler --flow-shift 3 --cfg-scale 1.0 --steps 4
+
+  z-image-turbo:
+    name: "Images: Z-Image Turbo"
+    description: "Makes pictures from text in seconds. Cannot edit pictures. Few content filters."
+    ttl: 900
+    checkEndpoint: /v1/models
+    cmd: |
+      ${sd}
+      --diffusion-model /models/leejet/Z-Image-Turbo-GGUF/z_image_turbo-Q8_0.gguf
+      --llm /models/unsloth/Qwen3-4B-Instruct-2507-GGUF/Qwen3-4B-Instruct-2507-Q8_0.gguf
+      --vae /models/Comfy-Org/z_image_turbo/split_files/vae/ae.safetensors
+      --cfg-scale 1.0 --steps 8
+
 routing:
   router:
     use: group
@@ -122,6 +160,10 @@ routing:
           swap: true
           exclusive: false      # loading one does not unload the embedder
           members: [gpt-oss-120b, qwen3.6-35b-a3b]
+        images:                 # one image model at a time, in place of pollux's chat model
+          swap: true
+          exclusive: true
+          members: [qwen-image-edit, z-image-turbo]
         always-on:
           persistent: true
           swap: false

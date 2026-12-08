@@ -15,7 +15,8 @@ models are hidden from the chat menu; apps still reach them through the API.
 It also turns on web search through the searxng container (gateway/compose.yaml), unless a search
 engine was already chosen in the admin page (Admin -> Settings -> Web Search), marks which models
 read images, sets when each model's long chats are summarised (context compaction), and connects
-the hub's lab tools (hub/hub.py, /mcp) to every chat model.
+the hub's lab tools (hub/hub.py, /mcp) to every chat model, and connects the image models on pollux
+(llm/config/pollux.yaml, "Images") to the chat page's image buttons.
 
 SETTINGS below is applied once, the first time this runs, and again only after SETTINGS_VERSION
 goes up; a change made later in the admin page stays until then.
@@ -30,7 +31,8 @@ EXTRA = [{"id": "cluster", "box": "cluster", "name": "Cluster: one huge model on
           "description": "Answers only while cluster mode is on (README, Phase 3): Qwen3.5 397B or MiniMax "
                          "REAP 139B across both boxes. Slow (~14 tok/s for the 397B)."}]
 HIDDEN = {"qwen3-embedding-0.6b", "qwen3-reranker-0.6b", "qwen3.5-4b"}
-# The chat menu's order: the usual first choice first. The hub lists models in the same order (hub/hub.py, ORDER).
+# The chat menu's order: the usual first choice first. The hub lists models in the same order (hub/hub.py, ORDER),
+# with the image models (IMAGE_MODELS) before the hidden ones.
 ORDER = ["qwen4-35b-a3b", "qwen3.8-flash-next", "qwen3.8-flash-next-1m", "qwen3-coder-next", "qwen3.6-35b-a3b", "gpt-oss-120b",
          "qwen4-35b", "qwen3.8-flash-next-uncensored", "minimax-m2.5", "cluster", "qwen3-embedding-0.6b", "qwen3-reranker-0.6b",
          "qwen3.5-4b"]
@@ -49,7 +51,28 @@ LAB_TOOLS = {"type": "mcp", "url": "http://host.docker.internal/mcp", "path": ""
                         "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]},
              "info": {"id": "binarystar", "name": "Binary Star lab",
                       "description": "What each box has loaded, GPU memory, disk, services and every model."}}
-SETTINGS_VERSION = 4
+# The image models on pollux (stable-diffusion.cpp under llama-swap, README "Images"). They are left out
+# of the chat model list and connected as image models instead, one connection each, so each has its own
+# capabilities: Qwen-Image-Edit makes and edits pictures, Z-Image Turbo only makes them. Written with
+# SETTINGS (replacing connections with the same ids). sd-server answers only requests addressed to
+# localhost (a guard against DNS rebinding) and llama-swap passes the Host header on, so they send
+# Host: localhost.
+IMAGE_MODELS = {"qwen-image-edit", "z-image-turbo"}
+IMAGE_CONNECTIONS = [
+    {"id": "binarystar-qwen-image", "name": "Qwen-Image-Edit (pollux)", "type": "openai",
+     "url": "http://host.docker.internal:8080/v1", "key": "",
+     "config": {"enable": True, "model_ids": ["qwen-image-edit"], "auth_type": "none", "size": "1024x1024",
+                "headers": {"Host": "localhost"},
+                "capabilities": {"image_generation": True, "image_edit": True},
+                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
+    {"id": "binarystar-z-image", "name": "Z-Image Turbo (pollux)", "type": "openai",
+     "url": "http://host.docker.internal:8080/v1", "key": "",
+     "config": {"enable": True, "model_ids": ["z-image-turbo"], "auth_type": "none", "size": "1024x1024",
+                "headers": {"Host": "localhost"},
+                "capabilities": {"image_generation": True, "image_edit": False},
+                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
+]
+SETTINGS_VERSION = 6
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button
@@ -110,6 +133,12 @@ SETTINGS = {
     "web.loader.engine": "playwright",
     "web.loader.playwright_ws_url": "ws://playwright:3000",
     "web.loader.playwright_timeout": 20000,
+    # Images (IMAGE_CONNECTIONS): the image button in a chat makes pictures with Z-Image Turbo (seconds)
+    # unless another model is picked; pictures you attach are edited with Qwen-Image-Edit.
+    "image_generation.enable": True,
+    "images.edit.enable": True,
+    "image_generation.default_model": "binarystar-z-image:z-image-turbo",
+    "images.edit.default_model": "binarystar-qwen-image:qwen-image-edit",
 }
 
 # Runs inside the open-webui container, reading the list from stdin.
@@ -159,6 +188,9 @@ async def main():
         servers = await Config.get("tool_server.connections") or []
         if not any((s.get("info") or {}).get("id") == req["lab_tools"]["info"]["id"] for s in servers):
             settings["tool_server.connections"] = [*servers, req["lab_tools"]]
+        ours = {c["id"] for c in req["image_connections"]}
+        images = [c for c in await Config.get("images.connections") or [] if c.get("id") not in ours]
+        settings["images.connections"] = [*images, *req["image_connections"]]
     # Open WebUI's own LiteLLM key, for the embedder and reranker when they go through LiteLLM.
     for url_key, key_key in (("rag.openai.api_base_url", "rag.openai.api_key"),
                              ("rag.external_reranker_url", "rag.external_reranker_api_key")):
@@ -177,6 +209,8 @@ async def main():
         print(f"  settings version {req['settings_version']} applied:", ", ".join(req["settings"]))
     if "tool_server.connections" in settings:
         print(f"  lab tools: connected ({req['lab_tools']['url']})")
+    if "images.connections" in settings:
+        print("  image models: connected (" + ", ".join(c["name"] for c in req["image_connections"]) + ")")
 
 asyncio.run(main())
 '''
@@ -196,6 +230,8 @@ def main():
             print(f"  {box}: no answer from llama-swap ({e}); its models keep their current names", file=sys.stderr)
             continue
         for m in data:
+            if m["id"] in IMAGE_MODELS:
+                continue
             models.append({"id": m["id"], "box": box, "name": m.get("name") or m["id"],
                            "description": m.get("description") or "", "ctx": m.get("context_length")})
     models += EXTRA
@@ -212,7 +248,8 @@ def main():
                     'WEBUI_SECRET_KEY="${WEBUI_SECRET_KEY:-$(cat .webui_secret_key)}" exec python3 -c "$1"', "sh", INSIDE],
                    input=json.dumps({"models": models, "order": ORDER, "default": DEFAULT, "web_search": WEB_SEARCH,
                                      "settings": SETTINGS, "settings_version": SETTINGS_VERSION,
-                                     "lab_tools": LAB_TOOLS}).encode(), check=True)
+                                     "lab_tools": LAB_TOOLS, "image_connections": IMAGE_CONNECTIONS}).encode(),
+                   check=True)
 
 
 if __name__ == "__main__":

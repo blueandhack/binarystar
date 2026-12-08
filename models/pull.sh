@@ -3,7 +3,8 @@
 #
 #   ./models/pull.sh phase1      # the three starter models (~140GB)
 #   ./models/pull.sh castor      # coding and agent models
-#   ./models/pull.sh pollux      # general chat, embeddings, reranking and the chat page's helper
+#   ./models/pull.sh pollux      # general chat, embeddings, reranking, the chat page's helper and images
+#   ./models/pull.sh images      # only the image models (~42GB)
 #   ./models/pull.sh cluster     # the two-box models for Phase 3 (~340GB)
 #   ./models/pull.sh reap        # or one of them: reap (148GB) | qwen397 (190GB)
 #   ./models/pull.sh loom-qwen3.6  # Loom's Qwen3.6 package (22GB), only to try it (pollux.yaml)
@@ -28,7 +29,8 @@ xet_default="${HF_HUB_DISABLE_XET:-1}"
 curl_get() {  # repo file: one big file with curl (resumes after a drop), then checks its SHA-256
   local repo="$1" file="$2" out="$dir/$1/$2" url info want_sha want_size hdr auth=()
   [[ -f "$out" ]] && { echo "    already have $file"; return 0; }
-  info="$(curl -fsS "https://huggingface.co/api/models/$repo/tree/main" | python3 -c '
+  local parent; parent="$(dirname "$file")"; [[ "$parent" == . ]] && parent=""
+  info="$(curl -fsSL "https://huggingface.co/api/models/$repo/tree/main${parent:+/$parent}" | python3 -c '
 import json, sys
 f = {e["path"]: e for e in json.load(sys.stdin)}.get(sys.argv[1], {})
 print((f.get("lfs") or {}).get("oid", ""), f.get("size", ""))' "$file")" || return 1
@@ -58,7 +60,7 @@ print((f.get("lfs") or {}).get("oid", ""), f.get("size", ""))' "$file")" || retu
 note_size() {  # repo pattern: record the expected size, so Grafana can show progress
   local f="$dir/.downloads/${1//\//__}.json"
   mkdir -p "$dir/.downloads"
-  curl -fsS "https://huggingface.co/api/models/$1/tree/main?recursive=true" | python3 -c '
+  curl -fsSL "https://huggingface.co/api/models/$1/tree/main?recursive=true" | python3 -c '
 import fnmatch, json, sys, time
 repo, pat = sys.argv[1:3]
 total = sum(e.get("size", 0) for e in json.load(sys.stdin)
@@ -116,6 +118,30 @@ minimax()   { get unsloth/MiniMax-M2.5-GGUF         'Q3_K_M/*'; }
 embedder()  { get Qwen/Qwen3-Embedding-0.6B-GGUF    'Qwen3-Embedding-0.6B-Q8_0.gguf'; }
 reranker()  { get ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF 'qwen3-reranker-0.6b-q8_0.gguf'; }
 helper()    { get ggml-org/Qwen3.5-4B-GGUF 'Qwen3.5-4B-Q8_0.gguf'; }
+# Image models for the chat page, run by stable-diffusion.cpp (README, "Images"). Qwen-Image-Edit
+# 2511 edits and combines pictures. lightx2v publishes it with its 4-step Lightning LoRA merged in, as
+# an FP8 file; the llm image's sd-cli converts that to Q8_0 GGUF (20 s; needs make up first) and the
+# FP8 file is deleted. Its text encoder is Qwen2.5-VL 7B, which also reads the pictures it is given
+# (mmproj). Z-Image Turbo makes pictures from text.
+img_edit()  {
+  local repo=lightx2v/Qwen-Image-Edit-2511-Lightning
+  local fp8=qwen_image_edit_2511_fp8_e4m3fn_scaled_lightning_comfyui_4steps_v1.0.safetensors
+  local gguf=qwen-image-edit-2511-lightning-4step-Q8_0.gguf
+  if [[ -f "$dir/$repo/$gguf" ]]; then echo "    already have $gguf"; else
+    get "$repo" "$fp8"
+    echo "==> converting to $gguf"
+    docker run --rm --user "$(id -u):$(id -g)" -e LD_LIBRARY_PATH=/opt/sd -v "$dir/$repo:/w" \
+      --entrypoint /opt/sd/sd-cli "binarystar/llm:${NODE:?set NODE in .env}" \
+      -M convert -m "/w/$fp8" -o "/w/$gguf.part" --type q8_0 >/dev/null
+    mv "$dir/$repo/$gguf.part" "$dir/$repo/$gguf" && rm -f "$dir/$repo/$fp8"
+  fi
+  get mradermacher/Qwen2.5-VL-7B-Instruct-GGUF 'Qwen2.5-VL-7B-Instruct.Q8_0.gguf'
+  get mradermacher/Qwen2.5-VL-7B-Instruct-GGUF 'Qwen2.5-VL-7B-Instruct.mmproj-Q8_0.gguf'
+  get Comfy-Org/Qwen-Image_ComfyUI 'split_files/vae/qwen_image_vae.safetensors'
+}
+img_fast()  { get leejet/Z-Image-Turbo-GGUF 'z_image_turbo-Q8_0.gguf'
+              get unsloth/Qwen3-4B-Instruct-2507-GGUF 'Qwen3-4B-Instruct-2507-Q8_0.gguf'
+              get Comfy-Org/z_image_turbo 'split_files/vae/ae.safetensors'; }
 reap()      { get mradermacher/MiniMax-M2.5-REAP-139B-A10B-GGUF 'MiniMax-M2.5-REAP-139B-A10B.Q8_0.gguf'; }
 # The official Qwen4 (qwen4 above is an uncensored remake) as a Loom package, with its MTP layer.
 qwen4_loom() { loom_get Qwen4-35B-A3B-UD-Q4_K_XL-loom:vision-mtp Qwen4-35B-A3B-UD-Q4_K_XL-loom; }
@@ -145,7 +171,8 @@ qwen397()   { get unsloth/Qwen3.5-397B-A17B-GGUF    'UD-IQ4_XS/*'; }
 case "${1:-}" in
   phase1)  gpt_oss; coder; fast ;;
   castor)  coder; qwen4; halogen_qwen4; minimax ;;
-  pollux)  gpt_oss; fast; flash_unc; embedder; reranker; helper ;;
+  pollux)  gpt_oss; fast; flash_unc; embedder; reranker; helper; img_edit; img_fast ;;
+  images)  img_edit; img_fast ;;
   cluster) reap; qwen397 ;;
   reap)    reap ;;
   qwen397) qwen397 ;;
@@ -153,6 +180,6 @@ case "${1:-}" in
   loom-qwen4) qwen4_loom ;;
   halogen) halogen_qwen4; halogen_flash ;;
   note)    note_size "$2" "$3"; exit ;;   # record a download's size without fetching it
-  *) sed -n '2,15p' "$0"; exit 1 ;;
+  *) sed -n '2,16p' "$0"; exit 1 ;;
 esac
 df -h "$dir"

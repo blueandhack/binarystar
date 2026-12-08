@@ -1,7 +1,7 @@
 # kyuz0's Strix Halo llama.cpp build plus llama-swap, so one container loads
 # models on request. Base image is chosen in .env (LLM_IMAGE): vulkan-radv or rocm-10.0.
-# Also AMD's Loom engine (loom-serve), which some models use instead of llama.cpp: see
-# README, "Engines".
+# Also stable-diffusion.cpp's sd-server, for the image models, and AMD's Loom engine (loom-serve),
+# which some models use instead of llama.cpp: see README, "Engines".
 ARG LLM_IMAGE=docker.io/kyuz0/amd-strix-halo-toolboxes:vulkan-radv
 
 FROM alpine:3 AS swap
@@ -10,9 +10,22 @@ RUN apk add --no-cache curl tar \
  && curl -fsSL "https://github.com/mostlygeek/llama-swap/releases/download/v${LLAMA_SWAP_VERSION}/llama-swap_${LLAMA_SWAP_VERSION}_linux_amd64.tar.gz" \
     | tar -xz -C /usr/local/bin llama-swap
 
+# stable-diffusion.cpp's sd-server, for the image models (README, "Images"): the upstream Vulkan
+# build, pinned to a release and its SHA-256. It runs on the same RADV driver as llama.cpp.
+FROM alpine:3 AS sd
+ARG SD_CPP_VERSION=master-1206-baf0da0
+ARG SD_CPP_SHA256=c5057a9f063061a54ca602fa96234f96e0012e439e65041499a8654ac434fb26
+RUN apk add --no-cache curl unzip \
+ && curl -fsSL -o /sd.zip "https://github.com/leejet/stable-diffusion.cpp/releases/download/${SD_CPP_VERSION}/sd-master-${SD_CPP_VERSION##*-}-bin-Linux-Ubuntu-26.04-x86_64-vulkan.zip" \
+ && echo "${SD_CPP_SHA256}  /sd.zip" | sha256sum -c - \
+ && unzip -q /sd.zip -d /opt/sd && chmod 755 /opt/sd/sd-server /opt/sd/sd-cli
+
 FROM ${LLM_IMAGE}
 ARG LOOM_VERSION=0.3.0
 COPY --from=swap /usr/local/bin/llama-swap /usr/local/bin/llama-swap
+COPY --from=sd /opt/sd /opt/sd
+RUN printf '#!/bin/sh\nLD_LIBRARY_PATH=/opt/sd exec /opt/sd/sd-server "$@"\n' > /usr/local/bin/sd-server \
+ && chmod 755 /usr/local/bin/sd-server
 RUN python3 -m venv /opt/loom \
  && /opt/loom/bin/pip install --no-cache-dir "hrx-loom==${LOOM_VERSION}" \
  && ln -s /opt/loom/bin/loom-serve /usr/local/bin/loom-serve
