@@ -16,7 +16,8 @@ It also turns on web search through the searxng container (gateway/compose.yaml)
 engine was already chosen in the admin page (Admin -> Settings -> Web Search), marks which models
 read images, sets when each model's long chats are summarised (context compaction), and connects
 the hub's lab tools (hub/hub.py, /mcp) to every chat model, and connects the image models on pollux
-(llm/config/pollux.yaml, "Images") to the chat page's image buttons.
+(llm/config/pollux.yaml, "Images") to the chat page's image buttons, and adds the blind comparison model
+(ARENA).
 
 SETTINGS below is applied once, the first time this runs, and again only after SETTINGS_VERSION
 goes up; a change made later in the admin page stays until then.
@@ -34,7 +35,7 @@ HIDDEN = {"qwen3-embedding-0.6b", "qwen3-reranker-0.6b", "qwen3.5-4b"}
 # The chat menu's order: the usual first choice first. The hub lists models in the same order (hub/hub.py, ORDER),
 # with the image models (IMAGE_MODELS) before the hidden ones.
 ORDER = ["qwen4-35b-a3b", "qwen3.8-flash-next", "qwen3.8-flash-next-1m", "qwen3-coder-next", "qwen3.6-35b-a3b", "gpt-oss-120b",
-         "qwen4-35b", "qwen3.8-flash-next-uncensored", "minimax-m2.5", "cluster", "qwen3-embedding-0.6b", "qwen3-reranker-0.6b",
+         "qwen4-35b", "qwen3.8-flash-next-uncensored", "minimax-m2.5", "cluster", "arena", "qwen3-embedding-0.6b", "qwen3-reranker-0.6b",
          "qwen3.5-4b"]
 DEFAULT = "qwen4-35b-a3b"      # for new chats, unless a default was already chosen in the admin page
 WEB_SEARCH = {"web.search.enable": True, "web.search.engine": "searxng",
@@ -72,7 +73,15 @@ IMAGE_CONNECTIONS = [
                 "capabilities": {"image_generation": True, "image_edit": False},
                 "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
 ]
-SETTINGS_VERSION = 6
+# Blind comparison: a router model that answers each turn with a random model from ROUTES and hides which
+# one until you rate the answer. Rate with the thumbs; Admin -> Evaluations ranks the models from the
+# votes. Distinct models only: the uncensored and 1M builds are variants of these, MiniMax takes minutes
+# to load for a 32k context, and the cluster answers only in cluster mode. Written with SETTINGS.
+ARENA = {"id": "arena", "box": "cluster", "name": "Compare: blind pick",
+         "description": "Answers with a random chat model and hides which one until you rate it. Pick it twice "
+                        "side by side to compare two. Loading a model can add 10-60 s.",
+         "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "qwen3-coder-next", "qwen3.6-35b-a3b", "gpt-oss-120b"]}
+SETTINGS_VERSION = 7
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button
@@ -191,6 +200,11 @@ async def main():
         ours = {c["id"] for c in req["image_connections"]}
         images = [c for c in await Config.get("images.connections") or [] if c.get("id") not in ours]
         settings["images.connections"] = [*images, *req["image_connections"]]
+        arena = req["arena"]
+        others = [r for r in await Config.get("router.models") or [] if r.get("id") != arena["id"]]
+        settings["router.models"] = [*others, {"id": arena["id"], "name": arena["name"], "config": {},
+            "meta": {"description": arena["description"], "strategy": "random",
+                     "routes": [{"model_id": i} for i in arena["routes"]]}}]
     # Open WebUI's own LiteLLM key, for the embedder and reranker when they go through LiteLLM.
     for url_key, key_key in (("rag.openai.api_base_url", "rag.openai.api_key"),
                              ("rag.external_reranker_url", "rag.external_reranker_api_key")):
@@ -209,6 +223,8 @@ async def main():
         print(f"  settings version {req['settings_version']} applied:", ", ".join(req["settings"]))
     if "tool_server.connections" in settings:
         print(f"  lab tools: connected ({req['lab_tools']['url']})")
+    if "router.models" in settings:
+        print("  blind comparison:", req["arena"]["name"], "over", ", ".join(req["arena"]["routes"]))
     if "images.connections" in settings:
         print("  image models: connected (" + ", ".join(c["name"] for c in req["image_connections"]) + ")")
 
@@ -235,6 +251,9 @@ def main():
             models.append({"id": m["id"], "box": box, "name": m.get("name") or m["id"],
                            "description": m.get("description") or "", "ctx": m.get("context_length")})
     models += EXTRA
+    named = {m["id"] for m in models}
+    arena = {**ARENA, "routes": [i for i in ARENA["routes"] if i in named]}
+    models.append({k: arena[k] for k in ("id", "box", "name", "description")})
     for m in models:
         m["icon"] = icon(m["box"])
         m["hidden"] = m["id"] in HIDDEN
@@ -248,7 +267,8 @@ def main():
                     'WEBUI_SECRET_KEY="${WEBUI_SECRET_KEY:-$(cat .webui_secret_key)}" exec python3 -c "$1"', "sh", INSIDE],
                    input=json.dumps({"models": models, "order": ORDER, "default": DEFAULT, "web_search": WEB_SEARCH,
                                      "settings": SETTINGS, "settings_version": SETTINGS_VERSION,
-                                     "lab_tools": LAB_TOOLS, "image_connections": IMAGE_CONNECTIONS}).encode(),
+                                     "lab_tools": LAB_TOOLS, "image_connections": IMAGE_CONNECTIONS,
+                                     "arena": arena}).encode(),
                    check=True)
 
 
