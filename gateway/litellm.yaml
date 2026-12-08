@@ -38,3 +38,6 @@ litellm_settings:
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
   database_url: os.environ/DATABASE_URL
+  # The admin page (:4000/ui) takes only accounts made in it, not "admin" + the master key.
+  # Make an Admin user under Internal Users before turning this on. API calls with the master key still work.
+  disable_env_credential_login: true
