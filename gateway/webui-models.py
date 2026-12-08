@@ -40,7 +40,7 @@ VISION = {"qwen4-35b-a3b"}     # the only model here that reads images; the othe
 # cluster/serve.sh). A chat is summarised once it reaches COMPACT_AT of its model's context.
 CONTEXT = {"minimax-m2.5": 32768, "qwen3.8-flash-next": 262144, "qwen3.8-flash-next-1m": 1048576, "cluster": 65536}
 COMPACT_AT = 0.75
-SETTINGS_VERSION = 2
+SETTINGS_VERSION = 3
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button
@@ -67,6 +67,26 @@ SETTINGS = {
     "rag.docling_server_url": "http://docling:5001",
     "rag.docling_params": {"table_mode": "accurate"},
     "web.search.result_count": 5,
+    # Code runs in the jupyter container instead of the browser (Pyodide): real Python with the
+    # scientific packages, and it doesn't stall the page. Its token is set on every run, from the
+    # container's CODE_INTERPRETER_JUPYTER_AUTH_TOKEN.
+    "code_interpreter.engine": "jupyter",
+    "code_interpreter.jupyter.url": "http://jupyter:8888",
+    "code_interpreter.jupyter.auth": "token",
+    "code_interpreter.jupyter.timeout": 120,
+    "code_execution.engine": "jupyter",
+    "code_execution.jupyter.url": "http://jupyter:8888",
+    "code_execution.jupyter.auth": "token",
+    "code_execution.jupyter.timeout": 120,
+    # Voice: speech to text with Whisper large-v3-turbo inside Open WebUI, text to speech with
+    # Kokoro (the kokoro container).
+    "audio.stt.engine": "",
+    "audio.stt.whisper_model": "large-v3-turbo",
+    "audio.tts.engine": "openai",
+    "audio.tts.openai.api_base_url": "http://kokoro:8880/v1",
+    "audio.tts.openai.api_key": "none",
+    "audio.tts.model": "kokoro",
+    "audio.tts.voice": "af_heart",
     "chat.context_compaction.enable": True,       # summarise the start of a chat that nears its context
     "chat.context_compaction.token_cap": 1048576, # lets each model's own threshold (below) above the 80k default
 }
@@ -116,6 +136,9 @@ async def main():
                              ("rag.external_reranker_url", "rag.external_reranker_api_key")):
         if (settings.get(url_key) or await Config.get(url_key) or "").startswith("http://litellm:4000/"):
             settings[key_key] = os.environ.get("OPENAI_API_KEY", "")
+    if os.environ.get("CODE_INTERPRETER_JUPYTER_AUTH_TOKEN"):
+        for part in ("code_interpreter", "code_execution"):
+            settings[f"{part}.jupyter.auth_token"] = os.environ["CODE_INTERPRETER_JUPYTER_AUTH_TOKEN"]
     await Config.upsert(settings)
     print("  order:", ", ".join(settings["ui.model_order_list"]))
     if "ui.default_models" in settings:

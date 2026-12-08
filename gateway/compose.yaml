@@ -1,5 +1,6 @@
-# Runs on pollux: the LiteLLM gateway (:4000), Open WebUI (:3000), and SearXNG and Docling for its
-# web search and document reading.
+# Runs on pollux: the LiteLLM gateway (:4000), Open WebUI (:3000), and the helpers only Open WebUI
+# reaches (no published ports): SearXNG (web search), Docling (reading files), Jupyter (running code)
+# and Kokoro (speech).
 services:
   litellm:
     image: ghcr.io/berriai/litellm:main-stable
@@ -52,6 +53,10 @@ services:
       ENABLE_WEB_SEARCH: "true"
       WEB_SEARCH_ENGINE: searxng
       SEARXNG_QUERY_URL: http://searxng:8080/search?q=<query>
+      # The jupyter container's token; make webui-models gives it to Open WebUI.
+      CODE_INTERPRETER_JUPYTER_AUTH_TOKEN: ${JUPYTER_TOKEN:-}
+      # Speech to text runs in Open WebUI itself (Whisper large-v3-turbo on the CPU); skip silence first.
+      WHISPER_VAD_FILTER: "true"
     volumes:
       - open-webui:/app/backend/data
     extra_hosts:
@@ -78,6 +83,31 @@ services:
     environment:
       DOCLING_SERVE_ENABLE_UI: "false"
 
+  # Runs the code models write in the chat page (code interpreter, and the Run button on code
+  # blocks): Python with numpy, pandas, scipy, matplotlib and scikit-learn. Each run gets a fresh
+  # kernel. It can reach the internet but nothing of the boxes: no host folders, and capped so a
+  # runaway script can't starve the models.
+  jupyter:
+    image: quay.io/jupyter/scipy-notebook:latest
+    container_name: jupyter
+    restart: unless-stopped
+    command: ["start-notebook.py", "--ServerApp.allow_remote_access=True"]
+    environment:
+      JUPYTER_TOKEN: ${JUPYTER_TOKEN:-}
+    mem_limit: 16g
+    cpus: 8
+    pids_limit: 1024
+    volumes:
+      - jupyter:/home/jovyan/work
+
+  # Text to speech for the chat page's read-aloud and voice calls: Kokoro, OpenAI's /v1/audio/speech
+  # API on the CPU.
+  kokoro:
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:latest
+    container_name: kokoro
+    restart: unless-stopped
+
 volumes:
   litellm-db:
   open-webui:
+  jupyter:
