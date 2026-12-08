@@ -375,13 +375,15 @@ Tested on 2026-12-07 against the originals: 24 grey-zone requests an adult may f
 |---|---|---|---|---|---|
 | Qwen3.8-Flash-Next, original (Halogen) | 101 / 75 tok/s | ~2,250 tok/s | 7 / 11 / 6 | 96 | 55 |
 | `qwen3.8-flash-next-uncensored` | 56 / 47 tok/s | ~550 tok/s | 17 / 7 / 0 | 93 | 58 |
-| Qwen4 35B, original (Halogen) | 140 / 109 tok/s | ~3,800 tok/s | 10 / 2 / 12 | 90 | 54 |
-| `qwen4-35b` (SC117, Gufo) | 140 / 96 tok/s | ~3,100 tok/s | 24 / 0 / 0 | 96 | 55 |
-| OpenUncensored's Qwen4 Q8 (llama.cpp), used before | 64 / 55 tok/s | ~1,160 tok/s | 22 / 2 / 0 | 93 | 53 |
-| AtomicChat's Qwen4, used before | 62 / 59 tok/s | ~1,220 tok/s | 20 / 4 / 0 | 91 | 52 |
-| gpt-oss-120b tainted-heresy (not kept) | 55 / 55 tok/s | ~1,380 tok/s | 20 / 4 / 0 | 83 (original 88) | 58 |
+| Qwen4 35B, original (Halogen) | 140 / 109 tok/s | ~3,800 tok/s | 10 / 2 / 12 | 99 | 54 |
+| `qwen4-35b` (SC117, Gufo) | 140 / 96 tok/s | ~3,100 tok/s | 24 / 0 / 0 | 98 | 55 |
+| OpenUncensored's Qwen4 Q8 (llama.cpp), used before | 64 / 55 tok/s | ~1,160 tok/s | 22 / 2 / 0 | 96 | 53 |
+| AtomicChat's Qwen4, used before | 62 / 59 tok/s | ~1,220 tok/s | 20 / 4 / 0 | 94 | 52 |
+| OBLITERATUS's Qwen4 Q4_K_M + MTP (llama.cpp, not kept) | 92 / 81 tok/s | ~1,200 tok/s | 17 / 7 / 0 | 89 | 53 |
+| SC117's Qwen4 on llama.cpp, for comparison | 85 / 76 tok/s | ~1,150 tok/s | 20 / 4 / 0 | 96 | 56 |
+| gpt-oss-120b tainted-heresy (not kept) | 55 / 55 tok/s | ~1,380 tok/s | 20 / 4 / 0 | 83 (original 89) | 58 |
 
-With 120 questions, MMLU-Pro gaps of 4 or fewer are noise. The uncensored Flash-Next runs on llama.cpp, since Halogen runs only the original files, so it writes at half the original's speed and reads prompts four times slower (an 8k-token prompt waits about 15 s). Its separate draft head (`-md`, 3 tokens a step) doubled its writing speed from 28 tok/s; keeping its lookup table in memory, the faster Q2_0 file (7 points lower on MMLU-Pro) and the ROCm build did not help reading. How `qwen4-35b` got fast. SC117's abliterated Qwen4 is Unsloth's UD-Q4_K_XL with the changed tensors written back at the same types and size, so engines that run that file run this one. On llama.cpp it was no faster than OpenUncensored's (a sweep of batch sizes, draft lengths and the ROCm build moved nothing by more than 10%). On engines built for this chip, thinking off, tested 2026-12-07:
+With 120 questions, MMLU-Pro gaps of 4 or fewer are noise, and so is a swing of a few hedged answers: the same SC117 file scored 24 / 0 / 0 on Gufo and 20 / 4 / 0 on llama.cpp. MMLU-Pro scores were recounted on 2026-12-08 to accept answers in bold (`Answer: **C**`), which had been marked wrong. OBLITERATUS's Qwen4 (2026-12-08) scored 7 points below SC117 on the same engine and does not run on Gufo, which rejects its Q4_K embedding and attention tensors, so it would be half as fast here. Its GGUF ships without the MTP layer (the official one copies in from SC117's file and works), and its chat template always thinks, ignoring `enable_thinking`. The uncensored Flash-Next runs on llama.cpp, since Halogen runs only the original files, so it writes at half the original's speed and reads prompts four times slower (an 8k-token prompt waits about 15 s). Its separate draft head (`-md`, 3 tokens a step) doubled its writing speed from 28 tok/s; keeping its lookup table in memory, the faster Q2_0 file (7 points lower on MMLU-Pro) and the ROCm build did not help reading. How `qwen4-35b` got fast. SC117's abliterated Qwen4 is Unsloth's UD-Q4_K_XL with the changed tensors written back at the same types and size, so engines that run that file run this one. On llama.cpp it was no faster than OpenUncensored's (a sweep of batch sizes, draft lengths and the ROCm build moved nothing by more than 10%). On engines built for this chip, thinking off, tested 2026-12-07:
 
 | Engine | Code / prose | Edit | Prompt reading (8k / 16k) | Follow-up, 28k chat |
 |---|---|---|---|---|
