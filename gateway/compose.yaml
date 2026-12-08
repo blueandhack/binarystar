@@ -5,6 +5,10 @@ services:
     container_name: litellm
     restart: unless-stopped
     command: ["--config", "/app/config.yaml", "--port", "4000"]
+    # LiteLLM reads its config only at start. make gateway puts the file's hash here, so a changed
+    # litellm.yaml recreates the container and an unchanged one leaves it running.
+    labels:
+      binarystar.config-sha: ${LITELLM_CONFIG_SHA:-}
     environment:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
       DATABASE_URL: postgresql://litellm:${POSTGRES_PASSWORD}@litellm-db:5432/litellm

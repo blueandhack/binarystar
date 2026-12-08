@@ -42,8 +42,8 @@ webui:         ## Phase 1: Open WebUI talking straight to this box's llama-swap
 	OPENWEBUI_API_BASE=http://host.docker.internal:8080/v1 OPENWEBUI_LITELLM_KEY=none \
 	  $(GATEWAY) up -d --no-deps open-webui
 
-gateway:       ## Phase 2, on pollux: LiteLLM + Open WebUI in front of both boxes
-	$(GATEWAY) up -d
+gateway:       ## Phase 2, on pollux: LiteLLM + Open WebUI in front of both boxes (restarts LiteLLM if litellm.yaml changed)
+	LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16) $(GATEWAY) up -d
 	-python3 gateway/webui-models.py
 
 webui-models:  ## on pollux: plain names, descriptions and box icons for the models on the chat page
