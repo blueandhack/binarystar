@@ -34,6 +34,7 @@ GiB = 2**30
 # on the other box's hub is passed on to this box's over the cable.
 CONTROL = {"qwen-image-edit", "z-image-turbo"}
 IMAGES_EXCLUSIVE = os.environ.get("IMAGES_EXCLUSIVE", "true").lower() == "true"
+PENDING = {}    # model -> when its Load was pressed: "loading" before llama-swap lists it as starting
 
 # What each box runs: (port, path for the link). Status is a plain TCP check of the port.
 PORTS = {"castor": [8080, 8081, 8090], "pollux": [3000, 3001, 4000, 8080, 8090, 9090]}
@@ -59,6 +60,11 @@ def local():
         running = get_json("http://127.0.0.1:8080/running")["running"]
         out["loaded"] = [m["model"] for m in running if m.get("state") == "ready"]
         out["starting"] = [m["model"] for m in running if m.get("state") == "starting"]
+        for model, t in list(PENDING.items()):
+            if model in out["loaded"] or time.time() - t > 120:
+                PENDING.pop(model, None)
+            elif model not in out["starting"]:
+                out["starting"].append(model)
         out["llm"] = True
     except Exception:
         out["loaded"], out["llm"] = [], False
@@ -266,16 +272,25 @@ def control(action, model):
                                      data=json.dumps({"action": action, "model": model}).encode(),
                                      headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=10) as r:
-            return r.status, json.load(r)
+            out = r.status, json.load(r)
+        try:     # this page shows the other box from SNAP["peer"]: refresh it now, not at the next poll
+            SNAP["peer"], SNAP["peer_t"] = get_json(PEER.split("=", 1)[1].rstrip("/") + "/api/local", 6), time.time()
+        except Exception:
+            pass
+        return out
     if action == "unload":
+        PENDING.pop(model, None)
         req = urllib.request.Request(f"http://127.0.0.1:8080/api/models/unload/{model}", method="POST", data=b"")
         urllib.request.urlopen(req, timeout=30).read()
     else:
+        PENDING[model] = time.time()
+
         def load():
             try:     # any request through /upstream/<model>/ makes llama-swap start it
                 urllib.request.urlopen(f"http://127.0.0.1:8080/upstream/{model}/v1/models", timeout=600).read()
             except Exception as e:
                 print(f"load {model}: {e}", flush=True)
+            PENDING.pop(model, None)
         threading.Thread(target=load, daemon=True).start()
     SNAP["local"] = local()
     return 200, {"ok": True, "action": action, "model": model}
