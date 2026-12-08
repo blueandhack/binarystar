@@ -1,4 +1,4 @@
-# Runs on pollux: the LiteLLM gateway (:4000) and Open WebUI (:3000).
+# Runs on pollux: the LiteLLM gateway (:4000), Open WebUI (:3000) and SearXNG for its web search.
 services:
   litellm:
     image: ghcr.io/berriai/litellm:main-stable
@@ -45,12 +45,27 @@ services:
       # Signs sign-in sessions. Without it a new one is made each time the container is recreated, which
       # signs everyone out. Generated into .env on pollux: openssl rand -hex 32
       WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:-}
+      # Web search through the searxng container below. Open WebUI reads these only on its first start;
+      # on a running one, make webui-models turns search on unless an engine was already chosen.
+      ENABLE_WEB_SEARCH: "true"
+      WEB_SEARCH_ENGINE: searxng
+      SEARXNG_QUERY_URL: http://searxng:8080/search?q=<query>
     volumes:
       - open-webui:/app/backend/data
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
       - "3000:8080"
+
+  # Web search for Open WebUI. No published port: only Open WebUI reaches it, by its compose name.
+  searxng:
+    image: searxng/searxng:latest
+    container_name: searxng
+    restart: unless-stopped
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-}
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
 
 volumes:
   litellm-db:

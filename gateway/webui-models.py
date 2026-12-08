@@ -11,6 +11,9 @@ API ids do not change. Run on pollux after changing a name or adding a model:
 
 Models only the gateway knows (cluster) are described here. The embedding model is hidden from
 the chat menu; apps still reach it through the API.
+
+It also turns on web search through the searxng container (gateway/compose.yaml), unless a search
+engine was already chosen in the admin page (Admin -> Settings -> Web Search).
 """
 import base64, json, os, pathlib, subprocess, sys, urllib.request
 
@@ -26,6 +29,8 @@ HIDDEN = {"qwen3-embedding-0.6b"}
 ORDER = ["qwen4-35b-a3b", "qwen3.8-flash-next", "qwen3.8-flash-next-1m", "qwen3-coder-next", "qwen3.6-35b-a3b", "gpt-oss-120b",
          "qwen4-35b", "qwen3.8-flash-next-uncensored", "minimax-m2.5", "cluster", "qwen3-embedding-0.6b"]
 DEFAULT = "qwen4-35b-a3b"      # for new chats, unless a default was already chosen in the admin page
+WEB_SEARCH = {"web.search.enable": True, "web.search.engine": "searxng",
+              "web.search.searxng_query_url": "http://searxng:8080/search?q=<query>"}
 
 # Runs inside the open-webui container, reading the list from stdin.
 INSIDE = r'''
@@ -58,10 +63,14 @@ async def main():
     settings = {"ui.model_order_list": [i for i in req["order"] if i in ids] + sorted(ids - set(req["order"]))}
     if not await Config.get("ui.default_models"):
         settings["ui.default_models"] = req["default"]
+    if not await Config.get("web.search.engine"):
+        settings.update(req["web_search"])
     await Config.upsert(settings)
     print("  order:", ", ".join(settings["ui.model_order_list"]))
     if "ui.default_models" in settings:
         print("  default for new chats:", req["default"])
+    if "web.search.engine" in settings:
+        print("  web search: on, through searxng")
 
 asyncio.run(main())
 '''
@@ -92,7 +101,7 @@ def main():
     # script made in the container.
     subprocess.run(["docker", "exec", "-i", "-w", "/app/backend", "open-webui", "sh", "-c",
                     'WEBUI_SECRET_KEY="${WEBUI_SECRET_KEY:-$(cat .webui_secret_key)}" exec python3 -c "$1"', "sh", INSIDE],
-                   input=json.dumps({"models": models, "order": ORDER, "default": DEFAULT}).encode(), check=True)
+                   input=json.dumps({"models": models, "order": ORDER, "default": DEFAULT, "web_search": WEB_SEARCH}).encode(), check=True)
 
 
 if __name__ == "__main__":

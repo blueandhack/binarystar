@@ -1,0 +1,31 @@
+# SearXNG, the search engine behind Open WebUI's web search (gateway/compose.yaml). It has no
+# published port: only Open WebUI reaches it, over the compose network. Anything not set here keeps
+# SearXNG's defaults (https://docs.searxng.org/admin/settings/).
+use_default_settings:
+  engines:
+    remove:
+      # Tor-only engines: this box has no Tor.
+      - ahmia
+      - torch
+      # These need general.contact_url, which SearXNG sends to them as a contact for its traffic. To
+      # use them, set it below and drop them from this list.
+      - wikipedia
+      - wikidata
+      - openstreetmap
+
+general:
+  instance_name: Binary Star search
+
+server:
+  # Replaced at start by SEARXNG_SECRET from .env.
+  secret_key: "set-from-SEARXNG_SECRET"
+  # The limiter guards a public instance from bots; this one has a single client.
+  limiter: false
+  image_proxy: false
+
+search:
+  safe_search: 0
+  # Open WebUI asks for JSON, which SearXNG leaves off by default.
+  formats:
+    - html
+    - json
