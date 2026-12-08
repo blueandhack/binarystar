@@ -10,7 +10,6 @@ in hub/compose.yaml); each checks its own services and asks the other box's hub 
 Standard library only.
 """
 import gzip
-import hashlib
 import http.server
 import json
 import os
@@ -133,20 +132,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def send_page(self):
-        """The page, gzipped and cached by the browser until it changes."""
-        if self.headers.get("If-None-Match") == PAGE_ETAG:
-            self.send_response(304)
-            self.send_header("ETag", PAGE_ETAG)
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-            return
+        """The page with the latest status already in it, gzipped. The first paint then has the
+        final layout: drawn empty and filled by a later fetch, the page grew by ~900 px and jumped."""
+        snap = json.dumps(status()).replace("<", "\\u003c")    # no "</script>" inside the script
+        data = PAGE.replace("/*STATUS*/null", snap, 1).encode()
         gz = "gzip" in (self.headers.get("Accept-Encoding") or "")
-        data = PAGE_GZ if gz else PAGE_BYTES
+        if gz:
+            data = gzip.compress(data, 6)
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-cache")
-        self.send_header("ETag", PAGE_ETAG)
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Vary", "Accept-Encoding")
         if gz:
             self.send_header("Content-Encoding", "gzip")
@@ -303,7 +299,9 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const gb=b=>b>=1e12?(b/1e12).toFixed(2)+' TB':(b/1e9).toFixed(b>=1e11?0:1)+' GB';
 const gib=b=>(b/2**30).toFixed(b>=10*2**30?0:1)+' GiB';
 const dur=s=>s==null?'':s>=3600?Math.floor(s/3600)+' h '+Math.round(s%3600/60)+' min':Math.max(1,Math.round(s/60))+' min';
-let ST=null;
+// The hub writes its latest status in here, so the first paint already has every card at full size.
+let ST=/*STATUS*/null, FIRST=true;
+const card=i=>FIRST?`class="card fade" style="--i:${i}"`:'class="card"';
 // The model servers, the Models page and Prometheus have no login, so the firewall (host/firewall.sh) keeps them
 // to Tailscale and the link: from a .local page they open by the box's Tailscale name.
 const TAILNET_ONLY=[8080,8081,8090,9090];
@@ -323,14 +321,14 @@ function copy(t,el){const was=el.textContent,done=()=>{el.textContent='Copied';s
  const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();
  try{document.execCommand('copy');done()}finally{ta.remove()}}
 function drawBoxes(){const order=['castor','pollux'];document.getElementById('boxes').innerHTML=order.map((n,i)=>{const b=(ST&&ST.boxes[n])||{};
- if(!ST)return `<section class="card fade" style="--i:${i+2}"><div class="boxname"><h3>${mark(n,'off',28)}${n}</h3><span class="tag t-off">checking</span></div></section>`;
- if(b.down)return `<section class="card"><div class="boxname"><h3>${mark(n,'down',28)}${n}</h3><span class="tag t-down">unreachable</span></div><div class="desc">${esc(b.error||'')}</div></section>`;
+ if(!ST)return `<section ${card(i+2)}><div class="boxname"><h3>${mark(n,'off',28)}${n}</h3><span class="tag t-off">checking</span></div></section>`;
+ if(b.down)return `<section ${card(i+2)}><div class="boxname"><h3>${mark(n,'down',28)}${n}</h3><span class="tag t-down">unreachable</span></div><div class="desc">${esc(b.error||'')}</div></section>`;
  const g=b.gpu_total?b.gpu_used/b.gpu_total:0;
  const loaded=b.cluster?'<span class="tag t-info">cluster mode</span>':!b.llm?'<span class="tag t-down">model server down</span>':
   b.loaded.length?b.loaded.map(m=>`<span class="mono">${esc(m)}</span>`).join(', '):'<span style="color:var(--muted)">nothing loaded</span>';
  const dls=(b.downloads||[]).map(d=>{const f=d.total?d.have/d.total:0;return `<div class="dl"><span class="mono">${esc(d.model.split('/')[1])}</span>
   <span style="color:var(--muted)"> · ${(f*100).toFixed(1)}% of ${gb(d.total)}${d.eta?' · about '+dur(d.eta)+' left':''}</span><div class="meter"><i style="width:${(f*100).toFixed(1)}%"></i></div></div>`}).join('');
- return `<section class="card"><div class="boxname"><h3>${mark(n,b.cluster||b.loaded.length?'ready':b.llm?'idle':'down',28)}${n}</h3><span class="tag t-up">up</span></div><dl class="facts">
+ return `<section ${card(i+2)}><div class="boxname"><h3>${mark(n,b.cluster||b.loaded.length?'ready':b.llm?'idle':'down',28)}${n}</h3><span class="tag t-up">up</span></div><dl class="facts">
  <dt>Loaded</dt><dd>${loaded}</dd>
  <dt>GPU memory</dt><dd>${gib(b.gpu_used||0)} of ${gib(b.gpu_total||0)}<div class="meter"><i style="width:${(g*100).toFixed(1)}%"></i></div></dd>
  <dt>Drive</dt><dd>${gb(b.disk_free)} free of ${gb(b.disk_size)}<div class="meter ok"><i style="width:${(100*(1-b.disk_free/b.disk_size)).toFixed(1)}%"></i></div></dd>
@@ -340,26 +338,22 @@ const CLUSTER={id:'cluster',name:'Cluster: one huge model on both boxes',desc:'A
 const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','qwen3.8-flash-next-1m','qwen3-coder-next','qwen3.6-35b-a3b','gpt-oss-120b','qwen4-35b','qwen3.8-flash-next-uncensored','minimax-m2.5','cluster','qwen3-embedding-0.6b'];
 const rank=id=>{const i=ORDER.indexOf(id);return i<0?ORDER.length:i};
 const ctxk=n=>n?Math.round(n/1024)+'k context':'';
-function drawModels(){document.getElementById('models').innerHTML=['castor','pollux'].map(n=>{const b=(ST&&ST.boxes[n])||{};
+function drawModels(){document.getElementById('models').innerHTML=['castor','pollux'].map((n,i)=>{const b=(ST&&ST.boxes[n])||{};
  let ms=b.models||[];if(n==='castor'&&ST)ms=ms.concat([CLUSTER]);ms=ms.slice().sort((a,b)=>rank(a.id)-rank(b.id)||a.id.localeCompare(b.id));
  const rows=ms.map(m=>{const on=m.id==='cluster'?b.cluster:(b.loaded||[]).includes(m.id);
   return `<li>${mark(n,on?'ready':'idle',18)}<div><div class="top"><b>${esc(m.name)}</b>${on?'<span class="tag t-up">loaded</span>':m.id==='cluster'?'<span class="tag t-off">cluster mode only</span>':''}</div>
   <div class="desc">${esc(m.desc)}</div><div class="id"><code>${esc(m.id)}</code><span>${ctxk(m.ctx)}</span><button class="copy" onclick="copy('${esc(m.id)}',this)">Copy id</button></div></div></li>`}).join('');
- return `<section class="card"><div class="boxname"><h3>${mark(n,'ready',22)}${n}</h3></div>${rows?`<ul class="mdl">${rows}</ul>`:
+ return `<section ${card(i+3)}><div class="boxname"><h3>${mark(n,'ready',22)}${n}</h3></div>${rows?`<ul class="mdl">${rows}</ul>`:
   `<div class="desc">${!ST?'checking':b.down?'unreachable':'model server down'}</div>`}</section>`}).join('')}
 document.getElementById('cmds').innerHTML=CMDS.map(c=>`<kbd>${esc(c[0])}</kbd><span>${esc(c[1])}<span class="where">${esc(c[2])}</span></span>`).join('');
-async function refresh(){try{ST=await (await fetch('/api/status')).json();document.getElementById('upd').textContent='updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+const stamp=t=>document.getElementById('upd').textContent='updated '+new Date(t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+async function refresh(){try{ST=await (await fetch('/api/status')).json();stamp(Date.now())}
  catch(e){document.getElementById('upd').textContent='status unavailable'}drawBoxes();drawModels();drawServices()}
 function tick(){document.getElementById('clock').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
 document.getElementById('host').textContent='served by '+H;
-drawBoxes();drawModels();drawServices();tick();refresh();setInterval(()=>{if(!document.hidden)refresh()},5000);setInterval(tick,10000);
+drawBoxes();drawModels();drawServices();FIRST=false;tick();if(ST)stamp(ST.time*1000);else refresh();setInterval(()=>{if(!document.hidden)refresh()},5000);setInterval(tick,10000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 </script></body></html>"""
-
-
-PAGE_BYTES = PAGE.encode()
-PAGE_GZ = gzip.compress(PAGE_BYTES, 9)
-PAGE_ETAG = '"' + hashlib.sha256(PAGE_BYTES).hexdigest()[:16] + '"'
 
 
 if __name__ == "__main__":
