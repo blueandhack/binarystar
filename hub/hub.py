@@ -278,7 +278,7 @@ const SVC={
       ["API for apps","OpenAI-compatible gateway in front of both boxes. Each app gets its own key.","pollux",4000,"/v1",true],
       ["Gateway admin","LiteLLM: keys, spend and request logs. Sign in with the master key.","pollux",4000,"/ui"]],
  llm:[["castor","Coding and agent models: qwen3-coder-next, qwen4-35b (Gufo), qwen4-35b-a3b and qwen3.8-flash-next (Halogen), minimax-m2.5. Its page shows what is loaded.","castor",8080,"/ui"],
-      ["pollux","General chat and embeddings: gpt-oss-120b, qwen3.6-35b-a3b, qwen3.8-flash-next-uncensored, qwen3-embedding.","pollux",8080,"/ui"],
+      ["pollux","General chat, embeddings and reranking: gpt-oss-120b, qwen3.6-35b-a3b, qwen3.8-flash-next-uncensored, qwen3-embedding, qwen3-reranker.","pollux",8080,"/ui"],
       ["Cluster mode","One huge model across both boxes. Up only while cluster mode is switched on.","castor",8081,"/",false,true]],
  watch:[["Grafana","Dashboard: loaded models, speed, GPU, temperatures, downloads, storage.","pollux",3001,"/d/binarystar"],
         ["Prometheus","Raw metrics behind Grafana, kept for 90 days.","pollux",9090,"/"]],
@@ -335,7 +335,7 @@ function drawBoxes(){const order=['castor','pollux'];document.getElementById('bo
  ${dls?`<dt>Downloading</dt><dd>${dls}</dd>`:''}</dl></section>`}).join('')}
 const CLUSTER={id:'cluster',name:'Cluster: one huge model on both boxes',desc:'Answers only while cluster mode is on: Qwen3.5 397B or MiniMax REAP 139B across both boxes.'};
 // Same order as the chat menu (gateway/webui-models.py, ORDER): the usual first choice first.
-const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','qwen3.8-flash-next-1m','qwen3-coder-next','qwen3.6-35b-a3b','gpt-oss-120b','qwen4-35b','qwen3.8-flash-next-uncensored','minimax-m2.5','cluster','qwen3-embedding-0.6b'];
+const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','qwen3.8-flash-next-1m','qwen3-coder-next','qwen3.6-35b-a3b','gpt-oss-120b','qwen4-35b','qwen3.8-flash-next-uncensored','minimax-m2.5','cluster','qwen3-embedding-0.6b','qwen3-reranker-0.6b'];
 const rank=id=>{const i=ORDER.indexOf(id);return i<0?ORDER.length:i};
 const ctxk=n=>n?Math.round(n/1024)+'k context':'';
 function drawModels(){document.getElementById('models').innerHTML=['castor','pollux'].map((n,i)=>{const b=(ST&&ST.boxes[n])||{};

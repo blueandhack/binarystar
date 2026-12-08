@@ -28,10 +28,10 @@ BOXES = {"castor": f"http://{os.environ.get('CASTOR_LINK_IP', 'castor')}:8080",
 EXTRA = [{"id": "cluster", "box": "cluster", "name": "Cluster: one huge model on both boxes",
           "description": "Answers only while cluster mode is on (README, Phase 3): Qwen3.5 397B or MiniMax "
                          "REAP 139B across both boxes. Slow (~14 tok/s for the 397B)."}]
-HIDDEN = {"qwen3-embedding-0.6b"}
+HIDDEN = {"qwen3-embedding-0.6b", "qwen3-reranker-0.6b"}
 # The chat menu's order: the usual first choice first. The hub lists models in the same order (hub/hub.py, ORDER).
 ORDER = ["qwen4-35b-a3b", "qwen3.8-flash-next", "qwen3.8-flash-next-1m", "qwen3-coder-next", "qwen3.6-35b-a3b", "gpt-oss-120b",
-         "qwen4-35b", "qwen3.8-flash-next-uncensored", "minimax-m2.5", "cluster", "qwen3-embedding-0.6b"]
+         "qwen4-35b", "qwen3.8-flash-next-uncensored", "minimax-m2.5", "cluster", "qwen3-embedding-0.6b", "qwen3-reranker-0.6b"]
 DEFAULT = "qwen4-35b-a3b"      # for new chats, unless a default was already chosen in the admin page
 WEB_SEARCH = {"web.search.enable": True, "web.search.engine": "searxng",
               "web.search.searxng_query_url": "http://searxng:8080/search?q=<query>"}
@@ -40,13 +40,13 @@ VISION = {"qwen4-35b-a3b"}     # the only model here that reads images; the othe
 # cluster/serve.sh). A chat is summarised once it reaches COMPACT_AT of its model's context.
 CONTEXT = {"minimax-m2.5": 32768, "qwen3.8-flash-next": 262144, "qwen3.8-flash-next-1m": 1048576, "cluster": 65536}
 COMPACT_AT = 0.75
-SETTINGS_VERSION = 1
+SETTINGS_VERSION = 2
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button
     # Documents, knowledge and web pages are searched with the always-on embedding model on pollux,
-    # through LiteLLM, instead of a small English-only model on Open WebUI's CPU. The key is set on
-    # every run, from the container's own OPENAI_API_KEY.
+    # through LiteLLM, instead of a small English-only model on Open WebUI's CPU. The keys for it and
+    # the reranker are set on every run, from the container's own OPENAI_API_KEY.
     "rag.embedding_engine": "openai",
     "rag.embedding_model": "qwen3-embedding-0.6b",
     "rag.openai.api_base_url": "http://litellm:4000/v1",
@@ -55,6 +55,17 @@ SETTINGS = {
     "rag.chunk_size": 2000,                       # characters; the embedder reads up to 8k tokens
     "rag.chunk_overlap": 200,
     "rag.enable_hybrid_search": True,             # keyword (BM25) matches as well as meaning
+    # The reranker on pollux (through LiteLLM) scores the top 20 matches against the question and
+    # the model gets the best 8.
+    "rag.reranking_engine": "external",
+    "rag.reranking_model": "qwen3-reranker-0.6b",
+    "rag.external_reranker_url": "http://litellm:4000/v1/rerank",
+    "rag.top_k": 20,
+    "rag.top_k_reranker": 8,
+    # Files are read by the docling container: layout, tables and OCR instead of plain text extraction.
+    "rag.content_extraction_engine": "docling",
+    "rag.docling_server_url": "http://docling:5001",
+    "rag.docling_params": {"table_mode": "accurate"},
     "web.search.result_count": 5,
     "chat.context_compaction.enable": True,       # summarise the start of a chat that nears its context
     "chat.context_compaction.token_cap": 1048576, # lets each model's own threshold (below) above the 80k default
@@ -100,8 +111,11 @@ async def main():
     applied = await Config.get("binarystar.settings_version") or 0
     if applied < req["settings_version"]:
         settings.update(req["settings"], **{"binarystar.settings_version": req["settings_version"]})
-    if (settings.get("rag.openai.api_base_url") or await Config.get("rag.openai.api_base_url")) == "http://litellm:4000/v1":
-        settings["rag.openai.api_key"] = os.environ.get("OPENAI_API_KEY", "")
+    # Open WebUI's own LiteLLM key, for the embedder and reranker when they go through LiteLLM.
+    for url_key, key_key in (("rag.openai.api_base_url", "rag.openai.api_key"),
+                             ("rag.external_reranker_url", "rag.external_reranker_api_key")):
+        if (settings.get(url_key) or await Config.get(url_key) or "").startswith("http://litellm:4000/"):
+            settings[key_key] = os.environ.get("OPENAI_API_KEY", "")
     await Config.upsert(settings)
     print("  order:", ", ".join(settings["ui.model_order_list"]))
     if "ui.default_models" in settings:

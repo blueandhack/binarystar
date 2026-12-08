@@ -3,7 +3,7 @@
 #
 #   ./models/pull.sh phase1      # the three starter models (~140GB)
 #   ./models/pull.sh castor      # coding and agent models
-#   ./models/pull.sh pollux      # general chat and embeddings
+#   ./models/pull.sh pollux      # general chat, embeddings and reranking
 #   ./models/pull.sh cluster     # the two-box models for Phase 3 (~340GB)
 #   ./models/pull.sh reap        # or one of them: reap (148GB) | qwen397 (190GB)
 #   ./models/pull.sh loom-qwen3.6  # Loom's Qwen3.6 package (22GB), only to try it (pollux.yaml)
@@ -114,6 +114,7 @@ flash_unc() { get SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF 'IQ3_S/*'
               get SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF 'mtp-Qwen3.8-Flash-Next-Q4_0.gguf'; }
 minimax()   { get unsloth/MiniMax-M2.5-GGUF         'Q3_K_M/*'; }
 embedder()  { get Qwen/Qwen3-Embedding-0.6B-GGUF    'Qwen3-Embedding-0.6B-Q8_0.gguf'; }
+reranker()  { get ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF 'qwen3-reranker-0.6b-q8_0.gguf'; }
 reap()      { get mradermacher/MiniMax-M2.5-REAP-139B-A10B-GGUF 'MiniMax-M2.5-REAP-139B-A10B.Q8_0.gguf'; }
 # The official Qwen4 (qwen4 above is an uncensored remake) as a Loom package, with its MTP layer.
 qwen4_loom() { loom_get Qwen4-35B-A3B-UD-Q4_K_XL-loom:vision-mtp Qwen4-35B-A3B-UD-Q4_K_XL-loom; }
@@ -143,7 +144,7 @@ qwen397()   { get unsloth/Qwen3.5-397B-A17B-GGUF    'UD-IQ4_XS/*'; }
 case "${1:-}" in
   phase1)  gpt_oss; coder; fast ;;
   castor)  coder; qwen4; halogen_qwen4; minimax ;;
-  pollux)  gpt_oss; fast; flash_unc; embedder ;;
+  pollux)  gpt_oss; fast; flash_unc; embedder; reranker ;;
   cluster) reap; qwen397 ;;
   reap)    reap ;;
   qwen397) qwen397 ;;

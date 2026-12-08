@@ -1,5 +1,5 @@
-# Phase 2, pollux: general chat and embeddings.
-# The embedding model stays loaded beside whichever chat model is in use.
+# Phase 2, pollux: general chat, embeddings and reranking.
+# The embedding and reranking models stay loaded beside whichever chat model is in use.
 healthCheckTimeout: 600
 logLevel: info
 globalTTL: 3600
@@ -90,6 +90,17 @@ models:
       -m /models/Qwen/Qwen3-Embedding-0.6B-GGUF/Qwen3-Embedding-0.6B-Q8_0.gguf
       --embedding --pooling last -ub 8192 -c 8192
 
+  # Scores how well each search result answers a question, so the chat page's document and web
+  # search hands the model the best passages first (Open WebUI's reranker, through LiteLLM).
+  qwen3-reranker-0.6b:
+    name: "Reranker: Qwen3-Reranker 0.6B"
+    description: "Sorts search results by how well they answer a question. Not a chat model."
+    ttl: 0
+    cmd: |
+      ${server}
+      -m /models/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF/qwen3-reranker-0.6b-q8_0.gguf
+      --rerank -ub 8192 -c 16384
+
 routing:
   router:
     use: group
@@ -103,4 +114,4 @@ routing:
           persistent: true
           swap: false
           exclusive: false
-          members: [qwen3-embedding-0.6b]
+          members: [qwen3-embedding-0.6b, qwen3-reranker-0.6b]

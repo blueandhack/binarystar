@@ -1,4 +1,5 @@
-# Runs on pollux: the LiteLLM gateway (:4000), Open WebUI (:3000) and SearXNG for its web search.
+# Runs on pollux: the LiteLLM gateway (:4000), Open WebUI (:3000), and SearXNG and Docling for its
+# web search and document reading.
 services:
   litellm:
     image: ghcr.io/berriai/litellm:main-stable
@@ -67,6 +68,15 @@ services:
       SEARXNG_SECRET: ${SEARXNG_SECRET:-}
     volumes:
       - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+
+  # Reads uploaded files for Open WebUI: PDF layout and tables, scanned pages (OCR), Word, PowerPoint,
+  # Excel and HTML, as Markdown. No published port: only Open WebUI reaches it, by its compose name.
+  docling:
+    image: quay.io/docling-project/docling-serve-cpu:latest
+    container_name: docling
+    restart: unless-stopped
+    environment:
+      DOCLING_SERVE_ENABLE_UI: "false"
 
 volumes:
   litellm-db:
