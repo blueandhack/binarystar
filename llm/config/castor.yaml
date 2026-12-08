@@ -59,11 +59,12 @@ models:
 
   qwen4-35b-a3b:
     name: "Fastest: Qwen4 35B"
-    description: "The first choice for chat and agents: ~130 tok/s, answers start at once, 256k context, reads images."
+    description: "The first choice for chat and agents: ~130 tok/s, answers start at once, 1M context, reads images."
     # The official Qwen4 (qwen4-35b above is AtomicChat's uncensored version) on Halogen
     # (README, "Engines"): 137 tok/s on code, ~240 on whole-file edits, ~3,850 tok/s prompt
-    # reading, follow-up turns in 0.07 s. 38 GiB held (weights 17, context pool 12), plus a
-    # 19 GiB lookup table read through the file cache. 256k context; images on.
+    # reading, follow-up turns in 0.07 s. 1M context, Qwen4's native length (ctl.py): a 996k-token
+    # prompt took 6.8 min to read the first time and was answered at 93 tok/s. 48 GiB held (weights
+    # 18, context pool 25), plus a 19 GiB lookup table read through the file cache. Images on.
     # Halogen runs in its own container, started through halogen-ctl (llm/halogen/ctl.py);
     # unloadTimeout lets it stop before the next model loads.
     # Loom ran it before (105-111 tok/s on code, 167 on edits), and still can:
@@ -81,6 +82,16 @@ models:
     # 89 GiB (weights 62, context pool 14, working memory 12) plus a 48 GiB lookup table read
     # through the file cache, so it needs castor to itself. 256k context.
     cmd: halogen-run ${MODEL_ID} ${PORT} /models/peonist-ai/halogen-qwen3.8-flash-next
+    checkEndpoint: /v1/models
+    unloadTimeout: 60
+
+  qwen3.8-flash-next-1m:
+    name: "Long: Qwen3.8 Flash-Next, 1M context"
+    description: "Big: Qwen3.8 Flash-Next stretched to 1M tokens, for a whole codebase or book. Slightly worse on short prompts, so use it only for long ones."
+    # Flash-Next is natively 262,144; this stretches it by static YaRN (factor 4; ctl.py, "variants"),
+    # which rescales every prompt, short ones too, so it is its own entry (README, "Engines"). A
+    # 996k-token prompt took 10.5 min to read the first time and was answered at 77 tok/s.
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/peonist-ai/halogen-qwen3.8-flash-next 1m
     checkEndpoint: /v1/models
     unloadTimeout: 60
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""halogen-run MODEL_ID PORT FOLDER: llama-swap's command for a Halogen model (see ctl.py).
+"""halogen-run MODEL_ID PORT FOLDER [VARIANT]: llama-swap's command for a Halogen model (see ctl.py).
 
 Asks halogen-ctl to start the model in FOLDER (/models/<org>/<repo>, one ctl.py knows) with its
-API on PORT, answering to MODEL_ID; prints the container's log and stays running while the model
-runs. On SIGTERM (llama-swap unloading or swapping the model) it tells
-halogen-ctl to stop the container and waits until it has, so the next model does not load while
-Halogen still holds its memory. The entry's unloadTimeout must cover that wait."""
+API on PORT, answering to MODEL_ID, with VARIANT's settings if given (one of
+that model's "variants" in ctl.py, such as 1m). Prints the container's log and stays running while the model runs. On SIGTERM
+(llama-swap unloading or swapping the model) it tells halogen-ctl to stop the container and waits
+until it has, so the next model does not load while Halogen still holds its memory. The entry's unloadTimeout must cover that wait."""
 import json, signal, socket, sys
 
 SOCK = "/run/halogen/ctl.sock"
@@ -13,9 +13,10 @@ SOCK = "/run/halogen/ctl.sock"
 
 def main():
     model_id, port, folder = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+    variant = sys.argv[4] if len(sys.argv) > 4 else None
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.connect(SOCK)
-    s.sendall(json.dumps({"folder": folder, "port": port, "id": model_id}).encode() + b"\n")
+    s.sendall(json.dumps({"folder": folder, "port": port, "id": model_id, "variant": variant}).encode() + b"\n")
     asked = []
 
     def stop(*_):

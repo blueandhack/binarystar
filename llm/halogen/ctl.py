@@ -7,11 +7,12 @@ its own container; for a Halogen model that process is halogen-run (run.py), whi
 service, over a socket file shared by the two containers, to start one model on one port.
 
 Only this container sees Docker's socket. It accepts a model folder from MODELS below, a port
-number and a model id, nothing else, so whatever might take over the llm container can start
+number, a model id and optionally one of that model's variants, nothing else, so whatever might take over the llm container can start
 these containers and no others.
 
 One connection is one model run:
   client -> {"folder": "/models/peonist-ai/halogen-qwen4-35b-a3b-ht4", "port": 5800, "id": "qwen4-35b-a3b"}\\n
+            (plus "variant": "1m" for a named set of extra settings in that model's "variants")
   service -> the container's log, line by line
   client closes its side (llama-swap stopping the model) -> container stopped and removed,
   "halogen-ctl: stopped" sent, connection closed. If the container exits by itself the
@@ -33,9 +34,18 @@ LABEL = "binarystar.halogen=1"
 MODELS = {
     "peonist-ai/halogen-qwen4-35b-a3b-ht4": {
         "tokenizer": True,
-        "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-ht4.hgn", "HALOGEN_VISION_TOWER": "1"},
+        # Qwen4 is natively 1,048,576 tokens (Halogen reads it from the checkpoint), so it gets all of it:
+        # the same speed on short prompts as at 256k, for 10 GiB more memory (48 GiB in all).
+        "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-ht4.hgn", "HALOGEN_VISION_TOWER": "1",
+                "HALOGEN_CTX": "1048576"},
     },
-    "peonist-ai/halogen-qwen3.8-flash-next": {"tokenizer": False, "env": {}},
+    "peonist-ai/halogen-qwen3.8-flash-next": {
+        "tokenizer": False, "env": {},
+        # Flash-Next is natively 262,144; its card stretches it to 1M by static YaRN (factor 4). That
+        # rescales every prompt (Halogen measured +0.4-0.6% perplexity on short text), so it is its own
+        # model entry, not the default (README, "Engines").
+        "variants": {"1m": {"HALOGEN_ROPE_YARN": "4", "HALOGEN_CTX": "1048576"}},
+    },
 }
 MODEL_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 
@@ -52,7 +62,7 @@ def docker(*args, **kw):
     return subprocess.run(["docker", *args], capture_output=True, text=True, **kw)
 
 
-def run_args(folder, port, model_id):
+def run_args(folder, port, model_id, variant=None):
     m = MODELS[folder]
     path = os.path.join(MODELS_DIR, folder)
     args = ["run", "-d", "--name", f"halogen-{model_id}", "--label", LABEL,
@@ -64,7 +74,8 @@ def run_args(folder, port, model_id):
         args += ["--group-add", g]
     if m["tokenizer"]:
         args += ["-v", f"{path}/tokenizer:/tokenizer:ro"]
-    env = {"HALOGEN_API_PORT": str(port), "HALOGEN_MODEL_ID": model_id, **m["env"]}
+    env = {"HALOGEN_API_PORT": str(port), "HALOGEN_MODEL_ID": model_id, **m["env"],
+           **(m.get("variants", {}).get(variant) or {})}
     for k, v in env.items():
         args += ["-e", f"{k}={v}"]
     return args + [IMAGE]
@@ -87,18 +98,20 @@ class Handler(socketserver.StreamRequestHandler):
         try:
             req = json.loads(self.rfile.readline(1024))
             folder, port, model_id = str(req["folder"]), int(req["port"]), str(req["id"])
+            variant = req.get("variant") or None
         except Exception:
             return say("halogen-ctl: bad request\n")
         folder = folder.removeprefix("/models/").strip("/")
-        if folder not in MODELS or not 1024 <= port <= 65535 or not MODEL_ID.match(model_id):
+        if folder not in MODELS or not 1024 <= port <= 65535 or not MODEL_ID.match(model_id) \
+                or (variant is not None and variant not in MODELS[folder].get("variants", {})):
             return say(f"halogen-ctl: refusing {folder!r} as {model_id!r} on {port}; known: {', '.join(MODELS)}\n")
         conn.settimeout(None)
         name = f"halogen-{model_id}"
         docker("rm", "-f", name)
-        started = docker(*run_args(folder, port, model_id))
+        started = docker(*run_args(folder, port, model_id, variant))
         if started.returncode:
             return say(f"halogen-ctl: docker run failed: {started.stderr.strip()}\n")
-        say(f"halogen-ctl: started {name} ({IMAGE}) for port {port}\n")
+        say(f"halogen-ctl: started {name} ({IMAGE}{', ' + variant if variant else ''}) for port {port}\n")
 
         done = threading.Event()
         logs = subprocess.Popen(["docker", "logs", "-f", name], stdout=subprocess.PIPE,

@@ -337,7 +337,7 @@ function drawBoxes(){const order=['castor','pollux'];document.getElementById('bo
  ${dls?`<dt>Downloading</dt><dd>${dls}</dd>`:''}</dl></section>`}).join('')}
 const CLUSTER={id:'cluster',name:'Cluster: one huge model on both boxes',desc:'Answers only while cluster mode is on: Qwen3.5 397B or MiniMax REAP 139B across both boxes.'};
 // Same order as the chat menu (gateway/webui-models.py, ORDER): the usual first choice first.
-const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','qwen3-coder-next','qwen3.6-35b-a3b','gpt-oss-120b','qwen4-35b','minimax-m2.5','cluster','qwen3-embedding-0.6b'];
+const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','qwen3.8-flash-next-1m','qwen3-coder-next','qwen3.6-35b-a3b','gpt-oss-120b','qwen4-35b','minimax-m2.5','cluster','qwen3-embedding-0.6b'];
 const rank=id=>{const i=ORDER.indexOf(id);return i<0?ORDER.length:i};
 const ctxk=n=>n?Math.round(n/1024)+'k context':'';
 function drawModels(){document.getElementById('models').innerHTML=['castor','pollux'].map(n=>{const b=(ST&&ST.boxes[n])||{};
