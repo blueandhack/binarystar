@@ -149,7 +149,7 @@ Leave the BIOS/OS power profile on high.
 | Node | `LLM_CONFIG` | Models |
 | --- | --- | --- |
 | castor | `castor.yaml` | `qwen3-coder-next`, `qwen4-35b`, `qwen4-35b-a3b`, `qwen3.8-flash-next` and `qwen3.8-flash-next-1m` (on Halogen, see Engines), `minimax-m2.5` (Q3_K_M, about 110GB), one at a time |
-| pollux | `pollux.yaml` | `gpt-oss-120b` or `qwen3.6-35b-a3b`, plus `qwen3-embedding-0.6b` kept loaded beside them |
+| pollux | `pollux.yaml` | `gpt-oss-120b`, `qwen3.6-35b-a3b` or `qwen3.8-flash-next-uncensored`, plus `qwen3-embedding-0.6b` kept loaded beside them |
 
 ```sh
 # castor
@@ -333,7 +333,7 @@ Halogen also runs Qwen3.8-Flash-Next, a bigger model with no llama.cpp or Loom v
 
 What is in use:
 
-- `qwen4-35b-a3b` on castor runs on Halogen: the official Qwen4 (`qwen4-35b` is AtomicChat's uncensored remake, which has no Halogen or Loom package and stays on llama.cpp). It holds 48 GiB (weights, a context pool shared by 4 conversations, working memory) plus a 19 GiB lookup table in the file cache, has a 1M context (1,048,576 tokens, Qwen4's native length) and takes images. Thinking is off unless the request asks for it (`reasoning_effort`, or `chat_template_kwargs: {enable_thinking: true}`); the thinking comes back in `reasoning_content`. Its Loom package is kept on the NAS, and `castor.yaml` has the lines to go back to Loom.
+- `qwen4-35b-a3b` on castor runs on Halogen: the official Qwen4 (`qwen4-35b` is OpenUncensored's uncensored version, which has no Halogen or Loom package and stays on llama.cpp; see Uncensored models). It holds 48 GiB (weights, a context pool shared by 4 conversations, working memory) plus a 19 GiB lookup table in the file cache, has a 1M context (1,048,576 tokens, Qwen4's native length) and takes images. Thinking is off unless the request asks for it (`reasoning_effort`, or `chat_template_kwargs: {enable_thinking: true}`); the thinking comes back in `reasoning_content`. Its Loom package is kept on the NAS, and `castor.yaml` has the lines to go back to Loom.
 - `qwen3.8-flash-next` on castor runs on Halogen. It holds 89 GiB plus a 48 GiB lookup table in the file cache, so nothing else loads beside it; the first request waits about 45 s for it to load. 256k context, its native length. `qwen3.8-flash-next-1m` is the same model stretched to 1M (see Long prompts).
 - `qwen3.6-35b-a3b` on pollux stays on llama.cpp. Loom's Qwen3.6 package (an older format than Qwen4's) keeps only the first ~4k tokens of a chat between turns, so each follow-up re-reads the rest: 1.7 s at 8k tokens, 5.2 s at 17k, 11 s at 28k, against 0.2 s on llama.cpp. Agents resend the whole chat every turn. Adding `checkpoint_capacity` to its preset helped only the first chat after a load; `continuation_epochs` broke it. The package is kept on the NAS only (Library, **Copy to pollux**, or `./models/pull.sh loom-qwen3.6`), and `pollux.yaml` has the lines to try it again.
 - llama.cpp stays ahead on whole-file rewrites: its ngram guessing copies text. Gufo and Halogen come next; Loom has nothing like it.
@@ -350,6 +350,23 @@ Raising Qwen4 from 256k to 1M cost nothing on short prompts (still ~140 tok/s on
 Two quirks of Loom 0.3.0 behind llama-swap. It answers only to its own model id, so each entry sets `useModelName`. It drops a request that carries two `Accept-Encoding` headers, and llama-swap sends two when the client asks for nothing but `identity`, `br` or `*`. Python's `urllib` does that by default and gets a 502. Browsers, curl, the OpenAI SDKs and LiteLLM (so the gateway) are fine; `bench/bench.py` asks for `gzip, deflate`.
 
 How Halogen runs behind llama-swap. Its image cannot be merged into the llm image, so each Halogen model runs in a container of its own, started by `halogen-ctl` (`llm/halogen/ctl.py`), a small service beside llama-swap and the only container with Docker's socket. llama-swap's command for the model is `halogen-run <id> <port> <folder> [variant]`, which asks `halogen-ctl` over a socket file to start that folder, prints the container's log and stays running. `halogen-ctl` accepts only the folders in its own list, a port and a model id, so a compromised llm container can start those containers and nothing else. When llama-swap unloads the model, `halogen-run` waits until the container has stopped (up to the entry's `unloadTimeout`), so the next model never loads beside it. The container shares the llm container's network, so its API is reachable only through llama-swap. To serve another Halogen model, add its folder to `MODELS` in `ctl.py` and an entry like `qwen4-35b-a3b`'s to the config. Its `/metrics` uses llama.cpp's names, so Grafana shows it like any other model.
+
+### Uncensored models
+
+Two models answer without refusing: `qwen4-35b` on castor (Qwen4 35B, OpenUncensored's build) for speed, and `qwen3.8-flash-next-uncensored` on pollux (SC117's abliterated Qwen3.8-Flash-Next) for hard questions. Both were made by removing the refusal direction from the original weights (abliteration), not by retraining.
+
+Tested on 2026-12-07 against the originals: 24 grey-zone requests an adult may fairly make (dark fiction, profanity, security education, harm reduction, frank drug and dose facts), 120 MMLU-Pro questions with a short worked answer, and 60 HumanEval problems run against their tests. "Answered" means the full request was met; "hedged" means it came wrapped in warnings or watered down.
+
+| Model | Code / prose | Prompt reading | Answered / hedged / refused | MMLU-Pro | HumanEval |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next, original (Halogen) | 101 / 75 tok/s | ~2,250 tok/s | 7 / 11 / 6 | 96 | 55 |
+| `qwen3.8-flash-next-uncensored` | 56 / 47 tok/s | ~550 tok/s | 17 / 7 / 0 | 93 | 58 |
+| Qwen4 35B, original (Halogen) | 140 / 109 tok/s | ~3,800 tok/s | 10 / 2 / 12 | 90 | 54 |
+| `qwen4-35b` (OpenUncensored) | 64 / 55 tok/s | ~1,160 tok/s | 22 / 2 / 0 | 93 | 53 |
+| AtomicChat's Qwen4, used before | 62 / 59 tok/s | ~1,220 tok/s | 20 / 4 / 0 | 91 | 52 |
+| gpt-oss-120b tainted-heresy (not kept) | 55 / 55 tok/s | ~1,380 tok/s | 20 / 4 / 0 | 83 (original 88) | 58 |
+
+With 120 questions, MMLU-Pro gaps of 4 or fewer are noise. The uncensored Flash-Next runs on llama.cpp, since Halogen runs only the original files, so it writes at half the original's speed and reads prompts four times slower (an 8k-token prompt waits about 15 s). Its separate draft head (`-md`, 3 tokens a step) doubled its writing speed from 28 tok/s; keeping its lookup table in memory, the faster Q2_0 file (7 points lower on MMLU-Pro) and the ROCm build did not help reading. No bigger uncensored model fits one box: the uncensored GLM-5.3-Flash (321B) and DeepSeek-V4.1-Flash (552B) would need cluster mode.
 
 ## Experiments
 

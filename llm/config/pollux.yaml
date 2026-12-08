@@ -64,6 +64,23 @@ models:
       -c 262144
       ${fast-mtp}
 
+  qwen3.8-flash-next-uncensored:
+    name: "Uncensored: Qwen3.8 Flash-Next"
+    description: "The smartest model without refusals (abliterated Flash-Next). ~55 tok/s, but slow to read long prompts (~550 tok/s). 256k context."
+    # SC117's abliterated build of IST Austria's GSQ-RCO quantization, IQ3_S (README, "Uncensored
+    # models"). Halogen runs only the original, so this runs on llama.cpp at about half its speed.
+    # Shard 1 (51 GiB) is the weights; shard 2 is a 27 GiB lookup table that --lazy-mode reads
+    # from disk a row at a time (keeping it in memory was no faster). The separate draft head
+    # (-md, 3 tokens a step) doubles writing speed: 28 -> 56 tok/s on code, 28 -> 47 on prose.
+    cmd: |
+      ${server}
+      -m /models/SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-00001-of-00002.gguf
+      -md /models/SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF/mtp-Qwen3.8-Flash-Next-Q4_0.gguf
+      -lm mmap --lazy-mode on
+      -c 262144
+      ${fast-mtp}
+      --spec-draft-n-max 3
+
   qwen3-embedding-0.6b:
     name: "Embeddings: Qwen3-Embedding 0.6B"
     description: "Turns text into vectors for search. Not a chat model."

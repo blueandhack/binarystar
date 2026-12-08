@@ -24,7 +24,7 @@ EXTRA = [{"id": "cluster", "box": "cluster", "name": "Cluster: one huge model on
 HIDDEN = {"qwen3-embedding-0.6b"}
 # The chat menu's order: the usual first choice first. The hub lists models in the same order (hub/hub.py, ORDER).
 ORDER = ["qwen4-35b-a3b", "qwen3.8-flash-next", "qwen3.8-flash-next-1m", "qwen3-coder-next", "qwen3.6-35b-a3b", "gpt-oss-120b",
-         "qwen4-35b", "minimax-m2.5", "cluster", "qwen3-embedding-0.6b"]
+         "qwen4-35b", "qwen3.8-flash-next-uncensored", "minimax-m2.5", "cluster", "qwen3-embedding-0.6b"]
 DEFAULT = "qwen4-35b-a3b"      # for new chats, unless a default was already chosen in the admin page
 
 # Runs inside the open-webui container, reading the list from stdin.

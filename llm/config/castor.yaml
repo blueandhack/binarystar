@@ -48,12 +48,16 @@ models:
 
   qwen4-35b:
     name: "Uncensored: Qwen4 35B"
-    description: "Qwen4 without refusals (AtomicChat's remake, Q8). ~60 tok/s, 256k context."
-    # 60GB of weights. Only 10 of 41 layers keep a context cache (2 KV heads each), so a long
-    # context is cheap.
+    description: "Qwen4 without refusals (OpenUncensored's, Q8). ~60 tok/s, 256k context."
+    # 55GB of weights. Only 10 of 41 layers keep a context cache (2 KV heads each), so a long
+    # context is cheap. OpenUncensored ships the guessing layer (MTP) as its own file (-md).
+    # Tested 2026-12-07 against AtomicChat's build, used before (README, "Uncensored models"):
+    # the same speed (64/55 tok/s on code/prose), 22 of 24 grey-zone requests answered in full
+    # against 20, MMLU-Pro 93/120 against 91.
     cmd: |
       ${server}
-      -m /models/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/Qwen4-35B-A3B-Uncensored-Q8_0-00001-of-00002.gguf
+      -m /models/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF/Qwen4-35B-A3B-Uncensored-Q8_0.gguf
+      -md /models/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF/mtp-Qwen4-35B-A3B-Uncensored-Q8_0.gguf
       -c 262144
       ${fast-mtp}
 
