@@ -1,6 +1,6 @@
 # Runs on pollux: the LiteLLM gateway (:4000), Open WebUI (:3000), and the helpers only Open WebUI
-# reaches (no published ports): SearXNG (web search), Docling (reading files), Jupyter (running code)
-# and Kokoro (speech).
+# reaches (no published ports): SearXNG (web search), Docling (reading files), Jupyter (running code),
+# Kokoro (speech) and Playwright (a browser for reading web pages).
 services:
   litellm:
     image: ghcr.io/berriai/litellm:main-stable
@@ -106,6 +106,20 @@ services:
     image: ghcr.io/remsky/kokoro-fastapi-cpu:latest
     container_name: kokoro
     restart: unless-stopped
+
+  # A headless Chromium that Open WebUI drives to read web pages, so pages built by JavaScript come
+  # back with their text instead of empty. Its version must match Open WebUI's Playwright client
+  # (docker exec open-webui pip show playwright); after an Open WebUI update that changes it, change
+  # both numbers here.
+  playwright:
+    image: mcr.microsoft.com/playwright:v1.60.0-noble
+    container_name: playwright
+    restart: unless-stopped
+    command: ["npx", "-y", "playwright@1.60.0", "run-server", "--port", "3000", "--host", "0.0.0.0"]
+    init: true
+    ipc: private
+    shm_size: 1g
+    mem_limit: 4g
 
 volumes:
   litellm-db:

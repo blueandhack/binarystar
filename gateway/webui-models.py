@@ -9,12 +9,13 @@ API ids do not change. Run on pollux after changing a name or adding a model:
 
     make webui-models
 
-Models only the gateway knows (cluster) are described here. The embedding model is hidden from
-the chat menu; apps still reach it through the API.
+Models only the gateway knows (cluster) are described here. The embedding, reranking and helper
+models are hidden from the chat menu; apps still reach them through the API.
 
 It also turns on web search through the searxng container (gateway/compose.yaml), unless a search
 engine was already chosen in the admin page (Admin -> Settings -> Web Search), marks which models
-read images, and sets when each model's long chats are summarised (context compaction).
+read images, sets when each model's long chats are summarised (context compaction), and connects
+the hub's lab tools (hub/hub.py, /mcp) to every chat model.
 
 SETTINGS below is applied once, the first time this runs, and again only after SETTINGS_VERSION
 goes up; a change made later in the admin page stays until then.
@@ -28,10 +29,11 @@ BOXES = {"castor": f"http://{os.environ.get('CASTOR_LINK_IP', 'castor')}:8080",
 EXTRA = [{"id": "cluster", "box": "cluster", "name": "Cluster: one huge model on both boxes",
           "description": "Answers only while cluster mode is on (README, Phase 3): Qwen3.5 397B or MiniMax "
                          "REAP 139B across both boxes. Slow (~14 tok/s for the 397B)."}]
-HIDDEN = {"qwen3-embedding-0.6b", "qwen3-reranker-0.6b"}
+HIDDEN = {"qwen3-embedding-0.6b", "qwen3-reranker-0.6b", "qwen3.5-4b"}
 # The chat menu's order: the usual first choice first. The hub lists models in the same order (hub/hub.py, ORDER).
 ORDER = ["qwen4-35b-a3b", "qwen3.8-flash-next", "qwen3.8-flash-next-1m", "qwen3-coder-next", "qwen3.6-35b-a3b", "gpt-oss-120b",
-         "qwen4-35b", "qwen3.8-flash-next-uncensored", "minimax-m2.5", "cluster", "qwen3-embedding-0.6b", "qwen3-reranker-0.6b"]
+         "qwen4-35b", "qwen3.8-flash-next-uncensored", "minimax-m2.5", "cluster", "qwen3-embedding-0.6b", "qwen3-reranker-0.6b",
+         "qwen3.5-4b"]
 DEFAULT = "qwen4-35b-a3b"      # for new chats, unless a default was already chosen in the admin page
 WEB_SEARCH = {"web.search.enable": True, "web.search.engine": "searxng",
               "web.search.searxng_query_url": "http://searxng:8080/search?q=<query>"}
@@ -40,7 +42,14 @@ VISION = {"qwen4-35b-a3b"}     # the only model here that reads images; the othe
 # cluster/serve.sh). A chat is summarised once it reaches COMPACT_AT of its model's context.
 CONTEXT = {"minimax-m2.5": 32768, "qwen3.8-flash-next": 262144, "qwen3.8-flash-next-1m": 1048576, "cluster": 65536}
 COMPACT_AT = 0.75
-SETTINGS_VERSION = 3
+# The hub on pollux as an MCP tool server: lab status and the model list (hub/hub.py, TOOLS). Added
+# with SETTINGS, and to each chat model when it is first named or SETTINGS is applied.
+LAB_TOOLS = {"type": "mcp", "url": "http://host.docker.internal/mcp", "path": "", "auth_type": "none", "key": "",
+             "config": {"enable": True,
+                        "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]},
+             "info": {"id": "binarystar", "name": "Binary Star lab",
+                      "description": "What each box has loaded, GPU memory, disk, services and every model."}}
+SETTINGS_VERSION = 4
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button
@@ -89,6 +98,18 @@ SETTINGS = {
     "audio.tts.voice": "af_heart",
     "chat.context_compaction.enable": True,       # summarise the start of a chat that nears its context
     "chat.context_compaction.token_cap": 1048576, # lets each model's own threshold (below) above the 80k default
+    # Background jobs (titles, tags, follow-up suggestions, search queries) go to the small always-on
+    # helper instead of the chat model in use. "external" covers models from a connection (LiteLLM).
+    "system_model.default": "qwen3.5-4b",
+    "system_model.external": "qwen3.5-4b",
+    # Memory: the model saves what you ask it to remember, and every 10th turn of a chat it looks
+    # back for lasting facts on its own. Settings -> Personalization lists and edits them.
+    "memories.enable": True,
+    "memories.background_review.enable": True,
+    # Web pages are read by the playwright container's browser, so pages built by JavaScript work.
+    "web.loader.engine": "playwright",
+    "web.loader.playwright_ws_url": "ws://playwright:3000",
+    "web.loader.playwright_timeout": 20000,
 }
 
 # Runs inside the open-webui container, reading the list from stdin.
@@ -104,6 +125,8 @@ async def main():
     owner = await Users.get_super_admin_user() or await Users.get_first_user()
     if not owner:
         sys.exit("open-webui has no users yet: sign up first, then run this again")
+    upgrade = (await Config.get("binarystar.settings_version") or 0) < req["settings_version"]
+    lab_tool = "server:mcp:" + req["lab_tools"]["info"]["id"]
     for m in data:
         current = await Models.get_model_by_id(m["id"])
         meta = dict((current.meta.model_dump() if current else {}) or {})
@@ -111,6 +134,8 @@ async def main():
         meta["capabilities"] = {**(meta.get("capabilities") or {}), "vision": m["vision"]}
         if not current and m.get("hidden"):
             meta["hidden"] = True                      # kept on later updates; change it in the admin page
+        if (upgrade or not current) and not m.get("hidden") and lab_tool not in (meta.get("toolIds") or []):
+            meta["toolIds"] = [*(meta.get("toolIds") or []), lab_tool]
         params = dict((current.params.model_dump() if current else {}) or {})
         if m.get("compact_at"):
             params["compact_token_threshold"] = m["compact_at"]
@@ -120,7 +145,8 @@ async def main():
             await Models.update_model_by_id(m["id"], form, user_id=owner.id)
         else:
             await Models.insert_new_model(form, owner.id)
-        notes = ["reads images"] * m["vision"] + ["hidden from chat"] * bool(m.get("hidden"))
+        notes = (["reads images"] * m["vision"] + ["hidden from chat"] * bool(m.get("hidden"))
+                 + ["lab tools"] * (lab_tool in (meta.get("toolIds") or [])))
         print(f"  {m['id']:<22} {m['name']}{'  (' + ', '.join(notes) + ')' if notes else ''}")
     ids = {m["id"] for m in data}
     settings = {"ui.model_order_list": [i for i in req["order"] if i in ids] + sorted(ids - set(req["order"]))}
@@ -128,9 +154,11 @@ async def main():
         settings["ui.default_models"] = req["default"]
     if not await Config.get("web.search.engine"):
         settings.update(req["web_search"])
-    applied = await Config.get("binarystar.settings_version") or 0
-    if applied < req["settings_version"]:
+    if upgrade:
         settings.update(req["settings"], **{"binarystar.settings_version": req["settings_version"]})
+        servers = await Config.get("tool_server.connections") or []
+        if not any((s.get("info") or {}).get("id") == req["lab_tools"]["info"]["id"] for s in servers):
+            settings["tool_server.connections"] = [*servers, req["lab_tools"]]
     # Open WebUI's own LiteLLM key, for the embedder and reranker when they go through LiteLLM.
     for url_key, key_key in (("rag.openai.api_base_url", "rag.openai.api_key"),
                              ("rag.external_reranker_url", "rag.external_reranker_api_key")):
@@ -147,6 +175,8 @@ async def main():
         print("  web search: on, through searxng")
     if "binarystar.settings_version" in settings:
         print(f"  settings version {req['settings_version']} applied:", ", ".join(req["settings"]))
+    if "tool_server.connections" in settings:
+        print(f"  lab tools: connected ({req['lab_tools']['url']})")
 
 asyncio.run(main())
 '''
@@ -181,7 +211,8 @@ def main():
     subprocess.run(["docker", "exec", "-i", "-w", "/app/backend", "open-webui", "sh", "-c",
                     'WEBUI_SECRET_KEY="${WEBUI_SECRET_KEY:-$(cat .webui_secret_key)}" exec python3 -c "$1"', "sh", INSIDE],
                    input=json.dumps({"models": models, "order": ORDER, "default": DEFAULT, "web_search": WEB_SEARCH,
-                                     "settings": SETTINGS, "settings_version": SETTINGS_VERSION}).encode(), check=True)
+                                     "settings": SETTINGS, "settings_version": SETTINGS_VERSION,
+                                     "lab_tools": LAB_TOOLS}).encode(), check=True)
 
 
 if __name__ == "__main__":

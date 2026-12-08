@@ -1,5 +1,5 @@
-# Phase 2, pollux: general chat, embeddings and reranking.
-# The embedding and reranking models stay loaded beside whichever chat model is in use.
+# Phase 2, pollux: general chat, embeddings, reranking and the chat page's helper model.
+# The embedding, reranking and helper models stay loaded beside whichever chat model is in use.
 healthCheckTimeout: 600
 logLevel: info
 globalTTL: 3600
@@ -101,6 +101,18 @@ models:
       -m /models/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF/qwen3-reranker-0.6b-q8_0.gguf
       --rerank -ub 8192 -c 16384
 
+  # Does the chat page's background jobs: chat titles, tags, follow-up suggestions and the queries
+  # for web and document search (Open WebUI's system model). Without it each job went to the big
+  # chat model in use, or loaded one. No thinking: these are short jobs that need an answer at once.
+  qwen3.5-4b:
+    name: "Helper: Qwen3.5 4B"
+    description: "Writes chat titles, tags, follow-up suggestions and search queries for the chat page."
+    ttl: 0
+    cmd: |
+      ${server}
+      -m /models/ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0.gguf
+      -c 65536 --reasoning-budget 0
+
 routing:
   router:
     use: group
@@ -114,4 +126,4 @@ routing:
           persistent: true
           swap: false
           exclusive: false
-          members: [qwen3-embedding-0.6b, qwen3-reranker-0.6b]
+          members: [qwen3-embedding-0.6b, qwen3-reranker-0.6b, qwen3.5-4b]
