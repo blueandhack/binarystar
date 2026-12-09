@@ -176,7 +176,7 @@ P.append(panel("bargauge", "Downloading now", (0, y, 10, 8),
                         "valueMode": "color", "namePlacement": "top",
                         "reduceOptions": {"calcs": ["lastNotNull"]}}))
 state_num = " + ".join(f'{n} * sum without (state) (bstar_download_state{{state="{s}"}})'
-                       for n, s in ((1, "downloading"), (2, "stalled"), (3, "waiting"), (4, "done")))
+                       for n, s in ((1, "downloading"), (2, "stalled"), (3, "waiting"), (4, "done"), (5, "failed")))
 P.append(panel("table", "Every download", (10, y, 14, 8),
                targets((box("(" + state_num + ")"), ""),
                        (box("100 * bstar_download_bytes / bstar_download_total_bytes"), ""),
@@ -185,7 +185,8 @@ P.append(panel("table", "Every download", (10, y, 14, 8),
                        (box("rate(bstar_download_bytes[5m])"), ""),
                        (box("(bstar_download_total_bytes - bstar_download_bytes) / (rate(bstar_download_bytes[10m]) > 0)"), ""),
                        instant=True, table=True),
-               desc="Stalled: partial files untouched for 5 minutes. pull.sh retries by itself.",
+               desc="Stalled: partial files untouched for 5 minutes. pull.sh retries by itself. Failed: gave up or "
+                    "was stopped; run it again to resume.",
                transformations=[
                    {"id": "merge", "options": {}},
                    {"id": "organize", "options": {
@@ -199,7 +200,8 @@ P.append(panel("table", "Every download", (10, y, 14, 8),
                overrides=[
                    ovr("State", mappings=[{"type": "value", "options": {
                        "1": {"text": "Downloading", "color": "blue"}, "2": {"text": "Stalled", "color": "red"},
-                       "3": {"text": "Waiting", "color": "text"}, "4": {"text": "Done", "color": "green"}}}],
+                       "3": {"text": "Waiting", "color": "text"}, "4": {"text": "Done", "color": "green"},
+                       "5": {"text": "Failed", "color": "orange"}}}],
                        custom__cellOptions={"type": "color-background", "mode": "basic"}, custom__width=120),
                    ovr("Progress", unit="percent", min=0, max=100, decimals=1, color={"mode": "continuous-BlPu"},
                        custom__cellOptions={"type": "gauge", "mode": "gradient", "valueDisplayMode": "text"}),

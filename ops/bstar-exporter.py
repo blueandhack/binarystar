@@ -6,8 +6,10 @@ Models   which models this box offers and which are loaded (llama-swap), live to
 Storage  size of every model on this box and on the NAS, and the NAS's capacity.
 GPU      use and memory straight from the amdgpu driver (llama-swap reports them only while
          a model is loaded).
-Downloads progress of each model pull.sh fetches: pull.sh records the expected size in
-         MODELS_DIR/.downloads/<org>__<repo>.json; partial files count as progress.
+Downloads progress of each model pull.sh or the fetcher fetches: each records the expected size in
+         MODELS_DIR/.downloads/<org>__<repo>.json; partial files count as progress. A note that says
+         how its download ended (done, failed, cancelled) is believed over the files, which may
+         since have been deleted.
 
 Standard library only; runs in the "exporter" service of ops/compose.yaml.
 """
@@ -210,16 +212,21 @@ def downloads(out):
             elif not rel.startswith(".") and fnmatch.fnmatch(rel, pat):
                 done += size
         have = done + partial
-        if partial:
-            state = "downloading" if now - newest < STALLED_AFTER else "stalled"
-        elif total and done >= total * 0.999:
+        ended = d.get("status")
+        if partial and now - newest < STALLED_AFTER:
+            state = "downloading"
+        elif ended == "done" or (total and done >= total * 0.999):
             state = "done"
+        elif ended in ("failed", "cancelled"):
+            state = "failed"
+        elif partial:
+            state = "stalled"
         else:
             state = "waiting"
         lab = {"model": repo, "pattern": pat}
         out.add("bstar_download_bytes", have, "bytes on disk so far, partial files included", **lab)
         out.add("bstar_download_total_bytes", total, "expected size", **lab)
-        for s in ("downloading", "stalled", "waiting", "done"):
+        for s in ("downloading", "stalled", "waiting", "done", "failed"):
             out.add("bstar_download_state", 1 if s == state else 0, "download state", state=s, **lab)
 
 

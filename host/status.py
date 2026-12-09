@@ -156,7 +156,7 @@ def downloads():
     for (b, m), h, t, r, st in sorted(active):
         frac = h / t if t else 0
         eta = (t - h) / r if r > 0 else None
-        st_c = {"downloading": cyan, "stalled": red, "waiting": yellow}.get(st, str)(st)
+        st_c = {"downloading": cyan, "stalled": red, "waiting": yellow, "failed": red}.get(st, str)(st)
         print(f"  {b:<7} {m}")
         print(f"          {bar(frac)} {frac * 100:5.1f}%  {gb(h)} of {gb(t)}  "
               f"{(gb(r) + '/s') if r > 0 else '':>10}  {('~' + dur(eta) + ' left') if eta else ''}  {st_c}")
