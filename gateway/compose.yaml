@@ -120,7 +120,8 @@ services:
   # Reads uploaded files for Open WebUI: PDF layout and tables, scanned pages (OCR), Word, PowerPoint,
   # Excel and HTML, as Markdown. No published port: only Open WebUI reaches it, by its compose name.
   docling:
-    image: quay.io/docling-project/docling-serve-cpu:latest
+    build: ./docling                  # docling/Dockerfile: Docling plus its security fixes
+    image: binarystar/docling
     container_name: docling
     restart: unless-stopped
     environment:
@@ -144,21 +145,41 @@ services:
       - jupyter:/home/jovyan/work
 
   # Text to speech for the chat page's read-aloud and voice calls: Kokoro, OpenAI's /v1/audio/speech
-  # API on the CPU.
+  # API on the CPU. Built with Debian's security updates for the packages below, which its image
+  # lacks; the base is pinned by digest, so Renovate proposes each new Kokoro build.
   kokoro:
-    image: ghcr.io/remsky/kokoro-fastapi-cpu:latest
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM ghcr.io/remsky/kokoro-fastapi-cpu:latest@sha256:f54c5960c2b9387f6349080a9944f8bc7e8cdb98a4ef9238cb0b0f9ff9795f44
+        USER root
+        RUN apt-get update \
+         && apt-get install -y --only-upgrade --no-install-recommends \
+              libgssapi-krb5-2 libk5crypto3 libkrb5-3 libkrb5support0 \
+              openssl libssl3t64 openssl-provider-legacy libzstd1 zlib1g \
+         && rm -rf /var/lib/apt/lists/*
+        USER appuser
+    image: binarystar/kokoro
     container_name: kokoro
     restart: unless-stopped
 
   # A headless Chromium that Open WebUI drives to read web pages, so pages built by JavaScript come
   # back with their text instead of empty. Its version must match Open WebUI's Playwright client:
-  # the image tag, the npx version here and the pip version in open-webui above move together
-  # (Renovate updates the three in one pull request).
+  # the image tag, the npm version here and the pip version in open-webui above move together
+  # (Renovate updates the three in one pull request). Playwright is installed at build time, and
+  # npm, which the server doesn't need, is removed with its vulnerable bundled tar.
   playwright:
-    image: mcr.microsoft.com/playwright:v1.65.2-noble
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+        RUN mkdir /opt/playwright && cd /opt/playwright \
+         && npm install --no-fund --no-audit playwright@1.65.2 \
+         && rm -rf /root/.npm /usr/lib/node_modules/npm /usr/bin/npm /usr/bin/npx
+    image: binarystar/playwright
     container_name: playwright
     restart: unless-stopped
-    command: ["npx", "-y", "playwright@1.65.2", "run-server", "--port", "3000", "--host", "0.0.0.0"]
+    command: ["node", "/opt/playwright/node_modules/playwright/cli.js", "run-server", "--port", "3000", "--host", "0.0.0.0"]
     init: true
     ipc: private
     shm_size: 1g

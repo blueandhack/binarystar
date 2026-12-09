@@ -323,6 +323,8 @@ systemctl list-timers 'bstar-*'   # when they run next
 
 Both write to `ops/textfile/` (`bstar_updates.prom`, `bstar_vulns.prom`). Each box's card in the hub gets an **Updates** line, and Grafana gets an **Updates and security** row: updates waiting, reboot, firmware, vulnerabilities by image, images with a newer build, versions on each box and `.env` pins that differ from the repo.
 
+Where an upstream image ships with fixable vulnerabilities, the boxes run a copy built on top of it with the fixes, named `binarystar/<name>`: Halogen (`llm/halogen/engine/Dockerfile`), Open WebUI, Kokoro and Playwright (inline in `gateway/compose.yaml`), Docling (`gateway/docling/Dockerfile`) and Postgres. Each pins its base by version or digest, so Renovate still proposes every upstream release, and the hourly check, which skips images built on the box, doesn't. When a new base already has a fix, drop that line. Before deploying a change to one of them, start the patched image next to the running one and compare the two (the way `bench/vision.py` does for Halogen): a build that passes `pip check` can still fail at start, as removing Ray from Docling did.
+
 Grafana emails when security updates have waited two days (unattended-upgrades should have installed them), when a box has needed a reboot for a week, when an image has a critical vulnerability with a fix, and when the check or the scan stops running. Each alert repeats weekly until it clears. The rules are in `ops/grafana/provisioning/alerting/updates.yaml`. To turn email on, put the mail server and the address in `.env` on pollux, then run `make monitor`:
 
 ```sh
