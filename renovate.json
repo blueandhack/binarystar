@@ -79,12 +79,13 @@
       "enabled": false
     },
     {
-      "description": "Pinned on purpose to benchmarked builds (README, Engines): listed, but a pull request only when asked",
+      "description": "Pinned on purpose to benchmarked builds (README, Engines): listed, but a pull request only when asked, never grouped with the rest",
       "matchPackageNames": [
         "ghcr.io/peonist-ai/halogen-flash-server",
         "ghcr.io/gufo-org/toolboxes/gufo-runtime"
       ],
-      "dependencyDashboardApproval": true
+      "dependencyDashboardApproval": true,
+      "groupName": null
     },
     {
       "description": "Pinned with its zip's SHA-256, which Renovate can't compute",
