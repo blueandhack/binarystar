@@ -259,6 +259,7 @@ PER_BOX = [
     ("gpu_limit", "bstar_gpu_memory_limit_bytes"),
     ("boot", "node_boot_time_seconds"),
     ("exporter_age", "time() - bstar_exporter_last_run_seconds"),
+    ("mem_age", "time() - bstar_memory_last_run_seconds"),
 ]
 # The last hour, one point a minute, for the sparklines.
 SERIES = [
@@ -280,6 +281,12 @@ def metrics():
                    ("busy", "bstar_llm_requests_processing")):
         for r in pq(q):
             box(r["metric"]).setdefault(key, {})[r["metric"].get("model", "")] = num(r["value"][1])
+    # host/memory.py: GPU memory per model (and other GPU users), RAM per container.
+    for key, q, label in (("gmem", "bstar_model_gpu_memory_bytes", "model"),
+                          ("gother", "bstar_gpu_memory_other_bytes", "process"),
+                          ("cmem", "bstar_container_memory_bytes", "container")):
+        for r in pq(q):
+            box(r["metric"]).setdefault(key, {})[r["metric"].get(label, "")] = num(r["value"][1])
     for r in pq("bstar_version_info"):
         box(r["metric"]).setdefault("versions", {})[r["metric"].get("component", "")] = r["metric"].get("version", "")
     out["targets"] = [{"job": r["metric"].get("job"), "instance": r["metric"].get("instance"), "up": r["value"][1] == "1"}
@@ -679,7 +686,9 @@ a{color:inherit}
 .dg .mhr{font-family:var(--mono);font-size:11px;fill:var(--mute)}
 .dg .mid{font-family:var(--mono);font-size:12px;fill:var(--ink)}
 .dg .meng{font-size:12px;fill:var(--mute)}
-.dg .mspd{font-family:var(--mono);font-size:11.5px;fill:var(--ink)}
+.dg .mspd{font-family:var(--mono);font-size:11.5px;fill:var(--mute)}.dg .mspd.wr{fill:var(--ink);font-weight:700}
+.dg .mgb{font-family:var(--mono);font-size:11.5px;fill:var(--ink)}.dg .mid.oth{fill:var(--mute)}
+.dg .n .ram{font-family:var(--mono);font-size:10px;letter-spacing:.03em;fill:var(--mute)}
 .dg .mk.pollux{fill:var(--pollux)}.dg .mk.castor{fill:var(--castor)}
 .dg .rule{stroke:var(--ink);stroke-width:1}.dg .hair{stroke:var(--hair)}
 .dg .lg text{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;fill:var(--mute)}
@@ -698,6 +707,7 @@ a{color:inherit}
 .kv .top span:first-child{color:var(--ink)}
 .kv .x svg{display:block;width:120px;height:28px}
 .kv .one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.kv .two{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:17px;max-height:34px;color:var(--ink)}
 .kv .flags{display:flex;gap:16px;white-space:nowrap;overflow:hidden}
 .kv .x.cap{text-align:right}
 .mk{flex:none}.mk.pollux{color:var(--pollux)}.mk.castor{color:var(--castor)}.mk.idle{opacity:.4}.mk.down{color:var(--faint)}
@@ -825,6 +835,7 @@ const TAILNET_ONLY=[8080,8081,8090,9090];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const GiB=2**30;
 const gib=b=>b==null?'—':(b/GiB).toFixed(b>=100*GiB?0:1)+' GiB';
+const mib=b=>b==null?'':b<GiB?Math.max(1,Math.round(b/2**20))+' MiB':gib(b);
 const gb=b=>b==null?'—':b>=1e12?(b/1e12).toFixed(2)+' TB':b>=1e9?(b/1e9).toFixed(b>=1e11?0:1)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':Math.round(b/1e3)+' kB';
 const tps=v=>v==null?'—':v>=100?Math.round(v)+'':v.toFixed(1);
 const ago=s=>s==null?'—':s<60?Math.round(s)+' s':s<3600?Math.round(s/60)+' min':s<172800?(s/3600).toFixed(s<36000?1:0)+' h':Math.round(s/86400)+' d';
@@ -848,6 +859,9 @@ const isUp=n=>!B(n).down;
 const uptime=n=>B(n).uptime??(PB(n).boot&&ST?ST.time-PB(n).boot:null);
 function portUp(n,p){const b=B(n);return !b.down&&!!(b.ports&&b.ports[p])}
 function gpu(n){const b=B(n),p=PB(n);return {used:b.gpu_used??p.gpu_used,total:b.gpu_total??p.gpu_limit}}
+// host/memory.py's readings for a box: GPU memory per model and other GPU user, RAM per container.
+// Older than two minutes (the timer stopped, or the box is down): none, rather than stale numbers.
+function MEM(n){const p=PB(n);return p.mem_age!=null&&p.mem_age<120?{g:p.gmem||{},o:p.gother||{},c:p.cmem||{}}:{g:{},o:{},c:{}}}
 
 // Where every page and API lives. [name, what, box, port, path, login, flags]
 const EP=[
@@ -932,18 +946,19 @@ const LP=24,LC=340;    // the top of pollux's and castor's lane
 const N=[
  {id:'browser',x:16,y:LP+46,w:150,h:56,t:'Browser',s:'chat · hub · grafana',ext:1},
  {id:'apps',x:16,y:LP+126,w:150,h:56,t:'Apps and agents',s:'api · own key each',ext:1},
- {id:'owui',x:236,y:LP+46,w:170,h:56,t:'Open WebUI',s:':3000 · chat page',box:'pollux',port:3000,ep:0},
- {id:'litellm',x:236,y:LP+126,w:170,h:56,t:'LiteLLM gateway',s:':4000 · keys · logs',box:'pollux',port:4000,ep:2},
- {id:'swap-pollux',x:446,y:LP+46,w:170,h:150,t:'llama-swap',s:':8080 · loads on demand',box:'pollux',port:8080,ep:5,swap:'pollux'},
- {id:'hub-pollux',x:236,y:LP+222,w:172,h:52,t:'Hub',s:':80 · status · mcp',box:'pollux',hub:1},
- {id:'prom',x:426,y:LP+222,w:172,h:52,t:'Prometheus',s:':9090 · scrapes both',box:'pollux',port:9090,ep:9},
- {id:'graf',x:616,y:LP+222,w:172,h:52,t:'Grafana',s:':3001 · email alerts',box:'pollux',port:3001,ep:3},
- {id:'fetch-pollux',x:806,y:LP+222,w:172,h:52,t:'Models page',s:':8090 · hf ↔ disk ↔ nas',box:'pollux',port:8090,ep:7},
+ {id:'owui',x:236,y:LP+46,w:170,h:56,t:'Open WebUI',s:':3000 · chat page',box:'pollux',port:3000,ep:0,
+  ct:['open-webui','docling','kokoro','jupyter','searxng','playwright','videos']},
+ {id:'litellm',x:236,y:LP+126,w:170,h:56,t:'LiteLLM',s:':4000 · keys · logs',box:'pollux',port:4000,ep:2,ct:['litellm','litellm-db']},
+ {id:'swap-pollux',x:446,y:LP+46,w:170,h:150,t:'llama-swap',s:':8080 · loads on demand',box:'pollux',port:8080,ep:5,swap:'pollux',ct:['llm','halogen-ctl']},
+ {id:'hub-pollux',x:236,y:LP+222,w:172,h:52,t:'Hub',s:':80 · status · mcp',box:'pollux',hub:1,ct:['hub']},
+ {id:'prom',x:426,y:LP+222,w:172,h:52,t:'Prometheus',s:':9090 · scrapes both',box:'pollux',port:9090,ep:9,ct:['prometheus']},
+ {id:'graf',x:616,y:LP+222,w:172,h:52,t:'Grafana',s:':3001 · email alerts',box:'pollux',port:3001,ep:3,ct:['grafana']},
+ {id:'fetch-pollux',x:806,y:LP+222,w:172,h:52,t:'Models page',s:':8090 · hf ↔ disk ↔ nas',box:'pollux',port:8090,ep:7,ct:['fetcher']},
  {id:'backup',x:996,y:LP+222,w:172,h:52,t:'Backups',s:'nightly → nas',backup:1},
- {id:'cluster',x:236,y:LC+46,w:170,h:56,t:'Cluster mode',s:':8081 · off until needed',box:'castor',port:8081,ep:6,optional:1},
- {id:'swap-castor',x:446,y:LC+46,w:170,h:150,t:'llama-swap',s:':8080 · one at a time',box:'castor',port:8080,ep:4,swap:'castor'},
- {id:'hub-castor',x:236,y:LC+222,w:172,h:52,t:'Hub',s:':80 · status',box:'castor',hub:1},
- {id:'fetch-castor',x:426,y:LC+222,w:172,h:52,t:'Models page',s:':8090 · hf ↔ disk ↔ nas',box:'castor',port:8090,ep:8}];
+ {id:'cluster',x:236,y:LC+46,w:170,h:56,t:'Cluster mode',s:':8081 · off until needed',box:'castor',port:8081,ep:6,optional:1,ct:['binarystar-cluster']},
+ {id:'swap-castor',x:446,y:LC+46,w:170,h:150,t:'llama-swap',s:':8080 · one at a time',box:'castor',port:8080,ep:4,swap:'castor',ct:['llm','halogen-ctl']},
+ {id:'hub-castor',x:236,y:LC+222,w:172,h:52,t:'Hub',s:':80 · status',box:'castor',hub:1,ct:['hub']},
+ {id:'fetch-castor',x:426,y:LC+222,w:172,h:52,t:'Models page',s:':8090 · hf ↔ disk ↔ nas',box:'castor',port:8090,ep:8,ct:['fetcher']}];
 const E=[ // [id, path, kind, inks in while ...]
  ['browser-owui',`M166 ${LP+74}H234`,'req','any'],
  ['apps-litellm',`M166 ${LP+154}H234`,'req','any'],
@@ -965,9 +980,10 @@ function nodeUrl(n){if(n.ep!=null)return epUrl(EP[n.ep]);if(n.hub)return `http:/
 function drawDiagramOnce(){
  const lane=(n,y)=>`<rect class="lane" x="218.5" y="${y+.5}" width="965" height="290"/><rect class="lanetab ${n}" x="218" y="${y}" width="5" height="291"/>`;
  const label=(n,y)=>`<text class="ln halo" x="236" y="${y+28}">${n}</text><text class="lr halo" x="${n==='pollux'?314:322}" y="${y+27}">${ROLE[n]}</text>`;
- const node=n=>{const u=nodeUrl(n),inner=`<g class="n" id="n-${n.id}" data-st="${nodeState(n)}"><title>${esc(n.t)}${u?' · '+esc(u):''}</title>
+ const node=n=>{const u=nodeUrl(n),inner=`<g class="n" id="n-${n.id}" data-st="${nodeState(n)}"><title id="tt-${n.id}">${esc(n.t)}${u?' · '+esc(u):''}</title>
   <rect class="box" x="${n.x+.5}" y="${n.y+.5}" width="${n.w}" height="${n.h}"/><rect class="st" x="${n.x+n.w-16}" y="${n.y+12}" width="7" height="7"/>
   <text class="t" x="${n.x+14}" y="${n.y+23}">${esc(n.t)}</text><text class="s" x="${n.x+14}" y="${n.y+40}">${esc(n.s)}</text>
+  ${n.ct?`<text class="ram" id="ram-${n.id}" x="${n.x+n.w-24}" y="${n.y+23}" text-anchor="end"></text>`:''}
   ${n.swap?`<g id="dsw-${n.swap}"></g>`:''}</g>`;return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${inner}</a>`:inner};
  const mem=(box,y)=>`<g><rect x="656.5" y="${y+.5}" width="512" height="150" fill="var(--paper)" stroke="var(--ink)"/><g id="dmem-${box}"></g></g>`;
  $('diagram').innerHTML=`<svg class="dg" viewBox="0 0 1200 640" role="img" aria-label="How a request flows through Binary Star">
@@ -992,7 +1008,10 @@ function drawDiagramOnce(){
  </svg>`}
 function busy(n){const p=PB(n);return (p.inflight||0)>0||(p.gen_tps||0)>.5}
 function drawDiagram(){
- for(const n of N){const el=$('n-'+n.id),s=nodeState(n);if(el&&el.getAttribute('data-st')!==s)el.setAttribute('data-st',s)}
+ for(const n of N){const el=$('n-'+n.id),s=nodeState(n);if(el&&el.getAttribute('data-st')!==s)el.setAttribute('data-st',s);
+  if(!n.ct)continue;const c=MEM(n.box).c,have=n.ct.filter(k=>c[k]!=null),u=nodeUrl(n);
+  setText('ram-'+n.id,have.length?mib(have.reduce((a,k)=>a+c[k],0)):'');
+  setText('tt-'+n.id,n.t+(u?' · '+u:'')+(have.length?'\nRAM: '+have.sort((a,b)=>c[b]-c[a]).map(k=>k+' '+mib(c[k])).join(', '):''))}
  const cl=!!B('castor').cluster,lit={any:BOXES.some(busy),pollux:busy('pollux'),castor:busy('castor')&&!cl,cluster:cl&&busy('castor')};
  for(const [id,,,when] of E){const el=$('e-'+id);if(el)el.classList.toggle('on',!!(when&&lit[when]))}
  for(const box of BOXES){const b=B(box),p=PB(box),sw=N.find(n=>n.swap===box),x=sw.x+14,y=sw.y;
@@ -1006,20 +1025,30 @@ function drawDiagram(){
   const g=gpu(box);
   let rows=(b.loaded||[]).map(id=>({id,on:1})).concat((b.starting||[]).filter(id=>!(b.loaded||[]).includes(id)).map(id=>({id,ld:1})));
   if(box==='castor'&&b.cluster)rows.unshift({id:'cluster',on:1,eng:'llama.cpp RPC'});
+  const mem=MEM(box);
+  for(const id of Object.keys(mem.g))if(!rows.some(r=>r.id===id))rows.push({id,on:1,eng:id==='cluster'?'llama.cpp RPC':''});
+  for(const [pn,v] of Object.entries(mem.o))rows.push({id:pn,on:1,eng:'not a model',gb:v,other:1});
   const X=656,Y=sw.y,max=5,more=rows.length>max?rows.length-(max-1):0,shown=more?rows.slice(0,max-1):rows;
   let h=`<text class="mh" x="${X+16}" y="${Y+23}">In memory</text><text class="mhr" x="${X+496}" y="${Y+23}" text-anchor="end">${g.used!=null?gib(g.used)+' / '+gib(g.total):''}</text>
    <line class="rule" x1="${X}" y1="${Y+34.5}" x2="${X+512}" y2="${Y+34.5}"/>`;
   if(b.down)h+=`<text class="meng" x="${X+16}" y="${Y+60}">${esc(box)} is not answering: ${esc((b.error||'').slice(0,70))}</text>`;
   else if(!rows.length)h+=`<text class="meng" x="${X+16}" y="${Y+60}">Nothing loaded. The first request for a model loads it (5–60 s).</text>`;
-  shown.forEach((r,i)=>{const yy=Y+58+i*22,spd=p.speed&&p.speed[r.id],kv=p.kv&&p.kv[r.id];
-   h+=`<rect class="mk ${box}" x="${X+16}" y="${yy-8}" width="7" height="7" ${r.ld?'opacity=".35"':''}/><text class="mid" x="${X+32}" y="${yy}">${esc(r.id)}</text>
-   <text class="meng" x="${X+262}" y="${yy}">${esc(r.eng||(b.engines||{})[r.id]||'')}</text>
-   <text class="mspd" x="${X+496}" y="${yy}" text-anchor="end">${r.ld?'loading…':[(p.busy&&p.busy[r.id]?'writing':''),(spd?tps(spd)+' tok/s':''),(kv?`kv ${Math.round(kv*100)}%`:'')].filter(Boolean).join(' · ')}</text>
+  shown.forEach((r,i)=>{const yy=Y+58+i*22,spd=p.speed&&p.speed[r.id],kv=p.kv&&p.kv[r.id],wr=p.busy&&p.busy[r.id],
+    gm=r.gb??mem.g[r.id],eng=r.eng||(b.engines||{})[r.id]||'';
+   h+=`<g><title>${esc([r.id,eng,gm!=null?gib(gm)+' of GPU memory':'',wr?'writing':'',kv?`KV cache ${Math.round(kv*100)}% full`:''].filter(Boolean).join(' · '))}</title>
+   <rect class="mk ${box}" x="${X+16}" y="${yy-8}" width="7" height="7" ${r.ld?'opacity=".35"':''}${r.other?' style="fill:var(--faint)"':''}/><text class="mid${r.other?' oth':''}" x="${X+32}" y="${yy}">${esc(r.id)}</text>
+   <text class="meng" x="${X+244}" y="${yy}">${esc(eng)}</text>
+   <text class="mgb" x="${X+392}" y="${yy}" text-anchor="end">${gm!=null?gib(gm):''}</text>
+   <text class="mspd${wr?' wr':''}" x="${X+496}" y="${yy}" text-anchor="end">${r.ld?'loading…':spd?tps(spd)+' tok/s':''}</text></g>
    ${i<shown.length-1?`<line class="hair" x1="${X+16}" y1="${yy+8}" x2="${X+496}" y2="${yy+8}"/>`:''}`});
   if(more)h+=`<text class="meng" x="${X+32}" y="${Y+58+(max-1)*22}">+ ${more} more: ${esc(rows.slice(max-1).map(r=>r.id).join(', '))}</text>`;
   put('dmem-'+box,h)}}
 
 // ---- Boxes ---------------------------------------------------------------------------------
+// Each container's RAM (host/memory.py), largest first; the whole list is in the tooltip.
+function svc(n){const c=MEM(n).c,ks=Object.keys(c).sort((a,b)=>c[b]-c[a]),all=ks.map(k=>`${k} ${mib(c[k])}`).join(' · '),two=ks.map(k=>`${esc(k)}&nbsp;${mib(c[k]).replace(' ','&nbsp;')}`).join(' · ');
+ if(!ks.length)return `<div class="one m mute">${isUp(n)?'not measured yet · make memory':'—'}</div><div class="x"></div>`;
+ return `<div class="two m" title="${esc(all)}">${two}</div><div class="x cap mute">${gib(ks.reduce((a,k)=>a+c[k],0))} in all</div>`}
 function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),down=!!b.down;
  const gp=pct(g.used,g.total),dp=b.disk_size?100*(1-b.disk_free/b.disk_size):0,mp=b.mem_total?100*(1-b.mem_avail/b.mem_total):0;
  const state=down?'<span class="cap red">■ not answering</span>':!b.llm&&!b.cluster?'<span class="cap red">■ model server down</span>':b.cluster?'<span class="cap ink">□ cluster mode</span>':'<span class="cap ink">■ up</span>';
@@ -1035,6 +1064,7 @@ function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),dow
   <div class="kv"><span class="k">GPU</span><div class="one m">${p.gpu_busy!=null?Math.round(p.gpu_busy)+'% busy':'—'} · ${p.gpu_temp!=null?Math.round(p.gpu_temp)+' °C':'—'} · ${p.gpu_watts!=null?p.gpu_watts.toFixed(0)+' W':'—'}<span class="mute"> · ${tps(p.gen_tps)} out · ${tps(p.prompt_tps)} in tok/s</span></div>
    <div class="x">${spark([[n,SER('watts')[n]]],120,28)}</div></div>
   <div class="kv"><span class="k">Memory</span><div><div class="top m"><span>${gib(b.mem_avail)} free / ${gib(b.mem_total)}</span><span class="mute">load ${b.load!=null?b.load.toFixed(2):'—'}</span></div>${meter(mp)}</div>${side('shared with gpu')}</div>
+  <div class="kv"><span class="k">Services</span>${svc(n)}</div>
   <div class="kv"><span class="k">Model drive</span><div><div class="top m"><span>${gb(b.disk_free)} free / ${gb(b.disk_size)}</span><span class="mute">${dp?dp.toFixed(0)+'% used':''}</span></div>${meter(dp)}</div>${side('/srv/models')}</div>
   <div class="kv"><span class="k">Downloads</span><div>${d0?`<div class="top m"><span class="ell">${esc(d0.model.split('/').pop())}${dl.length>1?` <span class="mute">+${dl.length-1}</span>`:''}</span><span class="mute">${dlp.toFixed(1)}% of ${gb(d0.total)}${d0.eta?' · '+ago(d0.eta)+' left':''}</span></div>${meter(dlp)}`:'<span class="mute">none</span>'}</div><div class="x"></div></div>
   <div class="kv"><span class="k">Updates</span><div class="flags cap">${u?(fl.length?fl.map(([c,s])=>`<span class="flag ${c}">${esc(s)}</span>`).join(''):'<span class="mute">all current</span>'):'<span class="mute">not checked yet · make updates</span>'}</div>

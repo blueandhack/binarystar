@@ -27,6 +27,7 @@ Speed is limited by memory bandwidth (about 215 GB/s measured), so the lab runs 
 | `host/firewall.sh` | Host firewall: the model servers, fetcher and Prometheus answer Tailscale and the link only; the home network gets ssh, the hub and the pages with a login (`make firewall`) | both |
 | `host/zram.sh` | Swap in compressed RAM (zram) instead of a swap file on disk | both |
 | `host/updates.py` | Hourly check for Ubuntu, firmware and image updates and version drift, weekly Trivy vulnerability scan; Grafana and the hub show the results (`make updates`) | both |
+| `host/memory.py` | Every 15 s: GPU memory each loaded model holds and RAM each container uses, for the hub (`make memory`) | both |
 | `host/status.py` | One command that shows everything: boxes, loaded models, downloads, NAS copies, jobs | Mac or either box |
 | `gateway/` | LiteLLM gateway (`:4000`, per-app keys, usage logs) and Open WebUI (`:3000`) | pollux |
 | `cluster/` | Phase 3: one huge model split across both boxes over llama.cpp RPC, on castor `:8081` | both |
@@ -123,6 +124,13 @@ To open a port to the home network, add it to `LAN_TCP` in the script and run `m
 ```
 
 It shows whether each box and its services are up, which models are loaded, GPU memory and disk; every download with speed and time left; models missing from the NAS; and background jobs with their last log line. Grafana (Phase 4) shows the same over time.
+
+**What each model and service costs in memory.** `host/memory.py` runs every 15 s on each box (a systemd timer; `make memory` installs it once per box and prints the numbers). It reads each process's GPU memory from the amdgpu driver and matches it to the llama-swap model it serves, by the port on its command line, or `HALOGEN_API_PORT` for Halogen, which serves on an inner port; cluster mode counts as `cluster` on both boxes. It reads each container's RAM from its cgroup, less the file cache it could drop, as `docker stats` does. Model weights sit in GPU memory, which no container's RAM includes, so nothing counts twice. In the hub's request-path diagram each model in **In memory** shows its GPU memory, and each service shows its RAM beside its name (Open WebUI with its helpers: Docling, Kokoro, jupyter, SearXNG, Playwright and the video bridge; LiteLLM with its Postgres; llama-swap with the model servers' CPU side). Each box's card lists every container's RAM. It runs on the host, not in a container, because seeing every process and naming every container needs the host; no container gets Docker's socket for it. It writes `ops/textfile/bstar_memory.prom`; readings older than two minutes are not shown.
+
+```sh
+make memory                       # on each box, once: the timer, then what each model and container uses now
+sudo ./host/memory.py             # the same numbers again
+```
 
 ## Getting more models
 

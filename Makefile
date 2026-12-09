@@ -15,7 +15,7 @@ HUB_PEER = $(if $(filter castor,$(NODE)),pollux=http://$(POLLUX_LINK_IP):80,cast
 export HUB_PEER
 HUB     = docker compose -f hub/compose.yaml --env-file .env
 
-.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall backup updates
+.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall backup updates memory
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -61,6 +61,10 @@ monitor:       ## Phase 4, on pollux: Prometheus (:9090) and Grafana (:3001)
 
 backup:        ## on pollux: back up the chat page and LiteLLM to the NAS now (nightly: sudo ./ops/backup.sh install)
 	./ops/backup.sh run
+
+memory:        ## what each model and container costs in memory: a 15 s timer for the hub (once per box), then the numbers now
+	sudo ./host/memory.py install
+	@sudo ./host/memory.py
 
 updates:       ## check this box for updates and vulnerabilities: hourly and weekly timers (once per box), then what they found
 	sudo ./host/updates.py install

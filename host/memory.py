@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""Binary Star memory: what each model and each container costs on this box.
+
+Runs every 15 s as a systemd timer on both boxes (install: sudo ./host/memory.py install, or
+make memory) and writes ops/textfile/bstar_memory.prom. Prometheus scrapes it; the hub shows it
+in its diagram (each model's GPU memory, each service's RAM) and on each box's card.
+
+  GPU memory  per process, from the amdgpu driver (the drm-* lines of /proc/<pid>/fdinfo), the
+              same memory the hub's GPU total counts. A process is matched to a llama-swap model
+              by the port it serves: --port, --listen-port or -p on its command line, or
+              HALOGEN_API_PORT in its environment (Halogen serves on an inner port and llama-swap
+              talks to it through that one). Cluster mode is "cluster": llama-server on :8081 on
+              castor, rpc-server on :50052 on pollux. Anything else holding GPU memory is listed
+              by its process name.
+  RAM         per container, from its cgroup: memory in use less the file cache it could drop
+              (what docker stats shows). GPU memory is not in it, so the two never count twice.
+
+It runs here, not in a container, because seeing every process and naming every container needs
+the host; no container gets Docker's socket or the host's process table for it.
+
+  sudo ./host/memory.py install     # the timer, and a first reading now
+  sudo ./host/memory.py             # what each model and container costs now
+  sudo ./host/memory.py uninstall   # remove the timer and its textfile
+"""
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+OUT = REPO / "ops" / "textfile" / "bstar_memory.prom"
+SWAP = "http://127.0.0.1:8080"
+CLUSTER_PORTS = {8081: "cluster", 50052: "cluster"}     # cluster/serve.sh, cluster/rpc-worker.sh
+OTHER_MIN = 256 * 2**20                                 # smaller GPU users than this are left out
+UNITS = {
+    "bstar-memory.service": """[Unit]
+Description=Binary Star: what each model and container costs in memory (host/memory.py)
+After=docker.service
+
+[Service]
+Type=oneshot
+Nice=10
+ExecStart=/usr/bin/python3 {script} write
+""",
+    "bstar-memory.timer": """[Unit]
+Description=Binary Star: memory per model and container every 15 s
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=15s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
+""",
+}
+PORT_FLAG = re.compile(r"^(--port|--listen-port|-p)$")
+UNIT = {"KiB": 2**10, "MiB": 2**20, "GiB": 2**30, "B": 1}
+
+
+def running_ports():
+    """llama-swap's loaded models by the local port it sends their requests to."""
+    try:
+        with urllib.request.urlopen(f"{SWAP}/running", timeout=3) as r:
+            running = json.load(r).get("running", [])
+    except Exception:
+        return {}
+    ports = {}
+    for m in running:
+        port = re.search(r":(\d+)/?$", m.get("proxy", ""))
+        if port:
+            ports[int(port.group(1))] = m["model"]
+    return ports
+
+
+def gpu_by_process():
+    """{pid: bytes} of GPU memory, each DRM client counted once (a client's fd can be shared)."""
+    seen, out = set(), {}
+    for proc in pathlib.Path("/proc").iterdir():
+        if not proc.name.isdigit():
+            continue
+        try:
+            fds = list((proc / "fdinfo").iterdir())
+        except OSError:
+            continue
+        for fd in fds:
+            try:
+                text = fd.read_text()
+            except OSError:
+                continue
+            if "drm-client-id" not in text:
+                continue
+            fields = dict(line.split(":", 1) for line in text.splitlines() if ":" in line)
+            client = (fields.get("drm-pdev", "").strip(), fields["drm-client-id"].strip())
+            if client in seen:
+                continue
+            seen.add(client)
+            total = sum(size(fields.get(k)) for k in ("drm-total-gtt", "drm-total-vram"))
+            if not total:   # older kernels: resident memory only
+                total = sum(size(fields.get(k)) for k in ("drm-memory-gtt", "drm-memory-vram"))
+            if total:
+                out[int(proc.name)] = out.get(int(proc.name), 0) + total
+    return out
+
+
+def size(v):
+    if not v:
+        return 0
+    n, _, unit = v.strip().partition(" ")
+    return int(n) * UNIT.get(unit.strip() or "B", 1)
+
+
+def ports_of(pid):
+    """The ports a process says it serves: its command-line flags, and HALOGEN_API_PORT."""
+    found = []
+    try:
+        args = pathlib.Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+        args = [a.decode(errors="replace") for a in args]
+        found += [int(b) for a, b in zip(args, args[1:]) if PORT_FLAG.match(a) and b.isdigit()]
+        env = pathlib.Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
+        found += [int(e.split(b"=", 1)[1]) for e in env if e.startswith(b"HALOGEN_API_PORT=") and e[17:].isdigit()]
+    except OSError:
+        pass
+    return found
+
+
+def name_of(pid):
+    try:
+        return pathlib.Path(f"/proc/{pid}/comm").read_text().strip()
+    except OSError:
+        return "?"
+
+
+def models_gpu():
+    """({model: bytes}, {process name: bytes}) of GPU memory."""
+    ports = {**CLUSTER_PORTS, **running_ports()}
+    models, other = {}, {}
+    for pid, b in gpu_by_process().items():
+        model = next((ports[p] for p in ports_of(pid) if p in ports), None)
+        if model:
+            models[model] = models.get(model, 0) + b
+        else:
+            other[name_of(pid)] = other.get(name_of(pid), 0) + b
+    return models, {k: v for k, v in other.items() if v >= OTHER_MIN}
+
+
+def containers_ram():
+    """{container name: bytes}: memory.current less inactive_file, as docker stats counts it."""
+    try:
+        ps = subprocess.run(["docker", "ps", "--no-trunc", "--format", "{{.ID}} {{.Names}}"],
+                            capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+    out = {}
+    for line in ps.split("\n"):
+        if " " not in line:
+            continue
+        cid, name = line.split(" ", 1)
+        for base in (f"/sys/fs/cgroup/system.slice/docker-{cid}.scope", f"/sys/fs/cgroup/docker/{cid}"):
+            try:
+                current = int(pathlib.Path(base, "memory.current").read_text())
+                stat = dict(l.split() for l in pathlib.Path(base, "memory.stat").read_text().splitlines())
+            except (OSError, ValueError):
+                continue
+            out[name] = max(0, current - int(stat.get("inactive_file", 0)))
+            break
+    return out
+
+
+def esc(v):
+    return str(v).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+
+
+def write():
+    models, other = models_gpu()
+    ram = containers_ram()
+    lines = ["# HELP bstar_model_gpu_memory_bytes GPU memory each loaded model holds (host/memory.py)",
+             "# TYPE bstar_model_gpu_memory_bytes gauge"]
+    lines += [f'bstar_model_gpu_memory_bytes{{model="{esc(k)}"}} {v}' for k, v in sorted(models.items())]
+    lines += ["# HELP bstar_gpu_memory_other_bytes GPU memory held by processes that are not a llama-swap model",
+              "# TYPE bstar_gpu_memory_other_bytes gauge"]
+    lines += [f'bstar_gpu_memory_other_bytes{{process="{esc(k)}"}} {v}' for k, v in sorted(other.items())]
+    lines += ["# HELP bstar_container_memory_bytes RAM each container uses, less file cache it could drop",
+              "# TYPE bstar_container_memory_bytes gauge"]
+    lines += [f'bstar_container_memory_bytes{{container="{esc(k)}"}} {v}' for k, v in sorted(ram.items())]
+    lines += ["# HELP bstar_memory_last_run_seconds When host/memory.py last wrote this file",
+              "# TYPE bstar_memory_last_run_seconds gauge", f"bstar_memory_last_run_seconds {int(time.time())}"]
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    tmp = OUT.with_suffix(".tmp")
+    tmp.write_text("\n".join(lines) + "\n")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, OUT)        # whole, so a scrape never sees half
+    return models, other, ram
+
+
+def show():
+    models, other, ram = write() if os.geteuid() == 0 else sys.exit("run with sudo: it reads every process")
+    gib = lambda b: f"{b / 2**30:6.2f} GiB"
+    print("GPU memory")
+    for k, v in sorted(models.items(), key=lambda kv: -kv[1]):
+        print(f"  {gib(v)}  {k}")
+    for k, v in sorted(other.items(), key=lambda kv: -kv[1]):
+        print(f"  {gib(v)}  {k} (not a llama-swap model)")
+    print("RAM")
+    for k, v in sorted(ram.items(), key=lambda kv: -kv[1]):
+        print(f"  {gib(v)}  {k}")
+
+
+def install():
+    if os.geteuid() != 0:
+        sys.exit("run with sudo")
+    for name, text in UNITS.items():
+        pathlib.Path("/etc/systemd/system", name).write_text(text.format(script=pathlib.Path(__file__).resolve()))
+    subprocess.run(["systemctl", "daemon-reload"], check=True)
+    subprocess.run(["systemctl", "enable", "--now", "bstar-memory.timer"], check=True)
+    subprocess.run(["systemctl", "start", "bstar-memory.service"], check=True)
+    print("installed: memory per model and container every 15 s")
+
+
+def uninstall():
+    if os.geteuid() != 0:
+        sys.exit("run with sudo")
+    subprocess.run(["systemctl", "disable", "--now", "bstar-memory.timer"])
+    for name in UNITS:
+        pathlib.Path("/etc/systemd/system", name).unlink(missing_ok=True)
+    subprocess.run(["systemctl", "daemon-reload"])
+    OUT.unlink(missing_ok=True)
+    print("removed")
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "show"
+    fn = {"write": write, "show": show, "install": install, "uninstall": uninstall}.get(cmd)
+    if not fn:
+        sys.exit(__doc__)
+    if cmd == "write" and os.geteuid() != 0:
+        sys.exit("run with sudo: it reads every process")
+    fn()
