@@ -589,7 +589,7 @@ PAGE = r"""<!doctype html>
 html{-webkit-font-smoothing:antialiased;scrollbar-gutter:stable;background:var(--paper)}
 html:not(.drawn) main{visibility:hidden}
 body{margin:0;background:var(--paper);color:var(--ink2);font:14px/1.45 var(--grot);font-variant-numeric:tabular-nums}
-body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.55;mix-blend-mode:multiply;
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.55;
  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .07 0 0 0 0 .07 0 0 0 0 .06 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
 main{position:relative;max-width:1320px;margin:0 auto;padding:30px 36px 80px}
 a{color:inherit}
@@ -752,6 +752,7 @@ pre.code{margin:0 0 0 22px;height:180px;overflow:auto;padding:12px 0 14px;font:1
 .hy .tr,.vs .tr{min-width:0;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);height:38px}
 .hy .tr.th,.vs .tr.th{height:34px}
 .hy .tr>div,.vs .tr>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr .ph{display:none}
 .hy .tr>div:first-child,.vs .tr>div:first-child{color:var(--mute)}
 .hy .bad{color:var(--red);font-weight:600}.hy .hm{color:var(--ink);font-weight:700}.hy .good{color:var(--mute)}
 .vs .diff{color:var(--red)}
@@ -761,14 +762,20 @@ pre.code{margin:0 0 0 22px;height:180px;overflow:auto;padding:12px 0 14px;font:1
 .cmds kbd::before{content:"$ ";color:var(--faint)}
 footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:flex;justify-content:space-between;gap:20px;color:var(--mute)}
 
-/* The mark plays the start of the intro (assets/logo/animated/intro-on-light.svg) once. */
-.ix-a{animation-duration:8s;animation-iteration-count:1;animation-fill-mode:both}.ix-all{animation-name:ix-all}@keyframes ix-all{0%{opacity:0}5%{opacity:1}}.ix-orbit{animation-name:ix-orbit}@keyframes ix-orbit{0%{transform:translate(100px,60px) rotate(-300deg) translate(-100px,-60px);animation-timing-function:cubic-bezier(.3,.15,.25,1)}44%,100%{transform:translate(100px,60px) rotate(0deg) translate(-100px,-60px)}}.ix-pol{animation-name:ix-pol}@keyframes ix-pol{0%{transform:translate(-48px,0);animation-timing-function:cubic-bezier(.6,0,.3,1)}44%,100%{transform:translate(0,0)}}.ix-cas{animation-name:ix-cas}@keyframes ix-cas{0%{transform:translate(48px,0);animation-timing-function:cubic-bezier(.6,0,.3,1)}44%,100%{transform:translate(0,0)}}.ix-ring{stroke-width:6px;animation-name:ix-ring}@keyframes ix-ring{0%,40%{stroke-width:10px}50%,100%{stroke-width:6px}}.ix-hand{opacity:0;animation-name:ix-hand}@keyframes ix-hand{0%,43%{opacity:1;transform:translate(124px,0) scaleX(1) translate(-124px,0);animation-timing-function:cubic-bezier(.5,0,.75,0)}51%{opacity:1;transform:translate(124px,0) scaleX(0) translate(-124px,0)}52%,100%{opacity:0;transform:translate(124px,0) scaleX(0) translate(-124px,0)}}.ix-echo{opacity:0;animation-name:ix-echo}@keyframes ix-echo{0%,44%{opacity:0;transform:translate(122px,60px) scale(1) translate(-122px,-60px)}45%{opacity:.6}58%,100%{opacity:0;transform:translate(122px,60px) scale(1.5) translate(-122px,-60px)}}@media(prefers-reduced-motion:reduce){.ix-a{animation:none}}
+/* The mark plays the start of the intro (assets/logo/animated/intro-on-light.svg) once. Each part's own
+   style is the last frame, so the mark stays drawn when the animation ends (no fill-mode needed). */
+.ix-a{animation-duration:8s;animation-iteration-count:1}.ix-all{animation-name:ix-all}@keyframes ix-all{0%{opacity:0}5%{opacity:1}}.ix-orbit{animation-name:ix-orbit}@keyframes ix-orbit{0%{transform:translate(100px,60px) rotate(-300deg) translate(-100px,-60px);animation-timing-function:cubic-bezier(.3,.15,.25,1)}44%,100%{transform:translate(100px,60px) rotate(0deg) translate(-100px,-60px)}}.ix-pol{animation-name:ix-pol}@keyframes ix-pol{0%{transform:translate(-48px,0);animation-timing-function:cubic-bezier(.6,0,.3,1)}44%,100%{transform:translate(0,0)}}.ix-cas{animation-name:ix-cas}@keyframes ix-cas{0%{transform:translate(48px,0);animation-timing-function:cubic-bezier(.6,0,.3,1)}44%,100%{transform:translate(0,0)}}.ix-ring{stroke-width:6px;animation-name:ix-ring}@keyframes ix-ring{0%,40%{stroke-width:10px}50%,100%{stroke-width:6px}}.ix-hand{opacity:0;animation-name:ix-hand}@keyframes ix-hand{0%,43%{opacity:1;transform:translate(124px,0) scaleX(1) translate(-124px,0);animation-timing-function:cubic-bezier(.5,0,.75,0)}51%{opacity:1;transform:translate(124px,0) scaleX(0) translate(-124px,0)}52%,100%{opacity:0;transform:translate(124px,0) scaleX(0) translate(-124px,0)}}.ix-echo{opacity:0;animation-name:ix-echo}@keyframes ix-echo{0%,44%{opacity:0;transform:translate(122px,60px) scale(1) translate(-122px,-60px)}45%{opacity:.6}58%,100%{opacity:0;transform:translate(122px,60px) scale(1.5) translate(-122px,-60px)}}@media(prefers-reduced-motion:reduce){.ix-a{animation:none}}
 
 @media(max-width:1180px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.cell:nth-child(3n+1){padding-left:0}.spec{display:none}.mast{grid-template-columns:auto 1fr}}
-@media(max-width:980px){.boxes,.cols{grid-template-columns:1fr}.call{grid-template-columns:1fr;height:auto}.ci{border-right:0;border-bottom:1px solid var(--hair);height:150px}.tabs,pre.code{margin-left:0}}
+@media(max-width:980px){.boxes,.cols{grid-template-columns:1fr}.cols{row-gap:46px}.call{grid-template-columns:1fr;height:auto}.ci{border-right:0;border-bottom:1px solid var(--hair);height:150px}.tabs,pre.code{margin-left:0}}
 @media(max-width:720px){main{padding:18px 16px 56px}.mast{grid-template-columns:1fr;gap:12px}.verdict{text-align:left}.word h1{font-size:34px}
  .strip{grid-template-columns:repeat(2,minmax(0,1fr))}.cell:nth-child(n){padding-left:12px}.cell:nth-child(2n+1){padding-left:0}.cell .num{font-size:36px}
- .sh .note,.bxh .role{display:none}.kv{grid-template-columns:92px minmax(0,1fr)}.kv .x{display:none}footer{flex-direction:column}}
+ .sh .note,.bxh .role{display:none}.kv{grid-template-columns:92px minmax(0,1fr)}.kv .x{display:none}footer{flex-direction:column}
+ .hy .tr,.vs .tr,.hy .tr.th,.vs .tr.th{grid-template-columns:minmax(0,112px) minmax(0,1fr);grid-template-rows:20px 20px;gap:2px 12px;align-content:center;height:58px}
+ .hy .tr>div:first-child,.vs .tr>div:first-child,.hy .tr.th>span:first-child,.vs .tr.th>span:first-child{grid-row:1/3;white-space:normal;line-height:1.25}
+ .hy .tr>div,.vs .tr>div{display:flex;align-items:center;gap:7px}.hy .tr>div.m,.vs .tr>div.m{display:block}.tr .ph{display:inline;vertical-align:-1px;margin-right:7px}
+ .cmds .tr{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:11px 0}.cmds .tr>div:nth-child(2){grid-row:2;grid-column:1/-1}
+ .cmds kbd{overflow-wrap:anywhere}}
 </style></head><body><main>
 <header class="mast">
  <div class="word"><svg viewBox="26 4 150 112" width="58" height="43" aria-hidden="true" style="overflow:visible;flex:none"><g class="ix-a ix-all"><g class="ix-a ix-orbit"><g class="ix-a ix-pol"><path fill="#D9821A" fill-rule="evenodd" d="M94.49 17.06A46 46 0 1 0 94.49 102.94A51 51 0 0 1 94.49 17.06ZM108.49 25.56A46 46 0 0 1 108.49 94.44A37 37 0 0 1 108.49 25.56Z"/></g><g class="ix-a ix-cas"><path class="ix-a ix-hand" fill="#2E74C2" d="M110.91 27.86A46 46 0 0 1 110.91 92.14A34 34 0 0 1 110.91 27.86Z"/><circle class="ix-a ix-ring" cx="122" cy="60" r="44" fill="none" stroke="#2E74C2"/></g></g><circle class="ix-a ix-echo" cx="122" cy="60" r="44" fill="none" stroke="#2E74C2" stroke-width="1.5"/></g></svg><h1>Binary Star</h1></div>
@@ -1110,11 +1117,11 @@ function drawUpkeep(){const bk=PM().backup||{};
   ['Last check · scan',(n,u)=>!u?'—':`${u.checked?ago(ST.time-u.checked):'—'} · ${u.scanned?ago(ST.time-u.scanned):'—'} ago`],
   ['Exporter',(n,u,p)=>p.exporter_age==null?'—':p.exporter_age>300?`<span class="bad">silent ${ago(p.exporter_age)}</span>`:'<span class="good">reporting</span>']];
  setText('hymeta',bk.ts?`backup ${ago(ST.time-bk.ts)} ago · ${gb(bk.bytes)}`:'');
- put('hygiene',`<div class="tr th cap"><span></span><span>castor</span><span>pollux</span></div>`+rows.map(([k,f])=>`<div class="tr"><div>${k}</div>${BOXES.map(n=>`<div class="m ink">${cell(n,f)}</div>`).join('')}</div>`).join(''));
+ put('hygiene',`<div class="tr th cap"><span></span><span>${mark('castor','ph',11)}castor</span><span>${mark('pollux','ph',11)}pollux</span></div>`+rows.map(([k,f])=>`<div class="tr"><div>${k}</div>${BOXES.map(n=>`<div class="m ink">${mark(n,'ph',11)}${cell(n,f)}</div>`).join('')}</div>`).join(''));
  const pref=['ubuntu','kernel','docker','tailscale','llama-swap','llama.cpp','llama.cpp toolbox','halogen','gufo','loom','stable-diffusion.cpp'];
  const vs=BOXES.map(n=>PB(n).versions||{}),keys=[...new Set(vs.flatMap(v=>Object.keys(v)))].sort((a,b)=>{const i=pref.indexOf(a),j=pref.indexOf(b);return (i<0?99:i)-(j<0?99:j)||a.localeCompare(b)});
- put('versions',`<div class="tr th cap"><span>Component</span><span>castor</span><span>pollux</span></div>`+(keys.length?keys.map(k=>{const a=vs[0][k],b=vs[1][k],d=a&&b&&a!==b;
-  return `<div class="tr"><div>${esc(k)}</div>${[a,b].map(v=>`<div class="m ${d?'diff':'ink'}" title="${esc(v||'')}">${esc(v||'—')}</div>`).join('')}</div>`}).join(''):'<div class="tr"><div>Prometheus not answering</div><div></div><div></div></div>'))}
+ put('versions',`<div class="tr th cap"><span>Component</span><span>${mark('castor','ph',11)}castor</span><span>${mark('pollux','ph',11)}pollux</span></div>`+(keys.length?keys.map(k=>{const a=vs[0][k],b=vs[1][k],d=a&&b&&a!==b;
+  return `<div class="tr"><div>${esc(k)}</div>${[a,b].map((v,i)=>`<div class="m ${d?'diff':'ink'}" title="${esc(v||'')}">${mark(BOXES[i],'ph',11)}${esc(v||'—')}</div>`).join('')}</div>`}).join(''):'<div class="tr"><div>Prometheus not answering</div><div></div><div></div></div>'))}
 
 const CMDS=[["./host/status.py","Everything at a glance: boxes, downloads, NAS copies, jobs. Add --watch to refresh.","Mac"],
  ["ssh castor","Log in. Same for pollux. The repo is in ~/binarystar.","Mac"],
