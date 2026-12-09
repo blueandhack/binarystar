@@ -52,6 +52,12 @@ services:
       dockerfile_inline: |
         FROM ghcr.io/open-webui/open-webui:main@sha256:e395a16445712837b23b3ac3a23b9c02040a06b0db9fb6a5b95e68893ee5ee6c
         RUN pip install --no-cache-dir playwright==1.65.2
+        # Fixes for vulnerabilities still in Open WebUI's own image (Trivy, host/updates.py scan): a
+        # floor, so a newer Open WebUI that ships these already is left alone, and the next major as
+        # a ceiling. pip check stops the build if anything no longer fits. Drop a line once Open
+        # WebUI's image has the version.
+        RUN pip install --no-cache-dir "PyJWT>=2.14.0,<3" "Authlib>=1.9.1,<2" "joserfc>=1.7.5,<2" \
+              "sentence-transformers>=5.6.0,<6" "pypdf>=6.21.4,<7" && pip check
     image: binarystar/open-webui
     container_name: open-webui
     restart: unless-stopped
