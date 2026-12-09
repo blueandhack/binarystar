@@ -3,10 +3,10 @@
 
 Open WebUI's video button (+ -> Video) speaks OpenAI's video API: create a job with POST /v1/videos,
 check GET /v1/videos/{id} until it is done, then download GET /v1/videos/{id}/content. pollux's model
-server runs MiniMax H3 as "minimax-h3" (llm/config/pollux.yaml, README "Video") with sd-server, which
-has its own job API (/sdcpp/v1/vid_gen) and makes AVI with uncompressed sound. This turns one into the
-other and makes the AVI an MP4 that browsers play, with the sound evened out (H3 makes quiet scenes
-very quiet and loud ones clip).
+server runs two video models with sd-server (llm/config/pollux.yaml, README "Video"): MiniMax H3 as
+"minimax-h3" and LTX-2.3 as "ltx-2.3". sd-server has its own job API (/sdcpp/v1/vid_gen) and makes
+AVI with uncompressed sound. This turns one into the other and makes the AVI an MP4 that browsers
+play, with the sound evened out (H3 makes quiet scenes very quiet and loud ones clip).
 
 Runs as "videos" in gateway/compose.yaml, reached only by Open WebUI (no published port). Standard
 library and ffmpeg only.
@@ -27,25 +27,30 @@ import urllib.error
 import urllib.request
 
 LLM = os.environ.get("LLM_URL", "http://host.docker.internal:8080").rstrip("/")
-MODEL = os.environ.get("VIDEO_MODEL", "minimax-h3")
 PORT = int(os.environ.get("PORT", "8000"))
 
-# What a request may ask for. Time grows faster than length or size (pollux, README "Video"): 5 s at
-# 640x352 takes ~2.5 min, 5 s at 864x480 ~6 min. Open WebUI gives up after 15 min, so bigger videos
-# are limited to 5 s.
+# What a request may ask for. Time grows faster than length or size (pollux, README "Video"): with H3,
+# 5 s at 640x352 takes ~2.5 min, 5 s at 864x480 ~6 min. Open WebUI gives up after 15 min, so bigger
+# videos are limited to 5 s. LTX-2.3 stays at 640x352: larger sizes hang pollux's GPU while decoding.
+# frames: how many frames a length takes (H3 rounds the count itself; LTX needs 8n+1).
+MODELS = {
+    "minimax-h3": {"max_area": 864 * 480, "frames": lambda s: s * 24},
+    "ltx-2.3": {"max_area": 640 * 352, "frames": lambda s: s * 24 + 1},
+}
+DEFAULT_MODEL = "minimax-h3"
 DEFAULT_SIZE, DEFAULT_SECONDS = (640, 352), 5
-MAX_AREA, MAX_SECONDS, MAX_SECONDS_LARGE = 864 * 480, 10, 5
-FPS = 24          # H3's only frame rate
+MAX_SECONDS, MAX_SECONDS_LARGE = 10, 5
+FPS = 24          # both models make 24 fps
 
 JOBS = {}         # our id -> {"sd": sd-server job id, "created", "seconds", "size", "mp4", "error"}
 LOCK = threading.Lock()
 KEEP = 3600       # finished videos are kept an hour; Open WebUI fetches them at once
 
 
-def sd(path, body=None, timeout=60):
+def sd(model, path, body=None, timeout=60):
     """A request to sd-server through llama-swap, which starts the model first if it isn't loaded.
     sd-server refuses requests whose Host is not localhost, so say localhost."""
-    req = urllib.request.Request(f"{LLM}/upstream/{MODEL}{path}", headers={"Host": "localhost"},
+    req = urllib.request.Request(f"{LLM}/upstream/{model}{path}", headers={"Host": "localhost"},
                                  data=json.dumps(body).encode() if body is not None else None)
     if body is not None:
         req.add_header("Content-Type", "application/json")
@@ -53,14 +58,23 @@ def sd(path, body=None, timeout=60):
         return json.load(r)
 
 
-def size_of(text):
-    """'WxH' -> (w, h) within MAX_AREA, keeping the shape, in multiples of 32 (what H3 takes)."""
+def loaded(model):
+    """Whether llama-swap still has the model running. Loading the other video model, or a picture
+    model, takes its place and ends its jobs; asking that model about a job would load it again and
+    end the other one's, back and forth."""
+    with urllib.request.urlopen(f"{LLM}/running", timeout=10) as r:
+        return any(m.get("model") == model and m.get("state") == "ready"
+                   for m in json.load(r).get("running") or [])
+
+
+def size_of(text, max_area):
+    """'WxH' -> (w, h) within max_area, keeping the shape, in multiples of 32 (what both models take)."""
     try:
         w, h = (int(v) for v in str(text).lower().split("x"))
         assert w > 0 and h > 0
     except (ValueError, AssertionError):
         return DEFAULT_SIZE
-    scale = min(1.0, math.sqrt(MAX_AREA / (w * h)))
+    scale = min(1.0, math.sqrt(max_area / (w * h)))
     return max(32, round(w * scale / 32) * 32), max(32, round(h * scale / 32) * 32)
 
 
@@ -110,25 +124,28 @@ def create(form):
     prompt = str(form.get("prompt") or "").strip()
     if not prompt:
         return 400, {"error": {"message": "prompt is required"}}
-    w, h = size_of(form.get("size") or f"{DEFAULT_SIZE[0]}x{DEFAULT_SIZE[1]}")
+    model = str(form.get("model") or DEFAULT_MODEL)
+    if model not in MODELS:
+        return 400, {"error": {"message": f"unknown video model {model}; this offers {', '.join(MODELS)}"}}
+    w, h = size_of(form.get("size") or f"{DEFAULT_SIZE[0]}x{DEFAULT_SIZE[1]}", MODELS[model]["max_area"])
     seconds = seconds_of(form.get("seconds"), (w, h))
-    body = {"prompt": prompt, "width": w, "height": h, "video_frames": seconds * FPS, "fps": FPS,
-            "seed": -1, "output_format": "avi"}
+    body = {"prompt": prompt, "width": w, "height": h, "video_frames": MODELS[model]["frames"](seconds),
+            "fps": FPS, "seed": -1, "output_format": "avi"}
     image = form.get("input_reference")
     if isinstance(image, (bytes, bytearray)) and image:     # a starting picture: image to video
         body["init_image"] = f"data:{form.get('input_reference_type') or 'image/png'};base64," + \
             base64.b64encode(image).decode()
-    job = sd("/sdcpp/v1/vid_gen", body, timeout=300)        # waits while llama-swap loads the model
+    job = sd(model, "/sdcpp/v1/vid_gen", body, timeout=300)  # waits while llama-swap loads the model
     vid = "video_" + job["id"].removeprefix("job_")
     with LOCK:
-        JOBS[vid] = {"sd": job["id"], "created": int(time.time()), "seconds": seconds, "size": f"{w}x{h}",
-                     "mp4": None, "error": None}
+        JOBS[vid] = {"sd": job["id"], "model": model, "created": int(time.time()), "seconds": seconds,
+                     "size": f"{w}x{h}", "mp4": None, "error": None}
     return 200, describe(vid, "queued", 0)
 
 
 def describe(vid, status, progress, error=None):
     j = JOBS[vid]
-    out = {"id": vid, "object": "video", "model": MODEL, "status": status, "progress": progress,
+    out = {"id": vid, "object": "video", "model": j["model"], "status": status, "progress": progress,
            "created_at": j["created"], "seconds": str(j["seconds"]), "size": j["size"]}
     if error:
         out["error"] = {"message": error}
@@ -146,7 +163,11 @@ def check(vid):
         return 200, describe(vid, "failed", 100, j["error"])
     if j.get("busy"):         # another check is making the MP4
         return 200, describe(vid, "in_progress", 98)
-    job = sd(f"/sdcpp/v1/jobs/{j['sd']}")
+    if not loaded(j["model"]):
+        j["error"] = (f"{j['model']} was unloaded before the video was done: another video or picture "
+                      "model took its place on pollux. Make one video at a time.")
+        return 200, describe(vid, "failed", 100, j["error"])
+    job = sd(j["model"], f"/sdcpp/v1/jobs/{j['sd']}")
     status = job.get("status")
     if status == "completed":
         j["busy"] = True
@@ -201,7 +222,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             if parts == ["v1", "models"]:
                 return self.send(200, {"object": "list", "data": [
-                    {"id": MODEL, "object": "model", "owned_by": "binarystar", "video": True}]})
+                    {"id": m, "object": "model", "owned_by": "binarystar", "video": True} for m in MODELS]})
             if len(parts) == 3 and parts[:2] == ["v1", "videos"]:
                 return self.send(*check(parts[2]))
             if len(parts) == 4 and parts[:2] == ["v1", "videos"] and parts[3] == "content":
@@ -232,5 +253,5 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 if __name__ == "__main__":
     threading.Thread(target=tidy, daemon=True).start()
-    print(f"videos on :{PORT}, model {MODEL} at {LLM}", flush=True)
+    print(f"videos on :{PORT}, models {', '.join(MODELS)} at {LLM}", flush=True)
     Server(("0.0.0.0", PORT), Handler).serve_forever()

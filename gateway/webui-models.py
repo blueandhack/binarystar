@@ -58,7 +58,7 @@ LAB_TOOLS = {"type": "mcp", "url": "http://host.docker.internal/mcp", "path": ""
 # SETTINGS (replacing connections with the same ids). sd-server answers only requests addressed to
 # localhost (a guard against DNS rebinding) and llama-swap passes the Host header on, so they send
 # Host: localhost.
-IMAGE_MODELS = {"qwen-image-edit", "z-image-turbo", "minimax-h3"}    # minimax-h3 makes video
+IMAGE_MODELS = {"qwen-image-edit", "z-image-turbo", "minimax-h3", "ltx-2.3"}    # the last two make video
 IMAGE_CONNECTIONS = [
     {"id": "binarystar-qwen-image", "name": "Qwen-Image-Edit (pollux)", "type": "openai",
      "url": "http://host.docker.internal:8080/v1", "key": "",
@@ -73,12 +73,13 @@ IMAGE_CONNECTIONS = [
                 "capabilities": {"image_generation": True, "image_edit": False},
                 "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
 ]
-# Video (README, "Video"): MiniMax H3 on pollux, reached through the videos container (gateway/videos.py),
-# which speaks OpenAI's video API and turns sd-server's AVI into MP4. 5 s at 640x352 by default (about
-# 2.5 min); a chat can ask for up to 10 s, or 5 s at up to 864x480. Written with SETTINGS.
-VIDEO_CONNECTION = {"id": "binarystar-video", "name": "MiniMax H3 (pollux)", "type": "openai",
+# Video (README, "Video"): MiniMax H3 and LTX-2.3 on pollux, reached through the videos container
+# (gateway/videos.py), which speaks OpenAI's video API and turns sd-server's AVI into MP4. 5 s at 640x352
+# by default (H3 about 2.5 min, LTX about 100 s); a chat can ask for up to 10 s, or with H3 5 s at up to
+# 864x480. H3 is the default; + -> Video lets a chat pick LTX. Written with SETTINGS.
+VIDEO_CONNECTION = {"id": "binarystar-video", "name": "Video (pollux)", "type": "openai",
                     "url": "http://videos:8000/v1", "key": "",
-                    "config": {"enable": True, "model_ids": ["minimax-h3"], "auth_type": "none",
+                    "config": {"enable": True, "model_ids": ["minimax-h3", "ltx-2.3"], "auth_type": "none",
                                "size": "640x352", "seconds": 5,
                                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}}
 # Blind comparison: a router model that answers each turn with a random model from ROUTES and hides which
@@ -89,7 +90,7 @@ ARENA = {"id": "arena", "box": "cluster", "name": "Compare: blind pick",
          "description": "Answers with a random chat model and hides which one until you rate it. Pick it twice "
                         "side by side to compare two. Loading a model can add 10-60 s.",
          "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "qwen3-coder-next", "qwen3.6-35b-a3b", "gpt-oss-120b"]}
-SETTINGS_VERSION = 8
+SETTINGS_VERSION = 9
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button

@@ -171,6 +171,26 @@ models:
       --sampling-method euler --sigmas hyperflow-h3-flash-4 --cfg-scale 1.0
       -W 640 -H 352 --video-frames 124 --fps 24
 
+  # The second video model: LTX-2.3 Distilled 1.1 (Lightricks; 22B, 8 steps) with Gemma 3 12B as its
+  # text encoder, also with sound and free of H3's country limits. About 100 s for 5 s at 640x352,
+  # 210 s for 10 s. --temporal-tiling is required: decoding the whole clip at once on this GPU hangs it
+  # (the driver resets it) and gives grey frames. Sizes above 640x352 hang even with it, so
+  # gateway/videos.py keeps this model at 640x352. Frames are 8n+1 (121 = 5 s at 24 fps).
+  ltx-2.3:
+    name: "Video: LTX-2.3"
+    description: "Makes short videos with sound from text, or from a starting picture. About 100 s for 5 s."
+    ttl: 900
+    checkEndpoint: /v1/models
+    cmd: |
+      ${sd}
+      --diffusion-model /models/unsloth/LTX-2.3-GGUF/distilled-1.1/ltx-2.3-22b-distilled-1.1-Q8_0.gguf
+      --llm /models/unsloth/gemma-3-12b-it-GGUF/gemma-3-12b-it-Q4_K_M.gguf
+      --embeddings-connectors /models/unsloth/LTX-2.3-GGUF/text_encoders/ltx-2.3-22b-distilled_embeddings_connectors.safetensors
+      --vae /models/unsloth/LTX-2.3-GGUF/vae/ltx-2.3-22b-distilled_video_vae.safetensors
+      --audio-vae /models/unsloth/LTX-2.3-GGUF/vae/ltx-2.3-22b-distilled_audio_vae.safetensors
+      --temporal-tiling --sampling-method euler --steps 8 --cfg-scale 1.0
+      -W 640 -H 352 --video-frames 121 --fps 24
+
 routing:
   router:
     use: group
@@ -187,7 +207,7 @@ routing:
         images:
           swap: true
           exclusive: ${env.IMAGES_EXCLUSIVE}
-          members: [qwen-image-edit, z-image-turbo, minimax-h3]
+          members: [qwen-image-edit, z-image-turbo, minimax-h3, ltx-2.3]
         always-on:
           persistent: true
           swap: false

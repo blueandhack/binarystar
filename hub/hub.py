@@ -33,7 +33,7 @@ TEXTFILE = pathlib.Path("/textfile")       # ops/textfile: what host/updates.py 
 # The models the page's Load and Unload buttons may switch: pollux's image and video models (README,
 # "Images" and "Video"), which hold up to ~33 GiB while loaded. Nothing else: the page has no login on the home network. A button
 # on the other box's hub is passed on to this box's over the cable.
-CONTROL = {"qwen-image-edit", "z-image-turbo", "minimax-h3"}
+CONTROL = {"qwen-image-edit", "z-image-turbo", "minimax-h3", "ltx-2.3"}
 IMAGES_EXCLUSIVE = os.environ.get("IMAGES_EXCLUSIVE", "true").lower() == "true"
 PENDING = {}    # model -> when its Load was pressed: "loading" before llama-swap lists it as starting
 
@@ -523,7 +523,7 @@ const SVC={
       ["API for apps","OpenAI-compatible gateway in front of both boxes. Each app gets its own key.","pollux",4000,"/v1",true],
       ["Gateway admin","LiteLLM: keys, spend and request logs. Sign in with the master key.","pollux",4000,"/ui"]],
  llm:[["castor","Coding and agent models: qwen3-coder-next, qwen4-35b (Gufo), qwen4-35b-a3b and qwen3.8-flash-next (Halogen), minimax-m2.5. Its page shows what is loaded.","castor",8080,"/ui"],
-      ["pollux","General chat, embeddings, reranking, the chat page's helper, images and video: gpt-oss-120b, qwen3.6-35b-a3b, qwen3.8-flash-next-uncensored, qwen3-embedding, qwen3-reranker, qwen3.5-4b, qwen-image-edit, z-image-turbo, minimax-h3.","pollux",8080,"/ui"],
+      ["pollux","General chat, embeddings, reranking, the chat page's helper, images and video: gpt-oss-120b, qwen3.6-35b-a3b, qwen3.8-flash-next-uncensored, qwen3-embedding, qwen3-reranker, qwen3.5-4b, qwen-image-edit, z-image-turbo, minimax-h3, ltx-2.3.","pollux",8080,"/ui"],
       ["Cluster mode","One huge model across both boxes. Up only while cluster mode is switched on.","castor",8081,"/",false,true]],
  watch:[["Grafana","Dashboard: loaded models, speed, GPU, temperatures, downloads, storage.","pollux",3001,"/d/binarystar"],
         ["Prometheus","Raw metrics behind Grafana, kept for 90 days.","pollux",9090,"/"]],
@@ -590,10 +590,10 @@ function upd(u){if(!u)return '';const w=[],n=(x,s,p)=>x+' '+(x===1?s:p||s+'s');
  return `<dt>Updates</dt><dd>${w.length?w.map(([c,s])=>`<span class="tag ${c}">${s}</span>`).join(' '):'<span style="color:var(--muted)">all current</span>'}${stale}</dd>`}
 const CLUSTER={id:'cluster',name:'Cluster: one huge model on both boxes',desc:'Answers only while cluster mode is on: Qwen3.5 397B or MiniMax REAP 139B across both boxes.'};
 // Same order as the chat menu (gateway/webui-models.py, ORDER): the usual first choice first.
-const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','qwen3.8-flash-next-1m','qwen3-coder-next','qwen3.6-35b-a3b','gpt-oss-120b','qwen4-35b','qwen3.8-flash-next-uncensored','minimax-m2.5','cluster','qwen-image-edit','z-image-turbo','minimax-h3','qwen3-embedding-0.6b','qwen3-reranker-0.6b','qwen3.5-4b'];
+const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','qwen3.8-flash-next-1m','qwen3-coder-next','qwen3.6-35b-a3b','gpt-oss-120b','qwen4-35b','qwen3.8-flash-next-uncensored','minimax-m2.5','cluster','qwen-image-edit','z-image-turbo','minimax-h3','ltx-2.3','qwen3-embedding-0.6b','qwen3-reranker-0.6b','qwen3.5-4b'];
 const rank=id=>{const i=ORDER.indexOf(id);return i<0?ORDER.length:i};
 // Load and Unload buttons for the image and video models (CONTROL in hub.py).
-const CONTROL=['qwen-image-edit','z-image-turbo','minimax-h3'];
+const CONTROL=['qwen-image-edit','z-image-turbo','minimax-h3','ltx-2.3'];
 async function ctl(action,id,el){el.disabled=true;el.textContent=action==='load'?'Loading…':'Unloading…';
  try{const r=await fetch('/api/model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,model:id})});
   if(!r.ok)el.textContent=((await r.json()).error||'failed')}catch(e){el.textContent='failed'}setTimeout(refresh,1500)}

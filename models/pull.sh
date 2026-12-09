@@ -6,6 +6,7 @@
 #   ./models/pull.sh pollux      # general chat, embeddings, reranking, the chat page's helper and images
 #   ./models/pull.sh images      # only the image models (~42GB)
 #   ./models/pull.sh video       # MiniMax H3, video with sound (~37GB; see its license, README "Video")
+#   ./models/pull.sh ltx         # LTX-2.3, the second video model, also with sound (~34GB)
 #   ./models/pull.sh cluster     # the two-box models for Phase 3 (~340GB)
 #   ./models/pull.sh reap        # or one of them: reap (148GB) | qwen397 (190GB)
 #   ./models/pull.sh loom-qwen3.6  # Loom's Qwen3.6 package (22GB), only to try it (pollux.yaml)
@@ -151,6 +152,13 @@ video()     { get VideoRebirthAI/hyperflow-h3-flash 'fl2va_gguf/minimax_h3_fl2va
               get leejet/MiniMax-H3-GGUF 'qwen3vl_32b_minimax_h3-Q4_K_M.gguf'
               get Comfy-Org/MiniMax-H3 'vae/minimax_h3_sol_vae_fp16.safetensors'
               get Comfy-Org/MiniMax-H3 'vae/minimax_h3_audio_vae_fp32.safetensors'; }
+# The second video model: LTX-2.3 Distilled 1.1 (Lightricks), 8 steps, with sound; Gemma 3 12B is its
+# text encoder, with the connectors, video decoder and audio decoder from the distilled release.
+ltx()       { get unsloth/LTX-2.3-GGUF 'distilled-1.1/ltx-2.3-22b-distilled-1.1-Q8_0.gguf'
+              get unsloth/gemma-3-12b-it-GGUF 'gemma-3-12b-it-Q4_K_M.gguf'
+              get unsloth/LTX-2.3-GGUF 'text_encoders/ltx-2.3-22b-distilled_embeddings_connectors.safetensors'
+              get unsloth/LTX-2.3-GGUF 'vae/ltx-2.3-22b-distilled_video_vae.safetensors'
+              get unsloth/LTX-2.3-GGUF 'vae/ltx-2.3-22b-distilled_audio_vae.safetensors'; }
 reap()      { get mradermacher/MiniMax-M2.5-REAP-139B-A10B-GGUF 'MiniMax-M2.5-REAP-139B-A10B.Q8_0.gguf'; }
 # The official Qwen4 (qwen4 above is an uncensored remake) as a Loom package, with its MTP layer.
 qwen4_loom() { loom_get Qwen4-35B-A3B-UD-Q4_K_XL-loom:vision-mtp Qwen4-35B-A3B-UD-Q4_K_XL-loom; }
@@ -183,6 +191,7 @@ case "${1:-}" in
   pollux)  gpt_oss; fast; flash_unc; embedder; reranker; helper; img_edit; img_fast ;;
   images)  img_edit; img_fast ;;
   video)   video ;;
+  ltx)     ltx ;;
   cluster) reap; qwen397 ;;
   reap)    reap ;;
   qwen397) qwen397 ;;
