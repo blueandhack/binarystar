@@ -1,0 +1,13 @@
+/* Binary Star on the chat page: the hub's paper and carbon ink, its grotesque and its mono.
+   Open WebUI loads this file on every page (/static/custom.css). It mixes every grey it draws from
+   --app-bg and --app-fg (Settings > General > Colors writes the same two on <html>), so these two
+   pairs recolour the whole page, light and dark. Someone who picks their own colours there still
+   gets theirs: those sit on the element itself and win over this file. */
+html:not(.dark){--app-bg:#F2F1EC;--app-fg:#111110}
+html.dark{--app-bg:#151513;--app-fg:#F2F1EC}
+
+/* Open WebUI puts --app-font-family in front of its own font list. */
+:root{
+ --app-font-family:"Helvetica Neue","Neue Haas Grotesk Text","Arial Nova",Helvetica,Arial;
+ --font-mono:"JetBrains Mono","IBM Plex Mono","SF Mono",ui-monospace,Menlo,Consolas,monospace
+}
