@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
-"""Binary Star exporter: every 15s writes bstar.prom for node_exporter's textfile collector.
+"""Binary Star exporter: every 15s writes a textfile for node_exporter's textfile collector.
+
+Two containers run it (ops/compose.yaml). "exporter" (MODE=main, bstar.prom) has everything but
+the NAS and never touches it. "nas-exporter" (MODE=nas, bstar_nas.prom) sizes the models on the
+NAS and compares them with this box's copies. They are apart because the NAS is an NFS mount: when
+it stops answering, a process reading it waits in the kernel and can't even be killed until it
+answers again, so a NAS stall can stop only the NAS numbers, never the rest.
 
 Models   which models this box offers and which are loaded (llama-swap), live tokens and
          requests for each loaded model, and cluster mode (castor :8081).
-Storage  size of every model on this box and on the NAS, and the NAS's capacity.
+Storage  size of every model on this box (main) and on the NAS, and the NAS's capacity (nas).
 GPU      use and memory straight from the amdgpu driver (llama-swap reports them only while
          a model is loaded).
 Downloads progress of each model pull.sh or the fetcher fetches: each records the expected size in
@@ -24,7 +30,8 @@ import urllib.request
 
 MODELS = pathlib.Path(os.environ.get("MODELS", "/models"))
 NAS = pathlib.Path(os.environ.get("NAS", "/nas"))
-OUT = pathlib.Path(os.environ.get("OUT", "/textfile/bstar.prom"))
+MODE = os.environ.get("MODE", "main")       # main or nas, as above
+OUT = pathlib.Path(os.environ.get("OUT", "/textfile/bstar_nas.prom" if MODE == "nas" else "/textfile/bstar.prom"))
 SWAP = os.environ.get("LLAMA_SWAP", "http://127.0.0.1:8080")
 CLUSTER = os.environ.get("CLUSTER", "http://127.0.0.1:8081")
 EVERY = 15
@@ -173,15 +180,21 @@ def nas_walk():
 NAS_THREAD = None
 
 
-def storage(out, nas_too):
-    global NAS_THREAD
+def storage_local(out):
     for m in model_dirs(MODELS):
-        files = [(rel, size) for rel, size, _m in files_under(MODELS / m)]
-        out.add("bstar_model_bytes", sum(size for _rel, size in files), "model size", model=m, where="local")
-        if NAS_CACHE.get("at"):   # compared file by file: a NAS copy of another quant is not this one
+        out.add("bstar_model_bytes", sum(size for _rel, size, _m in files_under(MODELS / m)), "model size",
+                model=m, where="local")
+
+
+def storage_nas(out, nas_too):
+    """The NAS side, from the last walk (nas_walk runs in its own thread, so this file is still
+    written while a walk waits on the NAS; bstar_nas_walk_seconds says how old the walk is)."""
+    global NAS_THREAD
+    if NAS_CACHE.get("at"):   # compared file by file: a NAS copy of another quant is not this one
+        for m in model_dirs(MODELS):
             on_nas = NAS_CACHE["files"].get(m, {})
             out.add("bstar_model_unsynced_bytes",
-                    sum(size for rel, size in files if backed_up(rel) and on_nas.get(rel) != size),
+                    sum(size for rel, size, _m in files_under(MODELS / m) if backed_up(rel) and on_nas.get(rel) != size),
                     "bytes of this box's copy that the NAS lacks", model=m)
     if nas_too and (NAS_THREAD is None or not NAS_THREAD.is_alive()):   # never two walks at once
         NAS_THREAD = threading.Thread(target=nas_walk, daemon=True)
@@ -240,12 +253,16 @@ def main():
     n = 0
     while True:
         out = Out()
-        for part in (gpu, models, downloads, lambda o: storage(o, n % NAS_EVERY == 0)):
+        parts = ((lambda o: storage_nas(o, n % NAS_EVERY == 0)),) if MODE == "nas" else (gpu, models, downloads, storage_local)
+        for part in parts:
             try:
                 part(out)
             except Exception as e:  # one failing source must not blank the rest
                 print("exporter:", type(e).__name__, e, flush=True)
-        out.add("bstar_exporter_last_run_seconds", int(time.time()), "when this file was written")
+        if MODE == "nas":
+            out.add("bstar_nas_exporter_last_run_seconds", int(time.time()), "when bstar_nas.prom was written")
+        else:
+            out.add("bstar_exporter_last_run_seconds", int(time.time()), "when this file was written")
         tmp = OUT.with_suffix(".tmp")
         tmp.write_text("\n".join(out.lines) + "\n")
         os.replace(tmp, OUT)

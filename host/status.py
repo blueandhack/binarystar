@@ -95,8 +95,8 @@ echo "disk=$(df -B1 --output=avail,size /srv/models 2>/dev/null | tail -1)"
 echo "uptime=$(cut -d. -f1 /proc/uptime)"
 echo "uplink=$(cat /run/bstar-uplink 2>/dev/null)"
 """
-WANT = {"castor": ["llm", "fetcher", "bstar-exporter", "node-exporter"],
-        "pollux": ["llm", "fetcher", "bstar-exporter", "node-exporter", "litellm", "litellm-db", "open-webui",
+WANT = {"castor": ["llm", "fetcher", "bstar-exporter", "bstar-nas-exporter", "node-exporter"],
+        "pollux": ["llm", "fetcher", "bstar-exporter", "bstar-nas-exporter", "node-exporter", "litellm", "litellm-db", "open-webui",
                    "prometheus", "grafana"]}
 
 

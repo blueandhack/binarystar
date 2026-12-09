@@ -15,7 +15,7 @@ services:
       - /:/host:ro,rslave
       - ./textfile:/textfile:ro
 
-  # Which models are loaded, live tokens/s, model sizes here and on the NAS, download progress.
+  # Which models are loaded, live tokens/s, GPU use and memory, model sizes here, download progress.
   exporter:
     profiles: [node, monitor]
     image: python:3.15-alpine
@@ -24,6 +24,24 @@ services:
     network_mode: host
     command: ["python3", "-u", "/app/bstar-exporter.py"]
     environment:
+      MODE: main                       # no NAS here: see nas-exporter below
+    volumes:
+      - ./bstar-exporter.py:/app/bstar-exporter.py:ro
+      - ${MODELS_DIR}:/models:ro
+      - ./textfile:/textfile
+
+  # The same script sizing the models on the NAS (bstar_nas.prom), in a container of its own: a
+  # process waiting on an NFS mount that stopped answering can't be stopped or restarted until the
+  # NAS answers, so only this one waits, and the readings above keep coming.
+  nas-exporter:
+    profiles: [node, monitor]
+    image: python:3.15-alpine
+    container_name: bstar-nas-exporter
+    restart: unless-stopped
+    network_mode: host
+    command: ["python3", "-u", "/app/bstar-exporter.py"]
+    environment:
+      MODE: nas
       NAS: ${NAS_MODELS_DIR:-/mnt/nas/models}
     volumes:
       - ./bstar-exporter.py:/app/bstar-exporter.py:ro

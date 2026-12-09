@@ -244,6 +244,8 @@ Prometheus scrapes llama-swap's `/metrics` on both boxes (system readings, and G
 - model sizes on the drive and the NAS
 - download progress. `pull.sh` records each download's expected size in `$MODELS_DIR/.downloads/`; to add one by hand, run `./models/pull.sh note <org/repo> <pattern>`.
 
+It runs as two containers. `bstar-exporter` writes everything but the NAS to `ops/textfile/bstar.prom` and never touches the NAS. `bstar-nas-exporter` sizes the models on the NAS and compares them file by file with this box's copies, in `bstar_nas.prom`. They are apart because the NAS is an NFS mount: when it stops answering, a process reading it waits in the kernel and can't be stopped or restarted until it answers again. Once, one container did both, and a restart during a NAS stall failed and left castor's model, GPU and download readings off for an hour. Now a stall can hold up only the NAS numbers (`bstar_nas_walk_seconds` says how old they are). If `bstar-nas-exporter` ever stays stopped after the NAS comes back, `docker start bstar-nas-exporter`.
+
 To change the dashboard, edit `ops/grafana/dashboard.py`, run it, and copy the JSON it writes to pollux. Grafana reloads it within a minute. For every host metric, also import dashboard 1860 (Node Exporter Full).
 
 Grafana runs from a small image of its own (`ops/grafana/Dockerfile`): the official one with the Binary Star logo, favicon and login background copied over Grafana's, a dark theme, and this dashboard as the home page. Charts with one line per box draw castor in blue and pollux in amber, the logo's colours. `make monitor` rebuilds the image, so a new Grafana version or a change in `ops/grafana/brand/` takes effect the next time you run it.
