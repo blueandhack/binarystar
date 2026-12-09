@@ -572,241 +572,235 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 PAGE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <title>Binary Star</title>
 <!-- Chrome: paint nothing until the script below has drawn every section (no half-drawn first frame). -->
 <link rel="expect" href="#drawn" blocking="render">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B0D12'/%3E%3Cg transform='translate(6.00 12.59) scale(0.34667) translate(-26 -4)'%3E%3Cmask id='m' maskUnits='userSpaceOnUse' x='26' y='4' width='150' height='112'%3E%3Crect x='26' y='4' width='150' height='112' fill='%23fff'/%3E%3Ccircle cx='122' cy='60' r='44' fill='none' stroke='%23000' stroke-width='22'/%3E%3C/mask%3E%3Ccircle cx='78' cy='60' r='46' fill='%23F5A742' mask='url(%23m)'/%3E%3Ccircle cx='122' cy='60' r='44' fill='none' stroke='%238CCBFF' stroke-width='12'/%3E%3C/g%3E%3C/svg%3E">
 <style>
-/* Every row that holds a live value has a fixed height, and updates change text in place, so nothing
-   on the page moves when a value changes. Until the script has drawn, the page stays hidden. */
-:root{--bg:#F6F5F2;--surface:#FFFFFF;--sunken:#F0EFEB;--line:#E7E5E0;--line2:#D6D3CC;--text:#2B2F33;--muted:#73716B;--faint:#A9A69F;--ink:#111214;
---ok:#2E7D4B;--okbg:#E7F2EA;--warn:#9A6200;--warnbg:#FBF0D6;--crit:#B3372E;--critbg:#FBE8E6;--info:#1F6C9F;--infobg:#E3F0FA;
---pollux:#E08A1E;--castor:#2B7BD0;--bar:#2B2F33;--flow:#2E7D4B;
---sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Helvetica Neue",Helvetica,Arial,sans-serif;
---serif:"New York","Iowan Old Style",Charter,Georgia,serif;--mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
-@media(prefers-color-scheme:dark){:root{--bg:#0B0D12;--surface:#12151C;--sunken:#0E1117;--line:#212631;--line2:#2D3341;--text:#C7CCD6;--muted:#8A92A3;--faint:#566072;--ink:#F1F3F7;
---ok:#5CC285;--okbg:rgba(92,194,133,.12);--warn:#E3B04B;--warnbg:rgba(227,176,75,.13);--crit:#F07A6E;--critbg:rgba(240,122,110,.13);--info:#72B7F0;--infobg:rgba(114,183,240,.12);
---pollux:#F5A742;--castor:#8CCBFF;--bar:#C7CCD6;--flow:#5CC285}}
+/* A printed operations sheet: paper, carbon ink, 1px rules, square corners. Red marks faults and
+   nothing else; amber and blue only identify pollux and castor. Every row holding a live value has
+   a fixed height and updates change text in place, so nothing moves when a value changes. */
+:root{--paper:#F2F1EC;--paper2:#E8E6DF;--ink:#111110;--ink2:#2E2E2B;--mute:#6B6963;--faint:#A19E96;--hair:rgba(17,17,16,.14);--red:#D3241A;
+--pollux:#D9821A;--castor:#2E74C2;
+--grot:"Helvetica Neue","Neue Haas Grotesk Text","Arial Nova",Helvetica,Arial,sans-serif;
+--mono:"JetBrains Mono","IBM Plex Mono","SF Mono",ui-monospace,Menlo,Consolas,monospace}
 *{box-sizing:border-box}
-html{-webkit-font-smoothing:antialiased;scrollbar-gutter:stable;background:var(--bg)}
+html{-webkit-font-smoothing:antialiased;scrollbar-gutter:stable;background:var(--paper)}
 html:not(.drawn) main{visibility:hidden}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 var(--sans);font-variant-numeric:tabular-nums}
-main{max-width:1280px;margin:0 auto;padding:28px 28px 72px}
+body{margin:0;background:var(--paper);color:var(--ink2);font:14px/1.45 var(--grot);font-variant-numeric:tabular-nums}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.55;mix-blend-mode:multiply;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .07 0 0 0 0 .07 0 0 0 0 .06 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+main{position:relative;max-width:1320px;margin:0 auto;padding:30px 36px 80px}
 a{color:inherit}
-.mono{font-family:var(--mono);font-size:12.5px}
-.muted{color:var(--muted)}.faint{color:var(--faint)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.m{font-family:var(--mono);font-size:12px;letter-spacing:.01em}
+.cap{font:500 10.5px/1.2 var(--mono);letter-spacing:.09em;text-transform:uppercase}
+.mute{color:var(--mute)}.faint{color:var(--faint)}.red{color:var(--red)}.ink{color:var(--ink)}
 .ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 
-/* Header */
-header{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:20px;height:64px}
-.brand{display:flex;align-items:center;gap:14px}
-.brand h1{font:400 30px/1 var(--serif);letter-spacing:-.025em;margin:0;color:var(--ink);white-space:nowrap}
-.brand .sub{color:var(--muted);font-size:13px;white-space:nowrap}
-.hstat{display:flex;align-items:center;justify-content:flex-end;gap:16px;white-space:nowrap}
-.verdict{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 13px;border-radius:999px;font-weight:600;font-size:13px;min-width:188px;justify-content:center}
-.verdict i{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
-.v-ok{background:var(--okbg);color:var(--ok)}.v-warn{background:var(--warnbg);color:var(--warn)}.v-crit{background:var(--critbg);color:var(--crit)}
-.live{font:12px var(--mono);color:var(--muted);text-align:right;line-height:1.35;width:178px}
-.live b{font-weight:500;color:var(--text)}
-.pulse{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-right:6px;vertical-align:1px}
-.pulse.stale{background:var(--warn)}
-
-/* What needs attention: one line, fixed height; more issues scroll sideways */
-.attn{height:40px;margin:14px 0 22px;display:flex;align-items:center;gap:8px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;
- border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+/* Masthead */
+.mast{display:grid;grid-template-columns:auto 1fr auto;align-items:end;gap:28px;padding-bottom:16px;border-bottom:3px solid var(--ink)}
+.word{display:flex;align-items:center;gap:16px}
+.word h1{margin:0;font:800 46px/.9 var(--grot);letter-spacing:-.045em;color:var(--ink);text-transform:uppercase;white-space:nowrap}
+.spec{align-self:end;color:var(--mute);padding-bottom:3px}
+.spec b{color:var(--ink);font-weight:500}
+.verdict{text-align:right;white-space:nowrap}
+.verdict .v{font:800 30px/1 var(--grot);letter-spacing:-.035em;text-transform:uppercase;color:var(--ink);display:block;height:30px}
+.verdict.bad .v{color:var(--red)}
+.verdict .t{display:block;margin-top:7px;color:var(--mute);height:13px}
+.attn{height:38px;display:flex;align-items:center;gap:22px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;border-bottom:1px solid var(--ink)}
 .attn::-webkit-scrollbar{display:none}
-.attn .lbl{font:600 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-right:6px;flex:none}
-.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:6px;font-size:12.5px;font-weight:500;flex:none}
-.chip i{width:6px;height:6px;border-radius:50%;background:currentColor}
-.c-crit{background:var(--critbg);color:var(--crit)}.c-warn{background:var(--warnbg);color:var(--warn)}.c-info{background:var(--infobg);color:var(--info)}.c-ok{background:var(--okbg);color:var(--ok)}.c-off{background:var(--sunken);color:var(--muted)}
+.attn .lbl{color:var(--ink);font-weight:700;flex:none}
+.flag{display:inline-flex;align-items:center;gap:8px;flex:none;color:var(--ink)}
+.flag::before{content:"";width:8px;height:8px;background:currentColor;flex:none}
+.flag.crit{color:var(--red)}.flag.warn::before{background:none;border:1.5px solid currentColor}.flag.info{color:var(--mute)}
+.flag.ok{color:var(--mute)}.flag.ok::before{background:none;border:1.5px solid var(--ink);border-radius:50%}
 
-/* Sections */
-h2{font:600 11px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0}
-.sec{margin-top:34px}
-.sech{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:12px;height:16px}
-.sech .meta{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
-.grid{display:grid;gap:14px}
+/* Numbered sections, like a manual */
+.sec{margin-top:46px}
+.sh{display:grid;grid-template-columns:40px auto minmax(0,1fr);align-items:baseline;gap:0 14px;padding-bottom:9px;border-bottom:2px solid var(--ink);height:38px}
+.sh .no{font:500 12px var(--mono);color:var(--mute)}
+.sh h2{margin:0;font:800 22px/1 var(--grot);letter-spacing:-.03em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
+.sh .note{justify-self:end;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 
-/* KPI tiles */
-.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
-.kpi{height:126px;padding:14px 16px 12px;display:flex;flex-direction:column;overflow:hidden}
-.kpi .k{font-size:12px;color:var(--muted);height:18px}
-.kpi .v{font:500 26px/1.15 var(--mono);color:var(--ink);letter-spacing:-.02em;height:32px;white-space:nowrap;overflow:hidden}
-.kpi .v small{font:500 13px var(--mono);color:var(--muted);letter-spacing:0;margin-left:4px}
-.kpi .s{font-size:12px;color:var(--muted);height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kpi .viz{margin-top:auto;height:33px}
-.kpi .viz svg{display:block;width:100%;height:30px}
-.mini{display:grid;grid-template-columns:44px 1fr 52px;align-items:center;gap:8px;height:15px;font:11.5px var(--mono);color:var(--muted)}
-.note{height:30px;display:flex;align-items:flex-end;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mini .bar{height:5px}
+/* Readouts: one ruled strip, the rules drawn by a 1px gap over ink */
+.strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--ink);border-bottom:1px solid var(--ink)}
+.cell{background:var(--paper);height:150px;padding:14px 16px 12px;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.cell:first-child{padding-left:0}
+.cell .num{font:800 46px/1 var(--grot);letter-spacing:-.05em;color:var(--ink);margin-top:12px;height:46px;white-space:nowrap}
+.cell .num small{font:500 12px var(--mono);letter-spacing:.02em;color:var(--mute);margin-left:6px}
+.cell .num.red{color:var(--red)}
+.cell .sub{margin-top:8px;color:var(--mute);height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell .viz{margin-top:auto;height:30px}
+.cell .viz svg{display:block;width:100%;height:30px}
+.duo{display:grid;grid-template-columns:48px minmax(0,1fr) 54px;gap:8px;align-items:center;height:13px;color:var(--mute)}
 
-/* Meters and sparklines */
-.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
-.bar i{display:block;height:100%;background:var(--bar);border-radius:3px;transition:width .5s cubic-bezier(.16,1,.3,1)}
-.bar.pollux i{background:var(--pollux)}.bar.castor i{background:var(--castor)}
-.bar.hi i{background:var(--warn)}.bar.full i{background:var(--crit)}
-.spark path.l{fill:none;stroke-width:1.5;vector-effect:non-scaling-stroke}
-.spark path.a{opacity:.12}
-.spark .castor{stroke:var(--castor);fill:var(--castor)}.spark .pollux{stroke:var(--pollux);fill:var(--pollux)}
-.spark .none{stroke:var(--line2);stroke-dasharray:2 3}
+/* Meters: an ink outline with quarter ticks */
+.meter{position:relative;height:9px;border:1px solid var(--ink);background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),var(--hair) calc(25% - 1px) 25%)}
+.meter i{position:absolute;left:0;top:0;bottom:0;background:var(--ink);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.meter.hot i{background:var(--red)}
+.meter.thin{height:7px}
+.spark path{fill:none;stroke-width:1.4;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.spark .castor{stroke:var(--castor)}.spark .pollux{stroke:var(--pollux)}
+.spark .base{stroke:var(--hair);stroke-width:1}
+.spark .none{stroke:var(--faint);stroke-dasharray:2 3}
 
 /* Diagram */
-.diagram{padding:6px 6px 2px;overflow-x:auto}
-.diagram svg{display:block;width:100%;min-width:900px;height:auto}
-.dg text{font-family:var(--sans)}
-.dg .lane rect.bg{fill:var(--sunken);stroke:var(--line)}
-.dg .lane rect.tab{opacity:.9}
-.dg .lane.pollux rect.tab{fill:var(--pollux)}.dg .lane.castor rect.tab{fill:var(--castor)}
-.dg .halo{paint-order:stroke;stroke:var(--sunken);stroke-width:7px;stroke-linejoin:round}
-.dg .lt{font-weight:600;font-size:15px;fill:var(--ink)}.dg .lr{font-size:12px;fill:var(--muted)}
-.dg .n rect.box{fill:var(--surface);stroke:var(--line2);stroke-width:1}
-.dg .n .t{font-weight:600;font-size:13px;fill:var(--ink)}
-.dg .n .s{font-family:var(--mono);font-size:10.5px;fill:var(--muted)}
-.dg .n circle.st{fill:var(--faint)}
-.dg .n[data-st=up] circle.st{fill:var(--ok)}
-.dg .n[data-st=down] rect.box{stroke:var(--crit);stroke-width:1.5}
-.dg .n[data-st=down] circle.st{fill:var(--crit)}
-.dg .n[data-st=off]{opacity:.5}.dg .n[data-st=off] rect.box{stroke-dasharray:4 3}
-.dg .n[data-st=ext] rect.box{fill:transparent;stroke-dasharray:4 3}
-.dg .n[data-st=ext] circle.st{display:none}
-.dg a .n:hover rect.box{stroke:var(--ink)}
-.dg .e{fill:none;stroke:var(--line2);stroke-width:1.5}
-.dg .e.req{marker-end:url(#arw)}
-.dg .e.scrape{stroke-dasharray:2 4;marker-end:url(#arw)}
-.dg .e.on{stroke:var(--flow);stroke-width:2;stroke-dasharray:7 6;animation:flow .8s linear infinite;marker-end:url(#arwon)}
-@keyframes flow{to{stroke-dashoffset:-13}}
-.dg .link line{stroke:var(--line2);stroke-width:1}
-.dg .link rect{fill:var(--bg);stroke:var(--line2)}
-.dg .link text{font-family:var(--mono);font-size:11px;fill:var(--muted)}
-.dg .d1{font-size:12.5px;font-weight:600}.dg .d2{font-family:var(--mono);font-size:11px;fill:var(--muted)}
-.dg .gen{fill:var(--ok)}.dg .idle{fill:var(--muted)}.dg .bad{fill:var(--crit)}.dg .ld{fill:var(--warn)}
-.dg .mh{font-weight:600;font-size:12px;fill:var(--ink)}.dg .mhr{font-family:var(--mono);font-size:11px;fill:var(--muted)}
-.dg .mid{font-family:var(--mono);font-size:12px;fill:var(--ink)}.dg .meng{font-size:11.5px;fill:var(--muted)}
-.dg .mspd{font-family:var(--mono);font-size:11.5px;fill:var(--text)}
-.dg .mdot.pollux{fill:var(--pollux)}.dg .mdot.castor{fill:var(--castor)}
-.dg .rule{stroke:var(--line)}
-.dg .lg text{font-size:11.5px;fill:var(--muted)}
+.dgw{overflow-x:auto;border-bottom:1px solid var(--ink)}
+.dgw svg{display:block;width:100%;min-width:940px;height:auto}
+.dg text{font-family:var(--grot)}
+.dg .lane{fill:none;stroke:var(--ink);stroke-width:1}
+.dg .lanetab.pollux{fill:var(--pollux)}.dg .lanetab.castor{fill:var(--castor)}
+.dg .ln{font-weight:800;font-size:17px;letter-spacing:-.02em;fill:var(--ink);text-transform:uppercase}
+.dg .lr{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;fill:var(--mute);text-transform:uppercase}
+.dg .halo{paint-order:stroke;stroke:var(--paper);stroke-width:8px;stroke-linejoin:round}
+.dg .n rect.box{fill:var(--paper);stroke:var(--ink);stroke-width:1}
+.dg .n .t{font-weight:700;font-size:13.5px;letter-spacing:-.01em;fill:var(--ink)}
+.dg .n .s{font-family:var(--mono);font-size:10px;letter-spacing:.03em;fill:var(--mute)}
+.dg .n rect.st{fill:var(--ink)}
+.dg .n[data-st=down] rect.box{stroke:var(--red);stroke-width:2}
+.dg .n[data-st=down] rect.st{fill:var(--red)}.dg .n[data-st=down] .t{fill:var(--red)}
+.dg .n[data-st=off] rect.box{fill:url(#hatch)}.dg .n[data-st=off] rect.st{fill:none;stroke:var(--mute)}
+.dg .n[data-st=off] .t,.dg .n[data-st=off] .s{fill:var(--mute)}
+.dg .n[data-st=ext] rect.box{fill:none;stroke-dasharray:3 3}.dg .n[data-st=ext] rect.st{display:none}
+.dg a:hover rect.box{stroke-width:2}
+.dg .e{fill:none;stroke:var(--ink);stroke-width:1;marker-end:url(#arw)}
+.dg .e.scrape{stroke:var(--mute);stroke-dasharray:1 3;marker-end:url(#arwm)}
+.dg .e.on{stroke-width:2.5;stroke-dasharray:6 4;animation:flow .7s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-10}}
 @media(prefers-reduced-motion:reduce){.dg .e.on{animation:none}}
+.dg .wire{stroke:var(--ink);stroke-width:1}
+.dg .wirel{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;fill:var(--ink);text-transform:uppercase}
+.dg .d1{font-weight:800;font-size:14px;letter-spacing:-.01em;text-transform:uppercase;fill:var(--ink)}
+.dg .d1.bad{fill:var(--red)}.dg .d1.idle{fill:var(--mute)}
+.dg .d2{font-family:var(--mono);font-size:11px;fill:var(--ink2)}
+.dg .mh{font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;fill:var(--ink)}
+.dg .mhr{font-family:var(--mono);font-size:11px;fill:var(--mute)}
+.dg .mid{font-family:var(--mono);font-size:12px;fill:var(--ink)}
+.dg .meng{font-size:12px;fill:var(--mute)}
+.dg .mspd{font-family:var(--mono);font-size:11.5px;fill:var(--ink)}
+.dg .mk.pollux{fill:var(--pollux)}.dg .mk.castor{fill:var(--castor)}
+.dg .rule{stroke:var(--ink);stroke-width:1}.dg .hair{stroke:var(--hair)}
+.dg .lg text{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;fill:var(--mute)}
 
 /* Boxes */
-.boxes{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.boxes>*,.ops>*,.kpis>*{min-width:0}
-.bx{padding:6px 20px 8px}
-.bxh{display:flex;align-items:center;justify-content:space-between;height:58px;gap:12px}
-.bxh .nm{display:flex;align-items:center;gap:11px;min-width:0}
-.bxh h3{font:400 24px/1 var(--serif);letter-spacing:-.02em;margin:0;color:var(--ink)}
-.bxh .role{font-size:12.5px;color:var(--muted)}
-.bxh .rt{display:flex;align-items:center;gap:10px;font:12px var(--mono);color:var(--muted);white-space:nowrap}
-.kv{display:grid;grid-template-columns:104px minmax(0,1fr) 128px;align-items:center;gap:14px;height:48px;border-top:1px solid var(--line)}
-.kv .k{color:var(--muted);font-size:13px}
-.kv .v{min-width:0}
-.kv .v .top{display:flex;justify-content:space-between;gap:10px;font-size:13px;white-space:nowrap;margin-bottom:5px}
-.kv .v .top span:last-child{color:var(--muted);font:12px var(--mono)}
-.kv .x{height:30px}.kv .x svg{width:128px;height:30px;display:block}
-.kv .one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
-.kv .tags{display:flex;gap:6px;overflow:hidden;white-space:nowrap}
-.kv .tags .chip{height:22px;font-size:12px}
-.mk{flex:none}.mk.pollux{color:var(--pollux)}.mk.castor{color:var(--castor)}.mk.idle{opacity:.45}.mk.down{color:var(--faint)}
+.boxes{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}
+.boxes>*,.cols>*{min-width:0}
+.bxh{display:flex;align-items:center;justify-content:space-between;gap:14px;height:62px;border-bottom:1px solid var(--ink)}
+.bxh .id{display:flex;align-items:center;gap:12px;min-width:0}
+.bxh h3{margin:0;font:800 26px/1 var(--grot);letter-spacing:-.04em;text-transform:uppercase;color:var(--ink)}
+.bxh .role{color:var(--mute)}
+.bxh .rt{display:flex;align-items:center;gap:16px;white-space:nowrap}
+.kv{display:grid;grid-template-columns:104px minmax(0,1fr) 120px;gap:16px;align-items:center;height:50px;border-bottom:1px solid var(--hair)}
+.kv .k{color:var(--mute)}
+.kv .top{display:flex;justify-content:space-between;gap:12px;white-space:nowrap;margin-bottom:6px}
+.kv .top span:first-child{color:var(--ink)}
+.kv .x svg{display:block;width:120px;height:28px}
+.kv .one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.kv .flags{display:flex;gap:16px;white-space:nowrap;overflow:hidden}
+.kv .x.cap{text-align:right}
+.mk{flex:none}.mk.pollux{color:var(--pollux)}.mk.castor{color:var(--castor)}.mk.idle{opacity:.4}.mk.down{color:var(--faint)}
 
-/* Tables built from fixed-height grid rows */
+/* Ruled tables from fixed-height grid rows */
 .tbl{overflow-x:auto}
-.tr{display:grid;align-items:center;gap:14px;padding:0 18px;border-top:1px solid var(--line);min-width:860px}
-.tr.th{height:36px;border-top:0;font:600 11px var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
-.models .tr{grid-template-columns:14px minmax(0,2.1fr) minmax(0,1.9fr) 74px 64px 84px 88px 76px}
-.models .tr:not(.th){height:58px;cursor:pointer}
-.models .tr.sel{background:var(--sunken);box-shadow:inset 3px 0 0 var(--ink)}
-.models .tr:not(.th):hover{background:var(--sunken)}
-.nm2 b{display:block;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nm2 .cap{font:500 11px var(--sans);font-style:normal;color:var(--faint);margin-left:8px}
-.nm2 span{display:block;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.idc{display:flex;align-items:center;gap:8px;min-width:0}
-.idc code{font:12px var(--mono);color:var(--text);background:var(--sunken);border:1px solid var(--line);border-radius:5px;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.boxc{display:flex;align-items:center;gap:7px;font-size:13px}
+.tr{display:grid;align-items:center;gap:16px;border-bottom:1px solid var(--hair);min-width:900px}
+.tr.th{height:34px;border-bottom:1px solid var(--ink);color:var(--mute)}
+.models .tr{grid-template-columns:10px minmax(0,2.2fr) minmax(0,1.8fr) 78px 62px 62px 96px 74px;padding-left:0;transition:background .15s}
+.models .tr:not(.th){height:56px;cursor:pointer}
+.models .tr:not(.th):hover{background:rgba(17,17,16,.035)}
+.models .tr.sel{background:var(--paper2);box-shadow:inset 3px 0 0 var(--ink)}
+.sq{width:8px;height:8px;border:1.5px solid var(--faint);margin-left:1px}
+.sq.on{background:var(--ink);border-color:var(--ink)}.sq.ld{border-color:var(--ink);background:linear-gradient(90deg,var(--ink) 50%,transparent 50%)}.sq.down{background:var(--red);border-color:var(--red)}
+.models .tr.sel .sq{margin-left:7px}
+.nm2{min-width:0}
+.nm2 b{display:block;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm2 b em{font:500 10px var(--mono);font-style:normal;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-left:10px}
+.nm2 span{display:block;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.idc{display:flex;align-items:center;gap:10px;min-width:0}
+.idc code{font:12px var(--mono);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.boxc{display:flex;align-items:center;gap:7px}
 .r{text-align:right}
-.st{display:inline-flex;align-items:center;justify-content:center;height:22px;width:84px;border-radius:6px;font-size:12px;font-weight:500}
-.sd{width:8px;height:8px;border-radius:50%;background:var(--line2)}
-.sd.on{background:var(--ok)}.sd.ld{background:var(--warn)}.sd.down{background:var(--crit)}
-button.lnk{font:500 12.5px var(--sans);color:var(--muted);background:none;border:0;padding:0;cursor:pointer;white-space:nowrap}
-button.lnk:hover{color:var(--ink)}button.lnk:disabled{cursor:default;color:var(--faint)}
-button.act{font:500 12px var(--sans);color:var(--ink);background:var(--surface);border:1px solid var(--line2);border-radius:6px;height:26px;width:72px;cursor:pointer}
-button.act:hover{border-color:var(--ink)}button.act:disabled{color:var(--faint);border-color:var(--line);cursor:default}
-.call{display:grid;grid-template-columns:260px minmax(0,1fr);border-top:1px solid var(--line);height:216px}
+.state{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.state.on{color:var(--ink);font-weight:700}.state.bad{color:var(--red)}
+button.lnk{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);background:none;border:0;padding:2px 0;cursor:pointer;white-space:nowrap;border-bottom:1px solid transparent;transition:color .15s,border-color .15s}
+button.lnk:hover{color:var(--ink);border-bottom-color:var(--ink)}
+button.act{font:600 10.5px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink);background:transparent;border:1px solid var(--ink);height:26px;width:74px;cursor:pointer;transition:background .15s,color .15s}
+button.act:hover{background:var(--ink);color:var(--paper)}button.act:active{transform:translateY(1px)}
+button.act:disabled{color:var(--faint);border-color:var(--faint);background:transparent;cursor:default;transform:none}
+.call{display:grid;grid-template-columns:300px minmax(0,1fr);height:220px;border-bottom:1px solid var(--ink)}
 .call>*{min-width:0;overflow:hidden}
-.call .ci{padding:16px 18px;border-right:1px solid var(--line);font-size:13px}
-.call .ci b{display:block;color:var(--ink);font-weight:600;margin-bottom:4px}
-.call .ci p{margin:0 0 8px;color:var(--muted)}
-.call .ci code{font:12px var(--mono);background:var(--sunken);border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--text)}
-.tabs{display:flex;gap:2px;padding:10px 14px 0;height:42px}
-.tabs button{font:500 12.5px var(--sans);background:none;border:0;padding:6px 10px;border-radius:6px;color:var(--muted);cursor:pointer}
-.tabs button.on{background:var(--sunken);color:var(--ink)}
+.ci{padding:16px 22px 0 0;border-right:1px solid var(--ink);font-size:13px;color:var(--ink2)}
+.ci b{display:block;font:800 17px/1.1 var(--grot);letter-spacing:-.02em;color:var(--ink);margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci p{margin:0 0 8px;text-wrap:pretty}
+.ci code{font:11.5px var(--mono);color:var(--ink);background:var(--paper2);padding:1px 4px}
+.tabs{display:flex;height:38px;align-items:stretch;border-bottom:1px solid var(--hair);margin-left:22px}
+.tabs button{font:500 10.5px var(--mono);letter-spacing:.09em;text-transform:uppercase;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:0;margin-right:24px;color:var(--mute);cursor:pointer}
+.tabs button:hover{color:var(--ink)}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--ink)}
 .tabs .sp{flex:1}
-pre.code{margin:0;height:156px;overflow:auto;padding:8px 18px 16px;font:12.5px/1.6 var(--mono);color:var(--text);white-space:pre}
-.eps .tr{grid-template-columns:14px minmax(0,1fr) minmax(0,1.8fr) 76px minmax(0,1.5fr) 166px 70px 44px}
-.eps .tr:not(.th){height:50px}
-.eps a{font-weight:600;color:var(--ink);text-decoration:none}.eps a:hover{text-decoration:underline}
-.reach{font-size:12.5px;color:var(--muted);white-space:nowrap}
-.auth{font-size:12px;font-weight:500;padding:3px 8px;border-radius:5px;white-space:nowrap}
-.a-login{background:var(--okbg);color:var(--ok)}.a-key{background:var(--infobg);color:var(--info)}.a-none{background:var(--warnbg);color:var(--warn)}
+.tabs button.cp{margin-right:0}
+pre.code{margin:0 0 0 22px;height:180px;overflow:auto;padding:12px 0 14px;font:12.5px/1.65 var(--mono);color:var(--ink);white-space:pre}
+.eps .tr{grid-template-columns:10px minmax(0,1fr) minmax(0,1.9fr) 78px minmax(0,1.5fr) 180px 72px 48px}
+.eps .tr:not(.th){height:46px}
+.eps a{font-weight:700;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--hair)}.eps a:hover{border-bottom-color:var(--ink)}
+.auth{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.auth.none{color:var(--ink);font-weight:700}
 
-/* Ops */
-.ops{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}
-.hy .tr{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);min-width:0;height:40px}
-.hy .tr.th{height:36px}
-.hy .tr div:first-child{color:var(--muted);font-size:13px}
-.hy .tr div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
-.hy .bad{color:var(--crit);font-weight:500}.hy .hm{color:var(--warn);font-weight:500}.hy .good{color:var(--ok)}
-.vs .tr{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.3fr);min-width:0;height:36px}
-.vs .tr div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vs .diff{color:var(--warn)}
-.cmds .tr{grid-template-columns:minmax(0,1.25fr) minmax(0,2fr) 84px;min-width:0;height:auto;min-height:46px;padding-top:8px;padding-bottom:8px}
-.cmds kbd{font:12.5px var(--mono);color:var(--ink);background:var(--sunken);border:1px solid var(--line);border-radius:5px;padding:3px 7px;white-space:nowrap;cursor:pointer}
-.cmds .where{font:600 10.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:right}
-footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;display:flex;justify-content:space-between;gap:20px}
+/* Upkeep, versions, runbook */
+.cols{display:grid;grid-template-columns:1.15fr 1fr;gap:0 40px}
+.hy .tr,.vs .tr{min-width:0;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);height:38px}
+.hy .tr.th,.vs .tr.th{height:34px}
+.hy .tr>div,.vs .tr>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hy .tr>div:first-child,.vs .tr>div:first-child{color:var(--mute)}
+.hy .bad{color:var(--red);font-weight:600}.hy .hm{color:var(--ink);font-weight:700}.hy .good{color:var(--mute)}
+.vs .diff{color:var(--red)}
+.cmds .tr{min-width:0;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) 96px;min-height:44px;padding:7px 0}
+.cmds kbd{font:12.5px var(--mono);color:var(--ink);cursor:pointer;border-bottom:1px solid var(--hair);padding-bottom:1px;transition:border-color .15s}
+.cmds kbd:hover{border-bottom-color:var(--ink)}
+.cmds kbd::before{content:"$ ";color:var(--faint)}
+footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:flex;justify-content:space-between;gap:20px;color:var(--mute)}
 
-/* The header mark plays the start of the intro (assets/logo/animated/intro-on-light.svg) once. */
+/* The mark plays the start of the intro (assets/logo/animated/intro-on-light.svg) once. */
 .ix-a{animation-duration:8s;animation-iteration-count:1;animation-fill-mode:both}.ix-all{animation-name:ix-all}@keyframes ix-all{0%{opacity:0}5%{opacity:1}}.ix-orbit{animation-name:ix-orbit}@keyframes ix-orbit{0%{transform:translate(100px,60px) rotate(-300deg) translate(-100px,-60px);animation-timing-function:cubic-bezier(.3,.15,.25,1)}44%,100%{transform:translate(100px,60px) rotate(0deg) translate(-100px,-60px)}}.ix-pol{animation-name:ix-pol}@keyframes ix-pol{0%{transform:translate(-48px,0);animation-timing-function:cubic-bezier(.6,0,.3,1)}44%,100%{transform:translate(0,0)}}.ix-cas{animation-name:ix-cas}@keyframes ix-cas{0%{transform:translate(48px,0);animation-timing-function:cubic-bezier(.6,0,.3,1)}44%,100%{transform:translate(0,0)}}.ix-ring{stroke-width:6px;animation-name:ix-ring}@keyframes ix-ring{0%,40%{stroke-width:10px}50%,100%{stroke-width:6px}}.ix-hand{opacity:0;animation-name:ix-hand}@keyframes ix-hand{0%,43%{opacity:1;transform:translate(124px,0) scaleX(1) translate(-124px,0);animation-timing-function:cubic-bezier(.5,0,.75,0)}51%{opacity:1;transform:translate(124px,0) scaleX(0) translate(-124px,0)}52%,100%{opacity:0;transform:translate(124px,0) scaleX(0) translate(-124px,0)}}.ix-echo{opacity:0;animation-name:ix-echo}@keyframes ix-echo{0%,44%{opacity:0;transform:translate(122px,60px) scale(1) translate(-122px,-60px)}45%{opacity:.6}58%,100%{opacity:0;transform:translate(122px,60px) scale(1.5) translate(-122px,-60px)}}@media(prefers-reduced-motion:reduce){.ix-a{animation:none}}
 
-@media(max-width:1180px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:980px){.boxes,.ops{grid-template-columns:1fr}.call{grid-template-columns:1fr;height:auto}.call .ci{height:190px}.call .ci{border-right:0;border-bottom:1px solid var(--line)}}
-@media(max-width:720px){main{padding:18px 14px 56px}header{grid-template-columns:1fr;height:auto;row-gap:10px}.brand .sub{display:none}.hstat{justify-content:space-between}.live{width:auto}
- .sech .meta,.bxh .role{display:none}.verdict{min-width:0}
- .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kv{grid-template-columns:92px minmax(0,1fr)}.kv .x{display:none}footer{flex-direction:column}}
+@media(max-width:1180px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.cell:nth-child(3n+1){padding-left:0}.spec{display:none}.mast{grid-template-columns:auto 1fr}}
+@media(max-width:980px){.boxes,.cols{grid-template-columns:1fr}.call{grid-template-columns:1fr;height:auto}.ci{border-right:0;border-bottom:1px solid var(--hair);height:150px}.tabs,pre.code{margin-left:0}}
+@media(max-width:720px){main{padding:18px 16px 56px}.mast{grid-template-columns:1fr;gap:12px}.verdict{text-align:left}.word h1{font-size:34px}
+ .strip{grid-template-columns:repeat(2,minmax(0,1fr))}.cell:nth-child(n){padding-left:12px}.cell:nth-child(2n+1){padding-left:0}.cell .num{font-size:36px}
+ .sh .note,.bxh .role{display:none}.kv{grid-template-columns:92px minmax(0,1fr)}.kv .x{display:none}footer{flex-direction:column}}
 </style></head><body><main>
-<header>
- <div class="brand"><svg viewBox="26 4 150 112" width="44" height="33" aria-hidden="true" style="overflow:visible;flex:none"><g class="ix-a ix-all"><g class="ix-a ix-orbit"><g class="ix-a ix-pol"><path fill="#E08A1E" fill-rule="evenodd" d="M94.49 17.06A46 46 0 1 0 94.49 102.94A51 51 0 0 1 94.49 17.06ZM108.49 25.56A46 46 0 0 1 108.49 94.44A37 37 0 0 1 108.49 25.56Z"/></g><g class="ix-a ix-cas"><path class="ix-a ix-hand" fill="#2B7BD0" d="M110.91 27.86A46 46 0 0 1 110.91 92.14A34 34 0 0 1 110.91 27.86Z"/><circle class="ix-a ix-ring" cx="122" cy="60" r="44" fill="none" stroke="#2B7BD0"/></g></g><circle class="ix-a ix-echo" cx="122" cy="60" r="44" fill="none" stroke="#2B7BD0" stroke-width="1.5"/></g></svg>
-  <div><h1>Binary Star</h1></div></div>
- <div class="brand"><span class="sub">Two MS-S1 MAX boxes, 2 × 128 GB unified memory, serving local models behind one API</span></div>
- <div class="hstat"><span class="verdict v-ok" id="verdict"><i></i><span id="verdict-t">All systems normal</span></span>
-  <div class="live"><div><span class="pulse" id="pulse"></span><b id="clock">--:--:--</b></div><div id="age">served by …</div></div></div>
+<header class="mast">
+ <div class="word"><svg viewBox="26 4 150 112" width="58" height="43" aria-hidden="true" style="overflow:visible;flex:none"><g class="ix-a ix-all"><g class="ix-a ix-orbit"><g class="ix-a ix-pol"><path fill="#D9821A" fill-rule="evenodd" d="M94.49 17.06A46 46 0 1 0 94.49 102.94A51 51 0 0 1 94.49 17.06ZM108.49 25.56A46 46 0 0 1 108.49 94.44A37 37 0 0 1 108.49 25.56Z"/></g><g class="ix-a ix-cas"><path class="ix-a ix-hand" fill="#2E74C2" d="M110.91 27.86A46 46 0 0 1 110.91 92.14A34 34 0 0 1 110.91 27.86Z"/><circle class="ix-a ix-ring" cx="122" cy="60" r="44" fill="none" stroke="#2E74C2"/></g></g><circle class="ix-a ix-echo" cx="122" cy="60" r="44" fill="none" stroke="#2E74C2" stroke-width="1.5"/></g></svg><h1>Binary Star</h1></div>
+ <div class="spec cap"><b>castor + pollux</b> · two Ryzen AI Max+ 395 boxes · 2 × 128 GB unified memory · one API</div>
+ <div class="verdict" id="verdict"><span class="v" id="verdict-t">All clear</span><span class="t cap" id="age">checking</span></div>
 </header>
-<div class="attn" id="attn"></div>
+<div class="attn cap" id="attn"></div>
 
-<div class="kpis" id="kpis"></div>
+<section class="sec"><div class="sh"><span class="no">01</span><h2>Readouts</h2><span class="note cap" id="clock"></span></div>
+ <div class="strip" id="kpis"></div></section>
 
-<section class="sec"><div class="sech"><h2>How a request flows</h2><span class="meta" id="dgmeta">Live: paths turn green while a box is writing tokens</span></div>
- <div class="card diagram" id="diagram"></div></section>
+<section class="sec"><div class="sh"><span class="no">02</span><h2>Request path</h2><span class="note cap">the path inks in while a box writes tokens · hatched: switched off</span></div>
+ <div class="dgw" id="diagram"></div></section>
 
-<section class="sec"><div class="sech"><h2>Boxes</h2><span class="meta">GPU memory is shared with the OS: 114 GiB of each box's 128 GB is the GPU's limit</span></div>
+<section class="sec"><div class="sh"><span class="no">03</span><h2>Boxes</h2><span class="note cap">the GPU may use 114 GiB of each box's 128 GB</span></div>
  <div class="boxes" id="boxes"></div></section>
 
-<section class="sec"><div class="sech"><h2>Models</h2><span class="meta" id="mmeta"></span></div>
- <div class="card"><div class="tbl models" id="models"></div>
-  <div class="call"><div class="ci" id="callinfo"></div>
-   <div><div class="tabs" id="tabs"></div><pre class="code" id="code"></pre></div></div></div></section>
+<section class="sec"><div class="sh"><span class="no">04</span><h2>Models</h2><span class="note cap" id="mmeta"></span></div>
+ <div class="tbl models" id="models"></div>
+ <div class="call"><div class="ci" id="callinfo"></div><div><div class="tabs" id="tabs"></div><pre class="code" id="code"></pre></div></div></section>
 
-<section class="sec"><div class="sech"><h2>Endpoints</h2><span class="meta">The firewall lets the home network reach only pages with a login, the hub and ssh; everything else is Tailscale and the link only</span></div>
- <div class="card tbl eps" id="eps"></div></section>
+<section class="sec"><div class="sh"><span class="no">05</span><h2>Endpoints</h2><span class="note cap">home network: pages with a login, the hub, ssh · the rest: Tailscale and the link</span></div>
+ <div class="tbl eps" id="eps"></div></section>
 
-<section class="sec ops">
- <div><div class="sech"><h2>Upkeep</h2><span class="meta" id="hymeta"></span></div><div class="card tbl hy" id="hygiene"></div></div>
- <div><div class="sech"><h2>Versions</h2><span class="meta">differences between the boxes in amber</span></div><div class="card tbl vs" id="versions"></div></div>
+<section class="sec cols">
+ <div><div class="sh"><span class="no">06</span><h2>Upkeep</h2><span class="note cap" id="hymeta"></span></div><div class="tbl hy" id="hygiene"></div></div>
+ <div><div class="sh"><span class="no">07</span><h2>Versions</h2><span class="note cap">red: the boxes differ</span></div><div class="tbl vs" id="versions"></div></div>
 </section>
 
-<section class="sec"><div class="sech"><h2>Runbook</h2><span class="meta">click a command to copy it</span></div><div class="card tbl cmds" id="cmds"></div></section>
+<section class="sec"><div class="sh"><span class="no">08</span><h2>Runbook</h2><span class="note cap">click a command to copy it</span></div><div class="tbl cmds" id="cmds"></div></section>
 
-<footer><span>Never forward any of these ports to the internet; reach the boxes from outside over Tailscale.</span><span id="foot"></span></footer>
+<footer class="cap"><span>Never forward these ports to the internet. From outside, use Tailscale.</span><span id="foot"></span></footer>
 </main>
 <noscript><style>main{visibility:visible!important}</style></noscript>
 <script>
@@ -815,7 +809,7 @@ let ST=/*STATUS*/null;
 const $=id=>document.getElementById(id);
 const HOST=location.hostname;
 const BOXES=['castor','pollux'];
-const ROLE={castor:'Coding and agent models · cluster-mode head',pollux:'Chat, embeddings, images, video · gateway · monitoring'};
+const ROLE={castor:'coding and agent models · cluster-mode head',pollux:'chat · embeddings · images · video · gateway · monitoring'};
 // Reach each box by the same kind of name this page was opened with: pollux.local, pollux (Tailscale), ...
 function host(box){const m=HOST.match(/^(castor|pollux)(.*)$/);return m?box+m[2]:box+'.local'}
 // The model servers, the Models page and Prometheus have no login, so the firewall (host/firewall.sh) keeps
@@ -833,6 +827,7 @@ const pct=(a,b)=>a!=null&&b?Math.max(0,Math.min(100,100*a/b)):0;
 // Only touch the DOM when the markup really changed: keeps hover, focus and running animations.
 const SEEN={};function put(id,html){if(SEEN[id]===html)return;SEEN[id]=html;const el=$(id);if(el)el.innerHTML=html}
 function setText(id,t){const el=$(id);if(el&&el.textContent!==t)el.textContent=t}
+const meter=(p,cls)=>`<div class="meter ${cls||''}${p>92?' hot':''}"><i style="width:${p.toFixed(1)}%"></i></div>`;
 
 // Node marks (assets/logo/*-small-mono.svg): pollux is the disc split by the ring, castor the ring holding the sliver.
 const MARK={pollux:{vb:"30 12 96 96",d:"M92.12 16.22A46 46 0 1 0 92.12 103.78A53 53 0 0 1 92.12 16.22ZM110.12 27.08A46 46 0 0 1 110.12 92.92A35 35 0 0 1 110.12 27.08Z"},castor:{vb:"70 9 104 104",d:"M71 60a51 51 0 1 0 102 0a51 51 0 1 0 -102 0ZM85 60a37 37 0 1 0 74 0a37 37 0 1 0 -74 0ZM113.12 30.3A46 46 0 0 1 113.12 89.7A31 31 0 0 1 113.12 30.3Z"}};
@@ -847,10 +842,10 @@ const uptime=n=>B(n).uptime??(PB(n).boot&&ST?ST.time-PB(n).boot:null);
 function portUp(n,p){const b=B(n);return !b.down&&!!(b.ports&&b.ports[p])}
 function gpu(n){const b=B(n),p=PB(n);return {used:b.gpu_used??p.gpu_used,total:b.gpu_total??p.gpu_limit}}
 
-// Where every page and API lives. [name, what, box, port, path, auth, flags]
+// Where every page and API lives. [name, what, box, port, path, login, flags]
 const EP=[
  ['Chat','Open WebUI: chat, web search, documents, voice, images, video','pollux',3000,'/','login'],
- ['Gateway API','OpenAI- and Anthropic-compatible; one key per app (make key APP=name)','pollux',4000,'/v1','API key',{nolink:1}],
+ ['Gateway API','OpenAI- and Anthropic-compatible; one key per app (make key APP=name)','pollux',4000,'/v1','key',{nolink:1}],
  ['Gateway admin','LiteLLM: keys, spend and request logs','pollux',4000,'/ui','login'],
  ['Grafana','Dashboards over 90 days, email alerts','pollux',3001,'/d/binarystar','login'],
  ['llama-swap','castor\'s model server; its page shows what is loaded and the logs','castor',8080,'/ui','none'],
@@ -870,7 +865,7 @@ function epUrl(e){if(e[2]==='ext')return e[3];
  return `http://${h}${e[3]===80?'':':'+e[3]}${e[4]}`}
 function epState(e){if(e[2]==='ext')return 'ext';if(e[2]==='nas')return ST.nas==null?'ext':ST.nas?'up':'down';
  if(!isUp(e[2]))return 'down';if((e[6]||{}).hub)return 'up';return portUp(e[2],e[3])?'up':(e[6]||{}).optional?'off':'down'}
-const epReach=e=>e[2]==='ext'?'internet':e[2]==='nas'?'home network':TAILNET_ONLY.includes(e[3])?'Tailscale, link':'home network, Tailscale';
+const epReach=e=>e[2]==='ext'?'internet':e[2]==='nas'?'home network':TAILNET_ONLY.includes(e[3])?'tailscale · link':'home network · tailscale';
 
 // ---- What needs attention ------------------------------------------------------------------
 function issues(){const out=[],add=(sev,text)=>out.push({sev,text}),pm=PM();
@@ -889,74 +884,71 @@ function issues(){const out=[],add=(sev,text)=>out.push({sev,text}),pm=PM();
  else{for(const t of pm.targets||[])if(!t.up&&t.job!=='cluster')add('warn',`Prometheus can't scrape ${t.instance}`);
   const bt=(pm.backup||{}).ts;if(bt&&ST.time-bt>36*3600)add('warn',`last backup ${ago(ST.time-bt)} ago`)}
  const order={crit:0,warn:1,info:2};return out.sort((a,b)=>order[a.sev]-order[b.sev])}
-function drawAttention(){const is=issues(),worst=is.length?is[0].sev:'ok';
- const v=$('verdict');v.className='verdict v-'+(worst==='info'?'ok':worst);
- setText('verdict-t',is.filter(i=>i.sev!=='info').length?cnt(is.filter(i=>i.sev!=='info').length,'issue')+' need attention':'All systems normal');
- put('attn',`<span class="lbl">Attention</span>`+(is.length?is.map(i=>`<span class="chip c-${i.sev}"><i></i>${esc(i.text)}</span>`).join(''):
-  `<span class="chip c-ok"><i></i>Nothing needs you: both boxes, every endpoint and the backups are fine</span>`))}
+function drawAttention(){const is=issues(),real=is.filter(i=>i.sev!=='info'),crit=is.some(i=>i.sev==='crit');
+ const v=$('verdict'),cls='verdict'+(crit?' bad':'');if(v.className!==cls)v.className=cls;
+ setText('verdict-t',real.length?cnt(real.length,'issue'):'All clear');
+ put('attn',`<span class="lbl">Attention</span>`+(is.length?is.map(i=>`<span class="flag ${i.sev}">${esc(i.text)}</span>`).join(''):
+  `<span class="flag ok">nothing needs you · both boxes, every endpoint and the backups are fine</span>`))}
 
-// ---- Sparklines ----------------------------------------------------------------------------
-function spark(lines,w,h,max){// lines: [[cls, values]]; one shared scale
- const all=lines.flatMap(([,v])=>v||[]).filter(x=>x!=null);if(!all.length)return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path class="l none" d="M0 ${h-1}H${w}"/></svg>`;
- const top=Math.max(max||0,...all)||1;let out='';
- for(const [cls,v] of lines){if(!v||!v.length)continue;const dx=w/(v.length-1);let d='',a='',pen=false,first=null,last=null;
-  v.forEach((y,i)=>{if(y==null){pen=false;return}const X=(i*dx).toFixed(1),Y=(h-1-(h-3)*y/top).toFixed(1);d+=(pen?'L':'M')+X+' '+Y;pen=true;if(first==null)first=X;last=X});
-  if(first!=null)a=d.replace(/^M/,'M')+`L${last} ${h}L${first} ${h}Z`;
-  out+=`<path class="a ${cls}" d="${a}"/><path class="l ${cls}" d="${d}"/>`}
+// ---- Sparklines: thin lines on one shared scale, no fill ------------------------------------
+function spark(lines,w,h,max){const all=lines.flatMap(([,v])=>v||[]).filter(x=>x!=null);
+ if(!all.length)return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path class="none" d="M0 ${h-1}H${w}"/></svg>`;
+ const top=Math.max(max||0,...all)||1;let out=`<path class="base" d="M0 ${h-.5}H${w}"/>`;
+ for(const [cls,v] of lines){if(!v||!v.length)continue;const dx=w/(v.length-1);let d='',pen=false;
+  v.forEach((y,i)=>{if(y==null){pen=false;return}d+=(pen?'L':'M')+(i*dx).toFixed(1)+' '+(h-1-(h-3)*y/top).toFixed(1);pen=true});
+  out+=`<path class="${cls}" d="${d}"/>`}
  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${out}</svg>`}
 const SER=k=>((PM().series||{})[k])||{};
 
-// ---- KPI tiles -----------------------------------------------------------------------------
+// ---- Readouts ------------------------------------------------------------------------------
 function drawKpis(){const pm=PM();
  const eps=EP.filter(e=>e[2]!=='ext'&&!(e[6]||{}).optional&&!(e[2]==='nas'&&ST.nas==null)),upN=eps.filter(e=>epState(e)==='up').length;
- const gen=BOXES.reduce((a,n)=>a+(PB(n).gen_tps||0),0),pr=BOXES.reduce((a,n)=>a+(PB(n).prompt_tps||0),0);
- const t24=BOXES.reduce((a,n)=>a+(PB(n).tok24h||0),0),infl=BOXES.reduce((a,n)=>a+(PB(n).inflight||0),0),qd=BOXES.reduce((a,n)=>a+(PB(n).queued||0),0);
- const W=BOXES.reduce((a,n)=>a+(PB(n).gpu_watts||0),0),bk=pm.backup||{};
- const memRow=n=>{const g=gpu(n),p=pct(g.used,g.total);return `<div class="mini"><span>${n}</span><div class="bar ${n}${p>95?' full':p>85?' hi':''}"><i style="width:${p.toFixed(1)}%"></i></div><span class="r">${g.used!=null?Math.round(g.used/GiB):'—'}/${g.total?Math.round(g.total/GiB):'—'}</span></div>`};
+ const sum=k=>BOXES.reduce((a,n)=>a+(PB(n)[k]||0),0),gen=sum('gen_tps'),t24=sum('tok24h'),infl=sum('inflight'),qd=sum('queued'),W=sum('gpu_watts'),bk=pm.backup||{};
  const t24s=t24>=1e6?(t24/1e6).toFixed(2)+'M':t24>=1e3?(t24/1e3).toFixed(1)+'k':Math.round(t24)+'';
- const tg=(pm.targets||[]),note=t=>`<div class="note">${t}</div>`;
- const tiles=[
-  ['Health',`${upN}<small>/ ${eps.length} up</small>`,`${BOXES.filter(isUp).length} of 2 boxes${ST.nas==null?'':' · NAS '+(ST.nas?'up':'down')}`,
-   note(pm.ok?`${tg.filter(t=>t.up).length} of ${tg.length} scrape targets up`:'Prometheus not answering')],
-  ['Writing now',`${tps(gen)}<small>tok/s</small>`,`${t24s} tokens in 24 h`,spark(BOXES.map(n=>[n,SER('gen')[n]]),200,30)],
-  ['Requests',`${infl}<small>running</small>`,`${qd} queued`,note(BOXES.map(n=>`${n} ${PB(n).inflight||0}`).join(' · '))],
-  ['GPU memory',`${gib(BOXES.reduce((a,n)=>a+(gpu(n).used||0),0))}`,`of ${gib(BOXES.reduce((a,n)=>a+(gpu(n).total||0),0))}`,
-   `<div style="display:grid;gap:3px">${memRow('castor')}${memRow('pollux')}</div>`],
-  ['GPU power',`${Math.round(W)}<small>W</small>`,BOXES.map(n=>`${n} ${PB(n).gpu_temp!=null?Math.round(PB(n).gpu_temp)+' °C':'—'}`).join(' · '),
-   spark(BOXES.map(n=>[n,SER('watts')[n]]),200,30)],
-  ['Last backup',bk.ts?`${ago(ST.time-bk.ts)}<small>ago</small>`:'—',bk.ts?`${gb(bk.bytes)} to the NAS`:'none recorded yet',note('nightly · keeps 14')]];
- put('kpis',tiles.map(([k,v,s,viz])=>`<div class="card kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div><div class="viz">${viz}</div></div>`).join(''))}
+ const tg=pm.targets||[],cap=t=>`<div class="cap mute" style="height:30px;display:flex;align-items:flex-end">${t}</div>`;
+ const duo=n=>{const g=gpu(n),p=pct(g.used,g.total);return `<div class="duo cap"><span>${n}</span>${meter(p,'thin')}<span class="r">${g.used!=null?Math.round(g.used/GiB):'—'}/${g.total?Math.round(g.total/GiB):'—'}</span></div>`};
+ const used=BOXES.reduce((a,n)=>a+(gpu(n).used||0),0),tot=BOXES.reduce((a,n)=>a+(gpu(n).total||0),0);
+ const old=bk.ts&&ST.time-bk.ts>36*3600,ba=bk.ts?ago(ST.time-bk.ts).split(' '):null;
+ const cells=[
+  ['Endpoints up',`<div class="num${upN<eps.length?' red':''}">${upN}<small>/ ${eps.length}</small></div>`,`${BOXES.filter(isUp).length} of 2 boxes${ST.nas==null?'':' · NAS '+(ST.nas?'up':'down')}`,
+   cap(pm.ok?`${tg.filter(t=>t.up).length}/${tg.length} scrape targets up`:'prometheus not answering')],
+  ['Writing now',`<div class="num">${tps(gen)}<small>tok/s</small></div>`,`${t24s} tokens in 24 h`,spark(BOXES.map(n=>[n,SER('gen')[n]]),200,30)],
+  ['Requests',`<div class="num">${infl}<small>running</small></div>`,`${qd} queued`,cap(BOXES.map(n=>`${n} ${PB(n).inflight||0}`).join(' · '))],
+  ['GPU memory',`<div class="num">${tot?Math.round(used/GiB):'—'}<small>/ ${tot?Math.round(tot/GiB):'—'} GiB</small></div>`,tot?gib(tot-used)+' free':'—',`<div style="display:grid;gap:4px;align-content:end;height:30px">${duo('castor')}${duo('pollux')}</div>`],
+  ['GPU power',`<div class="num">${Math.round(W)}<small>W</small></div>`,BOXES.map(n=>`${n} ${PB(n).gpu_temp!=null?Math.round(PB(n).gpu_temp)+' °C':'—'}`).join(' · '),spark(BOXES.map(n=>[n,SER('watts')[n]]),200,30)],
+  ['Last backup',`<div class="num${old?' red':''}">${ba?`${ba[0]}<small>${ba[1]} ago</small>`:'—'}</div>`,bk.ts?`${gb(bk.bytes)} to the NAS`:'none recorded yet',cap('nightly · keeps 14')]];
+ put('kpis',cells.map(([k,v,s,viz])=>`<div class="cell"><div class="cap ink">${k}</div>${v}<div class="sub m">${s}</div><div class="viz">${viz}</div></div>`).join(''))}
 
-// ---- Diagram -------------------------------------------------------------------------------
+// ---- Request path --------------------------------------------------------------------------
 // Two lanes, one per box. Requests go left to right: client, gateway, llama-swap, the models in memory.
-const LP=20,LC=330;    // the top of pollux's and castor's lane
+const LP=24,LC=340;    // the top of pollux's and castor's lane
 const N=[
- {id:'browser',x:16,y:LP+42,w:150,h:56,t:'Browser',s:'chat · hub · Grafana',ext:1},
- {id:'apps',x:16,y:LP+122,w:150,h:56,t:'Apps and agents',s:'API, own key each',ext:1},
- {id:'owui',x:236,y:LP+42,w:170,h:56,t:'Open WebUI',s:':3000 · chat page',box:'pollux',port:3000,ep:0},
- {id:'litellm',x:236,y:LP+122,w:170,h:56,t:'LiteLLM gateway',s:':4000 · keys · logs',box:'pollux',port:4000,ep:2},
- {id:'swap-pollux',x:446,y:LP+42,w:170,h:150,t:'llama-swap',s:':8080 · loads on demand',box:'pollux',port:8080,ep:5,swap:'pollux'},
- {id:'hub-pollux',x:236,y:LP+218,w:172,h:52,t:'Hub',s:':80 · status · MCP tools',box:'pollux',hub:1},
- {id:'prom',x:426,y:LP+218,w:172,h:52,t:'Prometheus',s:':9090 · scrapes both',box:'pollux',port:9090,ep:9},
- {id:'graf',x:616,y:LP+218,w:172,h:52,t:'Grafana',s:':3001 · email alerts',box:'pollux',port:3001,ep:3},
- {id:'fetch-pollux',x:806,y:LP+218,w:172,h:52,t:'Models page',s:':8090 · HF ↔ disk ↔ NAS',box:'pollux',port:8090,ep:7},
- {id:'backup',x:996,y:LP+218,w:172,h:52,t:'Backups',s:'nightly → NAS',backup:1},
- {id:'cluster',x:236,y:LC+42,w:170,h:56,t:'Cluster mode',s:':8081 · off until needed',box:'castor',port:8081,ep:6,optional:1},
- {id:'swap-castor',x:446,y:LC+42,w:170,h:150,t:'llama-swap',s:':8080 · one model at a time',box:'castor',port:8080,ep:4,swap:'castor'},
- {id:'hub-castor',x:236,y:LC+218,w:172,h:52,t:'Hub',s:':80 · status',box:'castor',hub:1},
- {id:'fetch-castor',x:426,y:LC+218,w:172,h:52,t:'Models page',s:':8090 · HF ↔ disk ↔ NAS',box:'castor',port:8090,ep:8}];
-const E=[ // [id, path, kind, lights up while ...]
- ['browser-owui',`M166 ${LP+70}H234`,'req','any'],
- ['apps-litellm',`M166 ${LP+150}H234`,'req','any'],
- ['owui-litellm',`M321 ${LP+98}V${LP+120}`,'req','any'],
- ['litellm-pollux',`M406 ${LP+150}H444`,'req','pollux'],
- ['litellm-castor',`M406 ${LP+166}H417V${LC+100}H444`,'req','castor'],
- ['litellm-cluster',`M417 ${LP+166}V${LC+70}H408`,'req','cluster'],
- ['pollux-mem',`M616 ${LP+117}H654`,'req','pollux'],
- ['castor-mem',`M616 ${LC+117}H654`,'req','castor'],
- ['prom-pollux',`M512 ${LP+218}V${LP+194}`,'scrape'],
- ['prom-castor',`M540 ${LP+270}V${LC+40}`,'scrape'],
- ['graf-prom',`M616 ${LP+244}H600`,'scrape']];
+ {id:'browser',x:16,y:LP+46,w:150,h:56,t:'Browser',s:'chat · hub · grafana',ext:1},
+ {id:'apps',x:16,y:LP+126,w:150,h:56,t:'Apps and agents',s:'api · own key each',ext:1},
+ {id:'owui',x:236,y:LP+46,w:170,h:56,t:'Open WebUI',s:':3000 · chat page',box:'pollux',port:3000,ep:0},
+ {id:'litellm',x:236,y:LP+126,w:170,h:56,t:'LiteLLM gateway',s:':4000 · keys · logs',box:'pollux',port:4000,ep:2},
+ {id:'swap-pollux',x:446,y:LP+46,w:170,h:150,t:'llama-swap',s:':8080 · loads on demand',box:'pollux',port:8080,ep:5,swap:'pollux'},
+ {id:'hub-pollux',x:236,y:LP+222,w:172,h:52,t:'Hub',s:':80 · status · mcp',box:'pollux',hub:1},
+ {id:'prom',x:426,y:LP+222,w:172,h:52,t:'Prometheus',s:':9090 · scrapes both',box:'pollux',port:9090,ep:9},
+ {id:'graf',x:616,y:LP+222,w:172,h:52,t:'Grafana',s:':3001 · email alerts',box:'pollux',port:3001,ep:3},
+ {id:'fetch-pollux',x:806,y:LP+222,w:172,h:52,t:'Models page',s:':8090 · hf ↔ disk ↔ nas',box:'pollux',port:8090,ep:7},
+ {id:'backup',x:996,y:LP+222,w:172,h:52,t:'Backups',s:'nightly → nas',backup:1},
+ {id:'cluster',x:236,y:LC+46,w:170,h:56,t:'Cluster mode',s:':8081 · off until needed',box:'castor',port:8081,ep:6,optional:1},
+ {id:'swap-castor',x:446,y:LC+46,w:170,h:150,t:'llama-swap',s:':8080 · one at a time',box:'castor',port:8080,ep:4,swap:'castor'},
+ {id:'hub-castor',x:236,y:LC+222,w:172,h:52,t:'Hub',s:':80 · status',box:'castor',hub:1},
+ {id:'fetch-castor',x:426,y:LC+222,w:172,h:52,t:'Models page',s:':8090 · hf ↔ disk ↔ nas',box:'castor',port:8090,ep:8}];
+const E=[ // [id, path, kind, inks in while ...]
+ ['browser-owui',`M166 ${LP+74}H234`,'req','any'],
+ ['apps-litellm',`M166 ${LP+154}H234`,'req','any'],
+ ['owui-litellm',`M321 ${LP+102}V${LP+124}`,'req','any'],
+ ['litellm-pollux',`M406 ${LP+154}H444`,'req','pollux'],
+ ['litellm-castor',`M406 ${LP+170}H417V${LC+104}H444`,'req','castor'],
+ ['litellm-cluster',`M417 ${LP+170}V${LC+74}H408`,'req','cluster'],
+ ['pollux-mem',`M616 ${LP+121}H654`,'req','pollux'],
+ ['castor-mem',`M616 ${LC+121}H654`,'req','castor'],
+ ['prom-pollux',`M512 ${LP+222}V${LP+198}`,'scrape'],
+ ['prom-castor',`M540 ${LP+274}V${LC+44}`,'scrape'],
+ ['graf-prom',`M616 ${LP+248}H600`,'scrape']];
 function nodeState(n){if(n.ext)return 'ext';
  if(n.backup){const t=(PM().backup||{}).ts;return !t?'off':ST.time-t<36*3600?'up':'down'}
  if(!isUp(n.box))return 'down';if(n.hub)return 'up';
@@ -964,81 +956,83 @@ function nodeState(n){if(n.ext)return 'ext';
  return portUp(n.box,n.port)?'up':n.optional?'off':'down'}
 function nodeUrl(n){if(n.ep!=null)return epUrl(EP[n.ep]);if(n.hub)return `http://${host(n.box)}/`;return ''}
 function drawDiagramOnce(){
- const lane=(n,y)=>`<g class="lane ${n}"><rect class="bg" x="218" y="${y}" width="966" height="286" rx="12"/><rect class="tab" x="218" y="${y+14}" width="3" height="40" rx="1.5"/></g>`;
- const label=(n,y)=>`<g class="lane ${n}"><text class="lt halo" x="236" y="${y+28}">${n}</text><text class="lr halo" x="${n==='pollux'?288:286}" y="${y+28}">${ROLE[n]}</text></g>`;
+ const lane=(n,y)=>`<rect class="lane" x="218.5" y="${y+.5}" width="965" height="290"/><rect class="lanetab ${n}" x="218" y="${y}" width="5" height="291"/>`;
+ const label=(n,y)=>`<text class="ln halo" x="236" y="${y+28}">${n}</text><text class="lr halo" x="${n==='pollux'?314:322}" y="${y+27}">${ROLE[n]}</text>`;
  const node=n=>{const u=nodeUrl(n),inner=`<g class="n" id="n-${n.id}" data-st="${nodeState(n)}"><title>${esc(n.t)}${u?' · '+esc(u):''}</title>
-  <rect class="box" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8"/><circle class="st" cx="${n.x+n.w-14}" cy="${n.y+17}" r="4"/>
+  <rect class="box" x="${n.x+.5}" y="${n.y+.5}" width="${n.w}" height="${n.h}"/><rect class="st" x="${n.x+n.w-16}" y="${n.y+12}" width="7" height="7"/>
   <text class="t" x="${n.x+14}" y="${n.y+23}">${esc(n.t)}</text><text class="s" x="${n.x+14}" y="${n.y+40}">${esc(n.s)}</text>
   ${n.swap?`<g id="dsw-${n.swap}"></g>`:''}</g>`;return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${inner}</a>`:inner};
- const mem=(box,y)=>`<g><rect x="656" y="${y}" width="512" height="150" rx="8" fill="var(--surface)" stroke="var(--line2)"/><g id="dmem-${box}"></g></g>`;
- $('diagram').innerHTML=`<svg class="dg" viewBox="0 0 1200 624" role="img" aria-label="How a request flows through Binary Star">
- <defs><marker id="arw" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--line2)"/></marker>
-  <marker id="arwon" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--flow)"/></marker></defs>
- <rect x="182" y="34" width="22" height="556" rx="6" fill="var(--sunken)" stroke="var(--line)"/>
- <text transform="translate(197 312) rotate(-90)" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="var(--mono)">home network · Tailscale · firewall</text>
+ const mem=(box,y)=>`<g><rect x="656.5" y="${y+.5}" width="512" height="150" fill="var(--paper)" stroke="var(--ink)"/><g id="dmem-${box}"></g></g>`;
+ $('diagram').innerHTML=`<svg class="dg" viewBox="0 0 1200 640" role="img" aria-label="How a request flows through Binary Star">
+ <defs><marker id="arw" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--ink)"/></marker>
+  <marker id="arwm" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--mute)"/></marker>
+  <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--paper)"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--hair)" stroke-width="2"/></pattern></defs>
+ <line class="wire" x1="196.5" y1="${LP}" x2="196.5" y2="${LC+291}"/>
+ <text transform="translate(190 ${(LP+LC+291)/2}) rotate(-90)" text-anchor="middle" class="lr">home network · tailscale · firewall</text>
  ${lane('pollux',LP)}${lane('castor',LC)}
- <g class="link"><line x1="218" y1="${LP+297}" x2="1184" y2="${LP+297}"/><line x1="218" y1="${LP+299}" x2="1184" y2="${LP+299}"/>
-  <rect x="676" y="${LP+287}" width="400" height="22" rx="11"/><text x="876" y="${LP+302}" text-anchor="middle">10 GbE direct link · 10.77.0.0/30 · jumbo frames</text></g>
+ <line class="wire" x1="218" y1="${LP+304}" x2="1184" y2="${LP+304}"/><line class="wire" x1="218" y1="${LP+308}" x2="1184" y2="${LP+308}"/>
+ <rect x="690" y="${LP+297}" width="370" height="18" fill="var(--paper)"/><text class="wirel" x="875" y="${LP+310}" text-anchor="middle">10 GbE direct link · 10.77.0.0/30 · jumbo frames</text>
  ${E.map(([id,d,k])=>`<path class="e ${k}" id="e-${id}" d="${d}"/>`).join('')}
  ${label('pollux',LP)}${label('castor',LC)}
  ${N.map(node).join('')}
- ${mem('pollux',LP+42)}${mem('castor',LC+42)}
- <g class="lg" transform="translate(640 ${LC+236})"><path class="e req" d="M0 4H34" style="stroke:var(--line2)" marker-end="url(#arw)"/><text x="44" y="8">request</text>
-  <path class="e scrape" d="M110 4H144" marker-end="url(#arw)"/><text x="154" y="8">metrics scrape</text>
-  <path class="e on" d="M262 4H296" style="animation:none"/><text x="306" y="8">tokens flowing now</text>
-  <rect x="0" y="24" width="34" height="14" rx="4" fill="none" stroke="var(--line2)" stroke-dasharray="4 3"/><text x="44" y="35">outside the boxes, or switched off</text></g>
+ ${mem('pollux',LP+46)}${mem('castor',LC+46)}
+ <g class="lg" transform="translate(656 ${LC+226})"><path class="e req" d="M0 4H34"/><text x="44" y="8">request</text>
+  <path class="e scrape" d="M150 4H184"/><text x="194" y="8">metrics scrape</text>
+  <path class="e on" d="M330 4H364" style="animation:none"/><text x="374" y="8">tokens flowing</text>
+  <rect x="0.5" y="22.5" width="34" height="14" fill="url(#hatch)" stroke="var(--mute)"/><text x="44" y="33">switched off</text>
+  <rect x="150.5" y="22.5" width="34" height="14" fill="none" stroke="var(--ink)" stroke-dasharray="3 3"/><text x="194" y="33">outside the boxes</text>
+  <rect x="330.5" y="22.5" width="34" height="14" fill="none" stroke="var(--red)" stroke-width="2"/><text x="374" y="33">down</text></g>
  </svg>`}
 function busy(n){const p=PB(n);return (p.inflight||0)>0||(p.gen_tps||0)>.5}
 function drawDiagram(){
  for(const n of N){const el=$('n-'+n.id),s=nodeState(n);if(el&&el.getAttribute('data-st')!==s)el.setAttribute('data-st',s)}
- const lit={any:BOXES.some(busy)||!!B('castor').cluster&&busy('castor'),pollux:busy('pollux'),castor:busy('castor')&&!B('castor').cluster,cluster:!!B('castor').cluster&&busy('castor')};
+ const cl=!!B('castor').cluster,lit={any:BOXES.some(busy),pollux:busy('pollux'),castor:busy('castor')&&!cl,cluster:cl&&busy('castor')};
  for(const [id,,,when] of E){const el=$('e-'+id);if(el)el.classList.toggle('on',!!(when&&lit[when]))}
  for(const box of BOXES){const b=B(box),p=PB(box),sw=N.find(n=>n.swap===box),x=sw.x+14,y=sw.y;
-  const st=b.down?['bad','No answer']:!b.llm?(b.cluster?['idle','Lent to cluster']:['bad','Down']):busy(box)?['gen','Writing']:(b.starting||[]).length?['ld','Loading…']:['idle','Idle'];
+  const st=b.down?['bad','No answer']:!b.llm?(b.cluster?['idle','Lent to cluster']:['bad','Down']):busy(box)?['gen','Writing']:(b.starting||[]).length?['ld','Loading']:['idle','Idle'];
   const engines=[...new Set((b.loaded||[]).concat(b.starting||[]).map(m=>(b.engines||{})[m]).filter(Boolean))];
-  put('dsw-'+box,`<text class="d1 ${st[0]}" x="${x}" y="${y+72}">${st[1]}</text>
-   <text class="d2" x="${x}" y="${y+94}">${tps(p.gen_tps)} tok/s out</text>
-   <text class="d2" x="${x}" y="${y+112}">${p.inflight||0} running · ${p.queued||0} queued</text>
-   <text class="d2" x="${x}" y="${y+136}">${esc(engines.join(' · ')||'no engine running')}</text>`);
-  const g=gpu(box),models=(b.models||[]),name=id=>(models.find(m=>m.id===id)||{}).name||id;
+  put('dsw-'+box,`<line class="hair" x1="${sw.x}" y1="${y+54}" x2="${sw.x+sw.w}" y2="${y+54}"/>
+   <text class="d1 ${st[0]}" x="${x}" y="${y+78}">${st[1]}</text>
+   <text class="d2" x="${x}" y="${y+100}">${tps(p.gen_tps)} tok/s out</text>
+   <text class="d2" x="${x}" y="${y+118}">${p.inflight||0} running · ${p.queued||0} queued</text>
+   <text class="d2" x="${x}" y="${y+138}" style="fill:var(--mute)">${esc(engines.join(' · ')||'no engine running')}</text>`);
+  const g=gpu(box);
   let rows=(b.loaded||[]).map(id=>({id,on:1})).concat((b.starting||[]).filter(id=>!(b.loaded||[]).includes(id)).map(id=>({id,ld:1})));
   if(box==='castor'&&b.cluster)rows.unshift({id:'cluster',on:1,eng:'llama.cpp RPC'});
   const X=656,Y=sw.y,max=5,more=rows.length>max?rows.length-(max-1):0,shown=more?rows.slice(0,max-1):rows;
-  let h=`<text class="mh" x="${X+16}" y="${Y+24}">In memory</text><text class="mhr" x="${X+496}" y="${Y+24}" text-anchor="end">${g.used!=null?gib(g.used)+' of '+gib(g.total):''}</text>
-   <line class="rule" x1="${X+16}" y1="${Y+34}" x2="${X+496}" y2="${Y+34}"/>`;
+  let h=`<text class="mh" x="${X+16}" y="${Y+23}">In memory</text><text class="mhr" x="${X+496}" y="${Y+23}" text-anchor="end">${g.used!=null?gib(g.used)+' / '+gib(g.total):''}</text>
+   <line class="rule" x1="${X}" y1="${Y+34.5}" x2="${X+512}" y2="${Y+34.5}"/>`;
   if(b.down)h+=`<text class="meng" x="${X+16}" y="${Y+60}">${esc(box)} is not answering: ${esc((b.error||'').slice(0,70))}</text>`;
   else if(!rows.length)h+=`<text class="meng" x="${X+16}" y="${Y+60}">Nothing loaded. The first request for a model loads it (5–60 s).</text>`;
-  shown.forEach((r,i)=>{const yy=Y+56+i*22,spd=p.speed&&p.speed[r.id],kv=p.kv&&p.kv[r.id];
-   h+=`<circle class="mdot ${box}" cx="${X+20}" cy="${yy-4}" r="3.5" ${r.ld?'opacity=".4"':''}/><text class="mid" x="${X+32}" y="${yy}">${esc(r.id)}</text>
+  shown.forEach((r,i)=>{const yy=Y+58+i*22,spd=p.speed&&p.speed[r.id],kv=p.kv&&p.kv[r.id];
+   h+=`<rect class="mk ${box}" x="${X+16}" y="${yy-8}" width="7" height="7" ${r.ld?'opacity=".35"':''}/><text class="mid" x="${X+32}" y="${yy}">${esc(r.id)}</text>
    <text class="meng" x="${X+262}" y="${yy}">${esc(r.eng||(b.engines||{})[r.id]||'')}</text>
-   <text class="mspd" x="${X+496}" y="${yy}" text-anchor="end">${r.ld?'loading…':[(p.busy&&p.busy[r.id]?'writing':''),(spd?tps(spd)+' tok/s':''),(kv?`KV ${Math.round(kv*100)}%`:'')].filter(Boolean).join(' · ')}</text>`});
-  if(more)h+=`<text class="meng" x="${X+32}" y="${Y+56+(max-1)*22}">+ ${more} more: ${esc(rows.slice(max-1).map(r=>r.id).join(', '))}</text>`;
+   <text class="mspd" x="${X+496}" y="${yy}" text-anchor="end">${r.ld?'loading…':[(p.busy&&p.busy[r.id]?'writing':''),(spd?tps(spd)+' tok/s':''),(kv?`kv ${Math.round(kv*100)}%`:'')].filter(Boolean).join(' · ')}</text>
+   ${i<shown.length-1?`<line class="hair" x1="${X+16}" y1="${yy+8}" x2="${X+496}" y2="${yy+8}"/>`:''}`});
+  if(more)h+=`<text class="meng" x="${X+32}" y="${Y+58+(max-1)*22}">+ ${more} more: ${esc(rows.slice(max-1).map(r=>r.id).join(', '))}</text>`;
   put('dmem-'+box,h)}}
 
 // ---- Boxes ---------------------------------------------------------------------------------
 function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),down=!!b.down;
  const gp=pct(g.used,g.total),dp=b.disk_size?100*(1-b.disk_free/b.disk_size):0,mp=b.mem_total?100*(1-b.mem_avail/b.mem_total):0;
- const chip=down?'<span class="chip c-crit"><i></i>not answering</span>':!b.llm&&!b.cluster?'<span class="chip c-crit"><i></i>model server down</span>':b.cluster?'<span class="chip c-info"><i></i>cluster mode</span>':'<span class="chip c-ok"><i></i>up</span>';
- const dl=(b.downloads||[]),d0=dl[0];
- const u=b.updates,tags=[];if(u){if(u.security)tags.push(['crit',cnt(u.security,'security update')]);if(u.critical)tags.push(['crit',cnt(u.critical,'critical CVE')]);
-  if(u.reboot)tags.push(['warn','reboot needed']);if(u.high)tags.push(['warn',cnt(u.high,'high CVE')]);if(u.firmware)tags.push(['warn',cnt(u.firmware,'firmware update')]);
-  if(u.images)tags.push(['info',cnt(u.images,'newer image')]);if(u.restart)tags.push(['info',cnt(u.restart,'container')+' to restart']);if(u.other)tags.push(['off',cnt(u.other,'other update')])}
- const vs=p.versions||{};
- return `<section class="card bx"><div class="bxh"><div class="nm">${mark(n,down?'down':'',26)}<div><h3>${n}</h3></div><span class="role ell">${ROLE[n]}</span></div>
-  <div class="rt">${uptime(n)!=null?'up '+upt(uptime(n)):''}${chip}</div></div>
-  <div class="kv"><span class="k">GPU memory</span><div class="v"><div class="top"><span>${gib(g.used)} of ${gib(g.total)}</span><span>${g.total?gib(g.total-g.used)+' free':''}</span></div>
-   <div class="bar ${n}${gp>95?' full':gp>85?' hi':''}"><i style="width:${gp.toFixed(1)}%"></i></div></div><div class="x">${spark([[n,SER('gpu')[n]]],128,30,g.total)}</div></div>
-  <div class="kv"><span class="k">GPU</span><div class="v one">${p.gpu_busy!=null?Math.round(p.gpu_busy)+'% busy':'—'} · ${p.gpu_temp!=null?Math.round(p.gpu_temp)+' °C':'—'} · ${p.gpu_watts!=null?p.gpu_watts.toFixed(0)+' W':'—'}
-   <span class="muted"> · ${tps(p.gen_tps)} tok/s out, ${tps(p.prompt_tps)} in</span></div><div class="x">${spark([[n,SER('watts')[n]]],128,30)}</div></div>
-  <div class="kv"><span class="k">Memory</span><div class="v"><div class="top"><span>${gib(b.mem_avail)} free of ${gib(b.mem_total)}</span><span>load ${b.load!=null?b.load.toFixed(2):'—'}</span></div>
-   <div class="bar"><i style="width:${mp.toFixed(1)}%"></i></div></div><div class="x mono muted" style="font-size:11.5px;line-height:30px">shared with GPU</div></div>
-  <div class="kv"><span class="k">Model drive</span><div class="v"><div class="top"><span>${gb(b.disk_free)} free of ${gb(b.disk_size)}</span><span>${dp?dp.toFixed(0)+'% used':''}</span></div>
-   <div class="bar${dp>92?' full':dp>80?' hi':''}"><i style="width:${dp.toFixed(1)}%"></i></div></div><div class="x mono muted" style="font-size:11.5px;line-height:30px">/srv/models</div></div>
-  <div class="kv"><span class="k">Downloads</span><div class="v">${d0?`<div class="top"><span class="mono ell">${esc(d0.model.split('/').pop())}${dl.length>1?` <span class="muted">+${dl.length-1}</span>`:''}</span><span>${(100*(d0.total?d0.have/d0.total:0)).toFixed(1)}% of ${gb(d0.total)}${d0.eta?' · '+ago(d0.eta)+' left':''}</span></div>
-   <div class="bar"><i style="width:${(100*(d0.total?d0.have/d0.total:0)).toFixed(1)}%"></i></div>`:'<span class="muted">none</span>'}</div><div class="x"></div></div>
-  <div class="kv"><span class="k">Updates</span><div class="v tags">${u?(tags.length?tags.map(([c,s])=>`<span class="chip c-${c}">${esc(s)}</span>`).join(''):'<span class="good" style="color:var(--ok)">all current</span>'):'<span class="muted">not checked yet (make updates)</span>'}</div>
-   <div class="x mono muted" style="font-size:11.5px;line-height:30px">${u&&u.checked?'checked '+ago(ST.time-u.checked)+' ago':''}</div></div>
-  <div class="kv"><span class="k">Software</span><div class="v one mono muted" style="font-size:12px">${['llama-swap','llama.cpp','kernel','tailscale'].map(c=>vs[c]?`${c} ${esc(String(vs[c]).replace(/^1\.1\.1-dev /,''))}`:'').filter(Boolean).join(' · ')||'—'}</div><div class="x"></div></div>
+ const state=down?'<span class="cap red">■ not answering</span>':!b.llm&&!b.cluster?'<span class="cap red">■ model server down</span>':b.cluster?'<span class="cap ink">□ cluster mode</span>':'<span class="cap ink">■ up</span>';
+ const dl=(b.downloads||[]),d0=dl[0],dlp=d0&&d0.total?100*d0.have/d0.total:0;
+ const u=b.updates,fl=[];if(u){if(u.security)fl.push(['crit',cnt(u.security,'security update')]);if(u.critical)fl.push(['crit',cnt(u.critical,'critical CVE')]);
+  if(u.reboot)fl.push(['warn','reboot needed']);if(u.high)fl.push(['warn',cnt(u.high,'high CVE')]);if(u.firmware)fl.push(['warn',cnt(u.firmware,'firmware update')]);
+  if(u.images)fl.push(['info',cnt(u.images,'newer image')]);if(u.restart)fl.push(['info',cnt(u.restart,'container')+' to restart']);if(u.other)fl.push(['info',cnt(u.other,'other update')])}
+ const vs=p.versions||{},side=t=>`<div class="x cap mute">${t}</div>`;
+ return `<section><div class="bxh"><div class="id">${mark(n,down?'down':'',26)}<h3>${n}</h3><span class="role cap ell">${ROLE[n]}</span></div>
+  <div class="rt"><span class="cap mute">${uptime(n)!=null?'up '+upt(uptime(n)):''}</span>${state}</div></div>
+  <div class="kv"><span class="k">GPU memory</span><div><div class="top m"><span>${gib(g.used)} / ${gib(g.total)}</span><span class="mute">${g.total?gib(g.total-g.used)+' free':''}</span></div>${meter(gp)}</div>
+   <div class="x">${spark([[n,SER('gpu')[n]]],120,28,g.total)}</div></div>
+  <div class="kv"><span class="k">GPU</span><div class="one m">${p.gpu_busy!=null?Math.round(p.gpu_busy)+'% busy':'—'} · ${p.gpu_temp!=null?Math.round(p.gpu_temp)+' °C':'—'} · ${p.gpu_watts!=null?p.gpu_watts.toFixed(0)+' W':'—'}<span class="mute"> · ${tps(p.gen_tps)} out · ${tps(p.prompt_tps)} in tok/s</span></div>
+   <div class="x">${spark([[n,SER('watts')[n]]],120,28)}</div></div>
+  <div class="kv"><span class="k">Memory</span><div><div class="top m"><span>${gib(b.mem_avail)} free / ${gib(b.mem_total)}</span><span class="mute">load ${b.load!=null?b.load.toFixed(2):'—'}</span></div>${meter(mp)}</div>${side('shared with gpu')}</div>
+  <div class="kv"><span class="k">Model drive</span><div><div class="top m"><span>${gb(b.disk_free)} free / ${gb(b.disk_size)}</span><span class="mute">${dp?dp.toFixed(0)+'% used':''}</span></div>${meter(dp)}</div>${side('/srv/models')}</div>
+  <div class="kv"><span class="k">Downloads</span><div>${d0?`<div class="top m"><span class="ell">${esc(d0.model.split('/').pop())}${dl.length>1?` <span class="mute">+${dl.length-1}</span>`:''}</span><span class="mute">${dlp.toFixed(1)}% of ${gb(d0.total)}${d0.eta?' · '+ago(d0.eta)+' left':''}</span></div>${meter(dlp)}`:'<span class="mute">none</span>'}</div><div class="x"></div></div>
+  <div class="kv"><span class="k">Updates</span><div class="flags cap">${u?(fl.length?fl.map(([c,s])=>`<span class="flag ${c}">${esc(s)}</span>`).join(''):'<span class="mute">all current</span>'):'<span class="mute">not checked yet · make updates</span>'}</div>
+   ${side(u&&u.checked?'checked '+ago(ST.time-u.checked)+' ago':'')}</div>
+  <div class="kv"><span class="k">Software</span><div class="one m mute">${['llama-swap','llama.cpp','kernel','tailscale'].map(c=>vs[c]?`${c} ${esc(String(vs[c]).replace(/^1\.1\.1-dev /,''))}`:'').filter(Boolean).join(' · ')||'—'}</div><div class="x"></div></div>
  </section>`}).join(''))}
 
 // ---- Models --------------------------------------------------------------------------------
@@ -1061,20 +1055,19 @@ function allModels(){const out=[];for(const n of BOXES){const b=B(n),[list,stale
  return out.sort((a,b)=>rank(a.id)-rank(b.id)||a.id.localeCompare(b.id))}
 function drawModels(){const ms=allModels(),bench=PM().bench||{};
  if(!SEL||!ms.find(m=>m.id===SEL))SEL=(ms.find(m=>kind(m.id)==='chat')||ms[0]||{}).id;
- const loaded=ms.filter(m=>m.on).length;setText('mmeta',`${ms.length} models · ${loaded} in memory · click one to see how to call it`);
- put('models',`<div class="tr th"><span></span><span>Model</span><span>API id</span><span>Box</span><span class="r">Context</span><span class="r">Speed</span><span>State</span><span></span></div>`+
+ setText('mmeta',`${ms.length} models · ${ms.filter(m=>m.on).length} in memory · click one for how to call it`);
+ put('models',`<div class="tr th cap"><span></span><span>Model</span><span>API id</span><span>Box</span><span class="r">Context</span><span class="r">tok/s</span><span>State</span><span></span></div>`+
   ms.map(m=>{const p=PB(m.box),live=m.on&&p.speed&&p.speed[m.id],bn=bench[m.id]&&bench[m.id].generation,c=CONTROL.includes(m.id);
-  const spd=live?`<span title="last request">${tps(live)}</span>`:bn?`<span class="muted" title="make bench">${tps(bn)}</span>`:'<span class="faint">—</span>';
+  const spd=live?`<span class="ink" title="last request">${tps(live)}</span>`:bn?`<span class="mute" title="make bench">${tps(bn)}</span>`:'<span class="faint">—</span>';
   const caps=[m.tools?'tools':'',m.vision?'sees images':''].filter(Boolean).join(' · ');
-  const st=m.gone?'<span class="st c-crit">unreachable</span>':m.on?'<span class="st c-ok">in memory</span>':m.ld?'<span class="st c-warn">loading</span>':m.id==='cluster'?'<span class="st c-off">cluster only</span>':'<span class="st c-off">on disk</span>';
-  const btn=!c||m.gone?'':m.ld?'<button class="act" disabled>Loading…</button>':`<button class="act" data-ctl="${m.on?'unload':'load'}" data-id="${esc(m.id)}">${m.on?'Unload':'Load'}</button>`;
-  return `<div class="tr${m.id===SEL?' sel':''}" data-sel="${esc(m.id)}"><span class="sd ${m.on?'on':m.ld?'ld':''}"></span>
-   <div class="nm2"><b>${esc(m.name)}${caps?`<em class="cap">${caps}</em>`:''}</b><span title="${esc(m.desc)}">${esc(m.desc)}</span></div>
+  const st=m.gone?'<span class="state bad">unreachable</span>':m.on?'<span class="state on">in memory</span>':m.ld?'<span class="state on">loading…</span>':m.id==='cluster'?'<span class="state">cluster only</span>':'<span class="state">on disk</span>';
+  const btn=!c||m.gone?'':m.ld?'<button class="act" disabled>Loading</button>':`<button class="act" data-ctl="${m.on?'unload':'load'}" data-id="${esc(m.id)}">${m.on?'Unload':'Load'}</button>`;
+  return `<div class="tr${m.id===SEL?' sel':''}" data-sel="${esc(m.id)}"><span class="sq ${m.gone?'':m.on?'on':m.ld?'ld':''}"></span>
+   <div class="nm2"><b>${esc(m.name)}${caps?`<em>${caps}</em>`:''}</b><span title="${esc(m.desc)}">${esc(m.desc)}</span></div>
    <div class="idc"><code>${esc(m.id)}</code><button class="lnk" data-copy="${esc(m.id)}">Copy</button></div>
-   <div class="boxc">${mark(m.box,m.on?'':'idle',14)}${m.box}</div>
-   <div class="r mono">${m.ctx?(m.ctx>=1048576?Math.round(m.ctx/1048576)+'M':Math.round(m.ctx/1024)+'k'):'<span class="faint">—</span>'}</div>
-   <div class="r mono">${spd}</div>
-   <div>${st}</div><div class="r">${btn}</div></div>`}).join(''));
+   <div class="boxc cap">${mark(m.box,m.on?'':'idle',13)}${m.box}</div>
+   <div class="r m">${m.ctx?(m.ctx>=1048576?Math.round(m.ctx/1048576)+'M':Math.round(m.ctx/1024)+'k'):'<span class="faint">—</span>'}</div>
+   <div class="r m">${spd}</div><div>${st}</div><div class="r">${btn}</div></div>`}).join(''));
  drawCall(ms)}
 function drawCall(ms){const m=(ms||allModels()).find(x=>x.id===SEL)||{id:'qwen4-35b-a3b',box:'castor'},k=kind(m.id),gw=`http://${host('pollux')}:4000`;
  const ep={chat:'/v1/chat/completions',embed:'/v1/embeddings',rerank:'/v1/rerank',image:'/v1/images/generations',video:'/v1/videos'}[k];
@@ -1086,42 +1079,42 @@ function drawCall(ms){const m=(ms||allModels()).find(x=>x.id===SEL)||{id:'qwen4-
  const code={curl:`curl ${gw}${ep} \\\n  -H "Authorization: Bearer $LITELLM_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '${body}'`,
   python:`import os\nfrom openai import OpenAI\n\nclient = OpenAI(base_url="${gw}/v1", api_key=os.environ["LITELLM_KEY"])\n${py}`,
   env:`# OpenAI-style tools (Codex, Aider, Continue, OpenCode, pi)\nexport OPENAI_BASE_URL=${gw}/v1\nexport OPENAI_API_KEY=$LITELLM_KEY\n\n# Anthropic-style tools (Claude Code)\nexport ANTHROPIC_BASE_URL=${gw}\nexport ANTHROPIC_AUTH_TOKEN=$LITELLM_KEY\nexport ANTHROPIC_MODEL=${m.id}`};
- put('callinfo',`<b>${esc(m.name||m.id)}</b><p>${m.box==='castor'&&m.id!=='cluster'?'Runs on castor; the gateway reaches it over the link.':'Runs on '+esc(m.box)+'.'} ${m.on?'In memory now: answers at once.':'Not in memory: the first request loads it (5–60 s'+(m.box==='castor'?', and unloads what castor has loaded)':')')+'.'}</p>
-  <p>Key: on pollux, <code>make key APP=name</code>. Every app gets its own, so its usage is logged apart.</p><p>Without a key, over Tailscale only: <code>http://${esc(m.box)}:8080/v1</code></p>`);
- put('tabs',['curl','python','env'].map(t=>`<button class="${t===TAB?'on':''}" data-tab="${t}">${{curl:'curl',python:'Python',env:'Agent settings'}[t]}</button>`).join('')+`<span class="sp"></span><button data-copycode="1">Copy</button>`);
+ put('callinfo',`<b>${esc(m.name||m.id)}</b><p>${m.box==='castor'&&m.id!=='cluster'?'Runs on castor; the gateway reaches it over the link.':'Runs on '+esc(m.box)+'.'} ${m.on?'In memory: answers at once.':'Not in memory: the first request loads it (5–60 s'+(m.box==='castor'?', and unloads what castor has loaded)':')')+'.'}</p>
+  <p>Key: on pollux, <code>make key APP=name</code>. One per app, so its usage is logged apart.</p><p>No key, Tailscale only: <code>http://${esc(m.box)}:8080/v1</code></p>`);
+ put('tabs',['curl','python','env'].map(t=>`<button class="${t===TAB?'on':''}" data-tab="${t}">${{curl:'curl',python:'Python',env:'Agent settings'}[t]}</button>`).join('')+`<span class="sp"></span><button class="cp" data-copycode="1">Copy</button>`);
  setText('code',code[TAB])}
-async function ctl(action,id,el){el.disabled=true;el.textContent=action==='load'?'Loading…':'Unloading…';
+async function ctl(action,id,el){el.disabled=true;el.textContent=action==='load'?'Loading':'Unloading';
  try{const r=await fetch('/api/model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,model:id})});
-  if(!r.ok)el.textContent=((await r.json()).error||'failed').slice(0,12)}catch(e){el.textContent='failed'}setTimeout(refresh,1500)}
+  if(!r.ok)el.textContent=((await r.json()).error||'failed').slice(0,10)}catch(e){el.textContent='failed'}setTimeout(refresh,1500)}
 
 // ---- Endpoints -----------------------------------------------------------------------------
-function drawEndpoints(){put('eps',`<div class="tr th"><span></span><span>Service</span><span>What</span><span>Box</span><span>Address</span><span>Reachable from</span><span>Login</span><span></span></div>`+
+function drawEndpoints(){put('eps',`<div class="tr th cap"><span></span><span>Service</span><span>What</span><span>Box</span><span>Address</span><span>Reachable from</span><span>Login</span><span></span></div>`+
  EP.map(e=>{const u=epUrl(e),s=epState(e),shown=u.replace(/^https?:\/\//,'').replace(/\/$/,'');
- const name=(e[6]||{}).nolink||!u?`<b style="color:var(--ink)">${esc(e[0])}</b>`:`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(e[0])}</a>`;
- return `<div class="tr"><span class="sd ${s==='up'?'on':s==='down'?'down':''}" title="${s}"></span><div class="ell">${name}${s==='off'?' <span class="muted">· off</span>':''}</div>
-  <div class="ell muted" title="${esc(e[1])}">${esc(e[1])}</div><div>${e[2]==='castor'||e[2]==='pollux'?`<span class="boxc">${mark(e[2],'',13)}${e[2]}</span>`:'<span class="muted">—</span>'}</div>
-  <div class="ell mono" title="${esc(u)}">${esc(shown||'not set')}</div><div class="reach">${epReach(e)}</div>
-  <div><span class="auth ${e[5]==='login'?'a-login':e[5]==='API key'?'a-key':'a-none'}">${e[5]==='none'?'none':esc(e[5])}</span></div>
+ const name=(e[6]||{}).nolink||!u?`<b class="ink">${esc(e[0])}</b>`:`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(e[0])}</a>`;
+ return `<div class="tr"><span class="sq ${s==='up'?'on':s==='down'?'down':''}" title="${s}"></span><div class="ell">${name}${s==='off'?' <span class="cap mute">· off</span>':s==='down'?' <span class="cap red">· down</span>':''}</div>
+  <div class="ell mute" title="${esc(e[1])}">${esc(e[1])}</div><div>${e[2]==='castor'||e[2]==='pollux'?`<span class="boxc cap">${mark(e[2],'',12)}${e[2]}</span>`:'<span class="faint">—</span>'}</div>
+  <div class="ell m ink" title="${esc(u)}">${esc(shown||'not set')}</div><div class="cap mute">${epReach(e)}</div>
+  <div><span class="auth ${e[5]}">${e[5]==='key'?'api key':e[5]}</span></div>
   <div class="r">${u?`<button class="lnk" data-copy="${esc(u)}">Copy</button>`:''}</div></div>`}).join(''))}
 
 // ---- Upkeep and versions -------------------------------------------------------------------
-function drawUpkeep(){const pm=PM(),bk=pm.backup||{};
- const cell=(n,f)=>{const b=B(n);return b.down?'<span class="faint">—</span>':f(b,b.updates||null,PB(n))};
+function drawUpkeep(){const bk=PM().backup||{};
+ const cell=(n,f)=>{const b=B(n);return b.down?'<span class="faint">—</span>':f(n,b.updates||null,PB(n))};
  const rows=[
-  ['Up for',(b)=>uptime(b.box)!=null?upt(uptime(b.box)):'—'],
-  ['Ubuntu updates',(b,u)=>!u?'—':u.security?`<span class="bad">${u.security} security</span>${u.other?` · ${u.other} other`:''}`:u.other?`${u.other} other`:'<span class="good">none</span>'],
-  ['Reboot needed',(b,u)=>!u?'—':u.reboot?'<span class="hm">yes</span>':'<span class="good">no</span>'],
-  ['Vulnerabilities',(b,u)=>!u?'—':u.critical||u.high?`<span class="${u.critical?'bad':'hm'}">${u.critical} critical · ${u.high} high</span>`:'<span class="good">none fixable</span>'],
-  ['Newer images',(b,u)=>!u?'—':u.images?`<span class="hm">${u.images}</span>${u.restart?` · ${u.restart} to restart`:''}`:'<span class="good">none</span>'],
-  ['Firmware',(b,u)=>!u?'—':u.firmware?`<span class="hm">${u.firmware} waiting</span>`:'<span class="good">current</span>'],
-  ['Last check, scan',(b,u)=>!u?'—':`${u.checked?ago(ST.time-u.checked):'—'} · ${u.scanned?ago(ST.time-u.scanned):'—'} ago`],
-  ['Exporter',(b,u,p)=>p.exporter_age==null?'—':p.exporter_age>300?`<span class="bad">silent ${ago(p.exporter_age)}</span>`:'<span class="good">reporting</span>']];
- setText('hymeta',bk.ts?`backup ${ago(ST.time-bk.ts)} ago, ${gb(bk.bytes)}`:'');
- put('hygiene',`<div class="tr th"><span></span><span>castor</span><span>pollux</span></div>`+rows.map(([k,f])=>`<div class="tr"><div>${k}</div>${BOXES.map(n=>`<div>${cell(n,f)}</div>`).join('')}</div>`).join(''));
+  ['Up for',(n)=>uptime(n)!=null?upt(uptime(n)):'—'],
+  ['Ubuntu updates',(n,u)=>!u?'—':u.security?`<span class="bad">${u.security} security</span>${u.other?` · ${u.other} other`:''}`:u.other?`${u.other} other`:'<span class="good">none</span>'],
+  ['Reboot needed',(n,u)=>!u?'—':u.reboot?'<span class="hm">yes</span>':'<span class="good">no</span>'],
+  ['Vulnerabilities',(n,u)=>!u?'—':u.critical||u.high?`<span class="${u.critical?'bad':'hm'}">${u.critical} critical · ${u.high} high</span>`:'<span class="good">none fixable</span>'],
+  ['Newer images',(n,u)=>!u?'—':u.images?`<span class="hm">${u.images}</span>${u.restart?` · ${u.restart} to restart`:''}`:'<span class="good">none</span>'],
+  ['Firmware',(n,u)=>!u?'—':u.firmware?`<span class="hm">${u.firmware} waiting</span>`:'<span class="good">current</span>'],
+  ['Last check · scan',(n,u)=>!u?'—':`${u.checked?ago(ST.time-u.checked):'—'} · ${u.scanned?ago(ST.time-u.scanned):'—'} ago`],
+  ['Exporter',(n,u,p)=>p.exporter_age==null?'—':p.exporter_age>300?`<span class="bad">silent ${ago(p.exporter_age)}</span>`:'<span class="good">reporting</span>']];
+ setText('hymeta',bk.ts?`backup ${ago(ST.time-bk.ts)} ago · ${gb(bk.bytes)}`:'');
+ put('hygiene',`<div class="tr th cap"><span></span><span>castor</span><span>pollux</span></div>`+rows.map(([k,f])=>`<div class="tr"><div>${k}</div>${BOXES.map(n=>`<div class="m ink">${cell(n,f)}</div>`).join('')}</div>`).join(''));
  const pref=['ubuntu','kernel','docker','tailscale','llama-swap','llama.cpp','llama.cpp toolbox','halogen','gufo','loom','stable-diffusion.cpp'];
  const vs=BOXES.map(n=>PB(n).versions||{}),keys=[...new Set(vs.flatMap(v=>Object.keys(v)))].sort((a,b)=>{const i=pref.indexOf(a),j=pref.indexOf(b);return (i<0?99:i)-(j<0?99:j)||a.localeCompare(b)});
- put('versions',`<div class="tr th"><span>Component</span><span>castor</span><span>pollux</span></div>`+(keys.length?keys.map(k=>{const a=vs[0][k],b=vs[1][k],d=a&&b&&a!==b;
-  return `<div class="tr"><div class="muted">${esc(k)}</div>${[a,b].map(v=>`<div class="mono${d?' diff':''}" title="${esc(v||'')}">${esc(v||'—')}</div>`).join('')}</div>`}).join(''):'<div class="tr"><div class="muted">Prometheus not answering</div><div></div><div></div></div>'))}
+ put('versions',`<div class="tr th cap"><span>Component</span><span>castor</span><span>pollux</span></div>`+(keys.length?keys.map(k=>{const a=vs[0][k],b=vs[1][k],d=a&&b&&a!==b;
+  return `<div class="tr"><div>${esc(k)}</div>${[a,b].map(v=>`<div class="m ${d?'diff':'ink'}" title="${esc(v||'')}">${esc(v||'—')}</div>`).join('')}</div>`}).join(''):'<div class="tr"><div>Prometheus not answering</div><div></div><div></div></div>'))}
 
 const CMDS=[["./host/status.py","Everything at a glance: boxes, downloads, NAS copies, jobs. Add --watch to refresh.","Mac"],
  ["ssh castor","Log in. Same for pollux. The repo is in ~/binarystar.","Mac"],
@@ -1132,13 +1125,13 @@ const CMDS=[["./host/status.py","Everything at a glance: boxes, downloads, NAS c
  ["./models/nas.sh list","What is on this box and on the NAS; push and pull copy models.","either box"],
  ["./host/updates.py status","What the last update check and vulnerability scan found.","either box"],
  ["sudo ./host/firewall.sh status","Firewall on or off, and how much it dropped.","either box"]];
-function drawCmds(){put('cmds',CMDS.map(c=>`<div class="tr"><div><kbd data-copy="${esc(c[0])}" title="Copy">${esc(c[0])}</kbd></div><div class="muted">${esc(c[1])}</div><div class="where">${esc(c[2])}</div></div>`).join(''))}
+function drawCmds(){put('cmds',CMDS.map(c=>`<div class="tr"><div><kbd data-copy="${esc(c[0])}" title="Copy">${esc(c[0])}</kbd></div><div class="mute">${esc(c[1])}</div><div class="cap mute r">${esc(c[2])}</div></div>`).join(''))}
 
-// ---- Header --------------------------------------------------------------------------------
+// ---- Clock and freshness -------------------------------------------------------------------
+let SKEW=0;
 function tick(){const now=Date.now()/1000,age=ST?Math.max(0,now-ST.time-SKEW):null;
- setText('clock',new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}));
- setText('age',age==null?'checking':`updated ${Math.round(age)} s ago · ${HOST}`);
- const pl=$('pulse');if(pl)pl.classList.toggle('stale',age==null||age>20)}
+ setText('clock',new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})+' · '+HOST);
+ setText('age',age==null?'checking':age>20?`stale · last update ${Math.round(age)} s ago`:`live · updated ${Math.round(age)} s ago`)}
 
 // ---- Clicks: copy, select a model, tabs, load and unload -----------------------------------
 function copy(t,el){const was=el.textContent,done=()=>{el.textContent='Copied';setTimeout(()=>el.textContent=was,1200)};
@@ -1152,7 +1145,6 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[d
  if(t.dataset.copycode)return copy($('code').textContent,t);
  if(t.dataset.sel){SEL=t.dataset.sel;drawModels()}});
 
-let SKEW=0;
 function draw(){drawAttention();drawKpis();drawDiagram();drawBoxes();drawModels();drawEndpoints();drawUpkeep();tick()}
 async function refresh(){try{const r=await fetch('/api/status',{cache:'no-store'});ST=await r.json();SKEW=Date.now()/1000-ST.time}catch(e){}draw()}
 setText('foot','served by '+HOST);
