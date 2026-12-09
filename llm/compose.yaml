@@ -41,7 +41,7 @@ services:
     restart: unless-stopped
     environment:
       MODELS_DIR: ${MODELS_DIR}
-      HALOGEN_IMAGE: ${HALOGEN_IMAGE:-ghcr.io/peonist-ai/halogen-flash-server:0.22.4}
+      HALOGEN_IMAGE: binarystar/halogen        # halogen-engine below
       GUFO_IMAGE: ${GUFO_IMAGE:-ghcr.io/gufo-org/toolboxes/gufo-runtime@sha256:2269090349dbe09830f5baf1f8e8c3f2327531fe59b0a0933d0a4cd1afb29e23}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
@@ -49,6 +49,17 @@ services:
       # only to read the GPU devices' group ids, which the Halogen containers need
       - /dev/kfd:/host-dev/kfd:ro
       - /dev/dri:/host-dev/dri:ro
+
+  # Halogen's image with the security fixes its own lacks (halogen/engine/Dockerfile), built from
+  # the release HALOGEN_IMAGE names. Built by make up, never started here: halogen-ctl runs the
+  # models from it.
+  halogen-engine:
+    profiles: [build-only]
+    build:
+      context: ./halogen/engine
+      args:
+        HALOGEN_IMAGE: ${HALOGEN_IMAGE:-ghcr.io/peonist-ai/halogen-flash-server:0.22.4}
+    image: binarystar/halogen
 
 volumes:
   halogen-ctl:

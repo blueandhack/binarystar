@@ -312,6 +312,10 @@ def scan():
         safe = re.sub(r"[^A-Za-z0-9._-]+", "_", ref)
         (reports / f"{safe}.json").write_text(json.dumps({"image": ref, "scanned": int(time.time()), "fixable": found}, indent=1))
         print(f"vulnscan: {ref}: " + ", ".join(f"{sum(f['severity'] == s for f in found)} {s.lower()}" for s in SEVERITIES))
+    keep = {re.sub(r"[^A-Za-z0-9._-]+", "_", r) + ".json" for r in refs}
+    for old in reports.glob("*.json"):              # reports of images no longer running
+        if old.name not in keep:
+            old.unlink()
     out.add("bstar_vulnscan_seconds", round(time.time() - t0), help_="How long the weekly scan took")
     out.add("bstar_vulnscan_last_run_seconds", int(time.time()), help_="When the weekly scan last finished (unix time)")
     out.write(TEXTFILE / "bstar_vulns.prom")

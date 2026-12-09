@@ -22,6 +22,7 @@ help:          ## list targets
 	@grep -hE '^[a-z-]+:.*##' Makefile | sed 's/:.*## /\t/'
 
 up:            ## build and start this box's model server, hub (:80), model fetcher (:8090) and node metrics
+	$(LLM) --profile build-only build halogen-engine
 	$(LLM) up -d --build
 	$(HUB) up -d
 	$(MODELS) up -d

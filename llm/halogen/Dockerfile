@@ -1,5 +1,7 @@
 # halogen-ctl (ctl.py): the Docker command line and Python, nothing else.
 FROM docker:29-cli
-RUN apk add --no-cache python3
+# The Docker plugins (buildx, compose) aren't needed to start containers, and carry their own
+# vulnerable libraries.
+RUN apk add --no-cache python3 && rm -rf /usr/local/libexec/docker/cli-plugins
 COPY ctl.py /usr/local/bin/halogen-ctl
 ENTRYPOINT ["python3", "-u", "/usr/local/bin/halogen-ctl"]
