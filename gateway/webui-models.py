@@ -16,8 +16,8 @@ It also turns on web search through the searxng container (gateway/compose.yaml)
 engine was already chosen in the admin page (Admin -> Settings -> Web Search), marks which models
 read images, sets when each model's long chats are summarised (context compaction), and connects
 the hub's lab tools (hub/hub.py, /mcp) to every chat model, and connects the image models on pollux
-(llm/config/pollux.yaml, "Images") to the chat page's image buttons, and adds the blind comparison model
-(ARENA).
+(llm/config/pollux.yaml, "Images") to the chat page's image buttons, connects MiniMax H3 (through
+gateway/videos.py) to its video button, and adds the blind comparison model (ARENA).
 
 SETTINGS below is applied once, the first time this runs, and again only after SETTINGS_VERSION
 goes up; a change made later in the admin page stays until then.
@@ -58,7 +58,7 @@ LAB_TOOLS = {"type": "mcp", "url": "http://host.docker.internal/mcp", "path": ""
 # SETTINGS (replacing connections with the same ids). sd-server answers only requests addressed to
 # localhost (a guard against DNS rebinding) and llama-swap passes the Host header on, so they send
 # Host: localhost.
-IMAGE_MODELS = {"qwen-image-edit", "z-image-turbo"}
+IMAGE_MODELS = {"qwen-image-edit", "z-image-turbo", "minimax-h3"}    # minimax-h3 makes video
 IMAGE_CONNECTIONS = [
     {"id": "binarystar-qwen-image", "name": "Qwen-Image-Edit (pollux)", "type": "openai",
      "url": "http://host.docker.internal:8080/v1", "key": "",
@@ -73,6 +73,14 @@ IMAGE_CONNECTIONS = [
                 "capabilities": {"image_generation": True, "image_edit": False},
                 "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
 ]
+# Video (README, "Video"): MiniMax H3 on pollux, reached through the videos container (gateway/videos.py),
+# which speaks OpenAI's video API and turns sd-server's AVI into MP4. 5 s at 640x352 by default (about
+# 2.5 min); a chat can ask for up to 10 s, or 5 s at up to 864x480. Written with SETTINGS.
+VIDEO_CONNECTION = {"id": "binarystar-video", "name": "MiniMax H3 (pollux)", "type": "openai",
+                    "url": "http://videos:8000/v1", "key": "",
+                    "config": {"enable": True, "model_ids": ["minimax-h3"], "auth_type": "none",
+                               "size": "640x352", "seconds": 5,
+                               "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}}
 # Blind comparison: a router model that answers each turn with a random model from ROUTES and hides which
 # one until you rate the answer. Rate with the thumbs; Admin -> Evaluations ranks the models from the
 # votes. Distinct models only: the uncensored and 1M builds are variants of these, MiniMax takes minutes
@@ -81,7 +89,7 @@ ARENA = {"id": "arena", "box": "cluster", "name": "Compare: blind pick",
          "description": "Answers with a random chat model and hides which one until you rate it. Pick it twice "
                         "side by side to compare two. Loading a model can add 10-60 s.",
          "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "qwen3-coder-next", "qwen3.6-35b-a3b", "gpt-oss-120b"]}
-SETTINGS_VERSION = 7
+SETTINGS_VERSION = 8
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button
@@ -148,6 +156,10 @@ SETTINGS = {
     "images.edit.enable": True,
     "image_generation.default_model": "binarystar-z-image:z-image-turbo",
     "images.edit.default_model": "binarystar-qwen-image:qwen-image-edit",
+    # Video (VIDEO_CONNECTION): + -> Video in a chat. Users other than admins also need the Video
+    # permission (Admin -> Users -> Groups), off by default: one video takes pollux for minutes.
+    "video_generation.enable": True,
+    "video_generation.default_model": "binarystar-video:minimax-h3",
 }
 
 # Runs inside the open-webui container, reading the list from stdin.
@@ -200,6 +212,9 @@ async def main():
         ours = {c["id"] for c in req["image_connections"]}
         images = [c for c in await Config.get("images.connections") or [] if c.get("id") not in ours]
         settings["images.connections"] = [*images, *req["image_connections"]]
+        video = req["video_connection"]
+        settings["videos.connections"] = [*[c for c in await Config.get("videos.connections") or []
+                                            if c.get("id") != video["id"]], video]
         arena = req["arena"]
         others = [r for r in await Config.get("router.models") or [] if r.get("id") != arena["id"]]
         settings["router.models"] = [*others, {"id": arena["id"], "name": arena["name"], "config": {},
@@ -227,6 +242,8 @@ async def main():
         print("  blind comparison:", req["arena"]["name"], "over", ", ".join(req["arena"]["routes"]))
     if "images.connections" in settings:
         print("  image models: connected (" + ", ".join(c["name"] for c in req["image_connections"]) + ")")
+    if "videos.connections" in settings:
+        print(f"  video model: connected ({req['video_connection']['name']}, {req['video_connection']['url']})")
 
 asyncio.run(main())
 '''
@@ -268,6 +285,7 @@ def main():
                    input=json.dumps({"models": models, "order": ORDER, "default": DEFAULT, "web_search": WEB_SEARCH,
                                      "settings": SETTINGS, "settings_version": SETTINGS_VERSION,
                                      "lab_tools": LAB_TOOLS, "image_connections": IMAGE_CONNECTIONS,
+                                     "video_connection": VIDEO_CONNECTION,
                                      "arena": arena}).encode(),
                    check=True)
 

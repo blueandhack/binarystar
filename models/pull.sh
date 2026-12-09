@@ -5,6 +5,7 @@
 #   ./models/pull.sh castor      # coding and agent models
 #   ./models/pull.sh pollux      # general chat, embeddings, reranking, the chat page's helper and images
 #   ./models/pull.sh images      # only the image models (~42GB)
+#   ./models/pull.sh video       # MiniMax H3, video with sound (~37GB; see its license, README "Video")
 #   ./models/pull.sh cluster     # the two-box models for Phase 3 (~340GB)
 #   ./models/pull.sh reap        # or one of them: reap (148GB) | qwen397 (190GB)
 #   ./models/pull.sh loom-qwen3.6  # Loom's Qwen3.6 package (22GB), only to try it (pollux.yaml)
@@ -142,6 +143,14 @@ img_edit()  {
 img_fast()  { get leejet/Z-Image-Turbo-GGUF 'z_image_turbo-Q8_0.gguf'
               get unsloth/Qwen3-4B-Instruct-2507-GGUF 'Qwen3-4B-Instruct-2507-Q8_0.gguf'
               get Comfy-Org/z_image_turbo 'split_files/vae/ae.safetensors'; }
+# Video with sound for the chat page: MiniMax H3, run by stable-diffusion.cpp (README, "Video"). Its
+# license does not cover the US, the EU, the UK or South Korea. HyperFlow H3 Flash is H3 pruned to 14B
+# and distilled to 4 steps; with it H3's 32B Qwen3-VL text encoder, the Sol video decoder and the
+# audio decoder.
+video()     { get VideoRebirthAI/hyperflow-h3-flash 'fl2va_gguf/minimax_h3_fl2va_hyperflow_flash_14b-Q8_0.gguf'
+              get leejet/MiniMax-H3-GGUF 'qwen3vl_32b_minimax_h3-Q4_K_M.gguf'
+              get Comfy-Org/MiniMax-H3 'vae/minimax_h3_sol_vae_fp16.safetensors'
+              get Comfy-Org/MiniMax-H3 'vae/minimax_h3_audio_vae_fp32.safetensors'; }
 reap()      { get mradermacher/MiniMax-M2.5-REAP-139B-A10B-GGUF 'MiniMax-M2.5-REAP-139B-A10B.Q8_0.gguf'; }
 # The official Qwen4 (qwen4 above is an uncensored remake) as a Loom package, with its MTP layer.
 qwen4_loom() { loom_get Qwen4-35B-A3B-UD-Q4_K_XL-loom:vision-mtp Qwen4-35B-A3B-UD-Q4_K_XL-loom; }
@@ -173,6 +182,7 @@ case "${1:-}" in
   castor)  coder; qwen4; halogen_qwen4; minimax ;;
   pollux)  gpt_oss; fast; flash_unc; embedder; reranker; helper; img_edit; img_fast ;;
   images)  img_edit; img_fast ;;
+  video)   video ;;
   cluster) reap; qwen397 ;;
   reap)    reap ;;
   qwen397) qwen397 ;;
@@ -180,6 +190,6 @@ case "${1:-}" in
   loom-qwen4) qwen4_loom ;;
   halogen) halogen_qwen4; halogen_flash ;;
   note)    note_size "$2" "$3"; exit ;;   # record a download's size without fetching it
-  *) sed -n '2,16p' "$0"; exit 1 ;;
+  *) sed -n '2,17p' "$0"; exit 1 ;;
 esac
 df -h "$dir"

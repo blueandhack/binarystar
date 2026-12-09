@@ -1,6 +1,6 @@
 # Runs on pollux: the LiteLLM gateway (:4000), Open WebUI (:3000), and the helpers only Open WebUI
 # reaches (no published ports): SearXNG (web search), Docling (reading files), Jupyter (running code),
-# Kokoro (speech) and Playwright (a browser for reading web pages).
+# Kokoro (speech), Playwright (a browser for reading web pages) and videos (making videos).
 services:
   litellm:
     image: ghcr.io/berriai/litellm:main-stable
@@ -63,6 +63,26 @@ services:
       - "host.docker.internal:host-gateway"
     ports:
       - "3000:8080"
+
+  # Video for the chat page (gateway/videos.py): OpenAI's video API in front of MiniMax H3 on pollux's
+  # model server, turning its AVI into MP4. No published port: only Open WebUI reaches it, as
+  # http://videos:8000/v1. make gateway puts the script's hash here, so a changed script recreates it.
+  videos:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM python:3.13-alpine
+        RUN apk add --no-cache ffmpeg
+    image: binarystar/videos
+    container_name: videos
+    restart: unless-stopped
+    command: ["python3", "-u", "/app/videos.py"]
+    labels:
+      binarystar.config-sha: ${VIDEOS_SHA:-}
+    volumes:
+      - ./videos.py:/app/videos.py:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   # Web search for Open WebUI. No published port: only Open WebUI reaches it, by its compose name.
   searxng:

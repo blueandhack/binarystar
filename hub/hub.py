@@ -5,7 +5,7 @@
 
 Shows both boxes (up, loaded models, GPU memory, disk, downloads), every web page and API with
 its address and an up/down mark, and the commands worth remembering. The same facts are tools for
-the chat page at /mcp (an MCP server). Its only controls are Load and Unload buttons for the image
+the chat page at /mcp (an MCP server). Its only controls are Load and Unload buttons for the image and video
 models (CONTROL), so the page needs no login. Runs on both boxes ("hub"
 in hub/compose.yaml); each checks its own services and asks the other box's hub over the cable.
 
@@ -29,10 +29,10 @@ PORT = int(os.environ.get("PORT", "80"))
 NAS_HOST = os.environ.get("NAS_HOST", "")    # the NAS's address, from NAS_HOST in .env; empty: no NAS card status
 GiB = 2**30
 
-# The models the page's Load and Unload buttons may switch: pollux's image models (README, "Images"),
-# which hold ~28 GiB while loaded. Nothing else: the page has no login on the home network. A button
+# The models the page's Load and Unload buttons may switch: pollux's image and video models (README,
+# "Images" and "Video"), which hold up to ~33 GiB while loaded. Nothing else: the page has no login on the home network. A button
 # on the other box's hub is passed on to this box's over the cable.
-CONTROL = {"qwen-image-edit", "z-image-turbo"}
+CONTROL = {"qwen-image-edit", "z-image-turbo", "minimax-h3"}
 IMAGES_EXCLUSIVE = os.environ.get("IMAGES_EXCLUSIVE", "true").lower() == "true"
 PENDING = {}    # model -> when its Load was pressed: "loading" before llama-swap lists it as starting
 
@@ -263,7 +263,7 @@ def control(action, model):
     """Load or unload one of CONTROL on whichever box serves it. Loading returns at once and goes on in
     the background (it takes 10-40 s); the page shows "loading" until llama-swap reports it ready."""
     if model not in CONTROL or action not in ("load", "unload"):
-        return 400, {"error": "only the image models can be loaded or unloaded here"}
+        return 400, {"error": "only the image and video models can be loaded or unloaded here"}
     mine = {m["id"] for m in (SNAP["local"] or local()).get("models") or []}
     if model not in mine:
         if "=" not in PEER:
@@ -489,7 +489,7 @@ const SVC={
       ["API for apps","OpenAI-compatible gateway in front of both boxes. Each app gets its own key.","pollux",4000,"/v1",true],
       ["Gateway admin","LiteLLM: keys, spend and request logs. Sign in with the master key.","pollux",4000,"/ui"]],
  llm:[["castor","Coding and agent models: qwen3-coder-next, qwen4-35b (Gufo), qwen4-35b-a3b and qwen3.8-flash-next (Halogen), minimax-m2.5. Its page shows what is loaded.","castor",8080,"/ui"],
-      ["pollux","General chat, embeddings, reranking, the chat page's helper and images: gpt-oss-120b, qwen3.6-35b-a3b, qwen3.8-flash-next-uncensored, qwen3-embedding, qwen3-reranker, qwen3.5-4b, qwen-image-edit, z-image-turbo.","pollux",8080,"/ui"],
+      ["pollux","General chat, embeddings, reranking, the chat page's helper, images and video: gpt-oss-120b, qwen3.6-35b-a3b, qwen3.8-flash-next-uncensored, qwen3-embedding, qwen3-reranker, qwen3.5-4b, qwen-image-edit, z-image-turbo, minimax-h3.","pollux",8080,"/ui"],
       ["Cluster mode","One huge model across both boxes. Up only while cluster mode is switched on.","castor",8081,"/",false,true]],
  watch:[["Grafana","Dashboard: loaded models, speed, GPU, temperatures, downloads, storage.","pollux",3001,"/d/binarystar"],
         ["Prometheus","Raw metrics behind Grafana, kept for 90 days.","pollux",9090,"/"]],
@@ -548,10 +548,10 @@ function drawBoxes(){const order=['castor','pollux'];document.getElementById('bo
  ${dls?`<dt>Downloading</dt><dd>${dls}</dd>`:''}</dl></section>`}).join('')}
 const CLUSTER={id:'cluster',name:'Cluster: one huge model on both boxes',desc:'Answers only while cluster mode is on: Qwen3.5 397B or MiniMax REAP 139B across both boxes.'};
 // Same order as the chat menu (gateway/webui-models.py, ORDER): the usual first choice first.
-const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','qwen3.8-flash-next-1m','qwen3-coder-next','qwen3.6-35b-a3b','gpt-oss-120b','qwen4-35b','qwen3.8-flash-next-uncensored','minimax-m2.5','cluster','qwen-image-edit','z-image-turbo','qwen3-embedding-0.6b','qwen3-reranker-0.6b','qwen3.5-4b'];
+const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','qwen3.8-flash-next-1m','qwen3-coder-next','qwen3.6-35b-a3b','gpt-oss-120b','qwen4-35b','qwen3.8-flash-next-uncensored','minimax-m2.5','cluster','qwen-image-edit','z-image-turbo','minimax-h3','qwen3-embedding-0.6b','qwen3-reranker-0.6b','qwen3.5-4b'];
 const rank=id=>{const i=ORDER.indexOf(id);return i<0?ORDER.length:i};
-// Load and Unload buttons for the image models (CONTROL in hub.py).
-const CONTROL=['qwen-image-edit','z-image-turbo'];
+// Load and Unload buttons for the image and video models (CONTROL in hub.py).
+const CONTROL=['qwen-image-edit','z-image-turbo','minimax-h3'];
 async function ctl(action,id,el){el.disabled=true;el.textContent=action==='load'?'Loading…':'Unloading…';
  try{const r=await fetch('/api/model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,model:id})});
   if(!r.ok)el.textContent=((await r.json()).error||'failed')}catch(e){el.textContent='failed'}setTimeout(refresh,1500)}
