@@ -191,6 +191,8 @@ def containers(out):
                     "1 when a newer image for this tag is already on the box but the container still runs the old one")
         if LOCAL_ONLY.match(ref) or not img:
             continue
+        if not split_ref(ref)[2]:
+            continue        # pinned by digest alone (Gufo): no tag to compare; Renovate proposes new builds
         mine = {d.split("@", 1)[1] for d in img.get("RepoDigests", []) if "@" in d}
         hit = cache.get(ref)
         if not hit or now - hit[0] > UPSTREAM_EVERY:
