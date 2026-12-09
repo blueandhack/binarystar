@@ -24,6 +24,11 @@ macros:
   fast-mtp: >
     -ub 2048 -b 2048 --spec-type ngram-mod,draft-mtp --spec-draft-n-max 2
     --spec-ngram-mod-n-match 12 --spec-ngram-mod-n-min 32 --spec-ngram-mod-n-max 256
+  # The same with a separate DFlash2 draft model (-md, named by the model entry) guessing 7 tokens
+  # a step in place of MTP's 2 (Qwen3.6; README, "Speed").
+  fast-dflash: >
+    -ub 2048 -b 2048 --spec-type ngram-mod,draft-dflash2 --spec-draft-n-max 7
+    --spec-ngram-mod-n-match 12 --spec-ngram-mod-n-min 32 --spec-ngram-mod-n-max 256
 
   # AMD's Loom engine (in the image beside llama.cpp). It reads prompts 1.6-3x faster and writes
   # 20-50% faster than llama.cpp on the models it has packages for (README, "Engines"), but has
@@ -56,8 +61,8 @@ models:
 
   qwen3.6-35b-a3b:
     name: "Fast: Qwen3.6 35B"
-    description: "Quick chat on pollux, free while castor is busy. ~100 tok/s, fast whole-file edits, 256k context."
-    # Stays on llama.cpp. Loom's Qwen3.6 package writes faster (114 against 91 tok/s on code) and
+    description: "Quick chat on pollux, free while castor is busy. ~110-130 tok/s, fast whole-file edits, 256k context."
+    # Stays on llama.cpp. Loom's Qwen3.6 package wrote faster than MTP here (114 against 91 tok/s) and
     # reads prompts faster (~2,900 against ~1,800 tok/s), but keeps only the first ~4k tokens of a
     # chat between turns: each follow-up in a 28k-token chat waited 11s, against 0.2s here. Agents
     # resend the whole chat every turn, so that costs more than it gains. Loom's Qwen4 package
@@ -65,11 +70,16 @@ models:
     #   cmd: ${loom} --model=/models/loom/Qwen3.6-35B-A3B --memory_bytes=48gib
     #   checkEndpoint: /v1/models
     #   useModelName: "Qwen/Qwen3.6-35B-A3B"
+    # Guessing: text-copy (ngram) plus a DFlash2 draft model (block diffusion, 7 tokens a step)
+    # in place of the file's MTP layer. Thinking on, against ${fast-mtp}: code 90 -> 110 tok/s,
+    # prose 103 -> 119; whole-file edits unchanged (255 tok/s, exact); same memory (~32 GB at
+    # 262k). DFlash2 alone was faster on code but halved edit speed (README, "Speed").
     cmd: |
       ${server}
       -m /models/unsloth/Qwen3.6-35B-A3B-MTP-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
+      -md /models/aminya/Qwen3.6-35B-A3B-DFlash2-GGUF/Qwen3.6-35B-A3B-DFlash2-Q8_0.gguf
       -c 262144
-      ${fast-mtp}
+      ${fast-dflash}
 
   qwen3.8-flash-next-uncensored:
     name: "Uncensored: Qwen3.8 Flash-Next"

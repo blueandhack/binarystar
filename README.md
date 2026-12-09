@@ -376,11 +376,12 @@ Put your own prompts in `bench/prompts/*.txt`. Each run is appended to `bench/re
 
 ## Speed
 
-Writing speed on these boxes is capped by memory bandwidth (about 256 GB/s): every token reads the model's active weights once. Three flags get past that where they can. The first two are on every chat model (`${fast}`); the third is added for models that support it (`${fast-mtp}`):
+Writing speed on these boxes is capped by memory bandwidth (about 256 GB/s): every token reads the model's active weights once. Three flags get past that where they can. The first two are on every chat model (`${fast}`); the third is added for models that support it (`${fast-mtp}`), or the fourth for Qwen3.6 (`${fast-dflash}`):
 
 - `-ub 2048 -b 2048`: reads prompts in bigger batches. Prompts read 25–60% faster; writing speed doesn't change.
 - `--spec-type ngram-mod` (tuned, see Edits below): guesses the next tokens by finding the same text earlier in the conversation, and the model checks a batch of guesses in one pass. When a model repeats text back (an agent rewriting a file it was shown), nearly every guess is right. Elsewhere it rarely guesses, so it costs almost nothing.
 - `draft-mtp` (`--spec-type ngram-mod,draft-mtp --spec-draft-n-max 2`): some models ship an extra layer trained to guess the next tokens (multi-token prediction, GGUF key `nextn_predict_layers`). It guesses on every step, so new text gets faster too. It costs about 12% of prompt-reading speed. Unsloth publishes Qwen3.6 with that layer kept in a separate repo (`unsloth/Qwen3.6-35B-A3B-MTP-GGUF`); their usual GGUFs drop it.
+- `draft-dflash2` (`--spec-type ngram-mod,draft-dflash2 -md <draft> --spec-draft-n-max 7`): a separate small draft model trained for one model (DFlash2, block diffusion), which guesses 7 tokens at once from the model's own internal state. Only Qwen3.6 uses it (`aminya/Qwen3.6-35B-A3B-DFlash2-GGUF`, Q8_0, 0.6 GB), in place of its MTP layer.
 
 Measured on 2026-12-05 (400 tokens out, temperature 0; "edit" = return 9,000 characters of `fetcher.py` with one function renamed):
 
@@ -405,6 +406,17 @@ With the model's own guessing layer, measured on 2026-12-06 (400 tokens out, thi
 | | `${fast-mtp}` | **64 tok/s** | **57 tok/s** | **386 tok/s** | 1242 tok/s |
 
 Guessing 2 tokens a step beat 1 and 3 on both models (Qwen4 with 3: 60 and 51 tok/s). The two kinds of guessing combine well: ngram takes over when the model copies text, MTP the rest of the time. On Qwen4 the combination costs a few tokens a second on new code against MTP alone, and gains 6x on edits. Served through llama-swap, Qwen4 (262k context) wrote 61 tok/s and Qwen3.6 (64k context) 97 tok/s on a short coding request.
+
+A DFlash2 draft model against MTP on Qwen3.6, measured on 2026-12-09 on pollux (median of 3 runs, temperature 0, 700 tokens out, 2,500 with thinking; "edit" = return `host/status.py` with one function renamed; prompt = an 8k-token read; follow-up = the next turn of a 28k-token chat):
+
+| Setup | Code, thinking on | Prose, thinking on | Code, thinking off | Prose, thinking off | Edit | Prompt reading | Follow-up |
+|---|---|---|---|---|---|---|---|
+| `${fast-mtp}` | 90 tok/s | 103 tok/s | 106 tok/s | **100 tok/s** | **255 tok/s** | ~1,820 tok/s | 0.21 s |
+| DFlash2 Q8_0 alone | **122 tok/s** | 106 tok/s | **151 tok/s** | 63 tok/s | 109 tok/s | ~1,880 tok/s | 0.24 s |
+| DFlash2 BF16 alone | | | 131 tok/s | 55 tok/s | 95 tok/s | | |
+| `${fast-dflash}` (ngram + DFlash2 Q8_0, in use) | 110 tok/s | **119 tok/s** | 129 tok/s | 84 tok/s | **255 tok/s** | | |
+
+Every edit came back exact. DFlash2 guesses new code well but prose poorly with thinking off, and alone it halves edit speed; ngram restores the edits. Thinking is on by default, so `${fast-dflash}` is 15-20% faster in chat at the cost of prose with thinking off. It holds the same memory as `${fast-mtp}` (about 32 GB at 262k context), since DFlash2 leaves the file's MTP layer unused. DFlash2 drafts for the other models don't help here: Qwen4's (on Gufo) was faster on new text but not exact on edits (see Uncensored models), and Flash-Next's does not run on llama.cpp yet.
 
 ### Edits
 
@@ -451,7 +463,7 @@ What is in use:
 
 - `qwen4-35b-a3b` on castor runs on Halogen: the official Qwen4 (`qwen4-35b` is SC117's uncensored version, on Gufo; see Uncensored models). It holds 48 GiB (weights, a context pool shared by 4 conversations, working memory) plus a 19 GiB lookup table in the file cache, has a 1M context (1,048,576 tokens, Qwen4's native length) and takes images. It thinks briefly before answering unless the request turns that off (`"reasoning_effort": "none"`, or `chat_template_kwargs: {enable_thinking: false}`); the thinking comes back in `reasoning_content`. Its Loom package is kept on the NAS, and `castor.yaml` has the lines to go back to Loom.
 - `qwen3.8-flash-next` on castor runs on Halogen. It holds 89 GiB plus a 48 GiB lookup table in the file cache, so nothing else loads beside it; the first request waits about 45 s for it to load. 256k context, its native length. `qwen3.8-flash-next-1m` is the same model stretched to 1M (see Long prompts).
-- `qwen3.6-35b-a3b` on pollux stays on llama.cpp. Loom's Qwen3.6 package (an older format than Qwen4's) keeps only the first ~4k tokens of a chat between turns, so each follow-up re-reads the rest: 1.7 s at 8k tokens, 5.2 s at 17k, 11 s at 28k, against 0.2 s on llama.cpp. Agents resend the whole chat every turn. Adding `checkpoint_capacity` to its preset helped only the first chat after a load; `continuation_epochs` broke it. The package is kept on the NAS only (Library, **Copy to pollux**, or `./models/pull.sh loom-qwen3.6`), and `pollux.yaml` has the lines to try it again.
+- `qwen3.6-35b-a3b` on pollux stays on llama.cpp, guessing with text-copy plus a DFlash2 draft model since 2026-12-09 (see Speed): about 110-130 tok/s on code with thinking on, as fast as Loom. Loom's Qwen3.6 package (an older format than Qwen4's) keeps only the first ~4k tokens of a chat between turns, so each follow-up re-reads the rest: 1.7 s at 8k tokens, 5.2 s at 17k, 11 s at 28k, against 0.2 s on llama.cpp. Agents resend the whole chat every turn. Adding `checkpoint_capacity` to its preset helped only the first chat after a load; `continuation_epochs` broke it. The package is kept on the NAS only (Library, **Copy to pollux**, or `./models/pull.sh loom-qwen3.6`), and `pollux.yaml` has the lines to try it again.
 - llama.cpp stays ahead on whole-file rewrites: its ngram guessing copies text. Gufo and Halogen come next; Loom has nothing like it.
 
 Long prompts. Measured on 2026-12-07 with a random code hidden at a random depth in one long document (this repo's text, repeated); every run found the code. "Read" is the wait for the first word, with nothing cached:

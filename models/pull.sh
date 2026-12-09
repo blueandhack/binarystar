@@ -130,8 +130,10 @@ loom_get() {  # repo:preset name: a Loom package (program, tokenizer and GGUF we
 
 gpt_oss()   { get ggml-org/gpt-oss-120b-GGUF        'gpt-oss-120b-MXFP4.gguf'; }
 coder()     { get unsloth/Qwen3-Coder-Next-GGUF     'Qwen3-Coder-Next-UD-Q4_K_XL.gguf'; }
-# The MTP repo: same weights plus the layer that guesses the next tokens (see ${fast-mtp}).
-fast()      { get unsloth/Qwen3.6-35B-A3B-MTP-GGUF  'Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf'; }
+# The MTP repo: same weights plus the layer that guesses the next tokens (see ${fast-mtp}), and
+# the DFlash2 draft model pollux.yaml now guesses with instead (README, "Speed").
+fast()      { get unsloth/Qwen3.6-35B-A3B-MTP-GGUF  'Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf'
+              get aminya/Qwen3.6-35B-A3B-DFlash2-GGUF 'Qwen3.6-35B-A3B-DFlash2-Q8_0.gguf'; }
 # Uncensored models (README, "Uncensored models"): Qwen4 with its guessing layer in a separate file,
 # and Flash-Next at IQ3_S (weights, a 27 GiB lookup table, and a separate draft head).
 qwen4()     { get SC117/Qwen4-35B-A3B-abliterated-UD-GGUF 'UD-Q4_K_XL/*'; }   # run by Gufo (ctl.py)
