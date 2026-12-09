@@ -105,6 +105,17 @@ Both boxes cabled: each uses its own. Measured with a cable on pollux pulled and
 
 Measured 2026-12-06 with the cable on pollux: Hugging Face downloads 108–110 MB/s on both boxes (castor through pollux), NAS writes 76 MB/s, NAS ping 0.2–1 ms (was 60 ms). Copies to the NAS are capped just under the link (`nas.sh`: 60 MB/s on a cable, 12 MB/s on Wi-Fi), because an uncapped rsync to NFS buffers tens of GB in memory and stalls every other write on the box.
 
+Under heavy traffic, three settings keep the boxes responsive:
+
+- **Fair queues.** `uplink.sh` puts fq_codel on every Ethernet port, so the packets of each connection take turns. Without it a big copy or download on the router cable filled the port's single queue, and ssh, the pages and chat requests from both boxes waited behind it.
+- **A cap on what waits for the NAS.** Linux let about 18 GB wait in memory to be written to the NAS, which takes about 35 MB/s. On 2026-12-09, during pushes from both boxes, each write waited 70 s on pollux and 170 s on castor before it was even sent. The kernel logged `nfs: server not responding`, a look at a file being copied hung until the file was sent, and a process caught in that couldn't be stopped. `host/setup.sh` adds a udev rule (`/etc/udev/rules.d/72-nfs-write-cap.rules`) that holds each network mount to 512 MB. Measured on pollux with a push running, writes then waited about 1 s and the push kept its speed (45 MB/s).
+- **The NAS in the firewall from boot.** The firewall lets the NAS in, for lock callbacks and restart notices. At boot it used to look the address up before name lookups worked and leave that rule out; it now uses an address as it is.
+
+The network itself measured fine on 2026-12-09: 6.7 Gbit/s over the link in one TCP stream, and NAS and router pings of 1–2 ms while both boxes pushed to the NAS. Its weak points are the hardware:
+
+- **One router cable for both boxes.** castor has no router cable, so its internet and NAS traffic goes through pollux and both boxes share pollux's 1 Gbit port. A cable from castor's free port to the router doubles that: each box then uses its own, and `uplink.sh` needs no change.
+- **pollux's router cable.** It dropped for 3 s at 02:41, and at 01:43 it came back at 100 Mbit/s, a typical sign of a damaged cable or port. The port also counts transmit errors (`ip -s link show <port>`). If `journalctl -k | grep 'Link is'` shows more drops or a 100 Mbps link, replace the cable or use another router port.
+
 ### Firewall
 
 `host/firewall.sh` (the `bstar-firewall` service, `make firewall` once on each box) loads its own nftables table at boot. llama-swap, the fetcher, Prometheus and node-exporter have no login, so they answer only over Tailscale (`http://castor:8090`) and the link. From the home network, ssh, the hub (`http://castor.local/`) and the pages with their own login (Open WebUI, Grafana, LiteLLM) get in, plus ping, DHCP, mDNS and Tailscale's direct connections; a `.local` hub links the others by their Tailscale name. It filters before Docker's port forwarding, so published container ports are covered too (ufw can't do that), and it leaves the traffic pollux routes for castor alone.

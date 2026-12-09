@@ -40,8 +40,12 @@ LAN_TCP="22, 80, 3000, 3001, 4000"   # ssh, hub, Open WebUI, Grafana, LiteLLM (a
 LAN_UDP="68, 546, 5353, 41641"   # DHCP, DHCPv6, mDNS, Tailscale direct
 
 nas_hosts() {   # the NFS servers this box mounts (IPv4 addresses, comma separated)
+  # An address is used as it is: at boot this runs before name lookups work, and getent then
+  # printed nothing even for an address, so the NAS rule was left out until the next reload.
   findmnt --fstab -t nfs,nfs4 -no SOURCE 2>/dev/null | cut -d: -f1 | sort -u |
-    while read -r h; do getent ahostsv4 "$h" | awk 'NR==1{print $1}'; done | paste -sd, -
+    while read -r h; do
+      if [[ "$h" =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then echo "$h"; else getent ahostsv4 "$h" | awk 'NR==1{print $1}'; fi
+    done | paste -sd, -
 }
 
 rules() {

@@ -97,6 +97,20 @@ echo 'ACTION=="add", SUBSYSTEM=="net", KERNEL=="wlp*", RUN+="/usr/sbin/iw dev $n
   > /etc/udev/rules.d/71-wifi-powersave-off.rules
 for w in /sys/class/net/wlp*; do [[ -e "$w" ]] && iw dev "$(basename "$w")" set power_save off 2>/dev/null || true; done
 
+echo "==> Cap how much is waiting to be written to the NAS"
+# Linux lets about 15% of memory (~18GB here) wait to be written to a mount. The NAS takes ~35MB/s,
+# so a copy to it could leave a 15GB backlog: each write then queued for minutes, the kernel
+# logged "nfs: server not responding", any look at a file being written hung until it was sent,
+# and a process caught in that couldn't be stopped (castor, 2026-12-09). strict_limit plus
+# max_bytes hold it to 512MB per network mount; a copy then simply goes at the NAS's pace.
+# Network and FUSE mounts are the 0:* devices; local drives, zram and loop devices are not.
+echo 'ACTION=="add", SUBSYSTEM=="bdi", KERNEL=="0:*", ATTR{strict_limit}="1", ATTR{max_bytes}="536870912"' \
+  > /etc/udev/rules.d/72-nfs-write-cap.rules
+udevadm control --reload-rules
+for b in /sys/class/bdi/0:*; do
+  [[ -e "$b/max_bytes" ]] && echo 1 > "$b/strict_limit" && echo 536870912 > "$b/max_bytes"
+done
+
 echo "==> Basic tools (in case the installer had no internet)"
 if command -v apt-get >/dev/null; then
   apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q avahi-daemon git make curl iw pipx

@@ -10,6 +10,10 @@
 #                 jumbo frames, wherever it is plugged in; the address moves if the cable moves.
 #   unplugged     no cable
 #
+# Every Ethernet port also gets fq_codel, which sends each connection's packets in turn. With the
+# default (pfifo_fast, one queue of up to 1000 packets) a big copy or download on the router
+# cable fills the queue and every other connection of both boxes waits behind it.
+#
 # Then it picks the box's role:
 #
 #   gateway   one of its ports reaches the router: it forwards the other box's traffic out of it
@@ -52,6 +56,13 @@ ROUTER_PORTS=()
 C_LAN= C_ROUTER=               # what client_on routed, so client_off removes exactly that
 
 log() { echo "uplink: $*"; }
+
+fair_queues() { # fq_codel on every Ethernet port (the ports keep pfifo_fast from before sysctl ran)
+  local p
+  for p in $(eth_ports); do
+    tc qdisc show dev "$p" root 2>/dev/null | grep -q fq_codel || tc qdisc replace dev "$p" root fq_codel 2>/dev/null
+  done
+}
 
 # ------------------------------------------------------------------ what is plugged where
 
@@ -235,6 +246,7 @@ run() {
     identity
     classify
     place_link
+    fair_queues
     find_router
     if [ -n "$WIRED" ]; then
       want=gateway; fails=0
