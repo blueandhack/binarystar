@@ -1,0 +1,175 @@
+"""Binary Star: a temporary chat leaves nothing on disk.
+
+Copied into Open WebUI as open_webui/utils/private_chats.py by gateway/open-webui/patch.py, which
+also wires it in. Open WebUI already keeps a temporary chat's messages only in the browser, but the
+pictures, videos and audio made in one are saved like any other file: a row in webui.db with the
+prompt, and the file in data/uploads, kept for good. Here:
+
+- main.py sets TEMPORARY_CHAT_REQUEST for the request of a temporary chat (and every task it starts).
+- Files made during such a request (upload_file_handler with process=False: generated pictures,
+  videos and audio, code-interpreter plots) go to RAM_DIR, a tmpfs, and to the in-memory table
+  below instead of webui.db. They are removed after TTL (Open WebUI's own 24 hours for a temporary
+  chat) or when the container restarts. If RAM_DIR is not a tmpfs, saving fails instead of writing
+  to disk.
+- The Files table looks here first, so showing, downloading and editing those files still work.
+- A temporary chat gets only the built-in tools in TEMPORARY_CHAT_TOOLS, which read or make things
+  without saving them. The others write something that lasts (a note, a memory, a calendar event,
+  an automation, a skill...), and a tool a new Open WebUI adds stays out until it is listed here.
+"""
+import contextvars
+import logging
+import mimetypes
+import os
+import time
+import uuid
+
+log = logging.getLogger(__name__)
+
+TEMPORARY_CHAT_REQUEST = contextvars.ContextVar('binarystar_temporary_chat_request', default=False)
+RAM_DIR = os.environ.get('TEMPORARY_CHAT_FILES_DIR', '/app/backend/data/temporary-chats')
+TTL = 24 * 60 * 60
+
+# Built-in tools (open_webui/tools/builtin.py) that save nothing. Left out on purpose: update_memory,
+# manage_note, manage_calendar_event, manage_automation, manage_task, write_todos, notify,
+# send_message, delegate_task, timer, kb_exec, run_program, create_skill, update_skill_files,
+# create_tool, manage_model.
+TEMPORARY_CHAT_TOOLS = {
+    'get_current_timestamp', 'render_visualization', 'ask_user',
+    'list_chat_files', 'query_chat_files', 'grep_chat_files', 'view_file', 'display_file',
+    'list_knowledge', 'query_knowledge_files', 'grep_knowledge_files', 'search_knowledge_files',
+    'query_knowledge_bases', 'search_knowledge_bases',
+    'search_chats', 'view_chat', 'search_users',
+    'search_memories', 'list_memory_paths', 'read_memory_path', 'list_memories',
+    'search_notes', 'view_note',
+    'search_web', 'fetch_url',
+    'generate_image', 'generate_video', 'execute_code',
+    'view_skill', 'read_skill_file', 'grep_skill_files',
+    'list_automations', 'search_tasks',
+    'search_channels', 'search_channel_messages', 'view_channel_message',
+    'list_calendars', 'search_calendar_events',
+}
+
+_files = {}  # file id -> (expires at, FileModel)
+_FileModel = None
+_FileMetadataResponse = None
+
+
+def is_temporary_request() -> bool:
+    return TEMPORARY_CHAT_REQUEST.get()
+
+
+def _ram_dir_is_tmpfs() -> bool:
+    try:
+        with open('/proc/self/mounts') as f:
+            return any(line.split()[1] == RAM_DIR and line.split()[2] == 'tmpfs' for line in f)
+    except OSError:
+        return False
+
+
+def _drop(file_id):
+    hit = _files.pop(file_id, None)
+    if hit and hit[1].path:
+        try:
+            os.unlink(hit[1].path)
+        except OSError:
+            pass
+
+
+def _purge():
+    now = time.time()
+    for file_id in [i for i, (expires, _) in _files.items() if expires < now]:
+        _drop(file_id)
+
+
+def get(file_id):
+    _purge()
+    hit = _files.get(file_id)
+    return hit[1] if hit else None
+
+
+async def save(file, metadata, user):
+    """upload_file_handler's stand-in for a temporary chat: the file in RAM, no database row."""
+    if not _ram_dir_is_tmpfs():
+        raise RuntimeError(f'{RAM_DIR} is not a tmpfs; refusing to save a temporary chat file to disk')
+    _purge()
+    file_id = str(uuid.uuid4())
+    name = os.path.basename(file.filename or 'file')
+    content_type = file.content_type or mimetypes.guess_type(name)[0] or 'application/octet-stream'
+    data = file.file.read()
+    path = os.path.join(RAM_DIR, f'{file_id}_{name}')
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, 'wb') as f:
+        f.write(data)
+    now = int(time.time())
+    item = _FileModel(
+        id=file_id,
+        user_id=user.id,
+        filename=name,
+        path=path,
+        data={},
+        meta={'name': name, 'content_type': content_type, 'size': len(data)},
+        created_at=now,
+        updated_at=now,
+    )
+    _files[file_id] = (time.time() + TTL, item)
+    return item
+
+
+def strip_png_text(data):
+    """A PNG without its text chunks: stable-diffusion.cpp writes the prompt and settings there."""
+    if not isinstance(data, (bytes, bytearray)) or data[:8] != b'\x89PNG\r\n\x1a\n':
+        return data
+    out, i = [data[:8]], 8
+    while i + 12 <= len(data):
+        n = int.from_bytes(data[i : i + 4], 'big')
+        end = i + 12 + n
+        if end > len(data):
+            return data  # not a PNG we understand; leave it as it is
+        if data[i + 4 : i + 8] not in (b'tEXt', b'iTXt', b'zTXt'):
+            out.append(data[i:end])
+        i = end
+    return b''.join(out)
+
+
+def install(files_table, file_model, file_metadata_response):
+    """Make the Files table look in RAM first. Called at the end of open_webui/models/files.py."""
+    global _FileModel, _FileMetadataResponse
+    _FileModel, _FileMetadataResponse = file_model, file_metadata_response
+    by_id = files_table.get_file_by_id
+    by_id_and_user = files_table.get_file_by_id_and_user_id
+    by_ids = files_table.get_files_by_ids
+    metadata_by_id = files_table.get_file_metadata_by_id
+    delete_by_id = files_table.delete_file_by_id
+
+    async def get_file_by_id(self, id, db=None):
+        return get(id) or await by_id(self, id, db=db)
+
+    async def get_file_by_id_and_user_id(self, id, user_id, db=None):
+        item = get(id)
+        if item:
+            return item if item.user_id == user_id else None
+        return await by_id_and_user(self, id, user_id, db=db)
+
+    async def get_files_by_ids(self, ids, db=None):
+        mine = [f for f in (get(i) for i in ids) if f]
+        rest = [i for i in ids if not get(i)]
+        return mine + (await by_ids(self, rest, db=db) if rest else [])
+
+    async def get_file_metadata_by_id(self, id, db=None):
+        item = get(id)
+        if item:
+            return _FileMetadataResponse(id=item.id, hash=None, meta=item.meta,
+                                         created_at=item.created_at, updated_at=item.updated_at)
+        return await metadata_by_id(self, id, db=db)
+
+    async def delete_file_by_id(self, id, db=None):
+        if id in _files:
+            _drop(id)
+            return True
+        return await delete_by_id(self, id, db=db)
+
+    files_table.get_file_by_id = get_file_by_id
+    files_table.get_file_by_id_and_user_id = get_file_by_id_and_user_id
+    files_table.get_files_by_ids = get_files_by_ids
+    files_table.get_file_metadata_by_id = get_file_metadata_by_id
+    files_table.delete_file_by_id = delete_file_by_id

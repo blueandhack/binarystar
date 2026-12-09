@@ -58,9 +58,19 @@ services:
         # WebUI's image has the version.
         RUN pip install --no-cache-dir "PyJWT>=2.14.0,<3" "Authlib>=1.9.1,<2" "joserfc>=1.7.5,<2" \
               "sentence-transformers>=5.6.0,<6" "pypdf>=6.21.4,<7" && pip check
+        # Temporary chats leave nothing on disk (open-webui/private_chats.py, README "Temporary chats").
+        COPY open-webui/patch.py open-webui/private_chats.py /tmp/binarystar/
+        RUN python3 /tmp/binarystar/patch.py && rm -rf /tmp/binarystar
     image: binarystar/open-webui
     container_name: open-webui
     restart: unless-stopped
+    # RAM, not disk: a temporary chat's pictures, videos and audio (private_chats.py refuses to save
+    # them if this isn't a tmpfs), and, for every chat, the read-aloud cache (each spoken text, as
+    # MP3 and JSON) and voice input's recordings. All gone when the container restarts.
+    tmpfs:
+      - /app/backend/data/temporary-chats:size=4g,mode=0700
+      - /app/backend/data/cache/audio/speech:size=1g,mode=0700
+      - /app/backend/data/cache/audio/transcriptions:size=1g,mode=0700
     environment:
       # Phase 1 sets OPENWEBUI_API_BASE=http://host.docker.internal:8080/v1 to talk to llama-swap directly.
       OPENAI_API_BASE_URL: ${OPENWEBUI_API_BASE:-http://litellm:4000/v1}

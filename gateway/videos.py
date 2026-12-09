@@ -44,7 +44,7 @@ FPS = 24          # both models make 24 fps
 
 JOBS = {}         # our id -> {"sd": sd-server job id, "created", "seconds", "size", "mp4", "error"}
 LOCK = threading.Lock()
-KEEP = 3600       # finished videos are kept an hour; Open WebUI fetches them at once
+KEEP = 3600       # a video Open WebUI never fetched is dropped after an hour
 
 
 def sd(model, path, body=None, timeout=60):
@@ -229,7 +229,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 j = JOBS.get(parts[2])
                 if not j or not j["mp4"]:
                     return self.send(404, {"error": {"message": "the video is not ready"}})
-                return self.send(200, j["mp4"], "video/mp4")
+                self.send(200, j["mp4"], "video/mp4")
+                with LOCK:            # Open WebUI fetches it once; keep no copy (README, "Temporary chats")
+                    JOBS.pop(parts[2], None)
+                return
             self.send(404, {"error": {"message": "not found"}})
         except Exception as e:
             self.send(502, {"error": {"message": str(e)}})
