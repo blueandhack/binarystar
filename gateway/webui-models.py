@@ -17,7 +17,9 @@ engine was already chosen in the admin page (Admin -> Settings -> Web Search), m
 read images, sets when each model's long chats are summarised (context compaction), and connects
 the hub's lab tools (hub/hub.py, /mcp) to every chat model, and connects the image models on pollux
 (llm/config/pollux.yaml, "Images") to the chat page's image buttons, connects MiniMax H3 (through
-gateway/videos.py) to its video button, and adds the blind comparison model (ARENA).
+gateway/videos.py) to its video button, adds the blind comparison model (ARENA), and installs the
+"Clear temporary files" button under each reply (gateway/open-webui/clear_button.py; README,
+"Temporary chats"), on for every model the first time and afterwards only kept up to date.
 
 SETTINGS below is applied once, the first time this runs, and again only after SETTINGS_VERSION
 goes up; a change made later in the admin page stays until then.
@@ -245,6 +247,23 @@ async def main():
         print("  image models: connected (" + ", ".join(c["name"] for c in req["image_connections"]) + ")")
     if "videos.connections" in settings:
         print(f"  video model: connected ({req['video_connection']['name']}, {req['video_connection']['url']})")
+    # The "Clear temporary files" button: an Action function. Switched on for every model only when it
+    # is first installed, so turning it off in the admin page (Functions) sticks.
+    from open_webui.models.functions import Functions, FunctionForm, FunctionMeta
+    from open_webui.utils.plugin import load_function_module_by_id
+    act = req["clear_action"]
+    module, kind, frontmatter, _ = await load_function_module_by_id(act["id"], act["content"])
+    meta = FunctionMeta(description=act["description"], manifest=frontmatter)
+    current = await Functions.get_function_by_id(act["id"])
+    if current is None:
+        await Functions.insert_new_function(owner.id, kind, FunctionForm(id=act["id"], name=act["name"],
+                                            content=act["content"], meta=meta), module=module)
+        await Functions.update_function_by_id(act["id"], {"is_active": True, "is_global": True})
+        print(f"  {act['name']}: button added under every reply")
+    elif current.content != act["content"] or current.name != act["name"]:
+        await Functions.update_function_by_id(act["id"], {"name": act["name"], "content": act["content"],
+                                                          "meta": meta.model_dump()}, module=module)
+        print(f"  {act['name']}: button updated")
 
 asyncio.run(main())
 '''
@@ -252,6 +271,13 @@ asyncio.run(main())
 
 def icon(box):
     return "data:image/png;base64," + base64.b64encode((ICONS / f"{box}.png").read_bytes()).decode()
+
+
+# gateway/open-webui/clear_button.py, installed as an Action (INSIDE, at the end).
+CLEAR_ACTION = {"id": "binarystar_clear_temporary", "name": "Clear temporary files",
+                "description": "Deletes now the pictures, videos and audio your temporary chats made, and the "
+                               "read-aloud and voice-input caches. Otherwise they go an hour after they were made.",
+                "content": (REPO / "gateway" / "open-webui" / "clear_button.py").read_text()}
 
 
 def main():
@@ -287,7 +313,7 @@ def main():
                                      "settings": SETTINGS, "settings_version": SETTINGS_VERSION,
                                      "lab_tools": LAB_TOOLS, "image_connections": IMAGE_CONNECTIONS,
                                      "video_connection": VIDEO_CONNECTION,
-                                     "arena": arena}).encode(),
+                                     "arena": arena, "clear_action": CLEAR_ACTION}).encode(),
                    check=True)
 
 

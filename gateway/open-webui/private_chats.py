@@ -8,9 +8,11 @@ prompt, and the file in data/uploads, kept for good. Here:
 - main.py sets TEMPORARY_CHAT_REQUEST for the request of a temporary chat (and every task it starts).
 - Files made during such a request (upload_file_handler with process=False: generated pictures,
   videos and audio, code-interpreter plots) go to RAM_DIR, a tmpfs, and to the in-memory table
-  below instead of webui.db. They are removed after TTL (Open WebUI's own 24 hours for a temporary
-  chat) or when the container restarts. If RAM_DIR is not a tmpfs, saving fails instead of writing
-  to disk.
+  below instead of webui.db. If RAM_DIR is not a tmpfs, saving fails instead of writing to disk.
+- They, and the read-aloud and voice-input caches (also tmpfs, gateway/compose.yaml), are deleted an
+  hour after they were made (TTL, checked every minute), when the container restarts, or at once
+  with the "Clear temporary files" button under each reply (clear_button.py calls clear()).
+  Open WebUI runs one worker process here; with more, each would keep its own table.
 - The Files table looks here first, so showing, downloading and editing those files still work.
 - A temporary chat gets only the built-in tools in TEMPORARY_CHAT_TOOLS, which read or make things
   without saving them. The others write something that lasts (a note, a memory, a calendar event,
@@ -20,6 +22,7 @@ import contextvars
 import logging
 import mimetypes
 import os
+import threading
 import time
 import uuid
 
@@ -27,7 +30,9 @@ log = logging.getLogger(__name__)
 
 TEMPORARY_CHAT_REQUEST = contextvars.ContextVar('binarystar_temporary_chat_request', default=False)
 RAM_DIR = os.environ.get('TEMPORARY_CHAT_FILES_DIR', '/app/backend/data/temporary-chats')
-TTL = 24 * 60 * 60
+TTL = int(os.environ.get('TEMPORARY_CHAT_TTL', 60 * 60))   # seconds
+SWEEP_EVERY = 60
+AUDIO_CACHES = ('/app/backend/data/cache/audio/speech', '/app/backend/data/cache/audio/transcriptions')
 
 # Built-in tools (open_webui/tools/builtin.py) that save nothing. Left out on purpose: update_memory,
 # manage_note, manage_calendar_event, manage_automation, manage_task, write_todos, notify,
@@ -50,6 +55,7 @@ TEMPORARY_CHAT_TOOLS = {
 }
 
 _files = {}  # file id -> (expires at, FileModel)
+_lock = threading.Lock()
 _FileModel = None
 _FileMetadataResponse = None
 
@@ -67,7 +73,8 @@ def _ram_dir_is_tmpfs() -> bool:
 
 
 def _drop(file_id):
-    hit = _files.pop(file_id, None)
+    with _lock:
+        hit = _files.pop(file_id, None)
     if hit and hit[1].path:
         try:
             os.unlink(hit[1].path)
@@ -77,13 +84,52 @@ def _drop(file_id):
 
 def _purge():
     now = time.time()
-    for file_id in [i for i, (expires, _) in _files.items() if expires < now]:
+    with _lock:
+        old = [i for i, (expires, _) in _files.items() if expires < now]
+    for file_id in old:
         _drop(file_id)
+
+
+def _clear_audio_caches(older_than):
+    """Delete read-aloud and voice-input files last changed more than older_than seconds ago."""
+    count, cutoff = 0, time.time() - older_than
+    for top in AUDIO_CACHES:
+        for folder, _, names in os.walk(top):
+            for name in names:
+                path = os.path.join(folder, name)
+                try:
+                    if os.path.getmtime(path) < cutoff:
+                        os.unlink(path)
+                        count += 1
+                except OSError:
+                    pass
+    return count
+
+
+def _sweep():
+    while True:
+        time.sleep(SWEEP_EVERY)
+        try:
+            _purge()
+            _clear_audio_caches(TTL)
+        except Exception:
+            log.exception('private_chats: sweep failed')
+
+
+def clear(user_id):
+    """Delete this person's temporary-chat files now, and the read-aloud and voice-input caches
+    (shared by everyone, and only a cache; files younger than a minute may still be in use)."""
+    with _lock:
+        mine = [i for i, (_, item) in _files.items() if item.user_id == user_id]
+    for file_id in mine:
+        _drop(file_id)
+    return len(mine), _clear_audio_caches(60)
 
 
 def get(file_id):
     _purge()
-    hit = _files.get(file_id)
+    with _lock:
+        hit = _files.get(file_id)
     return hit[1] if hit else None
 
 
@@ -111,7 +157,8 @@ async def save(file, metadata, user):
         created_at=now,
         updated_at=now,
     )
-    _files[file_id] = (time.time() + TTL, item)
+    with _lock:
+        _files[file_id] = (time.time() + TTL, item)
     return item
 
 
@@ -168,6 +215,7 @@ def install(files_table, file_model, file_metadata_response):
             return True
         return await delete_by_id(self, id, db=db)
 
+    threading.Thread(target=_sweep, name='private-chats-sweep', daemon=True).start()
     files_table.get_file_by_id = get_file_by_id
     files_table.get_file_by_id_and_user_id = get_file_by_id_and_user_id
     files_table.get_files_by_ids = get_files_by_ids

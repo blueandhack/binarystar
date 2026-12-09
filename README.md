@@ -264,6 +264,10 @@ make hub
 sudo ./host/firewall.sh install      # it lets the NAS in by the address in /etc/fstab
 ```
 
+On the NAS, the `models` share has one NFS rule (Control Panel → Shared Folder → `models` → Edit → NFS Permissions): client `<home network>/24`, Read/Write, squash "Map all users to admin", asynchronous, and connections from non-privileged ports allowed. The rule covers the whole home network because a box reaches the NAS from whichever address its path has at that moment: its Wi-Fi, its own cable, or pollux's cable when castor goes through it. A mount opened before a cable went in stays on Wi-Fi until it reconnects (see `ss -K` above).
+
+Narrowing that rule is not yet safe. On 2026-12-09 it was replaced with one rule per box address, with non-privileged ports denied. Both boxes then failed with `Stale file handle`, on their open mounts and on a fresh `mount`, even though the NAS listed them connecting from allowed addresses. Putting the original rule back fixed both mounts within seconds, with no remount. The cause isn't known. To try a stricter rule, use a test share first: change one setting at a time, and after each change mount it fresh from both boxes. Only then change `models`.
+
 ### Backups
 
 Everything the chat page knows lives in one Docker volume on pollux, and LiteLLM's keys and usage logs in one Postgres database. `ops/backup.sh` copies both to the NAS every night:
@@ -492,10 +496,10 @@ At 4 steps the pictures held up: a fox tracked through snow at golden hour kept 
 
 The chat page's **Temporary Chat** keeps the conversation only in the browser tab. Stock Open WebUI still saved a good deal of what a temporary chat made, and here (`gateway/open-webui/`, applied when `make gateway` builds `binarystar/open-webui`) it doesn't:
 
-- Pictures, edits, videos and audio made in a temporary chat go to RAM (a tmpfs in the container) and an in-memory list instead of `data/uploads` and a database row that held the prompt. They still show, play, download and edit as usual, and are gone after 24 hours or when the container restarts. If that folder is ever not RAM, making a picture in a temporary chat fails rather than writing to disk.
+- Pictures, edits, videos and audio made in a temporary chat go to RAM (a tmpfs in the container) and an in-memory list instead of `data/uploads` and a database row that held the prompt. They still show, play, download and edit as usual. They are deleted an hour after they were made (a timer checks every minute), when the container restarts, or at once with the **Clear temporary files** button (a trash can) under any reply, which also empties the read-aloud and voice-input caches. Deleting them early means pictures already shown in an open temporary chat no longer load. If that folder is ever not RAM, making a picture in a temporary chat fails rather than writing to disk.
 - A temporary chat gets only the model tools that save nothing (`TEMPORARY_CHAT_TOOLS` in `private_chats.py`): it can read your memories, notes and chats, search the web and make pictures, but not save a memory or note, add a calendar event, task or automation, or change a skill, tool or model. A tool a new Open WebUI adds stays out until it is listed there.
 - Web search in a temporary chat hands the pages to the model without storing them in the vector database.
-- For every chat, the read-aloud cache (each spoken text, as MP3 and JSON) and voice input's recordings are kept in RAM, and generated PNGs no longer carry their prompt (stable-diffusion.cpp writes it into the file). `gateway/videos.py` drops a video as soon as Open WebUI has fetched it.
+- For every chat, the read-aloud cache (each spoken text, as MP3 and JSON) and voice input's recordings are kept in RAM for an hour at most, and generated PNGs no longer carry their prompt (stable-diffusion.cpp writes it into the file). `gateway/videos.py` drops a video as soon as Open WebUI has fetched it.
 
 What still remains, on purpose or out of reach:
 
