@@ -42,7 +42,7 @@ services:
     environment:
       MODELS_DIR: ${MODELS_DIR}
       HALOGEN_IMAGE: binarystar/halogen        # halogen-engine below
-      GUFO_IMAGE: ${GUFO_IMAGE:-ghcr.io/gufo-org/toolboxes/gufo-runtime@sha256:2269090349dbe09830f5baf1f8e8c3f2327531fe59b0a0933d0a4cd1afb29e23}
+      GUFO_IMAGE: ${GUFO_IMAGE:-ghcr.io/gufo-org/toolboxes/gufo-runtime:0.41.0@sha256:d7dd91fb093320dd655deaf8bf8a6c58ae38e383aaf5272c774ccf6a6a0a15c3}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - halogen-ctl:/run/halogen

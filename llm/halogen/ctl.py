@@ -25,7 +25,7 @@ import json, os, re, socket, socketserver, stat, subprocess, sys, threading
 
 SOCK = "/run/halogen/ctl.sock"
 IMAGE = os.environ.get("HALOGEN_IMAGE", "binarystar/halogen")   # make up builds it (halogen/engine)
-GUFO_IMAGE = os.environ.get("GUFO_IMAGE", "ghcr.io/gufo-org/toolboxes/gufo-runtime@sha256:2269090349dbe09830f5baf1f8e8c3f2327531fe59b0a0933d0a4cd1afb29e23")
+GUFO_IMAGE = os.environ.get("GUFO_IMAGE", "ghcr.io/gufo-org/toolboxes/gufo-runtime:0.41.0@sha256:d7dd91fb093320dd655deaf8bf8a6c58ae38e383aaf5272c774ccf6a6a0a15c3")
 MODELS_DIR = os.environ["MODELS_DIR"]          # the host path; Docker resolves the mounts
 LLM = os.environ.get("LLM_CONTAINER", "llm")
 LABEL = "binarystar.halogen=1"

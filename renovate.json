@@ -165,18 +165,17 @@
     },
     {
       "customType": "regex",
-      "description": "Gufo's image, pinned by digest to a build of its edge tag",
+      "description": "Gufo's image, pinned to a release tag and its digest",
       "managerFilePatterns": [
         "/^\\.env\\.example$/",
         "/^llm/compose\\.yaml$/",
         "/^llm/halogen/ctl\\.py$/"
       ],
       "matchStrings": [
-        "(?<depName>ghcr\\.io/gufo-org/toolboxes/gufo-runtime)@(?<currentDigest>sha256:[a-f0-9]{64})"
+        "(?<depName>ghcr\\.io/gufo-org/toolboxes/gufo-runtime):(?<currentValue>[0-9][^@\\s\"]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
-      "currentValueTemplate": "edge",
       "datasourceTemplate": "docker",
-      "autoReplaceStringTemplate": "{{{depName}}}@{{{newDigest}}}"
+      "autoReplaceStringTemplate": "{{{depName}}}:{{{newValue}}}@{{{newDigest}}}"
     },
     {
       "customType": "regex",

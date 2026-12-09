@@ -575,7 +575,7 @@ With 120 questions, MMLU-Pro gaps of 4 or fewer are noise, and so is a swing of 
 | Gufo, DFlash2 draft model | 147 / 104 tok/s | 329 tok/s, not exact | 3,170 / 3,380 tok/s | |
 | Gufo, built-in MTP (in use) | 125–140 / 96 tok/s | 336–339 tok/s | 3,060–3,140 / 3,280–3,310 tok/s | 0.08 s |
 
-Gufo with MTP is in use: as fast as the original on Halogen for writing, faster on whole-file edits (and exact), 20% slower at reading prompts. Its 0.40.0 release was slower on edits (285 tok/s), so the image is pinned to the tested build (`GUFO_IMAGE`). At its native 1M context it holds 36 GiB when loaded and 51 GiB after a 996k-token prompt, which took 8.9 min to read (512k: 3.8 min) and was answered at 90 tok/s; the hidden code was found at every length.
+Gufo with MTP is in use: as fast as the original on Halogen for writing, faster on whole-file edits (and exact), 20% slower at reading prompts. Its 0.40.0 release was slower on edits (285 tok/s), so the image is pinned to a tested build (`GUFO_IMAGE`): since 2026-12-09 the 0.41.0 release, which matched the 2026-12-07 build used before (code 146 against 144 tok/s, prose 70 against 73, edit 318 against 319 and exact, prompt reading within 4%, a code hidden in a 145k-token prompt found by both) and fixes guessing in chats past 125k tokens. At its native 1M context it holds 36 GiB when loaded and 51 GiB after a 996k-token prompt, which took 8.9 min to read (512k: 3.8 min) and was answered at 90 tok/s; the hidden code was found at every length.
 
 No bigger uncensored model fits one box: the uncensored GLM-5.3-Flash (321B) and DeepSeek-V4.1-Flash (552B) would need cluster mode.
 
