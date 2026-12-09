@@ -25,6 +25,7 @@ Speed is limited by memory bandwidth (about 215 GB/s measured), so the lab runs 
 | `models/nas.sh` | Copies models to and from the Synology NAS | both |
 | `host/uplink.sh` | Finds which port has the link and which the router, on any port, and shares a router cable between the boxes (`make uplink`) | both |
 | `host/firewall.sh` | Host firewall: the model servers, fetcher and Prometheus answer Tailscale and the link only; the home network gets ssh, the hub and the pages with a login (`make firewall`) | both |
+| `host/zram.sh` | Swap in compressed RAM (zram) instead of a swap file on disk | both |
 | `host/updates.py` | Hourly check for Ubuntu, firmware and image updates and version drift, weekly Trivy vulnerability scan; Grafana and the hub show the results (`make updates`) | both |
 | `host/status.py` | One command that shows everything: boxes, loaded models, downloads, NAS copies, jobs | Mac or either box |
 | `gateway/` | LiteLLM gateway (`:4000`, per-app keys, usage logs) and Open WebUI (`:3000`) | pollux |
@@ -57,11 +58,14 @@ The box installs by itself, powers off, and is then reachable as `ssh <user>@cas
 git clone <this repo> ~/binarystar && cd ~/binarystar
 cp .env.example .env              # set NODE, LLM_CONFIG, MODELS_DIR, secrets
 sudo ./host/setup.sh              # kernel limits, crash reboot, udev rules, Docker, Tailscale
+sudo ./host/zram.sh               # swap in compressed RAM instead of a swap file on disk
 sudo ./host/direct-link.sh                 # on each box; any port works (it installs bstar-uplink)
 sudo reboot
 sudo tailscale up --ssh
 make check
 ```
+
+`zram.sh` replaces Ubuntu's `/swap.img` with up to 16 GB of swap in compressed RAM (zram, zstd), so nothing from memory is written to disk, while idle memory can still make room when a big model loads; it zeroes, deletes and trims the old swap file (`./host/zram.sh status` shows the result). Under heavy pressure that frees a little less than disk swap; GPU memory can't be swapped either way. New installs from `host/make-autoinstall-iso.sh` get no swap file.
 
 `setup.sh` adds `amdgpu.gttsize` and `ttm.pages_limit` sized to `GTT_GB` (default 114 GiB, which leaves the OS about 8 GiB), plus `amd_iommu=off` as kyuz0's guide does. That last flag disables the NPU and DMA protection; set `IOMMU_OFF=0` to keep the IOMMU on. The guide was tested on newer kernels (Fedora 43 with 6.18, Ubuntu 25.10 with mainline 6.18). If GPU memory looks wrong on Ubuntu 24.04's stock kernel, try a newer one first.
 
@@ -506,7 +510,7 @@ What still remains, on purpose or out of reach:
 - LiteLLM's usage rows: one per request, with the time, model, token counts, key and caller address, never the text.
 - Files you attach to a temporary chat: the page uploads them without saying the chat is temporary, so they are saved and indexed like any upload. Attach nothing private to a temporary chat.
 - Code the model runs in the `jupyter` container can write files to its home folder there.
-- Anything in RAM can be moved to the swap file on disk under memory pressure. For none at all, turn swap off on pollux (`sudo swapoff -a`, and the swap line in `/etc/fstab`) or encrypt it.
+- Swap is in compressed RAM (`host/zram.sh`), so memory isn't written to disk there either.
 
 Each change in `patch.py` finds its place by an exact piece of Open WebUI's code, so an Open WebUI update that moves one stops the build with the file and the text it looked for, and the running image stays as it was. After changing either file, check a temporary chat with a word that appears nowhere else (text, a picture, a video, a web search, "save this to memory"), then search pollux for it: `sudo grep -rl <word> /var/lib/docker/volumes /var/lib/docker/containers` and `docker exec litellm-db pg_dump -U litellm litellm | grep -c <word>` should find nothing, and no new file should appear under `data/uploads`.
 

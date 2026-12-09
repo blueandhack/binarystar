@@ -118,7 +118,9 @@ cfg = {
     "identity": {"hostname": e["HOST"], "username": e["USER_NAME"], "password": e["HASH"]},
     "ssh": {"install-server": True, "allow-pw": False, "authorized-keys": [key]},
     "network": net,
-    "storage": {"layout": {"name": "lvm", "sizing-policy": "all",
+    # No /swap.img: host/zram.sh sets up swap in compressed RAM instead.
+    "storage": {"swap": {"size": 0},
+                "layout": {"name": "lvm", "sizing-policy": "all",
                            "match": {"size": e["DISK_MATCH"]}}},
     "early-commands": early,
     "late-commands": late,
