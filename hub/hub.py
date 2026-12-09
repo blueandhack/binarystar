@@ -28,6 +28,7 @@ PEER = os.environ.get("PEER", "")            # e.g. pollux=http://10.77.0.2:80
 PORT = int(os.environ.get("PORT", "80"))
 NAS_HOST = os.environ.get("NAS_HOST", "")    # the NAS's address, from NAS_HOST in .env; empty: no NAS card status
 GiB = 2**30
+TEXTFILE = pathlib.Path("/textfile")       # ops/textfile: what host/updates.py found (updates, vulnerabilities)
 
 # The models the page's Load and Unload buttons may switch: pollux's image and video models (README,
 # "Images" and "Video"), which hold up to ~33 GiB while loaded. Nothing else: the page has no login on the home network. A button
@@ -51,6 +52,33 @@ def tcp(host, port, timeout=1.5):
 def get_json(url, timeout=3):
     with urllib.request.urlopen(url, timeout=timeout) as r:
         return json.load(r)
+
+
+def updates():
+    """A summary of host/updates.py's last check and scan (README, "Updates"), or None before the first."""
+    vals = {}
+    for name in ("bstar_updates.prom", "bstar_vulns.prom"):
+        try:
+            text = (TEXTFILE / name).read_text()
+        except OSError:
+            continue
+        for line in text.splitlines():
+            if line and not line.startswith("#"):
+                key, _, v = line.rpartition(" ")
+                try:
+                    vals[key] = float(v)
+                except ValueError:
+                    pass
+    if not vals:
+        return None
+    def total(prefix, also=""):
+        return int(sum(v for k, v in vals.items() if k.startswith(prefix) and also in k))
+    return {"security": total('bstar_apt_upgradable{kind="security"}'), "other": total('bstar_apt_upgradable{kind="other"}'),
+            "reboot": bool(vals.get("bstar_reboot_required")), "firmware": total("bstar_firmware_updates"),
+            "images": total("bstar_image_outdated{"), "restart": total("bstar_container_restart_needed{"),
+            "critical": total("bstar_image_vulnerabilities{", 'severity="CRITICAL"'),
+            "high": total("bstar_image_vulnerabilities{", 'severity="HIGH"'),
+            "checked": vals.get("bstar_updates_last_run_seconds"), "scanned": vals.get("bstar_vulnscan_last_run_seconds")}
 
 
 def local():
@@ -93,6 +121,7 @@ def local():
                             if j["status"] not in ("done", "failed", "cancelled")]
     except Exception:
         out["downloads"] = []
+    out["updates"] = updates()
     return out
 
 
@@ -211,6 +240,11 @@ def lab_status():
         if b.get("disk_size"):
             lines.append(f"  model disk: {b['disk_free'] / GiB:.0f} GiB free of {b['disk_size'] / GiB:.0f}")
         lines.append("  cluster mode: " + ("on" if b.get("cluster") else "off"))
+        u = b.get("updates")
+        if u:
+            lines.append(f"  updates: {u['security']} security and {u['other']} other Ubuntu updates waiting"
+                         + (", reboot needed" if u["reboot"] else "") + (f", {u['firmware']} firmware" if u["firmware"] else "")
+                         + f"; {u['images']} images with a newer build; fixable vulnerabilities: {u['critical']} critical, {u['high']} high")
         for d in b.get("downloads", []):
             lines.append(f"  downloading {d['model']}: {d['have'] / GiB:.1f} of {d['total'] / GiB:.1f} GiB ({d['status']})")
         ports = b.get("ports", {})
@@ -545,7 +579,15 @@ function drawBoxes(){const order=['castor','pollux'];document.getElementById('bo
  <dt>Loaded</dt><dd>${loaded}</dd>
  <dt>GPU memory</dt><dd>${gib(b.gpu_used||0)} of ${gib(b.gpu_total||0)}<div class="meter"><i style="width:${(g*100).toFixed(1)}%"></i></div></dd>
  <dt>Drive</dt><dd>${gb(b.disk_free)} free of ${gb(b.disk_size)}<div class="meter ok"><i style="width:${(100*(1-b.disk_free/b.disk_size)).toFixed(1)}%"></i></div></dd>
- ${dls?`<dt>Downloading</dt><dd>${dls}</dd>`:''}</dl></section>`}).join('')}
+ ${dls?`<dt>Downloading</dt><dd>${dls}</dd>`:''}${upd(b.updates)}</dl></section>`}).join('')}
+// What host/updates.py found (hourly check, weekly scan); details in Grafana's "Updates and security" row.
+function upd(u){if(!u)return '';const w=[],n=(x,s,p)=>x+' '+(x===1?s:p||s+'s');
+ if(u.security)w.push(['t-down',n(u.security,'security update')]);if(u.critical)w.push(['t-down',n(u.critical,'critical vulnerability','critical vulnerabilities')]);
+ if(u.reboot)w.push(['t-warn','reboot needed']);if(u.high)w.push(['t-warn',n(u.high,'high vulnerability','high vulnerabilities')]);
+ if(u.firmware)w.push(['t-warn',n(u.firmware,'firmware update')]);if(u.restart)w.push(['t-info',n(u.restart,'container')+' to restart']);
+ if(u.images)w.push(['t-info',n(u.images,'image')+' with a newer build']);if(u.other)w.push(['t-off',n(u.other,'other update')]);
+ const age=u.checked&&ST?ST.time-u.checked:0,stale=age>3*3600?` <span class="tag t-warn">checked ${dur(age)} ago</span>`:'';
+ return `<dt>Updates</dt><dd>${w.length?w.map(([c,s])=>`<span class="tag ${c}">${s}</span>`).join(' '):'<span style="color:var(--muted)">all current</span>'}${stale}</dd>`}
 const CLUSTER={id:'cluster',name:'Cluster: one huge model on both boxes',desc:'Answers only while cluster mode is on: Qwen3.5 397B or MiniMax REAP 139B across both boxes.'};
 // Same order as the chat menu (gateway/webui-models.py, ORDER): the usual first choice first.
 const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','qwen3.8-flash-next-1m','qwen3-coder-next','qwen3.6-35b-a3b','gpt-oss-120b','qwen4-35b','qwen3.8-flash-next-uncensored','minimax-m2.5','cluster','qwen-image-edit','z-image-turbo','minimax-h3','qwen3-embedding-0.6b','qwen3-reranker-0.6b','qwen3.5-4b'];

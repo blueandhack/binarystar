@@ -11,7 +11,7 @@
   "to": "now"
  },
  "graphTooltip": 1,
- "description": "Two MS-S1 MAX boxes serving local LLMs: what is loaded, how fast, downloads and storage.",
+ "description": "Two MS-S1 MAX boxes serving local LLMs: what is loaded, how fast, downloads, storage, updates and vulnerabilities.",
  "templating": {
   "list": [
    {
@@ -2070,6 +2070,763 @@
      ]
     }
    }
+  },
+  {
+   "id": 32,
+   "type": "row",
+   "title": "Updates and security",
+   "collapsed": false,
+   "panels": [],
+   "gridPos": {
+    "x": 0,
+    "y": 74,
+    "w": 24,
+    "h": 1
+   }
+  },
+  {
+   "id": 33,
+   "type": "stat",
+   "title": "Security updates waiting",
+   "description": "Ubuntu packages whose waiting update is a security fix. unattended-upgrades installs these every day, so more than a day or two means it is stuck (an email goes out after two days).",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 75,
+    "w": 5,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(bstar_apt_upgradable{kind=\"security\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}}",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "noValue": "\u2013",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "justifyMode": "center",
+    "wideLayout": true
+   }
+  },
+  {
+   "id": 34,
+   "type": "stat",
+   "title": "Other updates waiting",
+   "description": "Bug-fix updates that wait for sudo apt upgrade.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 5,
+    "y": 75,
+    "w": 5,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(bstar_apt_upgradable{kind=\"other\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}}",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "noValue": "\u2013",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "yellow",
+        "value": 20
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "justifyMode": "center",
+    "wideLayout": true
+   }
+  },
+  {
+   "id": 35,
+   "type": "stat",
+   "title": "Reboot needed",
+   "description": "An installed update (often the kernel) takes effect only after a reboot. An email goes out after a week.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 10,
+    "y": 75,
+    "w": 4,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(bstar_reboot_required, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}}",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "\u2013",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       }
+      ]
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "no"
+        },
+        "1": {
+         "text": "yes"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "justifyMode": "center",
+    "wideLayout": true
+   }
+  },
+  {
+   "id": 36,
+   "type": "stat",
+   "title": "Firmware updates",
+   "description": "Devices with a firmware update (fwupdmgr get-upgrades).",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 14,
+    "y": 75,
+    "w": 4,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(bstar_firmware_updates, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}}",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "noValue": "\u2013",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "yellow",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "justifyMode": "center",
+    "wideLayout": true
+   }
+  },
+  {
+   "id": 37,
+   "type": "stat",
+   "title": "Last checked",
+   "description": "How long ago the hourly update check and the weekly vulnerability scan last finished on each box. An email goes out if a check is 3 hours late or a scan 9 days.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 18,
+    "y": 75,
+    "w": 6,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(time() - bstar_updates_last_run_seconds, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} check",
+     "instant": true,
+     "range": false
+    },
+    {
+     "refId": "B",
+     "expr": "label_replace(time() - bstar_vulnscan_last_run_seconds, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} scan",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "dtdurations",
+     "noValue": "\u2013",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 10800
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "justifyMode": "center",
+    "wideLayout": true
+   }
+  },
+  {
+   "id": 38,
+   "type": "table",
+   "title": "Fixable vulnerabilities, by image",
+   "description": "Known vulnerabilities in each running image that a newer package already fixes (Trivy, every Sunday night). Usually fixed by a newer build of the image: see the Renovate pull requests on GitHub. Details on each box in /var/lib/bstar-updates/trivy/. An email goes out for any critical one.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 80,
+    "w": 14,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "max by (box, image) (label_replace(bstar_image_vulnerabilities{severity=\"CRITICAL\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"))",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "refId": "B",
+     "expr": "max by (box, image) (label_replace(bstar_image_vulnerabilities{severity=\"HIGH\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"))",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "refId": "C",
+     "expr": "max by (box, image) (label_replace(bstar_image_vulnerabilities{severity=\"MEDIUM\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"))",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "\u2013",
+     "custom": {
+      "cellOptions": {
+       "type": "color-text"
+      }
+     },
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "text"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Critical"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "thresholds"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "text",
+           "value": null
+          },
+          {
+           "color": "red",
+           "value": 1
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "High"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "thresholds"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "text",
+           "value": null
+          },
+          {
+           "color": "orange",
+           "value": 1
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Image"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 380
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "cellHeight": "sm",
+    "sortBy": [
+     {
+      "displayName": "Critical",
+      "desc": true
+     }
+    ]
+   },
+   "transformations": [
+    {
+     "id": "merge",
+     "options": {}
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      },
+      "renameByName": {
+       "box": "Box",
+       "image": "Image",
+       "Value #A": "Critical",
+       "Value #B": "High",
+       "Value #C": "Medium"
+      },
+      "indexByName": {
+       "box": 0,
+       "image": 1,
+       "Value #A": 2,
+       "Value #B": 3,
+       "Value #C": 4
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 39,
+   "type": "table",
+   "title": "Images with a newer build, or waiting for a restart",
+   "description": "Newer upstream: the registry has a newer build of the tag the box runs (checked every 6 hours, without pulling). Restart needed: the newer image is already on the box, but the container still runs the old one.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 14,
+    "y": 80,
+    "w": 10,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "max by (box, container, image) (label_replace(bstar_image_outdated == 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"))",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "refId": "B",
+     "expr": "max by (box, container, image) (label_replace(bstar_container_restart_needed == 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"))",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "\u2013",
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "yes"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "cellHeight": "sm"
+   },
+   "transformations": [
+    {
+     "id": "merge",
+     "options": {}
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      },
+      "renameByName": {
+       "box": "Box",
+       "container": "Container",
+       "image": "Image",
+       "Value #A": "Newer upstream",
+       "Value #B": "Restart needed"
+      },
+      "indexByName": {
+       "box": 0,
+       "container": 1,
+       "image": 2,
+       "Value #A": 3,
+       "Value #B": 4
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 40,
+   "type": "table",
+   "title": "Versions",
+   "description": "The main pieces on each box. Renovate (GitHub, the \"Versions and updates\" issue) says which have a newer release.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 89,
+    "w": 10,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(bstar_version_info, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "\u2013"
+    },
+    "overrides": []
+   },
+   "options": {
+    "cellHeight": "sm"
+   },
+   "transformations": [
+    {
+     "id": "groupingToMatrix",
+     "options": {
+      "columnField": "box",
+      "rowField": "component",
+      "valueField": "version",
+      "emptyValue": "null"
+     }
+    },
+    {
+     "id": "organize",
+     "options": {
+      "renameByName": {
+       "component\\box": "Component"
+      },
+      "indexByName": {
+       "component\\box": 0,
+       "castor": 1,
+       "pollux": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 41,
+   "type": "table",
+   "title": "Running containers",
+   "description": "Each running container and its image. Version: what the image says it is, when it says.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 10,
+    "y": 89,
+    "w": 14,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(bstar_container_image_info, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "\u2013"
+    },
+    "overrides": []
+   },
+   "options": {
+    "cellHeight": "sm",
+    "sortBy": [
+     {
+      "displayName": "Box",
+      "desc": false
+     }
+    ]
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "Value": true,
+       "__name__": true,
+       "instance": true,
+       "job": true
+      },
+      "renameByName": {
+       "box": "Box",
+       "container": "Container",
+       "image": "Image",
+       "version": "Version"
+      },
+      "indexByName": {
+       "box": 0,
+       "container": 1,
+       "image": 2,
+       "version": 3
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 42,
+   "type": "table",
+   "title": "Versions a box's .env pins differently from the repo",
+   "description": "Renovate keeps .env.example in the repo current; each box's .env sets what that box actually builds and runs. Empty: they agree.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 99,
+    "w": 24,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(bstar_pin_drift == 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "\u2013"
+    },
+    "overrides": []
+   },
+   "options": {
+    "cellHeight": "sm"
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "Value": true,
+       "__name__": true,
+       "instance": true,
+       "job": true
+      },
+      "renameByName": {
+       "box": "Box",
+       "key": "Setting",
+       "env": "In the box's .env",
+       "repo": "In .env.example"
+      },
+      "indexByName": {
+       "box": 0,
+       "key": 1,
+       "env": 2,
+       "repo": 3
+      }
+     }
+    }
+   ]
   }
  ]
 }

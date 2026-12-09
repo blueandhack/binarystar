@@ -5,7 +5,7 @@
 # images. The globs also catch the hashed copies its web app loads (grafana_icon.8da070fb.svg and
 # so on), so it keeps working across versions; the build stops if a target disappears.
 # Images only: Grafana checks its scripts against integrity hashes, so its text stays as it is.
-ARG GRAFANA_VERSION=latest
+ARG GRAFANA_VERSION=13.3.2
 FROM grafana/grafana:${GRAFANA_VERSION}
 USER root
 COPY brand/ /tmp/brand/

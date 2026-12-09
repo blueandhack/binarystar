@@ -25,6 +25,7 @@ Speed is limited by memory bandwidth (about 215 GB/s measured), so the lab runs 
 | `models/nas.sh` | Copies models to and from the Synology NAS | both |
 | `host/uplink.sh` | Finds which port has the link and which the router, on any port, and shares a router cable between the boxes (`make uplink`) | both |
 | `host/firewall.sh` | Host firewall: the model servers, fetcher and Prometheus answer Tailscale and the link only; the home network gets ssh, the hub and the pages with a login (`make firewall`) | both |
+| `host/updates.py` | Hourly check for Ubuntu, firmware and image updates and version drift, weekly Trivy vulnerability scan; Grafana and the hub show the results (`make updates`) | both |
 | `host/status.py` | One command that shows everything: boxes, loaded models, downloads, NAS copies, jobs | Mac or either box |
 | `gateway/` | LiteLLM gateway (`:4000`, per-app keys, usage logs) and Open WebUI (`:3000`) | pollux |
 | `cluster/` | Phase 3: one huge model split across both boxes over llama.cpp RPC, on castor `:8081` | both |
@@ -291,6 +292,33 @@ docker start litellm
 ```
 
 `.env` isn't backed up: keep its passwords and keys somewhere safe yourself.
+
+### Updates and vulnerabilities
+
+Three things watch for what is out of date, and none of them installs anything:
+
+- **Renovate** (`renovate.json`, run by `.github/workflows/renovate.yml` on GitHub every day) reads every version this repo pins: the images in the compose files and Dockerfiles, and llama-swap, Loom, kyuz0's toolbox build, Halogen, Gufo, stable-diffusion.cpp, Grafana and Trivy in `.env.example` and the Dockerfiles. Its **Versions and updates** issue lists them all with what's newer, and update pull requests arrive on Monday mornings: a new build of the same tag (a digest) in one weekly pull request, the gateway's images each on their own, and a new Postgres major never. Halogen, Gufo and stable-diffusion.cpp wait until you tick their box in that issue, because each is pinned to a benchmarked build or a checksum. Merging changes only the repo: copy it to the boxes and bring the box's `.env` in line, as `AGENTS.md` says.
+- **`host/updates.py check`**, hourly on each box, records Ubuntu updates waiting (security and other), whether a reboot is needed, firmware updates, each running container's image against the newest build of its tag (a registry lookup every 6 hours, without pulling), versions in the box's `.env` that differ from `.env.example`, and the versions of the main pieces.
+- **`host/updates.py scan`**, every Sunday night, has Trivy read every running image and count the vulnerabilities that a newer package already fixes, by severity. It runs at low priority, so a model answering at the same time keeps its speed. The full list for each image lands in `/var/lib/bstar-updates/trivy/`.
+
+```sh
+make updates                      # on each box, once: the timers, a first check, a first scan in the background
+./host/updates.py status          # what the last check and scan found
+systemctl list-timers 'bstar-*'   # when they run next
+```
+
+Both write to `ops/textfile/` (`bstar_updates.prom`, `bstar_vulns.prom`). Each box's card in the hub gets an **Updates** line, and Grafana gets an **Updates and security** row: updates waiting, reboot, firmware, vulnerabilities by image, images with a newer build, versions on each box and `.env` pins that differ from the repo.
+
+Grafana emails when security updates have waited two days (unattended-upgrades should have installed them), when a box has needed a reboot for a week, when an image has a critical vulnerability with a fix, and when the check or the scan stops running. Each alert repeats weekly until it clears. The rules are in `ops/grafana/provisioning/alerting/updates.yaml`. To turn email on, put the mail server and the address in `.env` on pollux, then run `make monitor`:
+
+```sh
+SMTP_HOST=smtp.gmail.com:587
+SMTP_USER=<the Gmail address that sends>
+SMTP_PASSWORD=<an app password: Google Account > Security > 2-Step Verification > App passwords>
+ALERT_EMAIL=<who gets the alerts>
+```
+
+To check the mail settings, open **Alerting > Contact points** in Grafana and press **Test** on **Binary Star email**.
 
 ## Benchmarks
 

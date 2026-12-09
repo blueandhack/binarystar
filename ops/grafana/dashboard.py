@@ -288,11 +288,102 @@ P.append(panel("bargauge", "Writing speed per model (latest run, averaged over p
                overrides=by_box(" on {}$"),
                options={"orientation": "horizontal", "displayMode": "gradient", "showUnfilled": True,
                         "namePlacement": "left", "valueMode": "color", "reduceOptions": {"calcs": ["lastNotNull"]}}))
+y += 7
+
+# ---------------------------------------------------------------- updates and security (host/updates.py)
+GREEN = ("green", None)
+P.append(row("Updates and security", y)); y += 1
+P.append(stat("Security updates waiting", (0, y, 5, 5), [target(box('bstar_apt_upgradable{kind="security"}'), "{{box}}", instant=True)],
+              desc="Ubuntu packages whose waiting update is a security fix. unattended-upgrades installs these every day, "
+                   "so more than a day or two means it is stuck (an email goes out after two days).",
+              text="value_and_name", defaults={"decimals": 0, "noValue": "–", "thresholds": thresholds(GREEN, ("red", 1))}))
+P.append(stat("Other updates waiting", (5, y, 5, 5), [target(box('bstar_apt_upgradable{kind="other"}'), "{{box}}", instant=True)],
+              desc="Bug-fix updates that wait for sudo apt upgrade.",
+              text="value_and_name", defaults={"decimals": 0, "noValue": "–", "thresholds": thresholds(GREEN, ("yellow", 20))}))
+P.append(stat("Reboot needed", (10, y, 4, 5), [target(box("bstar_reboot_required"), "{{box}}", instant=True)],
+              desc="An installed update (often the kernel) takes effect only after a reboot. An email goes out after a week.",
+              text="value_and_name", defaults={"noValue": "–", "thresholds": thresholds(GREEN, ("orange", 1)),
+                                               "mappings": [{"type": "value", "options": {"0": {"text": "no"}, "1": {"text": "yes"}}}]}))
+P.append(stat("Firmware updates", (14, y, 4, 5), [target(box("bstar_firmware_updates"), "{{box}}", instant=True)],
+              desc="Devices with a firmware update (fwupdmgr get-upgrades).",
+              text="value_and_name", defaults={"decimals": 0, "noValue": "–", "thresholds": thresholds(GREEN, ("yellow", 1))}))
+P.append(stat("Last checked", (18, y, 6, 5),
+              targets((box("time() - bstar_updates_last_run_seconds"), "{{box}} check"),
+                      (box("time() - bstar_vulnscan_last_run_seconds"), "{{box}} scan"), instant=True),
+              "dtdurations", "How long ago the hourly update check and the weekly vulnerability scan last finished on each box. "
+              "An email goes out if a check is 3 hours late or a scan 9 days.",
+              text="value_and_name", defaults={"noValue": "–", "thresholds": thresholds(GREEN, ("orange", 3 * 3600))}))
+y += 5
+
+
+def sev(s):  # fixable vulnerabilities of one severity, per box and image
+    return "max by (box, image) (" + box('bstar_image_vulnerabilities{severity="' + s + '"}') + ")"
+
+
+def flag(n):  # a count over 0 coloured, 0 plain
+    return [{"id": "color", "value": {"mode": "thresholds"}},
+            {"id": "thresholds", "value": thresholds(("text", None), (n, 1))}]
+
+
+HIDE = {"Time": True, "Value": True, "__name__": True, "instance": True, "job": True}
+P.append(panel("table", "Fixable vulnerabilities, by image", (0, y, 14, 9),
+               targets((sev("CRITICAL"), ""), (sev("HIGH"), ""), (sev("MEDIUM"), ""), instant=True, table=True),
+               desc="Known vulnerabilities in each running image that a newer package already fixes (Trivy, every Sunday night). "
+                    "Usually fixed by a newer build of the image: see the Renovate pull requests on GitHub. "
+                    "Details on each box in /var/lib/bstar-updates/trivy/. An email goes out for any critical one.",
+               defaults={"noValue": "–", "custom": {"cellOptions": {"type": "color-text"}},
+                         "color": {"mode": "fixed", "fixedColor": "text"}},
+               overrides=[{"matcher": {"id": "byName", "options": "Critical"}, "properties": flag("red")},
+                          {"matcher": {"id": "byName", "options": "High"}, "properties": flag("orange")},
+                          ovr("Image", custom__width=380)],
+               options={"cellHeight": "sm", "sortBy": [{"displayName": "Critical", "desc": True}]},
+               transformations=[{"id": "merge", "options": {}},
+                                {"id": "organize", "options": {
+                                    "excludeByName": {"Time": True},
+                                    "renameByName": {"box": "Box", "image": "Image", "Value #A": "Critical", "Value #B": "High", "Value #C": "Medium"},
+                                    "indexByName": {"box": 0, "image": 1, "Value #A": 2, "Value #B": 3, "Value #C": 4}}}]))
+P.append(panel("table", "Images with a newer build, or waiting for a restart", (14, y, 10, 9),
+               targets(("max by (box, container, image) (" + box("bstar_image_outdated == 1") + ")", ""),
+                       ("max by (box, container, image) (" + box("bstar_container_restart_needed == 1") + ")", ""),
+                       instant=True, table=True),
+               desc="Newer upstream: the registry has a newer build of the tag the box runs (checked every 6 hours, without pulling). "
+                    "Restart needed: the newer image is already on the box, but the container still runs the old one.",
+               defaults={"noValue": "–", "mappings": [{"type": "value", "options": {"1": {"text": "yes"}}}]},
+               options={"cellHeight": "sm"},
+               transformations=[{"id": "merge", "options": {}},
+                                {"id": "organize", "options": {
+                                    "excludeByName": {"Time": True},
+                                    "renameByName": {"box": "Box", "container": "Container", "image": "Image",
+                                                     "Value #A": "Newer upstream", "Value #B": "Restart needed"},
+                                    "indexByName": {"box": 0, "container": 1, "image": 2, "Value #A": 3, "Value #B": 4}}}]))
+y += 9
+P.append(panel("table", "Versions", (0, y, 10, 10), [target(box("bstar_version_info"), instant=True, table=True)],
+               desc='The main pieces on each box. Renovate (GitHub, the "Versions and updates" issue) says which have a newer release.',
+               defaults={"noValue": "–"}, options={"cellHeight": "sm"},
+               transformations=[{"id": "groupingToMatrix", "options": {"columnField": "box", "rowField": "component",
+                                                                       "valueField": "version", "emptyValue": "null"}},
+                                {"id": "organize", "options": {"renameByName": {"component\\box": "Component"},
+                                                               "indexByName": {"component\\box": 0, "castor": 1, "pollux": 2}}}]))
+P.append(panel("table", "Running containers", (10, y, 14, 10), [target(box("bstar_container_image_info"), instant=True, table=True)],
+               desc="Each running container and its image. Version: what the image says it is, when it says.",
+               defaults={"noValue": "–"}, options={"cellHeight": "sm", "sortBy": [{"displayName": "Box", "desc": False}]},
+               transformations=[{"id": "organize", "options": {
+                   "excludeByName": HIDE, "renameByName": {"box": "Box", "container": "Container", "image": "Image", "version": "Version"},
+                   "indexByName": {"box": 0, "container": 1, "image": 2, "version": 3}}}]))
+y += 10
+P.append(panel("table", "Versions a box's .env pins differently from the repo", (0, y, 24, 5),
+               [target(box("bstar_pin_drift == 1"), instant=True, table=True)],
+               desc="Renovate keeps .env.example in the repo current; each box's .env sets what that box actually builds and runs. "
+                    "Empty: they agree.",
+               defaults={"noValue": "–"}, options={"cellHeight": "sm"},
+               transformations=[{"id": "organize", "options": {
+                   "excludeByName": HIDE, "renameByName": {"box": "Box", "key": "Setting", "env": "In the box's .env", "repo": "In .env.example"},
+                   "indexByName": {"box": 0, "key": 1, "env": 2, "repo": 3}}}]))
 
 dash = {
     "uid": "binarystar", "title": "Binary Star", "tags": ["binarystar"], "schemaVersion": 39,
     "refresh": "15s", "time": {"from": "now-3h", "to": "now"}, "graphTooltip": 1,
-    "description": "Two MS-S1 MAX boxes serving local LLMs: what is loaded, how fast, downloads and storage.",
+    "description": "Two MS-S1 MAX boxes serving local LLMs: what is loaded, how fast, downloads, storage, updates and vulnerabilities.",
     "templating": {"list": [
         {"name": "ds", "label": "Data source", "type": "datasource", "query": "prometheus", "hide": 2},
         {"name": "box", "label": "Box", "type": "custom", "query": "castor,pollux", "multi": True,

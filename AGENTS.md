@@ -13,6 +13,7 @@ message or a code default.
 | Value | Where it lives | In the repo, write |
 |---|---|---|
 | Passwords and keys (LiteLLM master key, Postgres, Grafana, Open WebUI secret) | `.env` on each box (gitignored) | the `change-me` placeholders in `.env.example` |
+| Alert email address, mail server login (`ALERT_EMAIL`, `SMTP_*`) | `.env` on pollux | the empty lines in `.env.example`, `<who gets the alerts>` |
 | Hugging Face token | `~/.cache/huggingface/token` on each box | nothing; read the file |
 | NAS address | NFS line in each box's `/etc/fstab`, and `NAS_HOST` in `.env` | `<NAS address>`; scripts read `/etc/fstab` (`findmnt --fstab -t nfs,nfs4`) |
 | Other home-network addresses (a Mac, the router) | nowhere; found at run time | `<this Mac's address>`, or an obvious example like `192.168.1.50` |
@@ -43,6 +44,7 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
 | LiteLLM master key, Open WebUI secret | `.env` | `make gateway` |
 | Grafana admin password (pollux) | `GRAFANA_ADMIN_PASSWORD` in `.env`. Grafana reads it only on its first start, so `make monitor` alone changes nothing | `sed -n 's/^GRAFANA_ADMIN_PASSWORD=//p' .env \| tr -d '\n' \| docker exec -i grafana grafana cli admin reset-admin-password --password-from-stdin` |
 | Postgres password (pollux) | `POSTGRES_PASSWORD` in `.env`. Postgres reads it only on its first start | `docker exec litellm-db psql -U litellm -c "ALTER USER litellm PASSWORD '$(sed -n 's/^POSTGRES_PASSWORD=//p' .env)'"`, then `make gateway` |
+| Alert email: address, mail server, app password (pollux) | `ALERT_EMAIL`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` in `.env` | `make monitor`, then Test on Grafana's contact point |
 | A port the home network may reach | `LAN_TCP` in `host/firewall.sh` (in the repo; it is not personal) | `sudo ./host/firewall.sh install` |
 | Link addresses | `CASTOR_LINK_IP` / `POLLUX_LINK_IP` in `.env`, and `/etc/hosts` | `make up` |
 
@@ -57,6 +59,10 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
   `make monitor` (pollux), `make restart` for a llama-swap config, `make up` after an `llm/`
   image change. LiteLLM reads `gateway/litellm.yaml` only when it starts; `make gateway` restarts
   it when that file has changed and leaves it running when it hasn't.
+- `host/updates.py` runs from `~/binarystar` by systemd timers, so a copied file takes effect at its next
+  run; rerun `sudo ./host/updates.py install` only when its `UNITS` change. When a Renovate pull
+  request changes a pin in `.env.example`, set the same value in each box's `.env` before
+  rebuilding, or the Grafana row of `.env` pins that differ will list it.
 - `host/uplink.sh` and `host/firewall.sh` run as services from a copy in `/usr/local/sbin`.
   `sudo ./host/firewall.sh install` reloads the firewall at once. Reinstalling `uplink.sh` briefly
   resets the routing between the boxes, so do it only for a change to its logic.

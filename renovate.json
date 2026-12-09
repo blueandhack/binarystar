@@ -1,0 +1,196 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Every version this repo pins, watched by Renovate (.github/workflows/renovate.yml). The Dependency Dashboard issue lists them all; updates arrive as pull requests on Monday mornings.",
+  "extends": [
+    "config:recommended",
+    ":semanticCommitTypeAll(chore)",
+    "docker:pinDigests"
+  ],
+  "timezone": "America/Los_Angeles",
+  "schedule": [
+    "before 6am on monday"
+  ],
+  "dependencyDashboard": {
+    "enabled": true,
+    "title": "Versions and updates",
+    "header": "Every version this repo pins, and what's newer. Updates arrive as pull requests on Monday mornings; tick a box below to get one now. Merging changes only the repo: deploy to the boxes as AGENTS.md says. Pinned engines (Halogen, Gufo) and stable-diffusion.cpp wait for approval here, because a new build needs a benchmark or a new checksum first."
+  },
+  "prConcurrentLimit": 10,
+  "prHourlyLimit": 0,
+  "labels": [
+    "dependencies"
+  ],
+  "packageRules": [
+    {
+      "description": "Built on the boxes, not pulled from a registry",
+      "matchPackageNames": [
+        "binarystar/**"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "The workflow's own actions: the GITHUB_TOKEN Renovate runs with may not edit workflows",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Only a default: .env's LLM_IMAGE (tracked below) is what the boxes build from",
+      "matchFileNames": [
+        "llm/Dockerfile"
+      ],
+      "matchPackageNames": [
+        "docker.io/kyuz0/amd-strix-halo-toolboxes",
+        "kyuz0/amd-strix-halo-toolboxes"
+      ],
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Routine image rebuilds (same tag, new build) in one weekly pull request",
+      "matchUpdateTypes": [
+        "digest",
+        "pinDigest"
+      ],
+      "groupName": "container image rebuilds"
+    },
+    {
+      "description": "The gateway faces every app and has frequent security fixes: its own pull requests, never grouped",
+      "matchPackageNames": [
+        "ghcr.io/berriai/litellm",
+        "ghcr.io/open-webui/open-webui"
+      ],
+      "groupName": null,
+      "schedule": [
+        "at any time"
+      ]
+    },
+    {
+      "description": "A new Postgres major needs a data migration (pg_upgrade or dump and restore)",
+      "matchPackageNames": [
+        "postgres"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Pinned on purpose to benchmarked builds (README, Engines): listed, but a pull request only when asked",
+      "matchPackageNames": [
+        "ghcr.io/peonist-ai/halogen-flash-server",
+        "ghcr.io/gufo-org/toolboxes/gufo-runtime"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Pinned with its zip's SHA-256, which Renovate can't compute",
+      "matchPackageNames": [
+        "leejet/stable-diffusion.cpp"
+      ],
+      "dependencyDashboardApproval": true,
+      "prBodyNotes": [
+        "Before merging: put the new zip's SHA-256 in `SD_CPP_SHA256` (llm/Dockerfile). `curl -fsSL <release zip url> | sha256sum`"
+      ]
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "llama-swap (.env.example, llm/Dockerfile, llm/compose.yaml)",
+      "managerFilePatterns": [
+        "/^\\.env\\.example$/",
+        "/^llm/Dockerfile$/",
+        "/^llm/compose\\.yaml$/"
+      ],
+      "matchStrings": [
+        "LLAMA_SWAP_VERSION(?:=|:-)(?<currentValue>\\d+)"
+      ],
+      "depNameTemplate": "mostlygeek/llama-swap",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>\\d+)$",
+      "versioningTemplate": "semver-coerced"
+    },
+    {
+      "customType": "regex",
+      "description": "AMD's Loom engine (pip package hrx-loom)",
+      "managerFilePatterns": [
+        "/^\\.env\\.example$/",
+        "/^llm/Dockerfile$/",
+        "/^llm/compose\\.yaml$/"
+      ],
+      "matchStrings": [
+        "LOOM_VERSION(?:=|:-)(?<currentValue>[0-9][0-9A-Za-z.]*)"
+      ],
+      "depNameTemplate": "hrx-loom",
+      "datasourceTemplate": "pypi"
+    },
+    {
+      "customType": "regex",
+      "description": "kyuz0's Strix Halo llama.cpp toolbox, dated vulkan-radv builds",
+      "managerFilePatterns": [
+        "/^\\.env\\.example$/"
+      ],
+      "matchStrings": [
+        "LLM_IMAGE=(?<depName>docker\\.io/kyuz0/amd-strix-halo-toolboxes):(?<currentValue>vulkan-radv_\\d{8}T\\d{6})"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "regex:^vulkan-radv_(?<major>\\d{8})T(?<minor>\\d{6})$"
+    },
+    {
+      "customType": "regex",
+      "description": "Halogen's image (.env.example, llm/compose.yaml, llm/halogen/ctl.py)",
+      "managerFilePatterns": [
+        "/^\\.env\\.example$/",
+        "/^llm/compose\\.yaml$/",
+        "/^llm/halogen/ctl\\.py$/"
+      ],
+      "matchStrings": [
+        "(?<depName>ghcr\\.io/peonist-ai/halogen-flash-server):(?<currentValue>[0-9][\\w.-]*)"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Gufo's image, pinned by digest to a build of its edge tag",
+      "managerFilePatterns": [
+        "/^\\.env\\.example$/",
+        "/^llm/compose\\.yaml$/",
+        "/^llm/halogen/ctl\\.py$/"
+      ],
+      "matchStrings": [
+        "(?<depName>ghcr\\.io/gufo-org/toolboxes/gufo-runtime)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "currentValueTemplate": "edge",
+      "datasourceTemplate": "docker",
+      "autoReplaceStringTemplate": "{{{depName}}}@{{{newDigest}}}"
+    },
+    {
+      "customType": "regex",
+      "description": "stable-diffusion.cpp's sd-server release (llm/Dockerfile)",
+      "managerFilePatterns": [
+        "/^llm/Dockerfile$/"
+      ],
+      "matchStrings": [
+        "SD_CPP_VERSION=(?<currentValue>master-\\d+-[0-9a-f]+)"
+      ],
+      "depNameTemplate": "leejet/stable-diffusion.cpp",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "regex:^master-(?<major>\\d+)-[0-9a-f]+$"
+    },
+    {
+      "customType": "regex",
+      "description": "Trivy, which host/updates.py runs for the weekly vulnerability scan",
+      "managerFilePatterns": [
+        "/^host/updates\\.py$/"
+      ],
+      "matchStrings": [
+        "TRIVY_IMAGE = \"(?<depName>aquasec/trivy):(?<currentValue>[0-9.]+)\""
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ]
+}

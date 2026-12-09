@@ -3,7 +3,7 @@
 services:
   node-exporter:
     profiles: [node, monitor]
-    image: quay.io/prometheus/node-exporter:latest
+    image: quay.io/prometheus/node-exporter:v1.13.1
     container_name: node-exporter
     restart: unless-stopped
     network_mode: host
@@ -37,7 +37,7 @@ services:
 
   prometheus:
     profiles: [monitor]
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.16.0
     container_name: prometheus
     restart: unless-stopped
     command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.retention.time=90d]
@@ -62,6 +62,15 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
       GF_USERS_DEFAULT_THEME: dark
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/binarystar.json
+      # Alert emails (grafana/provisioning/alerting/updates.yaml). Off until SMTP_HOST is set in .env.
+      GF_SERVER_ROOT_URL: ${GRAFANA_URL:-http://pollux:3001/}   # the links in those emails
+      GF_SMTP_ENABLED: ${SMTP_HOST:+true}
+      GF_SMTP_HOST: ${SMTP_HOST:-}
+      GF_SMTP_USER: ${SMTP_USER:-}
+      GF_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      GF_SMTP_FROM_ADDRESS: ${SMTP_FROM:-${SMTP_USER:-}}
+      GF_SMTP_FROM_NAME: Binary Star
+      ALERT_EMAIL: ${ALERT_EMAIL:-nobody@example.com}   # a placeholder until ALERT_EMAIL is set
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana:/var/lib/grafana

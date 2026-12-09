@@ -1,0 +1,109 @@
+# Email alerts for updates and vulnerabilities, from what host/updates.py measures on each box.
+# The address and the mail server come from .env on pollux (ALERT_EMAIL, SMTP_*; see .env.example),
+# passed in by ops/compose.yaml: nothing personal is in this file. make monitor reloads it.
+#
+# Templates use .Labels and .Values, not $labels: Grafana expands $NAME in provisioning files as
+# environment variables, so a "$" here would be replaced.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: Binary Star email
+    receivers:
+      - uid: bstar-email
+        type: email
+        settings:
+          addresses: ${ALERT_EMAIL}
+          singleEmail: true
+          subject: '[Binary Star] {{ .CommonLabels.alertname }}{{ if gt (len .Alerts.Resolved) 0 }} (resolved){{ end }}'
+
+policies:
+  - orgId: 1
+    receiver: Binary Star email
+    group_by: [alertname]
+    group_wait: 2m
+    group_interval: 30m
+    repeat_interval: 168h        # a problem you chose to leave mails again after a week, not every 4 hours
+
+groups:
+  - orgId: 1
+    name: Updates
+    folder: Binary Star
+    interval: 5m
+    rules:
+      - uid: bstar-security-updates
+        title: Security updates waiting
+        condition: B
+        for: 48h                 # unattended-upgrades installs them daily; two days means it is stuck
+        noDataState: OK
+        execErrState: OK
+        data:
+          - refId: A
+            relativeTimeRange: {from: 900, to: 0}
+            datasourceUid: prometheus
+            model: {refId: A, instant: true, expr: 'max by (instance) (bstar_apt_upgradable{kind="security"})'}
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: threshold, expression: A, conditions: [{evaluator: {type: gt, params: [0]}}]}
+        annotations:
+          summary: '{{ .Labels.instance }}: {{ .Values.A }} security updates have waited for two days.'
+          description: 'Ubuntu installs security updates by itself every day, so something stopped it. On the box: sudo unattended-upgrade -v, or sudo apt upgrade. ./host/updates.py status lists the packages.'
+
+      - uid: bstar-reboot-needed
+        title: Reboot needed for a week
+        condition: B
+        for: 168h
+        noDataState: OK
+        execErrState: OK
+        data:
+          - refId: A
+            relativeTimeRange: {from: 900, to: 0}
+            datasourceUid: prometheus
+            model: {refId: A, instant: true, expr: 'max by (instance) (bstar_reboot_required)'}
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: threshold, expression: A, conditions: [{evaluator: {type: gt, params: [0]}}]}
+        annotations:
+          summary: '{{ .Labels.instance }} has needed a reboot for a week: an installed update (often the kernel) is not in use yet.'
+          description: 'Reboot when nobody is using the models: sudo systemctl reboot. Everything starts again by itself.'
+
+      - uid: bstar-critical-vulnerability
+        title: Critical vulnerability with a fix
+        condition: B
+        for: 1h
+        noDataState: OK
+        execErrState: OK
+        data:
+          - refId: A
+            relativeTimeRange: {from: 900, to: 0}
+            datasourceUid: prometheus
+            model: {refId: A, instant: true, expr: 'max by (instance, image) (bstar_image_vulnerabilities{severity="CRITICAL"})'}
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: threshold, expression: A, conditions: [{evaluator: {type: gt, params: [0]}}]}
+        annotations:
+          summary: '{{ .Labels.image }} on {{ .Labels.instance }}: {{ .Values.A }} critical vulnerabilities that a newer version fixes.'
+          description: 'Usually fixed by a newer build of the image: see the Renovate pull requests and the "Versions and updates" issue on GitHub. Details on the box: /var/lib/bstar-updates/trivy/.'
+
+      - uid: bstar-checks-stopped
+        title: Update checks stopped
+        condition: B
+        for: 1h
+        noDataState: OK
+        execErrState: OK
+        data:
+          - refId: A
+            relativeTimeRange: {from: 900, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                label_replace((time() - max by (instance) (bstar_updates_last_run_seconds)) / 3600 > 3, "check", "hourly update check", "", "")
+                or label_replace((time() - max by (instance) (bstar_vulnscan_last_run_seconds)) / 86400 > 9, "check", "weekly vulnerability scan", "", "")
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: threshold, expression: A, conditions: [{evaluator: {type: gt, params: [0]}}]}
+        annotations:
+          summary: 'The {{ .Labels.check }} on {{ .Labels.instance }} has not run on time, so the alerts above cannot see that box.'
+          description: 'On the box: systemctl list-timers "bstar-*", journalctl -u bstar-updates -u bstar-vulnscan.'

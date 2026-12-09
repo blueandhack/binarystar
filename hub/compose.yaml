@@ -15,3 +15,4 @@ services:
     volumes:
       - ./hub.py:/app/hub.py:ro
       - ${MODELS_DIR}:/host-models:ro
+      - ../ops/textfile:/textfile:ro     # host/updates.py's findings, for the Updates line

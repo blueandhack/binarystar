@@ -1,6 +1,12 @@
 apiVersion: 1
+# A Grafana set up before this uid was added has the datasource under a random uid, and stops at
+# start with "data source not found". Fix it once: add these lines below apiVersion, run make monitor
+# (Grafana recreates the datasource with this uid, then stops), remove them, and run make monitor again.
+#   deleteDatasources:
+#     - {name: Prometheus, orgId: 1}
 datasources:
   - name: Prometheus
+    uid: prometheus          # fixed, so the alert rules (alerting/updates.yaml) can name it
     type: prometheus
     url: http://prometheus:9090
     isDefault: true
