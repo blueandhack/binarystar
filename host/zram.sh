@@ -24,7 +24,7 @@ fi
 [[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }
 
 echo "==> zram: up to ${ZRAM_MB} MB of swap in compressed RAM"
-DEBIAN_FRONTEND=noninteractive apt-get install -y -q systemd-zram-generator >/dev/null
+NEEDRESTART_SUSPEND=1 DEBIAN_FRONTEND=noninteractive apt-get install -y -q systemd-zram-generator >/dev/null
 cat > /etc/systemd/zram-generator.conf <<EOF
 # Binary Star (host/zram.sh): swap in compressed RAM, never on disk.
 [zram0]
@@ -41,6 +41,7 @@ EOF
 sysctl -q -p /etc/sysctl.d/99-bstar-zram.conf
 systemctl daemon-reload
 systemctl restart systemd-zram-setup@zram0.service
+systemctl start dev-zram0.swap          # the generator's swap unit turns it on
 swapon --show=NAME --noheadings | grep -qx /dev/zram0 || { echo "zram0 is not swapping; the swap file stays" >&2; exit 1; }
 
 # Swap files on disk: off, out of fstab, zeroed, deleted. Swap partitions are only reported.
