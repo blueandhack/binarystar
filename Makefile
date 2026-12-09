@@ -2,6 +2,11 @@
 include .env
 export
 
+# Docker's builder adds a provenance record with a timestamp to every image it builds, so even an
+# unchanged rebuild got a new image ID (and looked like an update waiting for a restart). These
+# images never leave the box: without the record, an unchanged rebuild is the same image.
+BUILDX_NO_DEFAULT_ATTESTATIONS := 1
+
 LLM     = docker compose -f llm/compose.yaml --env-file .env
 GATEWAY = docker compose -f gateway/compose.yaml --env-file .env
 OPS     = docker compose -f ops/compose.yaml --env-file .env
