@@ -71,21 +71,41 @@ print(json.dumps({"repo": repo, "pattern": pat, "total": total, "started": int(t
     > "$f.tmp" && mv "$f.tmp" "$f" || rm -f "$f.tmp"
 }
 
+# A note with no status reads as "downloading (pull.sh)" for as long as its files are missing from
+# disk. So get() records how each download ended, and a run that is stopped (Ctrl-C, ssh drop)
+# marks the one it was on, or a deleted file or a dead run would show as downloading for good.
+mark() {  # repo pattern status [note]: set the status of that repo's note, if it is still for this pattern
+  local f="$dir/.downloads/${1//\//__}.json"
+  [[ -f "$f" ]] || return 0
+  python3 - "$f" "$2" "$3" "${4:-}" <<'PY' || true
+import json, os, sys, time
+f, pat, status, note = sys.argv[1:5]
+d = json.load(open(f))
+if d.get("pattern") == pat:
+    d.update(status=status, note=note, finished=int(time.time()))
+    json.dump(d, open(f + ".tmp", "w"))
+    os.replace(f + ".tmp", f)
+PY
+}
+fetching=()
+trap '[[ ${#fetching[@]} -gt 0 ]] && mark "${fetching[0]}" "${fetching[1]}" failed "pull.sh stopped before it finished"' EXIT
+
 get() {  # repo include-pattern; retries, since a long download over home internet can drop
   local try log; log="$(mktemp)"
   note_size "$1" "$2" || true
+  fetching=("$1" "$2")
   export HF_HUB_DISABLE_XET="$xet_default"
   for try in 1 2 3 4 5 6; do
     echo "==> $1 ($2) attempt $try"
     if hf download "$1" --include "$2" --local-dir "$dir/$1" 2>&1 | tee "$log"; then
-      rm -f "$log"; return 0
+      rm -f "$log"; mark "$1" "$2" done; fetching=(); return 0
     fi
     # hf refuses plain downloads of files over 50GB, and Xet (its alternative) opened ~70
     # connections, buffered gigabytes in memory and stalled here. A single named file goes
     # through curl instead; a pattern (several files) falls back to Xet.
     if grep -q "too large to be downloaded using the regular" "$log"; then
       if [[ "$2" != *[*?[]* ]]; then
-        curl_get "$1" "$2" && { rm -f "$log"; return 0; }
+        curl_get "$1" "$2" && { rm -f "$log"; mark "$1" "$2" done; fetching=(); return 0; }
       else
         echo "    file over 50GB in a pattern: switching to Xet"
         export HF_HUB_DISABLE_XET=0
@@ -97,6 +117,7 @@ get() {  # repo include-pattern; retries, since a long download over home intern
   done
   rm -f "$log"
   echo "    giving up on $1 after 6 attempts" >&2
+  mark "$1" "$2" failed "gave up after 6 attempts"; fetching=()
   return 1
 }
 
