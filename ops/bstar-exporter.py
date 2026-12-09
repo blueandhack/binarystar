@@ -75,10 +75,6 @@ def model_dirs(base):
                   if r.is_dir() and not r.name.startswith("."))
 
 
-def dir_bytes(p):
-    return sum(size for _rel, size, _m in files_under(p))
-
-
 def gpu(out):
     for dev in sorted(pathlib.Path("/sys/class/drm").glob("card[0-9]/device")):
         def rd(f):
@@ -151,7 +147,12 @@ LOOM_NAMES = {"input_tokens_total": "prompt_tokens_total", "output_tokens_total"
 LABEL = re.compile(r'([a-zA-Z_][a-zA-Z0-9_]*)="((?:[^"\\]|\\.)*)"')
 
 
-NAS_CACHE = {"size": None, "avail": None, "models": {}, "at": None}   # last NAS walk, reused between walks
+NAS_CACHE = {"size": None, "avail": None, "models": {}, "files": {}, "at": None}   # last NAS walk, reused between walks
+
+
+def backed_up(rel):
+    """Files nas.sh copies: not Hugging Face's .cache, rsync's temporary files, *.lock or *.incomplete."""
+    return not any(part.startswith(".") for part in rel.split(os.sep)) and not rel.endswith((".lock", ".incomplete"))
 
 
 def nas_walk():
@@ -161,13 +162,12 @@ def nas_walk():
     skipped for the same reason; a model shows up once its copy is finished."""
     try:
         st = os.statvfs(NAS)
-        models = {m: sum(size for rel, size, _m in files_under(NAS / m)
-                         if not os.path.basename(rel).startswith("."))
-                  for m in model_dirs(NAS)}
-        NAS_CACHE.update(size=st.f_blocks * st.f_frsize, avail=st.f_bavail * st.f_frsize, models=models,
-                         at=time.time())
+        files = {m: {rel: size for rel, size, _m in files_under(NAS / m) if backed_up(rel)}
+                 for m in model_dirs(NAS)}
+        NAS_CACHE.update(size=st.f_blocks * st.f_frsize, avail=st.f_bavail * st.f_frsize, files=files,
+                         models={m: sum(f.values()) for m, f in files.items()}, at=time.time())
     except OSError:
-        NAS_CACHE.update(size=None, avail=None, models={})
+        NAS_CACHE.update(size=None, avail=None, models={}, files={})
 
 
 NAS_THREAD = None
@@ -176,7 +176,13 @@ NAS_THREAD = None
 def storage(out, nas_too):
     global NAS_THREAD
     for m in model_dirs(MODELS):
-        out.add("bstar_model_bytes", dir_bytes(MODELS / m), "model size", model=m, where="local")
+        files = [(rel, size) for rel, size, _m in files_under(MODELS / m)]
+        out.add("bstar_model_bytes", sum(size for _rel, size in files), "model size", model=m, where="local")
+        if NAS_CACHE.get("at"):   # compared file by file: a NAS copy of another quant is not this one
+            on_nas = NAS_CACHE["files"].get(m, {})
+            out.add("bstar_model_unsynced_bytes",
+                    sum(size for rel, size in files if backed_up(rel) and on_nas.get(rel) != size),
+                    "bytes of this box's copy that the NAS lacks", model=m)
     if nas_too and (NAS_THREAD is None or not NAS_THREAD.is_alive()):   # never two walks at once
         NAS_THREAD = threading.Thread(target=nas_walk, daemon=True)
         NAS_THREAD.start()

@@ -176,13 +176,21 @@ def nas():
     for r in rows:
         if r["metric"].get("where") == "local":
             local.setdefault(r["metric"]["model"], {})[box_of(r["metric"])] = float(r["value"][1])
+    unsynced = {}   # model -> {box: bytes of that box's files the NAS lacks}, compared file by file
+    for r in prom("bstar_model_unsynced_bytes") or []:
+        unsynced.setdefault(r["metric"]["model"], {})[box_of(r["metric"])] = float(r["value"][1])
     downloading = {r["metric"]["model"] for r in prom('bstar_download_state{state=~"downloading|stalled"} == 1') or []}
     missing = []
     for m, per_box in sorted(local.items()):
         biggest = max(per_box.values())
         if m in downloading:
             continue
-        if nas_size.get(m, 0) < biggest * 0.999:
+        lacking = {b: n for b, n in unsynced.get(m, {}).items() if n > 0}
+        if lacking:   # the NAS may hold more of a model (another quant) and still lack this box's files
+            where = ", ".join(sorted(lacking))
+            missing.append(f"  {yellow('missing' if m not in nas_size else 'partial')}  {m}  "
+                           f"{dim(f'({gb(max(lacking.values()))} not on NAS; on {where})')}")
+        elif m not in unsynced and nas_size.get(m, 0) < biggest * 0.999:   # exporter without the file check
             where = ", ".join(sorted(per_box))
             missing.append(f"  {yellow('missing' if m not in nas_size else 'partial')}  {m}  "
                            f"{dim(f'({gb(nas_size.get(m, 0))} of {gb(biggest)} on NAS; on {where})')}")
