@@ -18,7 +18,7 @@ services:
   # Which models are loaded, live tokens/s, model sizes here and on the NAS, download progress.
   exporter:
     profiles: [node, monitor]
-    image: python:3.13-alpine
+    image: python:3.15-alpine
     container_name: bstar-exporter
     restart: unless-stopped
     network_mode: host

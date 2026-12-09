@@ -79,6 +79,18 @@
       "enabled": false
     },
     {
+      "description": "Playwright's server must be the version of Open WebUI's Playwright client (gateway/compose.yaml): only new builds of the same tag",
+      "matchPackageNames": [
+        "mcr.microsoft.com/playwright"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Pinned on purpose to benchmarked builds (README, Engines): listed, but a pull request only when asked, never grouped with the rest",
       "matchPackageNames": [
         "ghcr.io/peonist-ai/halogen-flash-server",
@@ -190,6 +202,17 @@
       ],
       "matchStrings": [
         "TRIVY_IMAGE = \"(?<depName>aquasec/trivy):(?<currentValue>[0-9.]+)\""
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Base images of Dockerfiles written inline in a compose file (dockerfile_inline)",
+      "managerFilePatterns": [
+        "/(^|/)compose\\.yaml$/"
+      ],
+      "matchStrings": [
+        "\\n\\s+FROM (?<depName>[a-z0-9./-]+):(?<currentValue>[\\w.-]+)\\n"
       ],
       "datasourceTemplate": "docker"
     }
