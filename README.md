@@ -293,6 +293,20 @@ docker start litellm
 
 `.env` isn't backed up: keep its passwords and keys somewhere safe yourself.
 
+A new Postgres major version can't read the old one's files, so moving LiteLLM's database to one (Renovate never offers it) is a dump and a restore, in `~/binarystar` on pollux:
+
+```sh
+docker stop litellm
+docker exec litellm-db pg_dump -U litellm -Fc litellm > ~/litellm-before-upgrade.dump
+docker stop litellm-db && docker rm litellm-db
+# change FROM postgres:<major> in gateway/compose.yaml
+docker compose -f gateway/compose.yaml --env-file .env up -d --build litellm-db
+docker exec -i litellm-db pg_restore -U litellm -d litellm --exit-on-error < ~/litellm-before-upgrade.dump
+make gateway
+```
+
+Postgres 18 and later keep each major's files in their own folder of the `litellm-pg` volume (`/var/lib/postgresql/<major>/docker`), so the new one starts empty beside the old, and going back is changing `FROM` back. Delete the old folder once the new one has run for a while. (Postgres 17 kept its files in the `litellm-db` volume, which stays until you remove it: `docker volume rm gateway_litellm-db`.)
+
 ### Updates and vulnerabilities
 
 Three things watch for what is out of date, and none of them installs anything:

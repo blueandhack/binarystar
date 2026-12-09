@@ -79,16 +79,13 @@
       "enabled": false
     },
     {
-      "description": "Playwright's server must be the version of Open WebUI's Playwright client (gateway/compose.yaml): only new builds of the same tag",
+      "description": "Playwright's server (image and npx) and Open WebUI's client (pip) must be one version: one pull request, a few days after a release so the Python package is out too",
       "matchPackageNames": [
-        "mcr.microsoft.com/playwright"
+        "mcr.microsoft.com/playwright",
+        "playwright"
       ],
-      "matchUpdateTypes": [
-        "major",
-        "minor",
-        "patch"
-      ],
-      "enabled": false
+      "groupName": "playwright",
+      "minimumReleaseAge": "3 days"
     },
     {
       "description": "Pinned on purpose to benchmarked builds (README, Engines): listed, but a pull request only when asked, never grouped with the rest",
@@ -212,9 +209,21 @@
         "/(^|/)compose\\.yaml$/"
       ],
       "matchStrings": [
-        "\\n\\s+FROM (?<depName>[a-z0-9./-]+):(?<currentValue>[\\w.-]+)\\n"
+        "\\n\\s+FROM (?<depName>[a-z0-9./-]+):(?<currentValue>[\\w.-]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?\\n"
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Playwright's npx version and Open WebUI's pip version (gateway/compose.yaml), both from npm's releases",
+      "managerFilePatterns": [
+        "/^gateway/compose\\.yaml$/"
+      ],
+      "matchStrings": [
+        "playwright(?:@|==)(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "playwright",
+      "datasourceTemplate": "npm"
     }
   ]
 }

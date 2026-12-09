@@ -23,19 +23,36 @@ services:
       - "pollux:host-gateway"
     depends_on: [litellm-db]
 
+  # LiteLLM's keys and usage logs. Runs as the postgres user from the start, so the image's gosu (a
+  # root-to-postgres switcher with an old Go inside) is never needed and is removed. Postgres 18 and
+  # later keep their data in /var/lib/postgresql/<major>/docker; moving to a new major needs a dump
+  # and restore (README, Backups).
   litellm-db:
-    image: postgres:17
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM postgres:19
+        RUN rm /usr/local/bin/gosu
+    image: binarystar/postgres
     container_name: litellm-db
     restart: unless-stopped
+    user: postgres
     environment:
       POSTGRES_USER: litellm
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: litellm
     volumes:
-      - litellm-db:/var/lib/postgresql/data
+      - litellm-pg:/var/lib/postgresql
 
+  # Open WebUI, with its Playwright client set to the playwright container's version (below):
+  # Playwright's server accepts only a client of its own version.
   open-webui:
-    image: ghcr.io/open-webui/open-webui:main@sha256:e395a16445712837b23b3ac3a23b9c02040a06b0db9fb6a5b95e68893ee5ee6c
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM ghcr.io/open-webui/open-webui:main@sha256:e395a16445712837b23b3ac3a23b9c02040a06b0db9fb6a5b95e68893ee5ee6c
+        RUN pip install --no-cache-dir playwright==1.65.2
+    image: binarystar/open-webui
     container_name: open-webui
     restart: unless-stopped
     environment:
@@ -128,20 +145,20 @@ services:
     restart: unless-stopped
 
   # A headless Chromium that Open WebUI drives to read web pages, so pages built by JavaScript come
-  # back with their text instead of empty. Its version must match Open WebUI's Playwright client
-  # (docker exec open-webui pip show playwright); after an Open WebUI update that changes it, change
-  # both numbers here.
+  # back with their text instead of empty. Its version must match Open WebUI's Playwright client:
+  # the image tag, the npx version here and the pip version in open-webui above move together
+  # (Renovate updates the three in one pull request).
   playwright:
-    image: mcr.microsoft.com/playwright:v1.60.0-noble
+    image: mcr.microsoft.com/playwright:v1.65.2-noble
     container_name: playwright
     restart: unless-stopped
-    command: ["npx", "-y", "playwright@1.60.0", "run-server", "--port", "3000", "--host", "0.0.0.0"]
+    command: ["npx", "-y", "playwright@1.65.2", "run-server", "--port", "3000", "--host", "0.0.0.0"]
     init: true
     ipc: private
     shm_size: 1g
     mem_limit: 4g
 
 volumes:
-  litellm-db:
+  litellm-pg:
   open-webui:
   jupyter:
