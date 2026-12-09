@@ -173,7 +173,7 @@ models:
 
   # The second video model: LTX-2.3 Distilled 1.1 (Lightricks; 22B, 8 steps) with Gemma 3 12B as its
   # text encoder, also with sound and free of H3's country limits. About 100 s for 5 s at 640x352,
-  # 210 s for 10 s. --temporal-tiling is required: decoding the whole clip at once on this GPU hangs it
+  # 210 s for 10 s; it holds ~32 GiB. --temporal-tiling is required: decoding the whole clip at once on this GPU hangs it
   # (the driver resets it) and gives grey frames. Sizes above 640x352 hang even with it, so
   # gateway/videos.py keeps this model at 640x352. Frames are 8n+1 (121 = 5 s at 24 fps).
   ltx-2.3:
