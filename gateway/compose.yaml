@@ -35,7 +35,7 @@ services:
       - litellm-db:/var/lib/postgresql/data
 
   open-webui:
-    image: ghcr.io/open-webui/open-webui:main
+    image: ghcr.io/open-webui/open-webui:main@sha256:e395a16445712837b23b3ac3a23b9c02040a06b0db9fb6a5b95e68893ee5ee6c
     container_name: open-webui
     restart: unless-stopped
     environment:
