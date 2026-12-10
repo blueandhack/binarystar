@@ -25,6 +25,15 @@ services:
       SERVER_COUNTRIES: ${NORDVPN_COUNTRY:-}
       # Open WebUI reaches SearXNG (8080), Playwright (3000) and Jupyter (8888) through here.
       FIREWALL_INPUT_PORTS: "8080,3000,8888"
+    # Gluetun's own check, with more time to start: when a server doesn't answer within 6 s it moves
+    # to another, and the first deploy took five tries (about 30 s). The image's 10 s start period
+    # marked it unhealthy before then, and make gateway gave up on the three tools.
+    healthcheck:
+      test: ["CMD-SHELL", "/gluetun-entrypoint healthcheck"]
+      interval: 5s
+      timeout: 5s
+      start_period: 90s
+      retries: 3
     networks:
       default:
         aliases: [searxng, playwright, jupyter]
