@@ -162,6 +162,22 @@ models:
       --vae /models/Comfy-Org/z_image_turbo/split_files/vae/ae.safetensors
       --cfg-scale 1.0 --steps 8
 
+  # dawncreates' UnCanny v1.3 Flash: a photorealism fine-tune of Chroma1-HD (Flux-based, 8.9B) with a
+  # rank-256 flash LoRA merged in, Q8_0, T5-XXL as text encoder and Flux's decoder (the same file as
+  # Z-Image's). The author's 15-17 steps at CFG 1; euler looked as good as the author's heun at half the
+  # time (README, "Images"). Cannot spell: lettering comes out as scribbles.
+  chroma-uncanny:
+    name: "Images: UnCanny Chroma Flash"
+    description: "Photographic pictures from text, like film photos; about 100 s. Cannot edit or spell. Few content filters."
+    ttl: 900
+    checkEndpoint: /v1/models
+    cmd: |
+      ${sd}
+      --diffusion-model /models/dawncreates/UnCanny-Photorealism-Chroma-GGUF/UnCanny_v1.3-flash-Q8_0.gguf
+      --t5xxl /models/comfyanonymous/flux_text_encoders/t5xxl_fp16.safetensors
+      --vae /models/Comfy-Org/z_image_turbo/split_files/vae/ae.safetensors
+      --sampling-method euler --scheduler bong_tangent --cfg-scale 1.0 --steps 16
+
   # Video with sound for the chat page (README, "Video"): MiniMax H3 as HyperFlow H3 Flash, a pruned
   # 14B H3 distilled to 4 steps, with H3's 32B Qwen3-VL text encoder, the Sol video decoder (faster than
   # H3's own) and the audio decoder. Open WebUI reaches it through gateway/videos.py, which also turns
@@ -217,7 +233,7 @@ routing:
         images:
           swap: true
           exclusive: ${env.IMAGES_EXCLUSIVE}
-          members: [qwen-image-edit, z-image-turbo, minimax-h3, ltx-2.3]
+          members: [qwen-image-edit, z-image-turbo, chroma-uncanny, minimax-h3, ltx-2.3]
         always-on:
           persistent: true
           swap: false

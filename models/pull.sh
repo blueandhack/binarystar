@@ -4,7 +4,7 @@
 #   ./models/pull.sh phase1      # the three starter models (~140GB)
 #   ./models/pull.sh castor      # coding and agent models
 #   ./models/pull.sh pollux      # general chat, embeddings, reranking, the chat page's helper and images
-#   ./models/pull.sh images      # only the image models (~42GB)
+#   ./models/pull.sh images      # only the image models (~62GB)
 #   ./models/pull.sh video       # MiniMax H3, video with sound (~37GB; see its license, README "Video")
 #   ./models/pull.sh ltx         # LTX-2.3, the second video model, also with sound (~34GB)
 #   ./models/pull.sh cluster     # the two-box models for Phase 3 (~340GB)
@@ -167,6 +167,11 @@ img_edit()  {
 img_fast()  { get leejet/Z-Image-Turbo-GGUF 'z_image_turbo-Q8_0.gguf'
               get unsloth/Qwen3-4B-Instruct-2507-GGUF 'Qwen3-4B-Instruct-2507-Q8_0.gguf'
               get Comfy-Org/z_image_turbo 'split_files/vae/ae.safetensors'; }
+# UnCanny Chroma Flash (dawncreates' photorealism fine-tune of Chroma1-HD), with T5-XXL as its text
+# encoder and Flux's decoder (the same file as Z-Image's).
+img_photo() { get dawncreates/UnCanny-Photorealism-Chroma-GGUF 'UnCanny_v1.3-flash-Q8_0.gguf'
+              get comfyanonymous/flux_text_encoders 't5xxl_fp16.safetensors'
+              get Comfy-Org/z_image_turbo 'split_files/vae/ae.safetensors'; }
 # Video with sound for the chat page: MiniMax H3, run by stable-diffusion.cpp (README, "Video"). Its
 # license does not cover the US, the EU, the UK or South Korea. HyperFlow H3 Flash is H3 pruned to 14B
 # and distilled to 4 steps; with it H3's 32B Qwen3-VL text encoder, the Sol video decoder and the
@@ -211,8 +216,8 @@ qwen397()   { get unsloth/Qwen3.5-397B-A17B-GGUF    'UD-IQ4_XS/*'; }
 case "${1:-}" in
   phase1)  gpt_oss; coder; fast ;;
   castor)  coder; qwen4; halogen_qwen4; minimax ;;
-  pollux)  gpt_oss; fast; flash_unc; embedder; reranker; helper; img_edit; img_fast ;;
-  images)  img_edit; img_fast ;;
+  pollux)  gpt_oss; fast; flash_unc; embedder; reranker; helper; img_edit; img_fast; img_photo ;;
+  images)  img_edit; img_fast; img_photo ;;
   video)   video ;;
   ltx)     ltx ;;
   cluster) reap; qwen397 ;;

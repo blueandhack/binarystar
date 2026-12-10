@@ -175,7 +175,7 @@ Leave the BIOS/OS power profile on high.
 | Node | `LLM_CONFIG` | Models |
 | --- | --- | --- |
 | castor | `castor.yaml` | `qwen3-coder-next`, `qwen4-35b`, `qwen4-35b-a3b`, `qwen4-35b-cyber`, `qwen3.8-flash-next` and `qwen3.8-flash-next-1m` (on Halogen, see Engines), `minimax-m2.5` (Q3_K_M, about 110GB), one at a time |
-| pollux | `pollux.yaml` | `gpt-oss-120b`, `qwen3.6-35b-a3b` or `qwen3.8-flash-next-uncensored`, plus `qwen3-embedding-0.6b`, `qwen3-reranker-0.6b` and the chat page's helper `qwen3.5-4b` kept loaded beside them; the image models `z-image-turbo` and `qwen-image-edit` (see Images) and the video models `minimax-h3` and `ltx-2.3` (see Video) |
+| pollux | `pollux.yaml` | `gpt-oss-120b`, `qwen3.6-35b-a3b` or `qwen3.8-flash-next-uncensored`, plus `qwen3-embedding-0.6b`, `qwen3-reranker-0.6b` and the chat page's helper `qwen3.5-4b` kept loaded beside them; the image models `z-image-turbo`, `chroma-uncanny` and `qwen-image-edit` (see Images) and the video models `minimax-h3` and `ltx-2.3` (see Video) |
 
 ```sh
 # castor
@@ -504,24 +504,28 @@ How Halogen and Gufo run behind llama-swap. Their images cannot be merged into t
 
 ### Images
 
-The chat page makes and edits pictures with two models on pollux, run by stable-diffusion.cpp's `sd-server` (its upstream Vulkan build, pinned in `llm/Dockerfile`) under llama-swap, which passes on the OpenAI image routes (`/v1/images/generations`, `/v1/images/edits`):
+The chat page makes and edits pictures with three models on pollux, run by stable-diffusion.cpp's `sd-server` (its upstream Vulkan build, pinned in `llm/Dockerfile`) under llama-swap, which passes on the OpenAI image routes (`/v1/images/generations`, `/v1/images/edits`):
 
 - `z-image-turbo`: Tongyi's Z-Image Turbo (6B, Q8_0, Apache 2.0), with Qwen3 4B as its text encoder. Makes pictures from text: photographic, with lettering that comes out right. It cannot edit.
+- `chroma-uncanny`: dawncreates' UnCanny v1.3 Flash, a photorealism fine-tune of Lodestone's Chroma1-HD (Flux-based, 8.9B, Apache 2.0) with a rank-256 flash LoRA merged in, Q8_0 from the author's own GGUF repo, with T5-XXL (fp16) as its text encoder and Flux's decoder (the same `ae.safetensors` as Z-Image's). Makes the most photographic pictures of the three, like candid film photos, but takes about three times as long as Z-Image Turbo and cannot spell. It cannot edit.
 - `qwen-image-edit`: Qwen-Image-Edit 2511 (20B, Apache 2.0) with lightx2v's 4-step Lightning LoRA merged in, converted to Q8_0, and Qwen2.5-VL 7B as its text encoder, which also looks at the pictures it is given. Edits a picture from an instruction (add a scarf, change the season) and keeps the rest unchanged, or combines pictures (put the owl from one onto the fox in the other).
 
-Neither has a content filter: stable-diffusion.cpp runs no safety checker, and community reports describe both models as trained with little filtering (not tested here with explicit prompts). `make gateway` (`gateway/webui-models.py`) connects both to Open WebUI as image models, not chat models: a new picture goes to Z-Image Turbo and an edit to Qwen-Image-Edit unless you pick another under **+** → **Image**. One image model is loaded at a time, and it unloads after 15 idle minutes. By default it takes the place of pollux's chat model: loading either unloads the other (the edit model holds about 28 GiB, gpt-oss-120b over 60). To keep both loaded, set `IMAGES_EXCLUSIVE=false` in pollux's `.env` and run `make restart` and `make hub`; the largest pair fits, but only just. The hub's model list has **Load** and **Unload** buttons for the two image models (its only controls), so a picture can be ready before you ask for it, or its memory freed at once; the same buttons work from either box's hub. Files: `./models/pull.sh images` (~42 GB; it downloads lightx2v's FP8 file and converts it with the llm image's `sd-cli`, so run `make up` first).
+None has a content filter: stable-diffusion.cpp runs no safety checker, and community reports describe all three as trained with little filtering (not tested here with explicit prompts). `make gateway` (`gateway/webui-models.py`) connects all three to Open WebUI as image models, not chat models: a new picture goes to Z-Image Turbo and an edit to Qwen-Image-Edit unless you pick another under **+** → **Image**. One image model is loaded at a time, and it unloads after 15 idle minutes. By default it takes the place of pollux's chat model: loading either unloads the other (the edit model holds about 28 GiB, UnCanny 17.5, gpt-oss-120b over 60). To keep both loaded, set `IMAGES_EXCLUSIVE=false` in pollux's `.env` and run `make restart` and `make hub`; the largest pair fits, but only just. The hub's model list has **Load** and **Unload** buttons for the image models (its only controls), so a picture can be ready before you ask for it, or its memory freed at once; the same buttons work from either box's hub. Files: `./models/pull.sh images` (~62 GB; it downloads lightx2v's FP8 file and converts it with the llm image's `sd-cli`, so run `make up` first).
 
 Tested 2026-12-08 on pollux, one picture at a time; times include the text encoder and decoding the picture, and the first request after loading adds about 8 s:
 
 | | 1024x1024 | 1536x1024 |
 |---|---|---|
 | `z-image-turbo`, 8 steps | 26–29 s | 49–53 s |
+| `chroma-uncanny` (Flash, euler, 16 steps; tested 2026-12-10) | 92–97 s | |
 | `qwen-image-edit` (Lightning, 4 steps), new picture | 31 s | 50 s |
 | `qwen-image-edit`, edit of one picture | 76 s | 98 s |
 | `qwen-image-edit`, combining two pictures | 131 s | |
 | Qwen-Image-Edit 2511 without Lightning (20 steps, CFG 2.5) | 277 s; an edit 697 s | |
 
 Lightning made edits nine times faster and looked as good: the fox kept every hair and the breath in the air, and only the asked-for change appeared. For new pictures it looks more painted than photographed (breath drawn like cartoon smoke), so Z-Image Turbo makes them. `sd-server` serves only requests addressed to localhost (a guard against DNS rebinding) and llama-swap passes the Host header on, so Open WebUI's image connections send `Host: localhost`. `--diffusion-fa` (flash attention) is off: on this build it made some sizes come out blank white (Z-Image at 1536x1024 and 1280x1280) and was no faster. stable-diffusion.cpp's server takes no LoRA from OpenAI-style requests, which is why the Lightning LoRA is merged into the file rather than loaded beside it.
+
+**UnCanny Chroma** (tested 2026-12-10 on pollux, 1024x1024, seed 42, against Z-Image Turbo on the same three prompts: a fisherman mending a net, the fox in snow, a café sign that reads "BINARY STAR COFFEE"). Its pictures look photographed: film grain, mist and soft light, people caught mid-task; Z-Image's look like stock photos (close, clean, posed) and again drew the fox's breath as a puff of smoke. It cannot spell: Flash wrote scribbles on the café's chalkboards and Base "BINARY OTAR COFFEE", where Z-Image spelled the sign right. The author's heun sampler took 180 s a picture, and euler looked as good in 97 s (5.7 s a step), so euler is connected. The full model (v1.3 Base, 35 steps at CFG 3.5, two passes a step) took 405 s for a little better framing and nearly-right lettering; it is not connected, and its file (`UnCanny_v1.3-Q8_0.gguf`) stays on pollux. The author's FP8 safetensors (`*_float8_e4m3fn_scaled_learned_svd`) are a ComfyUI format, not tried.
 
 ### Video
 
