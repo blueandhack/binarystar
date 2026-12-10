@@ -13,8 +13,11 @@ Runs as three systemd timers on both boxes (install: sudo ./host/updates.py inst
   models  daily, bstar-modelcheck.timer. Every model folder on this box against its Hugging Face
           repo, file by file: same size and the same SHA-256 (git's sha1 for small files) as
           upstream, or not. A file that differs is "updated" when upstream changed it after this
-          copy was written, "differs" when upstream did not (the copy is not what was downloaded),
-          and a file upstream no longer has is "removed". It also follows base_model links to the
+          copy was written, "differs" when upstream did not (the copy is not what was downloaded).
+          A file upstream doesn't have is "removed" if the repo changed after the copy was
+          written, and "foreign" if it didn't (it never was there: it came from another repo).
+          Only weights, configs and tokenizers decide a model's status; a README, licence or
+          picture that changed is listed as "docs" and nothing more. It also follows base_model links to the
           original model and records when that last changed. Hashes are cached by size and
           modification time (/var/lib/bstar-updates/model-hashes.json), so only new files are read:
           the first run reads every model once, at idle disk priority. Details per file go to
@@ -340,7 +343,10 @@ def scan():
 HF = "https://huggingface.co"
 PARTIAL = (".part", ".incomplete", ".lock", ".tmp")          # downloads and copies still being written
 PART = re.compile(r"^(.*)\.part\d+of\d+$")                   # mradermacher-style split files, joined on download
-STATUSES = ("updated", "removed", "differs", "current", "local", "not_on_hf", "no_access", "error")
+STATUSES = ("updated", "removed", "differs", "current", "other_source", "local", "not_on_hf", "no_access", "error")
+# Files that say nothing about the model itself: a change to one is listed, but is not an update.
+DOCS = re.compile(r"(^|/)(README|LICEN[CS]E|NOTICE|USE_POLICY|CHANGELOG)[^/]*$|(^|/)\.gitattributes$"
+                  r"|\.(md|png|jpe?g|gif|webp|svg|mp4|pdf)$", re.I)
 
 
 def hf_token():
@@ -461,10 +467,17 @@ def check_model(repo, folder, token, cache, hashed, infos):
             pass
     for c in r["changed"]:
         mtime = (folder / c["path"]).stat().st_mtime
-        c["kind"] = "removed" if c["why"] == "removed" else \
-            "updated" if c.get("upstream_date") is None or c["upstream_date"] > mtime else "differs"
+        if DOCS.search(c["path"]):
+            c["kind"] = "docs"
+        elif c["why"] == "removed":   # gone since this copy was written, or never there?
+            c["kind"] = "removed" if r["updated"] and r["updated"] > mtime else "foreign"
+        else:
+            c["kind"] = "updated" if c.get("upstream_date") is None or c["upstream_date"] > mtime else "differs"
     kinds = {c["kind"] for c in r["changed"]}
-    r["status"] = next((k for k in ("updated", "removed", "differs") if k in kinds), "current")
+    model_files = [p for p in files if not DOCS.search(p.relative_to(folder).as_posix())]
+    foreign = {c["path"] for c in r["changed"] if c["kind"] == "foreign"}
+    r["status"] = next((k for k in ("updated", "removed", "differs") if k in kinds),
+                       "other_source" if model_files and len(foreign) == len(model_files) else "current")
     return r
 
 
@@ -491,8 +504,10 @@ def models():
             lab = {"model": repo}
             out.add("bstar_model_upstream_status", 1, {**lab, "status": r["status"]},
                     "This box's copy against Hugging Face: updated (newer files upstream), removed (a file is gone "
-                    "upstream), differs (not what upstream has, and upstream is not newer), current, local, not_on_hf, no_access, error")
-            out.add("bstar_model_upstream_changed_files", len(r["changed"]), lab, "Files of this copy that differ from upstream")
+                    "upstream), differs (not what upstream has, and upstream is not newer), current, other_source (its "
+                    "files came from another repo), local, not_on_hf, no_access, error. README and picture changes don't count")
+            out.add("bstar_model_upstream_changed_files", sum(c["kind"] not in ("docs", "foreign") for c in r["changed"]), lab,
+            "Weight, config and tokenizer files of this copy that differ from upstream")
             if r.get("downloaded"):
                 out.add("bstar_model_downloaded_seconds", r["downloaded"], lab, "When the newest file of this copy was written (unix time)")
             if r.get("updated"):

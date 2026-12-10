@@ -403,7 +403,7 @@ P.append(panel("table", "Images with a newer build, or waiting for a restart", (
 y += 9
 # host/updates.py models (daily): each model folder against its Hugging Face repo.
 MSTATUS = {"updated": ("Newer upstream", "orange"), "removed": ("File gone upstream", "orange"),
-           "differs": ("Differs from upstream", "red"), "current": ("Current", "green"), "local": ("Local only", "text"),
+           "differs": ("Differs from upstream", "red"), "current": ("Current", "green"), "other_source": ("From another repo", "text"), "local": ("Local only", "text"),
            "not_on_hf": ("Not on Hugging Face", "text"), "no_access": ("No access", "text"), "error": ("Check failed", "red")}
 P.append(panel("table", "Models against Hugging Face", (0, y, 24, 9),
                targets(("max by (box, model, status) (" + box("bstar_model_upstream_status == 1") + ")", ""),
