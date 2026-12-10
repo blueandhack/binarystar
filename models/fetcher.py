@@ -79,6 +79,21 @@ def hf_json(path):
         return json.load(r)
 
 
+def downloads(repo, info):
+    """Hugging Face's monthly download count, or None when it doesn't count this repo's downloads.
+    It counts only formats it knows (GGUF, safetensors with a config.json, ...); for the rest, such
+    as Halogen's .hgn files, the API still says 0, and only the repo's page says "not tracked"."""
+    n = info.get("downloads") or 0
+    if n:
+        return n
+    try:
+        with opener.open(hf_request(f"{HF}/{repo}"), timeout=15) as r:
+            page = r.read(600_000).decode("utf-8", "replace")
+        return None if "Downloads are not tracked" in page else 0
+    except (urllib.error.HTTPError, OSError):
+        return 0
+
+
 def parse_link(text):
     """huggingface.co links in every common shape, or plain org/repo. Returns (repo, subpath)."""
     t = text.strip().strip("/")
@@ -154,7 +169,7 @@ def check(link):
                                        or o["pattern"].startswith(sub.rstrip("/") + "/"))
     st = os.statvfs(MODELS)
     return {"repo": repo, "box": BOX, "options": opts, "free": st.f_bavail * st.f_frsize,
-            "gated": bool(info.get("gated")), "downloads": info.get("downloads", 0), "likes": info.get("likes", 0),
+            "gated": bool(info.get("gated")), "downloads": downloads(repo, info), "likes": info.get("likes", 0),
             "license": (info.get("cardData") or {}).get("license", ""),
             "safetensors_only": not opts and any(f["path"].endswith(".safetensors") for f in files),
             "search": f"{HF}/models?search={urllib.parse.quote(repo.split('/')[1] + ' gguf')}"}
@@ -650,7 +665,7 @@ def card(repo):
     f = CARDS / (repo.replace("/", "__") + ".json")
     try:
         c = json.loads(f.read_text())
-        if time.time() - c.get("fetched", 0) < CARD_DAYS * 86400:
+        if time.time() - c.get("fetched", 0) < CARD_DAYS * 86400 and not (c.get("downloads") == 0 and "dl_checked" not in c):
             return c
     except (OSError, ValueError):
         pass
@@ -682,7 +697,7 @@ def card(repo):
         c.update({"pipeline": info.get("pipeline_tag") or cd.get("pipeline_tag"),
                   "license": cd.get("license") or "", "base_model": [base] if isinstance(base, str) else base,
                   "architecture": gg.get("architecture"), "params": gg.get("total"),
-                  "context": gg.get("context_length"), "downloads": info.get("downloads", 0),
+                  "context": gg.get("context_length"), "downloads": downloads(hf_repo, info), "dl_checked": True,
                   "likes": info.get("likes", 0), "updated": info.get("lastModified"),
                   "created": info.get("createdAt"), "gated": bool(info.get("gated")),
                   "tags": [x for x in info.get("tags", []) if ":" not in x][:12]})
@@ -1121,7 +1136,7 @@ function tags(o,box){const t=[];
  if(o.here)t.push(`<span class="tag t-ok">on ${esc(box)}</span>`);if(o.on_nas)t.push('<span class="tag t-info">on NAS</span>');return t.join('')}
 function selOpt(i){SEL=LAST.options[i].pattern;drawResult()}
 function drawResult(){const r=LAST;let h=`<div class="repo"><h3>${esc(r.repo)}</h3><a href="https://huggingface.co/${esc(r.repo)}" target="_blank" rel="noopener">Open on Hugging Face</a></div>
- <div class="meta">${r.downloads.toLocaleString()} downloads · ${r.likes} likes${r.license?' · '+esc(r.license)+' license':''}${r.gated?' · gated':''} · ${gb(r.free)} free on ${esc(r.box)}</div>`;
+ <div class="meta">${r.downloads==null?'downloads not tracked':r.downloads.toLocaleString()+' downloads'} · ${r.likes} likes${r.license?' · '+esc(r.license)+' license':''}${r.gated?' · gated':''} · ${gb(r.free)} free on ${esc(r.box)}</div>`;
  if(!r.options.length){h+=r.safetensors_only?`<div class="msg err">No GGUF files here, and llama.cpp needs GGUF. <a href="${r.search}" target="_blank" rel="noopener">Search for a GGUF version</a>;
   unsloth, bartowski and mradermacher publish most of them.</div>`:'<div class="msg err">No GGUF files in this repo.</div>';$('result').innerHTML=h;return}
  h+='<div class="opts">'+r.options.map((o,i)=>`<div class="opt ${o.pattern===SEL?'sel':''}" onclick="selOpt(${i})">
@@ -1226,7 +1241,7 @@ function detail(e){const c=CARD[e.repo],vs=Object.values(e.v),[org,name]=e.repo.
  else{const L=c.loom,f=[['Made by',org==='loom'?'loom-fun (Loom package)':org],['Architecture',c.architecture],['Parameters',fmtP(c.params)],
    ['Context',fmtC(L&&L.context||c.context)+(L&&L.context?' (package)':c.context?' (trained)':'')],['License',c.license],['Task',c.pipeline],
    ['Base model',(L&&L.base?[L.base]:c.base_model||[]).map(b=>`<a href="https://huggingface.co/${esc(b)}" target="_blank" rel="noopener">${esc(b)}</a>`).join('<br>'),1],
-   ['Updated',fmtD(c.updated)],['Downloads',c.downloads!=null?Number(c.downloads).toLocaleString():''],['Likes',c.likes!=null?String(c.likes):''],
+   ['Updated',fmtD(c.updated)],['Downloads',c.downloads!=null?Number(c.downloads).toLocaleString():c.dl_checked?'not tracked by Hugging Face':''],['Likes',c.likes!=null?String(c.likes):''],
    ...(L?[['Loom model id',L.id],['Presets',(L.presets||[]).join(', ')],['Reply limit',L.max_tokens?Number(L.max_tokens).toLocaleString()+' tokens':'']]:[])];
   h+='<dl class="facts">'+f.filter(x=>x[1]).map(([k,v,raw])=>`<div><dt>${k}</dt><dd>${raw?v:esc(v)}</dd></div>`).join('')+'</dl>'}
  h+='<table class="vers"><tr><th>Version</th><th style="text-align:right">Size</th><th>Where</th><th></th></tr>'+vs.sort((a,b)=>a.bytes-b.bytes).map(v=>{
