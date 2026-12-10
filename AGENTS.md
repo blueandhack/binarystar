@@ -46,7 +46,7 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
 | Grafana admin password (pollux) | `GRAFANA_ADMIN_PASSWORD` in `.env`. Grafana reads it only on its first start, so `make monitor` alone changes nothing | `sed -n 's/^GRAFANA_ADMIN_PASSWORD=//p' .env \| tr -d '\n' \| docker exec -i grafana grafana cli admin reset-admin-password --password-from-stdin` |
 | Postgres password (pollux) | `POSTGRES_PASSWORD` in `.env`. Postgres reads it only on its first start | `docker exec litellm-db psql -U litellm -c "ALTER USER litellm PASSWORD '$(sed -n 's/^POSTGRES_PASSWORD=//p' .env)'"`, then `make gateway` |
 | Alert email: address, mail server, app password (pollux) | `ALERT_EMAIL`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` in `.env` | `make monitor`, then Test on Grafana's contact point |
-| NordVPN for the chat page's tools: key, country, or removing it (pollux) | `NORDVPN_PRIVATE_KEY`, `NORDVPN_COUNTRY` in `.env` (empty key: no VPN). To turn it off and on, use the hub's VPN row instead | `make gateway`, then `docker logs vpn 2>&1 \| grep -i 'public ip'` |
+| NordVPN for the chat page's tools: key, country, or removing it (pollux) | `NORDVPN_PRIVATE_KEY`, `NORDVPN_COUNTRY` in `.env` (empty key: no VPN). To turn it off and on, use the hub's VPN row or the chat page's badge (admins) instead | `make gateway`, then `docker logs vpn 2>&1 \| grep -i 'public ip'` |
 | A port the home network may reach | `LAN_TCP` in `host/firewall.sh` (in the repo; it is not personal) | `sudo ./host/firewall.sh install` |
 | Link addresses | `CASTOR_LINK_IP` / `POLLUX_LINK_IP` in `.env`, and `/etc/hosts` | `make up` |
 

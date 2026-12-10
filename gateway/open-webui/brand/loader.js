@@ -4,17 +4,34 @@
    route gateway/open-webui/vpn_status.py adds:
 
      ■ VPN · ATLANTA, US     on: the tools leave through the tunnel
-     ■ VPN OFF               red: the hub's switch is off, the tools use the home connection
+     ■ VPN OFF               red: the switch is off, the tools use the home connection
      ■ VPN DOWN              red: the switch is on but the tunnel isn't up; the tools are stopped
+     ■ VPN · SWITCHING ON…   after an admin pressed the button, until the change has taken
 
-   Hidden when the box has no VPN or no one is signed in. Asks every 15 s while the tab is open. */
+   An admin also gets a button on the badge: TURN OFF (pressed twice: the first press asks CONFIRM
+   OFF), or TURN ON. Switching recreates Open WebUI as well, so the page's server is away for about
+   half a minute; the badge says SWITCHING until the new state shows, across a reload too.
+
+   Hidden when the box has no VPN or no one is signed in. Asks every 15 s while the tab is open,
+   every 3 s while switching. */
 (() => {
   const RED = '#D3241A';
   const TEXT = {
-    off: ['VPN OFF', 'The VPN is off (hub, VPN row): web search, page reading and code use the home connection.'],
+    off: ['VPN OFF', 'The VPN is off: web search, page reading and code use the home connection.'],
     down: ['VPN DOWN', 'The VPN is on but not connected: web search, page reading and code are stopped until it is.'],
   };
-  let el = null;
+  const KEY = 'bstar-vpn-switching';       // sessionStorage: {want, until}, so a reload keeps it
+  const SWITCH_MAX = 5 * 60 * 1000;        // stop saying SWITCHING after this; the state shows as it is
+  let el = null, label = null, btn = null, last = null, arm = 0, timer = null;
+
+  function pending() {
+    try {
+      const p = JSON.parse(sessionStorage.getItem(KEY));
+      if (p && p.until > Date.now()) return p;
+    } catch (e) {}
+    sessionStorage.removeItem(KEY);
+    return null;
+  }
 
   function badge() {
     if (el) return el;
@@ -30,37 +47,105 @@
       'border:1px solid currentColor',
     ].join(';');
     el.innerHTML = '<span style="width:7px;height:7px;background:currentColor;flex:none"></span><span></span>';
+    label = el.lastChild;
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.style.cssText = [
+      'display:none', 'align-self:stretch', 'margin:0 -8px 0 4px', 'padding:0 8px', 'border:0',
+      'border-left:1px solid currentColor', 'background:transparent', 'font:inherit',
+      'letter-spacing:inherit', 'text-transform:inherit', 'cursor:pointer',
+    ].join(';');
+    btn.addEventListener('click', press);
+    el.appendChild(btn);
     document.body.appendChild(el);
     return el;
   }
 
   function show(s) {
+    if (s !== undefined) last = s;
+    s = last;
     if (!s || s.state === 'none' || !TEXT[s.state] && s.state !== 'on') {
       if (el) el.style.display = 'none';
       return;
     }
-    const b = badge(), on = s.state === 'on';
+    const b = badge(), p = pending(), on = s.state === 'on';
     const where = [s.city, s.country === 'United States' ? 'US' : s.country].filter(Boolean).join(', ');
-    b.lastChild.textContent = on ? 'VPN' + (where ? ' · ' + where : '') : TEXT[s.state][0];
-    b.title = on ? `Web search, page reading and code go out through NordVPN${where ? ' (' + where + ')' : ''}.`
-                 : TEXT[s.state][1];
-    b.style.color = on ? 'var(--app-fg,#111110)' : RED;
+    if (p) {
+      label.textContent = 'VPN · switching ' + p.want + '…';
+      b.title = `Turning the VPN ${p.want}. The chat page restarts too: it is back in about half a minute.`;
+      b.style.color = 'var(--app-fg,#111110)';
+    } else {
+      label.textContent = on ? 'VPN' + (where ? ' · ' + where : '') : TEXT[s.state][0];
+      b.title = on ? `Web search, page reading and code go out through NordVPN${where ? ' (' + where + ')' : ''}.`
+                   : TEXT[s.state][1];
+      b.style.color = on ? 'var(--app-fg,#111110)' : RED;
+    }
+    // the button: admins only, and not while a switch is under way
+    const want = s.state === 'off' ? 'on' : 'off', armed = want === 'off' && arm > Date.now();
+    btn.style.display = s.admin && !p ? 'flex' : 'none';
+    btn.style.alignItems = 'center';
+    btn.dataset.want = want;
+    btn.textContent = want === 'on' ? 'Turn on' : armed ? 'Confirm off' : 'Turn off';
+    btn.style.color = armed ? RED : 'inherit';
+    btn.title = want === 'on'
+      ? 'Send web search, page reading and code through NordVPN again. The chat page restarts (about half a minute).'
+      : 'Let web search, page reading and code use the home connection. The chat page restarts (about half a minute).';
     b.style.display = 'flex';
+  }
+
+  async function press() {
+    const want = btn.dataset.want;
+    if (want === 'off' && arm <= Date.now()) {    // turning off takes a second press within 4 s
+      arm = Date.now() + 4000;
+      setTimeout(() => show(), 4050);
+      return show();
+    }
+    arm = 0;
+    btn.disabled = true;
+    try {
+      const r = await fetch('/api/binarystar/vpn', {
+        method: 'POST', cache: 'no-store',
+        headers: { Authorization: 'Bearer ' + localStorage.getItem('token'), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ want }),
+      });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || 'HTTP ' + r.status);
+      sessionStorage.setItem(KEY, JSON.stringify({ want, until: Date.now() + SWITCH_MAX }));
+      show();
+      schedule();
+    } catch (e) {
+      show();
+      btn.title = 'Could not switch: ' + e.message;
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   async function poll() {
     const token = localStorage.getItem('token');
-    if (!token || document.hidden) return;
+    if (!token) show(null);
+    if (!token || document.hidden) return schedule();
     try {
       const r = await fetch('/api/binarystar/vpn', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
-      show(r.ok ? await r.json() : null);
+      if (r.ok) {
+        const s = await r.json(), p = pending();
+        if (p && s.state === p.want) sessionStorage.removeItem(KEY);    // the switch has taken
+        show(s);
+      } else if (r.status === 401 || r.status === 403) {
+        show(null);
+      }
+      // any other answer (a 502 while the page's server restarts): keep what the badge last said
     } catch (e) {
       // the chat page itself didn't answer (restarting): keep what the badge last said
     }
+    schedule();
   }
 
-  document.addEventListener('visibilitychange', poll);
-  setInterval(poll, 15000);
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(poll, pending() ? 3000 : 15000);
+  }
+
+  document.addEventListener('visibilitychange', () => document.hidden || poll());
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', poll);
   else poll();
 })();
