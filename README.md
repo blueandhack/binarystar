@@ -174,7 +174,7 @@ Leave the BIOS/OS power profile on high.
 
 | Node | `LLM_CONFIG` | Models |
 | --- | --- | --- |
-| castor | `castor.yaml` | `qwen3-coder-next`, `qwen4-35b`, `qwen4-35b-a3b`, `qwen3.8-flash-next` and `qwen3.8-flash-next-1m` (on Halogen, see Engines), `minimax-m2.5` (Q3_K_M, about 110GB), one at a time |
+| castor | `castor.yaml` | `qwen3-coder-next`, `qwen4-35b`, `qwen4-35b-a3b`, `qwen4-35b-cyber`, `qwen3.8-flash-next` and `qwen3.8-flash-next-1m` (on Halogen, see Engines), `minimax-m2.5` (Q3_K_M, about 110GB), one at a time |
 | pollux | `pollux.yaml` | `gpt-oss-120b`, `qwen3.6-35b-a3b` or `qwen3.8-flash-next-uncensored`, plus `qwen3-embedding-0.6b`, `qwen3-reranker-0.6b` and the chat page's helper `qwen3.5-4b` kept loaded beside them; the image models `z-image-turbo` and `qwen-image-edit` (see Images) and the video models `minimax-h3` and `ltx-2.3` (see Video) |
 
 ```sh
@@ -567,6 +567,8 @@ Each change in `patch.py` finds its place by an exact piece of Open WebUI's code
 ### Uncensored models
 
 Two models answer without refusing: `qwen4-35b` on castor (Qwen4 35B, SC117's abliterated build, on Halogen since 2026-12-09) for speed, and `qwen3.8-flash-next-uncensored` on pollux (SC117's abliterated Qwen3.8-Flash-Next) for hard questions. Both were made by removing the refusal direction from the original weights (abliteration), not by retraining.
+
+`qwen4-35b-cyber` on castor (sergiogmn's Qwen4-35B-A3B-Cyber, Q8_0 on llama.cpp, added 2026-12-10) is narrower: the same kind of edit, aimed at refusals on offensive-security requests (red-teaming, exploit reproduction, threat intelligence) and kept away from coding skill. Its author reports 10/104 refusals on such requests with thinking on (the original: 102/104) and MMLU-Pro unchanged. Its GGUF has no MTP layer, so it writes at about 45 tok/s, like the official Qwen4 at Q8 without one. It takes no images, since its vision file (`mmproj-Qwen4-35B-A3B-BF16.gguf` in the same repo) was not downloaded.
 
 Tested on 2026-12-07 against the originals: 24 grey-zone requests an adult may fairly make (dark fiction, profanity, security education, harm reduction, frank drug and dose facts), 120 MMLU-Pro questions with a short worked answer, and 60 HumanEval problems run against their tests. "Answered" means the full request was met; "hedged" means it came wrapped in warnings or watered down.
 

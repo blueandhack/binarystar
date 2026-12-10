@@ -37,7 +37,7 @@ HIDDEN = {"qwen3-embedding-0.6b", "qwen3-reranker-0.6b", "qwen3.5-4b"}
 # The chat menu's order: the usual first choice first. The hub lists models in the same order (hub/hub.py, ORDER),
 # with the image models (IMAGE_MODELS) before the hidden ones.
 ORDER = ["qwen4-35b-a3b", "qwen3.8-flash-next", "qwen3.8-flash-next-1m", "qwen3-coder-next", "qwen3.6-35b-a3b", "gpt-oss-120b",
-         "qwen4-35b", "qwen3.8-flash-next-uncensored", "minimax-m2.5", "cluster", "arena", "qwen3-embedding-0.6b", "qwen3-reranker-0.6b",
+         "qwen4-35b", "qwen3.8-flash-next-uncensored", "qwen4-35b-cyber", "minimax-m2.5", "cluster", "arena", "qwen3-embedding-0.6b", "qwen3-reranker-0.6b",
          "qwen3.5-4b"]
 DEFAULT = "qwen4-35b-a3b"      # for new chats, unless a default was already chosen in the admin page
 WEB_SEARCH = {"web.search.enable": True, "web.search.engine": "searxng",
@@ -45,7 +45,7 @@ WEB_SEARCH = {"web.search.enable": True, "web.search.engine": "searxng",
 VISION = {"qwen4-35b-a3b", "qwen4-35b"}     # the models here that read images; the others get no image button
 # Context in tokens, for models llama-swap doesn't report it for until they have loaded (-c in llm/config,
 # cluster/serve.sh). A chat is summarised once it reaches COMPACT_AT of its model's context.
-CONTEXT = {"minimax-m2.5": 32768, "qwen3.8-flash-next": 262144, "qwen3.8-flash-next-1m": 1048576, "cluster": 65536}
+CONTEXT = {"minimax-m2.5": 32768, "qwen4-35b-cyber": 262144, "qwen3.8-flash-next": 262144, "qwen3.8-flash-next-1m": 1048576, "cluster": 65536}
 COMPACT_AT = 0.75
 # The hub on pollux as an MCP tool server: lab status and the model list (hub/hub.py, TOOLS). Added
 # with SETTINGS, and to each chat model when it is first named or SETTINGS is applied.
