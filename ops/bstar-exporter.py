@@ -12,6 +12,9 @@ Models   which models this box offers and which are loaded (llama-swap), live to
 Storage  size of every model on this box (main) and on the NAS, and the NAS's capacity (nas).
 GPU      use and memory straight from the amdgpu driver (llama-swap reports them only while
          a model is loaded).
+Network  what each network port is: the router cable, the link to the other box, Wi-Fi, a cable
+         with no router, or unplugged; and which one this box's internet traffic leaves by. Its
+         speed and traffic come from node_exporter, joined on the device label.
 Downloads progress of each model pull.sh or the fetcher fetches: each records the expected size in
          MODELS_DIR/.downloads/<org>__<repo>.json; partial files count as progress. A note that says
          how its download ended (done, failed, cancelled) is believed over the files, which may
@@ -98,6 +101,36 @@ def gpu(out):
         if total is not None:
             out.add("bstar_gpu_memory_limit_bytes", total, "GTT limit set by host/setup.sh")
         return
+
+
+LINKNET = os.environ.get("LINKNET", "10.77.0.0")   # the link between the boxes (host/uplink.sh)
+
+
+def network(out):
+    """bstar_net_port{device,role,internet}: the same rule as host/uplink.sh, read from the
+    routing table (the container shares the host's network, so /proc/net/route is the host's)."""
+    def ip(h):   # /proc/net/route writes addresses as little-endian hex
+        return ".".join(str(int(h[i:i + 2], 16)) for i in (6, 4, 2, 0))
+    routes = [ln.split() for ln in pathlib.Path("/proc/net/route").read_text().splitlines()[1:]]
+    best = min((int(r[6]), r[0]) for r in routes if r[1] == "00000000") if any(r[1] == "00000000" for r in routes) else (0, "")
+    for dev in sorted(pathlib.Path("/sys/class/net").iterdir()):
+        if not (dev / "device").exists() or (dev / "type").read_text().strip() != "1":
+            continue   # physical ports only: no bridges, Docker, Tailscale or loopback
+        mine = [r for r in routes if r[0] == dev.name]
+        try:
+            carrier = (dev / "carrier").read_text().strip() == "1"
+        except OSError:   # reading carrier fails while the port is down
+            carrier = False
+        if (dev / "wireless").exists():
+            role = "wifi"
+        elif any(ip(r[1]) == LINKNET for r in mine):
+            role = "link"
+        elif any(r[1] == "00000000" and not ip(r[2]).startswith(LINKNET.rsplit(".", 2)[0]) for r in mine):
+            role = "router"
+        else:
+            role = "cable" if carrier else "unplugged"
+        out.add("bstar_net_port", 1, "what each network port is; internet=1 on the one the default route leaves by",
+                device=dev.name, role=role, internet=int(dev.name == best[1]))
 
 
 def models(out):
@@ -253,7 +286,7 @@ def main():
     n = 0
     while True:
         out = Out()
-        parts = ((lambda o: storage_nas(o, n % NAS_EVERY == 0)),) if MODE == "nas" else (gpu, models, downloads, storage_local)
+        parts = ((lambda o: storage_nas(o, n % NAS_EVERY == 0)),) if MODE == "nas" else (gpu, models, downloads, storage_local, network)
         for part in parts:
             try:
                 part(out)

@@ -11,6 +11,7 @@ services:
     command:
       - --path.rootfs=/host
       - --collector.textfile.directory=/textfile
+      - --collector.wifi                 # Wi-Fi link speed and signal, for the hub and Grafana
     volumes:
       - /:/host:ro,rslave
       - ./textfile:/textfile:ro

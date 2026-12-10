@@ -266,6 +266,20 @@ SERIES = [
     ("gen", "sum by (instance) (rate(bstar_llm_tokens_predicted_total[2m]))"),
     ("watts", "sum by (instance) (llamaswap_gpu_power_draw_watts)"),
     ("gpu", "bstar_gpu_memory_used_bytes"),
+    # traffic on the port this box's internet traffic leaves by, in and out, bits per second
+    ("net", 'sum by (instance) ((rate(node_network_receive_bytes_total[2m]) + rate(node_network_transmit_bytes_total[2m]))'
+            ' * on(instance, device) bstar_net_port{internet="1"}) * 8'),
+]
+# Network ports, per box and device: (key, PromQL), bits per second. The role (router cable, link,
+# Wi-Fi) comes from bstar-exporter; speeds, traffic and Wi-Fi signal from node_exporter.
+PORTS = '{device=~"enp.*|wlp.*"}'
+NET = [
+    ("rx", f"rate(node_network_receive_bytes_total{PORTS}[1m]) * 8"),
+    ("tx", f"rate(node_network_transmit_bytes_total{PORTS}[1m]) * 8"),
+    ("speed", f"node_network_speed_bytes{PORTS} * 8 > 0"),
+    ("wrx", "node_wifi_station_receive_bits_per_second"),
+    ("wtx", "node_wifi_station_transmit_bits_per_second"),
+    ("dbm", "node_wifi_station_signal_dbm"),
 ]
 SPAN, STEP = 3600, 60
 
@@ -287,6 +301,12 @@ def metrics():
                           ("cmem", "bstar_container_memory_bytes", "container")):
         for r in pq(q):
             box(r["metric"]).setdefault(key, {})[r["metric"].get(label, "")] = num(r["value"][1])
+    for r in pq("bstar_net_port"):
+        d = box(r["metric"]).setdefault("net", {}).setdefault(r["metric"].get("device", ""), {})
+        d["role"], d["inet"] = r["metric"].get("role", ""), r["metric"].get("internet") == "1"
+    for key, q in NET:
+        for r in pq(q):
+            box(r["metric"]).setdefault("net", {}).setdefault(r["metric"].get("device", ""), {})[key] = num(r["value"][1])
     for r in pq("bstar_version_info"):
         box(r["metric"]).setdefault("versions", {})[r["metric"].get("component", "")] = r["metric"].get("version", "")
     out["targets"] = [{"job": r["metric"].get("job"), "instance": r["metric"].get("instance"), "up": r["value"][1] == "1"}
@@ -710,6 +730,8 @@ a{color:inherit}
 .kv .two{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:17px;max-height:34px;color:var(--ink)}
 .kv .flags{display:flex;gap:16px;white-space:nowrap;overflow:hidden}
 .kv .x.cap{text-align:right}
+.kv .nps{display:flex;gap:18px;overflow:hidden;white-space:nowrap}
+.kv .np{flex:none}.kv .np .h{display:block;margin-bottom:3px}.kv .np .sp{text-transform:none;letter-spacing:0}.kv .np .m{color:var(--ink)}
 .mk{flex:none}.mk.pollux{color:var(--pollux)}.mk.castor{color:var(--castor)}.mk.idle{opacity:.4}.mk.down{color:var(--faint)}
 
 /* Ruled tables from fixed-height grid rows */
@@ -783,7 +805,7 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
 @media(max-width:980px){.boxes,.cols{grid-template-columns:1fr}.cols{row-gap:46px}.call{grid-template-columns:1fr;height:auto}.ci{border-right:0;border-bottom:1px solid var(--hair);height:150px}.tabs,pre.code{margin-left:0}}
 @media(max-width:720px){main{padding:18px 16px 56px}.mast{grid-template-columns:1fr;gap:12px}.verdict{text-align:left}.word h1{font-size:34px}
  .strip{grid-template-columns:repeat(2,minmax(0,1fr))}.cell:nth-child(n){padding-left:12px}.cell:nth-child(2n+1){padding-left:0}.cell .num{font-size:36px}
- .sh .note,.bxh .role{display:none}.kv{grid-template-columns:92px minmax(0,1fr)}.kv .x{display:none}footer{flex-direction:column}
+ .sh .note,.bxh .role,.kv .np.aux{display:none}.kv{grid-template-columns:92px minmax(0,1fr)}.kv .x{display:none}footer{flex-direction:column}
  .hy .tr,.vs .tr,.hy .tr.th,.vs .tr.th{grid-template-columns:minmax(0,112px) minmax(0,1fr);grid-template-rows:20px 20px;gap:2px 12px;align-content:center;height:58px}
  .hy .tr>div:first-child,.vs .tr>div:first-child,.hy .tr.th>span:first-child,.vs .tr.th>span:first-child{grid-row:1/3;white-space:normal;line-height:1.25}
  .hy .tr>div,.vs .tr>div{display:flex;align-items:center;gap:7px}.hy .tr>div.m,.vs .tr>div.m{display:block}.tr .ph{display:inline;vertical-align:-1px;margin-right:7px}
@@ -1048,6 +1070,17 @@ function drawDiagram(){
   put('dmem-'+box,h)}}
 
 // ---- Boxes ---------------------------------------------------------------------------------
+// Network: each connected port, router cable first. Its link speed, then traffic now, both in bits
+// per second (the units link speeds come in). The arrow marks the port internet traffic leaves by.
+const NETR={router:['Router',0],link:['Link',1],cable:['Cable',2],wifi:['Wi-Fi',3]};
+const bits=v=>v==null?'—':v>=1e9?+(v/1e9).toFixed(v>=1e10?0:1)+'G':v>=1e6?+(v/1e6).toFixed(v>=1e8?0:1)+'M':v>=1e3?Math.round(v/1e3)+'k':Math.round(v)+'';
+function net(n){const ps=Object.entries(PB(n).net||{}).filter(([,d])=>NETR[d.role]).sort((a,b)=>NETR[a[1].role][1]-NETR[b[1].role][1]);
+ if(!ps.length)return `<div class="one m mute">${isUp(n)?'not measured yet':'—'}</div><div class="x"></div>`;
+ return `<div class="nps">${ps.map(([dev,d])=>{const w=d.role==='wifi',sp=w?d.wrx:d.speed,
+  t=[dev,NETR[d.role][0],sp?'link '+bits(sp)+'b/s'+(w&&d.wtx?' down, '+bits(d.wtx)+'b/s up':''):'',w&&d.dbm!=null?d.dbm+' dBm':'',
+     'in '+bits(d.rx)+'b/s','out '+bits(d.tx)+'b/s',d.inet?'internet traffic leaves here':''].filter(Boolean).join(' · ');
+  return `<div class="np${w&&!d.inet?' aux':''}" title="${esc(t)}"><span class="h cap mute">${NETR[d.role][0]}${d.inet?' ↗':''} <span class="sp">${sp?bits(sp)+'b/s':'no link'}</span></span><span class="m">↓${bits(d.rx)} ↑${bits(d.tx)}</span></div>`}).join('')}</div>
+  <div class="x">${spark([[n,SER('net')[n]]],120,28)}</div>`}
 // Each container's RAM (host/memory.py), largest first; the whole list is in the tooltip.
 function svc(n){const c=MEM(n).c,ks=Object.keys(c).sort((a,b)=>c[b]-c[a]),all=ks.map(k=>`${k} ${mib(c[k])}`).join(' · '),two=ks.map(k=>`${esc(k)}&nbsp;${mib(c[k]).replace(' ','&nbsp;')}`).join(' · ');
  if(!ks.length)return `<div class="one m mute">${isUp(n)?'not measured yet · make memory':'—'}</div><div class="x"></div>`;
@@ -1070,6 +1103,7 @@ function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),dow
   <div class="kv"><span class="k">Services</span>${svc(n)}</div>
   <div class="kv"><span class="k">Model drive</span><div><div class="top m"><span>${gb(b.disk_free)} free / ${gb(b.disk_size)}</span><span class="mute">${dp?dp.toFixed(0)+'% used':''}</span></div>${meter(dp)}</div>${side('/srv/models')}</div>
   <div class="kv"><span class="k">Downloads</span><div>${d0?`<div class="top m"><span class="ell">${esc(d0.model.split('/').pop())}${dl.length>1?` <span class="mute">+${dl.length-1}</span>`:''}</span><span class="mute">${dlp.toFixed(1)}% of ${gb(d0.total)}${d0.eta?' · '+ago(d0.eta)+' left':''}</span></div>${meter(dlp)}`:'<span class="mute">none</span>'}</div><div class="x"></div></div>
+  <div class="kv"><span class="k">Network</span>${net(n)}</div>
   <div class="kv"><span class="k">Updates</span><div class="flags cap">${u?(fl.length?fl.map(([c,s])=>`<span class="flag ${c}">${esc(s)}</span>`).join(''):'<span class="mute">all current</span>'):'<span class="mute">not checked yet · make updates</span>'}</div>
    ${side(u&&u.checked?'checked '+ago(ST.time-u.checked)+' ago':'')}</div>
   <div class="kv"><span class="k">Software</span><div class="one m mute">${['llama-swap','llama.cpp','kernel','tailscale'].map(c=>vs[c]?`${c} ${esc(String(vs[c]).replace(/^1\.1\.1-dev /,''))}`:'').filter(Boolean).join(' · ')||'—'}</div><div class="x"></div></div>

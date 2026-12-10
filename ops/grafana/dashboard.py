@@ -257,6 +257,52 @@ P.append(ts("Drive reads and writes", (12, y, 12, 9),
             "Bps", "Reads spike when a model loads; writes come from downloads and copies."))
 y += 9
 
+# ---------------------------------------------------------------- network
+# Ports by what they are (bstar_net_port from bstar-exporter: router cable, link, Wi-Fi), not by
+# name: the link and the router cable can be in either Ethernet port. Bits per second throughout,
+# like link speeds.
+PORTS = '{device=~"enp.*|wlp.*"}'
+ROLE = ' * on(instance, device) group_left(role) bstar_net_port{role!="unplugged"}'
+P.append(row("Network", y)); y += 1
+P.append(ts("Traffic per port", (0, y, 16, 8),
+            targets((box(f'rate(node_network_receive_bytes_total{PORTS}[2m]) * 8' + ROLE), "{{box}} {{role}} in"),
+                    (box(f'rate(node_network_transmit_bytes_total{PORTS}[2m]) * 8' + ROLE), "{{box}} {{role}} out")),
+            "bps", "Above the line: in. Below: out. On pollux, castor's internet traffic shows twice, in on the link "
+                   "and out on the router cable, because pollux passes it on.", fill=0,
+            overrides=by_box() + [{"matcher": {"id": "byRegexp", "options": ".* out$"},
+                                   "properties": [{"id": "custom.transform", "value": "negative-Y"}]}]))
+P.append(stat("Link speed", (16, y, 8, 8),
+              targets((box(f'(node_network_speed_bytes{PORTS} * 8 > 0)' + ROLE), "{{box}} {{role}}"),
+                      (box('max by (instance, device) (node_wifi_station_receive_bits_per_second)'), "{{box}} Wi-Fi")),
+              "bps", "What each connected port negotiated: 10 Gb/s on the link, 1 Gb/s on a router cable, and Wi-Fi's "
+                     "current receive rate. A router cable at 100 Mb/s means a damaged cable or port.",
+              text="value_and_name", defaults={"decimals": 0, "color": {"mode": "fixed", "fixedColor": "text"}},
+              overrides=by_box(), options={"orientation": "horizontal"}))
+y += 8
+P.append(ts("How full each port is", (0, y, 8, 7),
+            targets((box(f'100 * rate(node_network_receive_bytes_total{PORTS}[2m]) * 8 / (node_network_speed_bytes{PORTS} * 8 > 0)' + ROLE),
+                     "{{box}} {{role}} in"),
+                    (box(f'100 * rate(node_network_transmit_bytes_total{PORTS}[2m]) * 8 / (node_network_speed_bytes{PORTS} * 8 > 0)' + ROLE),
+                     "{{box}} {{role}} out"),
+                    (box('100 * rate(node_network_receive_bytes_total{device=~"wlp.*"}[2m]) * 8 / on(instance, device) '
+                         'max by (instance, device) (node_wifi_station_receive_bits_per_second)'), "{{box}} Wi-Fi in")),
+            "percent", "Traffic as a share of the port's link speed. Near 100%, that port is what limits downloads and copies.",
+            fill=0, defaults={"min": 0, "max": 100}, overrides=by_box()))
+P.append(ts("Wi-Fi signal", (8, y, 8, 7),
+            [target(box('max by (instance) (node_wifi_station_signal_dbm)'), "{{box}}")],
+            "dBm", "Around -50 is excellent, -67 still good; below -70 Wi-Fi gets slow and drops out.",
+            fill=0, defaults={"min": -90, "max": -30}, overrides=by_box()))
+P.append(ts("Cable drops and errors", (16, y, 8, 7),
+            targets((box('increase(node_network_carrier_changes_total{device=~"enp.*"}[10m]) / 2'), "{{box}} {{device}} drops"),
+                    (box(f'increase(node_network_transmit_errs_total{PORTS}[10m]) + increase(node_network_receive_errs_total{PORTS}[10m])'),
+                     "{{box}} {{device}} errors")),
+            "short", "Per 10 minutes. A drop is the cable losing its link (unplugging counts too). Drops or errors that keep "
+                     "coming on a cable nobody touched mean a bad cable or port.",
+            fill=40, defaults={"min": 0, "custom": {"drawStyle": "bars", "lineWidth": 1, "fillOpacity": 40,
+                                                    "showPoints": "never", "stacking": {"mode": "none"}}},
+            overrides=by_box()))
+y += 7
+
 # ---------------------------------------------------------------- hardware
 P.append(row("Hardware", y)); y += 1
 P.append(ts("GPU use", (0, y, 8, 7), [target(box('bstar_gpu_busy_percent'), "{{box}}")], "percent",
@@ -270,13 +316,9 @@ P.append(ts("Temperatures", (16, y, 8, 7),
                     (box('node_hwmon_temp_celsius{chip=~"r8169.*6200.*"}'), "{{box}} 10GbE")),
             "celsius", fill=0))
 y += 7
-P.append(ts("System memory available", (0, y, 8, 7), [target(box("llamaswap_memory_available_bytes"), "{{box}}")],
+P.append(ts("System memory available", (0, y, 12, 7), [target(box("llamaswap_memory_available_bytes"), "{{box}}")],
             "bytes", "What the GPU's share leaves for the OS and containers.", defaults={"min": 0}, overrides=by_box()))
-P.append(ts("Network", (8, y, 8, 7),
-            targets((box('rate(node_network_receive_bytes_total{device=~"wlp.*|enp.*"}[2m]) * 8'), "{{box}} {{device}} in"),
-                    (box('rate(node_network_transmit_bytes_total{device=~"wlp.*|enp.*"}[2m]) * 8'), "{{box}} {{device}} out")),
-            "bps", "wlp99s0 is Wi-Fi. The 10GbE link and the router cable can be on either Ethernet port (see ./host/uplink.sh).", fill=0))
-P.append(ts("CPU use", (16, y, 8, 7),
+P.append(ts("CPU use", (12, y, 12, 7),
             [target(box('100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])))'), "{{box}}")],
             "percent", defaults={"min": 0, "max": 100}, overrides=by_box()))
 y += 7

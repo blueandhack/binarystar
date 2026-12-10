@@ -105,6 +105,8 @@ Both boxes cabled: each uses its own. Measured with a cable on pollux pulled and
 
 Measured 2026-12-06 with the cable on pollux: Hugging Face downloads 108–110 MB/s on both boxes (castor through pollux), NAS writes 76 MB/s, NAS ping 0.2–1 ms (was 60 ms). Copies to the NAS are capped just under the link (`nas.sh`: 60 MB/s on a cable, 12 MB/s on Wi-Fi), because an uncapped rsync to NFS buffers tens of GB in memory and stalls every other write on the box.
 
+Each box's card in the hub has a **Network** line: each connected port, its link speed, and traffic now in and out, in bits per second like the link speed (↗ marks the port internet traffic leaves by; the tooltip adds Wi-Fi's signal). Its sparkline is the last hour on that port. On a phone it leaves out Wi-Fi when Wi-Fi isn't the way out. Grafana's **Network** row has the history.
+
 Under heavy traffic, three settings keep the boxes responsive:
 
 - **Fair queues.** `uplink.sh` puts fq_codel on every Ethernet port, so the packets of each connection take turns. Without it a big copy or download on the router cable filled the port's single queue, and ssh, the pages and chat requests from both boxes waited behind it.
@@ -245,7 +247,8 @@ Prometheus scrapes llama-swap's `/metrics` on both boxes (system readings, and G
 - **One section per box:** up or down, which model is loaded, GPU memory against the 114 GiB limit, GPU temperature and power, live writing speed, tokens per second, and a timeline of which model was loaded when.
 - **Downloads:** progress, speed and time left for each `pull.sh` download, plus Wi-Fi traffic so you can tell a slow internet from a busy box.
 - **Storage:** space used and free on each drive and the NAS, every model and where it is stored, what fills each drive, and drive reads and writes. Reads spike when a model loads.
-- **Hardware:** GPU, CPU, temperatures, memory and network over time.
+- **Network:** traffic on each port (router cable, link, Wi-Fi, named by what they are, since the link and the router cable can be in either Ethernet port), how full each port is against its link speed, each port's link speed, Wi-Fi signal, and cable drops and errors. A router cable that shows 100 Mb/s, or drops nobody caused, needs replacing.
+- **Hardware:** GPU, CPU, temperatures and memory over time.
 - **Speed tests:** the latest `make bench` result per model.
 
 `ops/bstar-exporter.py` runs on both boxes with node_exporter (part of `make up`) and supplies the readings Prometheus has no other source for:
@@ -253,6 +256,7 @@ Prometheus scrapes llama-swap's `/metrics` on both boxes (system readings, and G
 - which models llama-swap has loaded, and their token counters
 - GPU use and memory, read from the driver. llama-swap reports these only while a model is loaded.
 - model sizes on the drive and the NAS
+- what each network port is (router cable, link, Wi-Fi), worked out from the routing table the way `uplink.sh` decides it, and which one the box's internet traffic leaves by. node_exporter supplies the speeds and traffic, and with `--collector.wifi` Wi-Fi's link speed and signal.
 - download progress. `pull.sh` records each download's expected size in `$MODELS_DIR/.downloads/`; to add one by hand, run `./models/pull.sh note <org/repo> <pattern>`.
 
 It runs as two containers. `bstar-exporter` writes everything but the NAS to `ops/textfile/bstar.prom` and never touches the NAS. `bstar-nas-exporter` sizes the models on the NAS and compares them file by file with this box's copies, in `bstar_nas.prom`. They are apart because the NAS is an NFS mount: when it stops answering, a process reading it waits in the kernel and can't be stopped or restarted until it answers again. Once, one container did both, and a restart during a NAS stall failed and left castor's model, GPU and download readings off for an hour. Now a stall can hold up only the NAS numbers (`bstar_nas_walk_seconds` says how old they are). If `bstar-nas-exporter` ever stays stopped after the NAS comes back, `docker start bstar-nas-exporter`.

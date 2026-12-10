@@ -1536,7 +1536,7 @@
   {
    "id": 23,
    "type": "row",
-   "title": "Hardware",
+   "title": "Network",
    "collapsed": false,
    "panels": [],
    "gridPos": {
@@ -1549,6 +1549,456 @@
   {
    "id": 24,
    "type": "timeseries",
+   "title": "Traffic per port",
+   "description": "Above the line: in. Below: out. On pollux, castor's internet traffic shows twice, in on the link and out on the router cable, because pollux passes it on.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 52,
+    "w": 16,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(rate(node_network_receive_bytes_total{device=~\"enp.*|wlp.*\"}[2m]) * 8 * on(instance, device) group_left(role) bstar_net_port{role!=\"unplugged\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} {{role}} in"
+    },
+    {
+     "refId": "B",
+     "expr": "label_replace(rate(node_network_transmit_bytes_total{device=~\"enp.*|wlp.*\"}[2m]) * 8 * on(instance, device) group_left(role) bstar_net_port{role!=\"unplugged\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} {{role}} out"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bps",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^castor"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^pollux"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": ".* out$"
+      },
+      "properties": [
+       {
+        "id": "custom.transform",
+        "value": "negative-Y"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 25,
+   "type": "stat",
+   "title": "Link speed",
+   "description": "What each connected port negotiated: 10 Gb/s on the link, 1 Gb/s on a router cable, and Wi-Fi's current receive rate. A router cable at 100 Mb/s means a damaged cable or port.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 52,
+    "w": 8,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace((node_network_speed_bytes{device=~\"enp.*|wlp.*\"} * 8 > 0) * on(instance, device) group_left(role) bstar_net_port{role!=\"unplugged\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} {{role}}"
+    },
+    {
+     "refId": "B",
+     "expr": "label_replace(max by (instance, device) (node_wifi_station_receive_bits_per_second), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} Wi-Fi"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bps",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "text"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^castor"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^pollux"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "orientation": "horizontal"
+   }
+  },
+  {
+   "id": 26,
+   "type": "timeseries",
+   "title": "How full each port is",
+   "description": "Traffic as a share of the port's link speed. Near 100%, that port is what limits downloads and copies.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 60,
+    "w": 8,
+    "h": 7
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(100 * rate(node_network_receive_bytes_total{device=~\"enp.*|wlp.*\"}[2m]) * 8 / (node_network_speed_bytes{device=~\"enp.*|wlp.*\"} * 8 > 0) * on(instance, device) group_left(role) bstar_net_port{role!=\"unplugged\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} {{role}} in"
+    },
+    {
+     "refId": "B",
+     "expr": "label_replace(100 * rate(node_network_transmit_bytes_total{device=~\"enp.*|wlp.*\"}[2m]) * 8 / (node_network_speed_bytes{device=~\"enp.*|wlp.*\"} * 8 > 0) * on(instance, device) group_left(role) bstar_net_port{role!=\"unplugged\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} {{role}} out"
+    },
+    {
+     "refId": "C",
+     "expr": "label_replace(100 * rate(node_network_receive_bytes_total{device=~\"wlp.*\"}[2m]) * 8 / on(instance, device) max by (instance, device) (node_wifi_station_receive_bits_per_second), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} Wi-Fi in"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "max": 100
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^castor"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^pollux"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 27,
+   "type": "timeseries",
+   "title": "Wi-Fi signal",
+   "description": "Around -50 is excellent, -67 still good; below -70 Wi-Fi gets slow and drops out.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 60,
+    "w": 8,
+    "h": 7
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(max by (instance) (node_wifi_station_signal_dbm), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "dBm",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": -90,
+     "max": -30
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^castor"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^pollux"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 28,
+   "type": "timeseries",
+   "title": "Cable drops and errors",
+   "description": "Per 10 minutes. A drop is the cable losing its link (unplugging counts too). Drops or errors that keep coming on a cable nobody touched mean a bad cable or port.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 60,
+    "w": 8,
+    "h": 7
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(increase(node_network_carrier_changes_total{device=~\"enp.*\"}[10m]) / 2, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} {{device}} drops"
+    },
+    {
+     "refId": "B",
+     "expr": "label_replace(increase(node_network_transmit_errs_total{device=~\"enp.*|wlp.*\"}[10m]) + increase(node_network_receive_errs_total{device=~\"enp.*|wlp.*\"}[10m]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} {{device}} errors"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 1,
+      "fillOpacity": 40,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^castor"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "^pollux"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 29,
+   "type": "row",
+   "title": "Hardware",
+   "collapsed": false,
+   "panels": [],
+   "gridPos": {
+    "x": 0,
+    "y": 67,
+    "w": 24,
+    "h": 1
+   }
+  },
+  {
+   "id": 30,
+   "type": "timeseries",
    "title": "GPU use",
    "description": "",
    "datasource": {
@@ -1557,7 +2007,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 52,
+    "y": 68,
     "w": 8,
     "h": 7
    },
@@ -1628,7 +2078,7 @@
    }
   },
   {
-   "id": 25,
+   "id": 31,
    "type": "timeseries",
    "title": "GPU power",
    "description": "",
@@ -1638,7 +2088,7 @@
    },
    "gridPos": {
     "x": 8,
-    "y": 52,
+    "y": 68,
     "w": 8,
     "h": 7
    },
@@ -1707,7 +2157,7 @@
    }
   },
   {
-   "id": 26,
+   "id": 32,
    "type": "timeseries",
    "title": "Temperatures",
    "description": "",
@@ -1717,7 +2167,7 @@
    },
    "gridPos": {
     "x": 16,
-    "y": 52,
+    "y": 68,
     "w": 8,
     "h": 7
    },
@@ -1770,7 +2220,7 @@
    }
   },
   {
-   "id": 27,
+   "id": 33,
    "type": "timeseries",
    "title": "System memory available",
    "description": "What the GPU's share leaves for the OS and containers.",
@@ -1780,8 +2230,8 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 59,
-    "w": 8,
+    "y": 75,
+    "w": 12,
     "h": 7
    },
    "targets": [
@@ -1850,60 +2300,7 @@
    }
   },
   {
-   "id": 28,
-   "type": "timeseries",
-   "title": "Network",
-   "description": "wlp99s0 is Wi-Fi. The 10GbE link and the router cable can be on either Ethernet port (see ./host/uplink.sh).",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 8,
-    "y": 59,
-    "w": 8,
-    "h": 7
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(rate(node_network_receive_bytes_total{device=~\"wlp.*|enp.*\"}[2m]) * 8, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} {{device}} in"
-    },
-    {
-     "refId": "B",
-     "expr": "label_replace(rate(node_network_transmit_bytes_total{device=~\"wlp.*|enp.*\"}[2m]) * 8, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} {{device}} out"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "bps",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 0,
-      "gradientMode": "opacity",
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     }
-    },
-    "overrides": []
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
-    }
-   }
-  },
-  {
-   "id": 29,
+   "id": 34,
    "type": "timeseries",
    "title": "CPU use",
    "description": "",
@@ -1912,9 +2309,9 @@
     "uid": "${ds}"
    },
    "gridPos": {
-    "x": 16,
-    "y": 59,
-    "w": 8,
+    "x": 12,
+    "y": 75,
+    "w": 12,
     "h": 7
    },
    "targets": [
@@ -1984,20 +2381,20 @@
    }
   },
   {
-   "id": 30,
+   "id": 35,
    "type": "row",
    "title": "Speed tests (make bench)",
    "collapsed": false,
    "panels": [],
    "gridPos": {
     "x": 0,
-    "y": 66,
+    "y": 82,
     "w": 24,
     "h": 1
    }
   },
   {
-   "id": 31,
+   "id": 36,
    "type": "bargauge",
    "title": "Writing speed per model (latest run, averaged over prompts)",
    "description": "",
@@ -2007,7 +2404,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 67,
+    "y": 83,
     "w": 24,
     "h": 7
    },
@@ -2076,20 +2473,20 @@
    }
   },
   {
-   "id": 32,
+   "id": 37,
    "type": "row",
    "title": "Updates and security",
    "collapsed": false,
    "panels": [],
    "gridPos": {
     "x": 0,
-    "y": 74,
+    "y": 90,
     "w": 24,
     "h": 1
    }
   },
   {
-   "id": 33,
+   "id": 38,
    "type": "stat",
    "title": "Security updates waiting",
    "description": "Ubuntu packages whose waiting update is a security fix. unattended-upgrades installs these every day, so more than a day or two means it is stuck (an email goes out after two days).",
@@ -2099,7 +2496,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 75,
+    "y": 91,
     "w": 5,
     "h": 5
    },
@@ -2147,7 +2544,7 @@
    }
   },
   {
-   "id": 34,
+   "id": 39,
    "type": "stat",
    "title": "Other updates waiting",
    "description": "Bug-fix updates that wait for sudo apt upgrade.",
@@ -2157,7 +2554,7 @@
    },
    "gridPos": {
     "x": 5,
-    "y": 75,
+    "y": 91,
     "w": 5,
     "h": 5
    },
@@ -2205,7 +2602,7 @@
    }
   },
   {
-   "id": 35,
+   "id": 40,
    "type": "stat",
    "title": "Reboot needed",
    "description": "An installed update (often the kernel) takes effect only after a reboot. An email goes out after a week.",
@@ -2215,7 +2612,7 @@
    },
    "gridPos": {
     "x": 10,
-    "y": 75,
+    "y": 91,
     "w": 4,
     "h": 5
    },
@@ -2275,7 +2672,7 @@
    }
   },
   {
-   "id": 36,
+   "id": 41,
    "type": "stat",
    "title": "Firmware updates",
    "description": "Devices with a firmware update (fwupdmgr get-upgrades).",
@@ -2285,7 +2682,7 @@
    },
    "gridPos": {
     "x": 14,
-    "y": 75,
+    "y": 91,
     "w": 4,
     "h": 5
    },
@@ -2333,7 +2730,7 @@
    }
   },
   {
-   "id": 37,
+   "id": 42,
    "type": "stat",
    "title": "Last checked",
    "description": "How long ago the hourly update check and the weekly vulnerability scan last finished on each box. An email goes out if a check is 3 hours late or a scan 9 days.",
@@ -2343,7 +2740,7 @@
    },
    "gridPos": {
     "x": 18,
-    "y": 75,
+    "y": 91,
     "w": 6,
     "h": 5
    },
@@ -2398,7 +2795,7 @@
    }
   },
   {
-   "id": 38,
+   "id": 43,
    "type": "table",
    "title": "Fixable vulnerabilities, by image",
    "description": "Known vulnerabilities in each running image that a newer package already fixes (Trivy, every Sunday night). Usually fixed by a newer build of the image: see the Renovate pull requests on GitHub. Details on each box in /var/lib/bstar-updates/trivy/. An email goes out for any critical one.",
@@ -2408,7 +2805,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 80,
+    "y": 96,
     "w": 14,
     "h": 9
    },
@@ -2565,7 +2962,7 @@
    ]
   },
   {
-   "id": 39,
+   "id": 44,
    "type": "table",
    "title": "Images with a newer build, or waiting for a restart",
    "description": "Newer upstream: the registry has a newer build of the tag the box runs (checked every 6 hours, without pulling). Restart needed: the newer image is already on the box, but the container still runs the old one.",
@@ -2575,7 +2972,7 @@
    },
    "gridPos": {
     "x": 14,
-    "y": 80,
+    "y": 96,
     "w": 10,
     "h": 9
    },
@@ -2646,7 +3043,7 @@
    ]
   },
   {
-   "id": 40,
+   "id": 45,
    "type": "table",
    "title": "Versions",
    "description": "The main pieces on each box. Renovate (GitHub, the \"Versions and updates\" issue) says which have a newer release.",
@@ -2656,7 +3053,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 89,
+    "y": 105,
     "w": 10,
     "h": 10
    },
@@ -2705,7 +3102,7 @@
    ]
   },
   {
-   "id": 41,
+   "id": 46,
    "type": "table",
    "title": "Running containers",
    "description": "Each running container and its image. Version: what the image says it is, when it says.",
@@ -2715,7 +3112,7 @@
    },
    "gridPos": {
     "x": 10,
-    "y": 89,
+    "y": 105,
     "w": 14,
     "h": 10
    },
@@ -2772,7 +3169,7 @@
    ]
   },
   {
-   "id": 42,
+   "id": 47,
    "type": "table",
    "title": "Versions a box's .env pins differently from the repo",
    "description": "Renovate keeps .env.example in the repo current; each box's .env sets what that box actually builds and runs. Empty: they agree.",
@@ -2782,7 +3179,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 99,
+    "y": 115,
     "w": 24,
     "h": 5
    },
