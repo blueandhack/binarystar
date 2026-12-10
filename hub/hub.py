@@ -61,7 +61,7 @@ def get_json(url, timeout=3):
 def updates():
     """A summary of host/updates.py's last check and scan (README, "Updates"), or None before the first."""
     vals = {}
-    for name in ("bstar_updates.prom", "bstar_vulns.prom"):
+    for name in ("bstar_updates.prom", "bstar_vulns.prom", "bstar_models.prom"):
         try:
             text = (TEXTFILE / name).read_text()
         except OSError:
@@ -82,7 +82,11 @@ def updates():
             "images": total("bstar_image_outdated{"), "restart": total("bstar_container_restart_needed{"),
             "critical": total("bstar_image_vulnerabilities{", 'severity="CRITICAL"'),
             "high": total("bstar_image_vulnerabilities{", 'severity="HIGH"'),
-            "checked": vals.get("bstar_updates_last_run_seconds"), "scanned": vals.get("bstar_vulnscan_last_run_seconds")}
+            "checked": vals.get("bstar_updates_last_run_seconds"), "scanned": vals.get("bstar_vulnscan_last_run_seconds"),
+            # host/updates.py models: copies with newer files upstream, and copies that differ otherwise
+            "models": total("bstar_model_upstream_status{", 'status="updated"'),
+            "models_odd": total("bstar_model_upstream_status{", 'status="removed"') + total("bstar_model_upstream_status{", 'status="differs"'),
+            "models_checked": vals.get("bstar_modelcheck_last_run_seconds")}
 
 
 def local():
@@ -1091,7 +1095,7 @@ function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),dow
  const dl=(b.downloads||[]),d0=dl[0],dlp=d0&&d0.total?100*d0.have/d0.total:0;
  const u=b.updates,fl=[];if(u){if(u.security)fl.push(['crit',cnt(u.security,'security update')]);if(u.critical)fl.push(['crit',cnt(u.critical,'critical CVE')]);
   if(u.reboot)fl.push(['warn','reboot needed']);if(u.high)fl.push(['warn',cnt(u.high,'high CVE')]);if(u.firmware)fl.push(['warn',cnt(u.firmware,'firmware update')]);
-  if(u.images)fl.push(['info',cnt(u.images,'newer image')]);if(u.restart)fl.push(['info',cnt(u.restart,'container')+' to restart']);if(u.other)fl.push(['info',cnt(u.other,'other update')])}
+  if(u.images)fl.push(['info',cnt(u.images,'newer image')]);if(u.models)fl.push(['info',cnt(u.models,'model update')]);if(u.models_odd)fl.push(['warn',cnt(u.models_odd,'model differs','models differ')]);if(u.restart)fl.push(['info',cnt(u.restart,'container')+' to restart']);if(u.other)fl.push(['info',cnt(u.other,'other update')])}
  const vs=p.versions||{},side=t=>`<div class="x cap mute">${t}</div>`;
  return `<section><div class="bxh"><div class="id">${mark(n,down?'down':'',26)}<h3>${n}</h3><span class="role cap ell">${ROLE[n]}</span></div>
   <div class="rt"><span class="cap mute">${uptime(n)!=null?'up '+upt(uptime(n)):''}</span>${state}</div></div>
@@ -1181,6 +1185,7 @@ function drawUpkeep(){const bk=PM().backup||{};
   ['Vulnerabilities',(n,u)=>!u?'—':u.critical||u.high?`<span class="${u.critical?'bad':'hm'}">${u.critical} critical · ${u.high} high</span>`:'<span class="good">none fixable</span>'],
   ['Newer images',(n,u)=>!u?'—':u.images?`<span class="hm">${u.images}</span>${u.restart?` · ${u.restart} to restart`:''}`:'<span class="good">none</span>'],
   ['Firmware',(n,u)=>!u?'—':u.firmware?`<span class="hm">${u.firmware} waiting</span>`:'<span class="good">current</span>'],
+  ['Models upstream',(n,u)=>!u||u.models_checked==null?'<span class="mute">not checked yet</span>':u.models||u.models_odd?`<span class="hm">${[u.models?u.models+' newer':'',u.models_odd?u.models_odd+' differ':''].filter(Boolean).join(' · ')}</span>`:'<span class="good">all current</span>'],
   ['Last check · scan',(n,u)=>!u?'—':`${u.checked?ago(ST.time-u.checked):'—'} · ${u.scanned?ago(ST.time-u.scanned):'—'} ago`],
   ['Exporter',(n,u,p)=>p.exporter_age==null?'—':p.exporter_age>300?`<span class="bad">silent ${ago(p.exporter_age)}</span>`:'<span class="good">reporting</span>']];
  setText('hymeta',bk.ts?`backup ${ago(ST.time-bk.ts)} ago · ${gb(bk.bytes)}`:'');

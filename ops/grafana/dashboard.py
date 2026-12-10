@@ -401,6 +401,40 @@ P.append(panel("table", "Images with a newer build, or waiting for a restart", (
                                                      "Value #A": "Newer upstream", "Value #B": "Restart needed"},
                                     "indexByName": {"box": 0, "container": 1, "image": 2, "Value #A": 3, "Value #B": 4}}}]))
 y += 9
+# host/updates.py models (daily): each model folder against its Hugging Face repo.
+MSTATUS = {"updated": ("Newer upstream", "orange"), "removed": ("File gone upstream", "orange"),
+           "differs": ("Differs from upstream", "red"), "current": ("Current", "green"), "local": ("Local only", "text"),
+           "not_on_hf": ("Not on Hugging Face", "text"), "no_access": ("No access", "text"), "error": ("Check failed", "red")}
+P.append(panel("table", "Models against Hugging Face", (0, y, 24, 9),
+               targets(("max by (box, model, status) (" + box("bstar_model_upstream_status == 1") + ")", ""),
+                       ("max by (box, model) (" + box("bstar_model_upstream_changed_files") + ")", ""),
+                       ("max by (box, model) (" + box("bstar_model_downloaded_seconds") + ") * 1000", ""),
+                       ("max by (box, model) (" + box("bstar_model_upstream_updated_seconds") + ") * 1000", ""),
+                       ("max by (box, model, base) (" + box("bstar_model_base_updated_seconds > 0") + ") * 1000", ""),
+                       instant=True, table=True),
+               desc="Checked daily, file by file: same size and SHA-256 as the repo on Hugging Face. Newer upstream: the repo "
+                    "changed a file after this copy was written (download it again from the fetcher page). Differs: the copy is "
+                    "not what upstream has and upstream is not newer. Original model: base_model links followed to the start. "
+                    "Details: sudo ./host/updates.py status.",
+               defaults={"noValue": "–"},
+               overrides=[ovr("Status", mappings=[{"type": "value", "options": {
+                              k: {"text": t, "color": c} for k, (t, c) in MSTATUS.items()}}],
+                              custom__cellOptions={"type": "color-text"}, custom__width=170),
+                          ovr("Changed files", custom__width=110),
+                          ovr("Downloaded", unit="dateTimeFromNow", custom__width=120),
+                          ovr("Repo changed", unit="dateTimeFromNow", custom__width=120),
+                          ovr("Original changed", unit="dateTimeFromNow", custom__width=130),
+                          ovr("Box", custom__width=80)],
+               options={"cellHeight": "sm", "sortBy": [{"displayName": "Box", "desc": False}]},
+               transformations=[{"id": "merge", "options": {}},
+                                {"id": "organize", "options": {
+                                    "excludeByName": {"Time": True, "Value #A": True},
+                                    "renameByName": {"box": "Box", "model": "Model", "status": "Status", "base": "Original model",
+                                                     "Value #B": "Changed files", "Value #C": "Downloaded",
+                                                     "Value #D": "Repo changed", "Value #E": "Original changed"},
+                                    "indexByName": {"box": 0, "model": 1, "status": 2, "Value #B": 3, "Value #C": 4,
+                                                    "Value #D": 5, "base": 6, "Value #E": 7}}}]))
+y += 9
 P.append(panel("table", "Versions", (0, y, 10, 10), [target(box("bstar_version_info"), instant=True, table=True)],
                desc='The main pieces on each box. Renovate (GitHub, the "Versions and updates" issue) says which have a newer release.',
                defaults={"noValue": "–"}, options={"cellHeight": "sm"},

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Binary Star update checks: what on this box is out of date or has a known vulnerability.
 
-Runs as two systemd timers on both boxes (install: sudo ./host/updates.py install, or make updates):
+Runs as three systemd timers on both boxes (install: sudo ./host/updates.py install, or make updates):
 
   check   hourly, bstar-updates.timer. Ubuntu updates waiting (security and other), whether a
           reboot is needed, firmware updates, each running container's image against the newest
@@ -10,8 +10,17 @@ Runs as two systemd timers on both boxes (install: sudo ./host/updates.py instal
   scan    weekly, bstar-vulnscan.timer (Sunday night). Trivy reads every running image and counts
           the vulnerabilities that already have a fix, by severity. Full findings per image go to
           /var/lib/bstar-updates/trivy/. It runs at low CPU and disk priority, so models keep their speed.
+  models  daily, bstar-modelcheck.timer. Every model folder on this box against its Hugging Face
+          repo, file by file: same size and the same SHA-256 (git's sha1 for small files) as
+          upstream, or not. A file that differs is "updated" when upstream changed it after this
+          copy was written, "differs" when upstream did not (the copy is not what was downloaded),
+          and a file upstream no longer has is "removed". It also follows base_model links to the
+          original model and records when that last changed. Hashes are cached by size and
+          modification time (/var/lib/bstar-updates/model-hashes.json), so only new files are read:
+          the first run reads every model once, at idle disk priority. Details per file go to
+          /var/lib/bstar-updates/models.json. Nothing is downloaded; the fetcher page replaces a model.
 
-Both write node_exporter textfiles in ops/textfile (bstar_updates.prom, bstar_vulns.prom).
+All three write node_exporter textfiles in ops/textfile (bstar_updates.prom, bstar_vulns.prom, bstar_models.prom).
 Prometheus scrapes them, Grafana charts them (the "Updates" row) and emails its alerts, and the
 hub shows a one-line summary on each box's card. Nothing here installs or changes anything:
 Ubuntu's unattended-upgrades still installs security updates every day.
@@ -19,9 +28,12 @@ Ubuntu's unattended-upgrades still installs security updates every day.
   sudo ./host/updates.py install     # the timers; a first check now, a first scan in the background
   sudo ./host/updates.py check       # once, now
   sudo ./host/updates.py scan        # once, now (minutes per image)
+  sudo ./host/updates.py models      # once, now (the first run hashes every model: minutes per 100 GB)
   sudo ./host/updates.py status      # what the last check and scan found
   sudo ./host/updates.py uninstall   # remove the timers and their textfiles
 """
+import calendar
+import hashlib
 import json
 import os
 import pathlib
@@ -323,8 +335,183 @@ def scan():
     out.write(TEXTFILE / "bstar_vulns.prom")
 
 
+# ------------------------------------------------------------------ models against Hugging Face
+
+HF = "https://huggingface.co"
+PARTIAL = (".part", ".incomplete", ".lock", ".tmp")          # downloads and copies still being written
+PART = re.compile(r"^(.*)\.part\d+of\d+$")                   # mradermacher-style split files, joined on download
+STATUSES = ("updated", "removed", "differs", "current", "local", "not_on_hf", "no_access", "error")
+
+
+def hf_token():
+    """The Hugging Face token pull.sh uses (gated repos need it), from the home that holds the repo."""
+    for p in (os.environ.get("HF_TOKEN_FILE"), REPO.parent / ".cache" / "huggingface" / "token"):
+        try:
+            if p:
+                return pathlib.Path(p).read_text().strip()
+        except OSError:
+            pass
+    return None
+
+
+def hf(path, data=None, token=None):
+    """GET (or POST with data) a Hugging Face API path: (parsed JSON, the next page's URL or None)."""
+    head = {"User-Agent": "binarystar-updates"}
+    if token:
+        head["Authorization"] = f"Bearer {token}"
+    url = path if path.startswith("http") else HF + path
+    req = urllib.request.Request(url, data=urllib.parse.urlencode(data, doseq=True).encode() if data else None, headers=head)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        nxt = re.search(r'<([^>]+)>;\s*rel="next"', r.headers.get("Link", ""))
+        return json.load(r), nxt.group(1) if nxt else None
+
+
+def file_hash(path, kind, cache, hashed):
+    """sha256 of a file (what Hugging Face lists for large files), or git's blob sha1 (small files).
+    Cached by size and modification time, so each file is read once, not every day. The pages read
+    are dropped from the page cache as it goes, so a check doesn't push out what the box is using."""
+    st = path.stat()
+    c = cache.get(str(path))
+    if c and c[0] == st.st_size and c[1] == st.st_mtime_ns and kind in c[2]:
+        return c[2][kind]
+    h = hashlib.sha256() if kind == "sha256" else hashlib.sha1(b"blob %d\0" % st.st_size)
+    with open(path, "rb") as f:
+        off = 0
+        while chunk := f.read(16 << 20):
+            h.update(chunk)
+            os.posix_fadvise(f.fileno(), off, len(chunk), os.POSIX_FADV_DONTNEED)
+            off += len(chunk)
+    hashed[0] += st.st_size
+    kinds = c[2] if c and c[0] == st.st_size and c[1] == st.st_mtime_ns else {}
+    cache[str(path)] = [st.st_size, st.st_mtime_ns, {**kinds, kind: h.hexdigest()}]
+    return h.hexdigest()
+
+
+def iso(t):   # Hugging Face's "2026-05-20T08:48:17.000Z" as unix time
+    return calendar.timegm(time.strptime(t[:19], "%Y-%m-%dT%H:%M:%S")) if t else None
+
+
+def base_of(repo, token, infos):
+    """Follow base_model links to the original model: (its id, when it last changed), or (None, None)."""
+    seen, cur = {repo}, repo
+    for _ in range(6):
+        if cur not in infos:
+            try:
+                infos[cur] = hf(f"/api/models/{cur}", token=token)[0]
+            except Exception:
+                infos[cur] = {}
+        b = (infos[cur].get("cardData") or {}).get("base_model")
+        b = b[0] if isinstance(b, list) and b else b
+        if not isinstance(b, str) or b in seen:
+            break
+        seen.add(b)
+        cur = b
+    return (cur, iso(infos[cur].get("lastModified"))) if cur != repo and cur in infos else \
+        ((cur, None) if cur != repo else (None, None))
+
+
+def check_model(repo, folder, token, cache, hashed, infos):
+    """One model folder against its Hugging Face repo, file by file."""
+    files = [p for p in folder.rglob("*") if p.is_file() and not any(part.startswith(".") for part in p.relative_to(folder).parts)
+             and not p.name.endswith(PARTIAL)]
+    r = {"model": repo, "status": "current", "changed": [], "files": len(files),
+         "downloaded": int(max((p.stat().st_mtime for p in files), default=0)) or None}
+    if repo.startswith("local/"):
+        r["status"] = "local"
+        return r
+    try:
+        info = infos[repo] = hf(f"/api/models/{repo}", token=token)[0]
+        tree, nxt = hf(f"/api/models/{repo}/tree/main?recursive=true", token=token)
+        while nxt:
+            more, nxt = hf(nxt, token=token)
+            tree += more
+    except urllib.error.HTTPError as e:
+        r["status"] = {404: "not_on_hf", 401: "no_access", 403: "no_access"}.get(e.code, "error")
+        r["error"] = f"HTTP {e.code}"
+        return r
+    except Exception as e:
+        r["status"], r["error"] = "error", str(e)[:200]
+        return r
+    r["revision"], r["updated"] = info.get("sha", "")[:12], iso(info.get("lastModified"))
+    r["base"], r["base_updated"] = base_of(repo, token, infos)
+    up = {f["path"]: f for f in tree if f.get("type") == "file"}
+    for p in files:
+        rel = p.relative_to(folder).as_posix()
+        u, size = up.get(rel), p.stat().st_size
+        if u is None:
+            parts = [f for k, f in up.items() if (m := PART.match(k)) and m.group(1) == rel]
+            if parts:   # joined from parts: their sizes add up to the file; their hashes say nothing about it
+                if sum(f["size"] for f in parts) != size:
+                    r["changed"].append({"path": rel, "why": "size", "local": size, "upstream": sum(f["size"] for f in parts)})
+            else:
+                r["changed"].append({"path": rel, "why": "removed", "local": size})
+            continue
+        if u["size"] != size:
+            r["changed"].append({"path": rel, "why": "size", "local": size, "upstream": u["size"]})
+        elif (u.get("lfs") or {}).get("oid", u.get("oid")) != file_hash(p, "sha256" if u.get("lfs") else "gitsha1", cache, hashed):
+            r["changed"].append({"path": rel, "why": "content", "local": size, "upstream": u["size"]})
+    ask = [c["path"] for c in r["changed"] if c["why"] != "removed"]
+    if ask:   # newer upstream than this copy, or this copy is not what was downloaded?
+        try:
+            for f in hf(f"/api/models/{repo}/paths-info/main", data={"paths": ask, "expand": "true"}, token=token)[0]:
+                for c in r["changed"]:
+                    if c["path"] == f["path"]:
+                        c["upstream_date"] = iso((f.get("lastCommit") or {}).get("date"))
+        except Exception:
+            pass
+    for c in r["changed"]:
+        mtime = (folder / c["path"]).stat().st_mtime
+        c["kind"] = "removed" if c["why"] == "removed" else \
+            "updated" if c.get("upstream_date") is None or c["upstream_date"] > mtime else "differs"
+    kinds = {c["kind"] for c in r["changed"]}
+    r["status"] = next((k for k in ("updated", "removed", "differs") if k in kinds), "current")
+    return r
+
+
+def models():
+    """Every model on this box against Hugging Face: is each file still the one upstream offers?"""
+    t0, out, hashed = time.time(), Prom(), [0]
+    base = pathlib.Path(env_file(REPO / ".env").get("MODELS_DIR", "/srv/models"))
+    STATE.mkdir(parents=True, exist_ok=True)
+    cache_file = STATE / "model-hashes.json"
+    try:
+        cache = json.loads(cache_file.read_text())
+    except (OSError, ValueError):
+        cache = {}
+    token, infos, report = hf_token(), {}, []
+    for org in sorted(p for p in base.iterdir() if p.is_dir() and not p.name.startswith(".")):
+        for folder in sorted(p for p in org.iterdir() if p.is_dir() and not p.name.startswith(".")):
+            repo = f"{org.name}/{folder.name}"
+            try:
+                r = check_model(repo, folder, token, cache, hashed, infos)
+            except Exception as e:
+                r = {"model": repo, "status": "error", "error": str(e)[:200], "changed": []}
+            report.append(r)
+            print(f"models: {repo}: {r['status']}" + (f" ({len(r['changed'])} files)" if r["changed"] else ""))
+            lab = {"model": repo}
+            out.add("bstar_model_upstream_status", 1, {**lab, "status": r["status"]},
+                    "This box's copy against Hugging Face: updated (newer files upstream), removed (a file is gone "
+                    "upstream), differs (not what upstream has, and upstream is not newer), current, local, not_on_hf, no_access, error")
+            out.add("bstar_model_upstream_changed_files", len(r["changed"]), lab, "Files of this copy that differ from upstream")
+            if r.get("downloaded"):
+                out.add("bstar_model_downloaded_seconds", r["downloaded"], lab, "When the newest file of this copy was written (unix time)")
+            if r.get("updated"):
+                out.add("bstar_model_upstream_updated_seconds", r["updated"], {**lab, "revision": r.get("revision", "")},
+                        "When the Hugging Face repo last changed (unix time)")
+            if r.get("base"):
+                out.add("bstar_model_base_updated_seconds", r.get("base_updated") or 0, {**lab, "base": r["base"]},
+                        "The original model this one is made from (base_model links followed), and when it last changed")
+    present = {str(p) for p in base.rglob("*") if p.is_file()}
+    cache_file.write_text(json.dumps({k: v for k, v in cache.items() if k in present}))
+    (STATE / "models.json").write_text(json.dumps({"checked": int(time.time()), "models": report}, indent=1))
+    out.add("bstar_modelcheck_hashed_bytes", hashed[0], help_="Bytes read to hash new or changed model files in the last check")
+    out.add("bstar_modelcheck_seconds", round(time.time() - t0), help_="How long the daily model check took")
+    out.add("bstar_modelcheck_last_run_seconds", int(time.time()), help_="When the daily model check last finished (unix time)")
+    out.write(TEXTFILE / "bstar_models.prom")
+
+
 def status():
-    for name in ("bstar_updates.prom", "bstar_vulns.prom"):
+    for name in ("bstar_updates.prom", "bstar_vulns.prom"):   # (bstar_models.prom: see below)
         f = TEXTFILE / name
         if not f.exists():
             print(f"{name}: not written yet")
@@ -336,6 +523,17 @@ def status():
                     or line.endswith(" 0") and "kind=" not in line and "severity=" not in line:
                 continue
             print("  " + line)
+    try:
+        m = json.loads((STATE / "models.json").read_text())
+    except (OSError, ValueError):
+        print("models: not checked yet (sudo ./host/updates.py models)")
+        return
+    print(f"models, {(time.time() - m['checked']) / 3600:.1f} h old:")
+    for r in m["models"]:
+        print(f"  {r['model']}: {r['status']}" + (f" ({r['error']})" if r.get("error") else "")
+              + (f", from {r['base']}" if r.get("base") else ""))
+        for c in r.get("changed", []):
+            print(f"    {c['kind']}: {c['path']}" + (f" ({c['local']} -> {c['upstream']} bytes)" if c.get("upstream") and c["why"] == "size" else ""))
 
 
 UNITS = {
@@ -384,6 +582,29 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 """,
+    "bstar-modelcheck.service": """[Unit]
+Description=Binary Star: check every model on this box against Hugging Face (host/updates.py models)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=8h
+ExecStart=/usr/bin/python3 {script} models
+""",
+    "bstar-modelcheck.timer": """[Unit]
+Description=Binary Star: check models against Hugging Face every day
+
+[Timer]
+OnCalendar=*-*-* 04:30
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+""",
 }
 
 
@@ -397,29 +618,29 @@ def install():
     for name, text in UNITS.items():
         pathlib.Path("/etc/systemd/system", name).write_text(text.format(script=pathlib.Path(__file__).resolve()))
     subprocess.run(["systemctl", "daemon-reload"], check=True)
-    subprocess.run(["systemctl", "enable", "--now", "bstar-updates.timer", "bstar-vulnscan.timer"], check=True)
+    subprocess.run(["systemctl", "enable", "--now", "bstar-updates.timer", "bstar-vulnscan.timer", "bstar-modelcheck.timer"], check=True)
     subprocess.run(["systemctl", "start", "bstar-updates.service"], check=True)
-    subprocess.run(["systemctl", "start", "--no-block", "bstar-vulnscan.service"], check=True)
-    print("installed: hourly check (done once now) and weekly scan (first one running in the background);"
-          " see: journalctl -u bstar-vulnscan -f")
+    subprocess.run(["systemctl", "start", "--no-block", "bstar-vulnscan.service", "bstar-modelcheck.service"], check=True)
+    print("installed: hourly check (done once now), weekly scan and daily model check (first ones running in the"
+          " background); see: journalctl -u bstar-vulnscan -u bstar-modelcheck -f")
 
 
 def uninstall():
     need_root()
-    subprocess.run(["systemctl", "disable", "--now", "bstar-updates.timer", "bstar-vulnscan.timer"])
+    subprocess.run(["systemctl", "disable", "--now", "bstar-updates.timer", "bstar-vulnscan.timer", "bstar-modelcheck.timer"])
     for name in UNITS:
         pathlib.Path("/etc/systemd/system", name).unlink(missing_ok=True)
     subprocess.run(["systemctl", "daemon-reload"])
-    for name in ("bstar_updates.prom", "bstar_vulns.prom"):
+    for name in ("bstar_updates.prom", "bstar_vulns.prom", "bstar_models.prom"):
         (TEXTFILE / name).unlink(missing_ok=True)
     print("removed")
 
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
-    fn = {"check": check, "scan": scan, "status": status, "install": install, "uninstall": uninstall}.get(cmd)
+    fn = {"check": check, "scan": scan, "models": models, "status": status, "install": install, "uninstall": uninstall}.get(cmd)
     if not fn:
         sys.exit(__doc__)
-    if cmd in ("check", "scan"):
+    if cmd in ("check", "scan", "models"):
         need_root()
     fn()

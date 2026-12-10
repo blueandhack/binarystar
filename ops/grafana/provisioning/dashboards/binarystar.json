@@ -3045,6 +3045,247 @@
   {
    "id": 45,
    "type": "table",
+   "title": "Models against Hugging Face",
+   "description": "Checked daily, file by file: same size and SHA-256 as the repo on Hugging Face. Newer upstream: the repo changed a file after this copy was written (download it again from the fetcher page). Differs: the copy is not what upstream has and upstream is not newer. Original model: base_model links followed to the start. Details: sudo ./host/updates.py status.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 105,
+    "w": 24,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "max by (box, model, status) (label_replace(bstar_model_upstream_status == 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"))",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "refId": "B",
+     "expr": "max by (box, model) (label_replace(bstar_model_upstream_changed_files, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"))",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "refId": "C",
+     "expr": "max by (box, model) (label_replace(bstar_model_downloaded_seconds, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")) * 1000",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "refId": "D",
+     "expr": "max by (box, model) (label_replace(bstar_model_upstream_updated_seconds, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")) * 1000",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "refId": "E",
+     "expr": "max by (box, model, base) (label_replace(bstar_model_base_updated_seconds > 0, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")) * 1000",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "\u2013"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Status"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "updated": {
+            "text": "Newer upstream",
+            "color": "orange"
+           },
+           "removed": {
+            "text": "File gone upstream",
+            "color": "orange"
+           },
+           "differs": {
+            "text": "Differs from upstream",
+            "color": "red"
+           },
+           "current": {
+            "text": "Current",
+            "color": "green"
+           },
+           "local": {
+            "text": "Local only",
+            "color": "text"
+           },
+           "not_on_hf": {
+            "text": "Not on Hugging Face",
+            "color": "text"
+           },
+           "no_access": {
+            "text": "No access",
+            "color": "text"
+           },
+           "error": {
+            "text": "Check failed",
+            "color": "red"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "custom.width",
+        "value": 170
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Changed files"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 110
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Downloaded"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeFromNow"
+       },
+       {
+        "id": "custom.width",
+        "value": 120
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Repo changed"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeFromNow"
+       },
+       {
+        "id": "custom.width",
+        "value": 120
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Original changed"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeFromNow"
+       },
+       {
+        "id": "custom.width",
+        "value": 130
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Box"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 80
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "cellHeight": "sm",
+    "sortBy": [
+     {
+      "displayName": "Box",
+      "desc": false
+     }
+    ]
+   },
+   "transformations": [
+    {
+     "id": "merge",
+     "options": {}
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "Value #A": true
+      },
+      "renameByName": {
+       "box": "Box",
+       "model": "Model",
+       "status": "Status",
+       "base": "Original model",
+       "Value #B": "Changed files",
+       "Value #C": "Downloaded",
+       "Value #D": "Repo changed",
+       "Value #E": "Original changed"
+      },
+      "indexByName": {
+       "box": 0,
+       "model": 1,
+       "status": 2,
+       "Value #B": 3,
+       "Value #C": 4,
+       "Value #D": 5,
+       "base": 6,
+       "Value #E": 7
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 46,
+   "type": "table",
    "title": "Versions",
    "description": "The main pieces on each box. Renovate (GitHub, the \"Versions and updates\" issue) says which have a newer release.",
    "datasource": {
@@ -3053,7 +3294,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 105,
+    "y": 114,
     "w": 10,
     "h": 10
    },
@@ -3102,7 +3343,7 @@
    ]
   },
   {
-   "id": 46,
+   "id": 47,
    "type": "table",
    "title": "Running containers",
    "description": "Each running container and its image. Version: what the image says it is, when it says.",
@@ -3112,7 +3353,7 @@
    },
    "gridPos": {
     "x": 10,
-    "y": 105,
+    "y": 114,
     "w": 14,
     "h": 10
    },
@@ -3169,7 +3410,7 @@
    ]
   },
   {
-   "id": 47,
+   "id": 48,
    "type": "table",
    "title": "Versions a box's .env pins differently from the repo",
    "description": "Renovate keeps .env.example in the repo current; each box's .env sets what that box actually builds and runs. Empty: they agree.",
@@ -3179,7 +3420,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 115,
+    "y": 124,
     "w": 24,
     "h": 5
    },
