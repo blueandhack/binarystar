@@ -8,7 +8,8 @@ export
 BUILDX_NO_DEFAULT_ATTESTATIONS := 1
 
 LLM     = docker compose -f llm/compose.yaml --env-file .env
-GATEWAY = docker compose -f gateway/compose.yaml --env-file .env
+# With NORDVPN_PRIVATE_KEY in .env, the chat page's tools go out through NordVPN (gateway/compose.vpn.yaml).
+GATEWAY = docker compose -f gateway/compose.yaml $(if $(NORDVPN_PRIVATE_KEY),-f gateway/compose.vpn.yaml) --env-file .env
 OPS     = docker compose -f ops/compose.yaml --env-file .env
 MODELS  = docker compose -f models/compose.yaml --env-file .env
 HUB_PEER = $(if $(filter castor,$(NODE)),pollux=http://$(POLLUX_LINK_IP):80,castor=http://$(CASTOR_LINK_IP):80)
@@ -50,7 +51,7 @@ webui:         ## Phase 1: Open WebUI talking straight to this box's llama-swap
 
 gateway:       ## Phase 2, on pollux: LiteLLM + Open WebUI in front of both boxes (restarts LiteLLM if litellm.yaml changed)
 	LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16) \
-	VIDEOS_SHA=$$(sha256sum gateway/videos.py | cut -c1-16) $(GATEWAY) up -d --build
+	VIDEOS_SHA=$$(sha256sum gateway/videos.py | cut -c1-16) $(GATEWAY) up -d --build --remove-orphans
 	-python3 gateway/webui-models.py
 
 webui-models:  ## on pollux: plain names, descriptions and box icons for the models on the chat page
