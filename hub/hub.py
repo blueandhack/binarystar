@@ -272,11 +272,11 @@ SERIES = [
 ]
 # Network ports, per box and device: (key, PromQL), bits per second. The role (router cable, link,
 # Wi-Fi) comes from bstar-exporter; speeds, traffic and Wi-Fi signal from node_exporter.
-PORTS = '{device=~"enp.*|wlp.*"}'
+NICS = '{device=~"enp.*|wlp.*"}'
 NET = [
-    ("rx", f"rate(node_network_receive_bytes_total{PORTS}[1m]) * 8"),
-    ("tx", f"rate(node_network_transmit_bytes_total{PORTS}[1m]) * 8"),
-    ("speed", f"node_network_speed_bytes{PORTS} * 8 > 0"),
+    ("rx", f"rate(node_network_receive_bytes_total{NICS}[1m]) * 8"),
+    ("tx", f"rate(node_network_transmit_bytes_total{NICS}[1m]) * 8"),
+    ("speed", f"node_network_speed_bytes{NICS} * 8 > 0"),
     ("wrx", "node_wifi_station_receive_bits_per_second"),
     ("wtx", "node_wifi_station_transmit_bits_per_second"),
     ("dbm", "node_wifi_station_signal_dbm"),
