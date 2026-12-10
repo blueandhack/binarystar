@@ -49,6 +49,17 @@ MODELS = {
         # model entry, not the default (README, "Engines").
         "variants": {"1m": {"HALOGEN_ROPE_YARN": "4", "HALOGEN_CTX": "1048576"}},
     },
+    # SC117's uncensored Qwen4 as a Halogen checkpoint, built here with `halogen quant` from the
+    # official BF16 weights plus SC117's LoRA (models/merge_lora.py; README, "Uncensored models").
+    # Settings as the official Qwen4 above, but thinking off unless the request asks for it, as
+    # qwen4-35b was on Gufo. Folder: the checkpoint and its lookup table, the published drafter,
+    # vision tower and tokenizer.
+    "local/halogen-qwen4-35b-a3b-abliterated": {
+        "tokenizer": True,
+        "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-abliterated.hgn", "HALOGEN_VISION_TOWER": "1",
+                "HALOGEN_CTX": "1048576", "HALOGEN_ENABLE_THINKING": "0"},
+    },
+    # The same model on Gufo (qwen4-35b before 2026-12-09; castor.yaml has the line to go back).
     "SC117/Qwen4-35B-A3B-abliterated-UD-GGUF": {
         "engine": "gufo",
         "file": "UD-Q4_K_XL/Qwen4-35B-A3B-abliterated-UD-Q4_K_XL-00001-of-00002.gguf",

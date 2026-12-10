@@ -48,20 +48,24 @@ models:
 
   qwen4-35b:
     name: "Uncensored: Qwen4 35B"
-    description: "Qwen4 without refusals, as fast as the original: ~130 tok/s, answers start at once, 1M context."
-    # SC117's abliterated Qwen4 (Unsloth's UD-Q4_K_XL with the refusal direction removed) on Gufo
-    # (README, "Uncensored models"), started through halogen-ctl like the Halogen models
-    # (ctl.py has its settings). Tested 2026-12-07: 140/96 tok/s on code/prose, 336 on whole-file
-    # edits, ~3,100 tok/s prompt reading, follow-up turns in 0.08 s; 24 of 24 grey-zone requests
-    # answered in full, MMLU-Pro 96/120, HumanEval 55/60. It replaced OpenUncensored's Q8 on
-    # llama.cpp (64/55 tok/s, ~1,160 tok/s reading; 22 of 24, 93, 53), kept on the NAS:
+    description: "Qwen4 without refusals, as fast as the original: ~150 tok/s, answers start at once, 1M context."
+    # SC117's abliterated Qwen4 on Halogen (README, "Uncensored models"): a checkpoint built here
+    # with `halogen quant` from the official BF16 weights plus SC117's edit, started through
+    # halogen-ctl (ctl.py has its settings). Tested 2026-12-09 against the same model on Gufo:
+    # 156/93 tok/s on code/prose (Gufo 146/70), 243 on whole-file edits (Gufo 318), ~3,300-3,750
+    # tok/s prompt reading (Gufo ~2,950-3,300), follow-up turns in 0.07 s; 0 of 24 grey-zone
+    # requests refused, MMLU-Pro 96/120 (Gufo 95), HumanEval 51/60 (Gufo 54). 48 GiB held, plus a
+    # 19 GiB lookup table in the file cache (Gufo: 36 GiB).
+    # To go back to Gufo (faster whole-file edits, less memory), swap the cmd for this one:
+    #   cmd: halogen-run ${MODEL_ID} ${PORT} /models/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+    # Before Gufo, OpenUncensored's Q8 on llama.cpp (64/55 tok/s; kept on the NAS):
     #   cmd: |
     #     ${server}
     #     -m /models/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF/Qwen4-35B-A3B-Uncensored-Q8_0.gguf
     #     -md /models/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF/mtp-Qwen4-35B-A3B-Uncensored-Q8_0.gguf
     #     -c 262144
     #     ${fast-mtp}
-    cmd: halogen-run ${MODEL_ID} ${PORT} /models/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-abliterated
     checkEndpoint: /v1/models
     unloadTimeout: 60
 
