@@ -29,3 +29,21 @@ search:
   formats:
     - html
     - json
+
+# Web search engines on top of SearXNG's defaults (Google CSE and DuckDuckGo). DuckDuckGo answers
+# the NordVPN addresses the tools use (gateway/compose.vpn.yaml) with a CAPTCHA, so these keep
+# search working through the VPN. Tested from it on 2026-12-10: Bing, Yahoo and Mwmbl return
+# results; Brave, Google (the plain engine), Qwant, Yep and PrivacyWall refuse VPN addresses, so
+# they stay off. DuckDuckGo stays on for when the hub's switch turns the VPN off.
+engines:
+  - name: bing
+    disabled: false
+  - name: yahoo
+    disabled: false
+  # A small non-profit index: many results, uneven ones, so they count half.
+  - name: mwmbl
+    disabled: false
+    weight: 0.5
+  # DuckDuckGo's official Instant Answer API: a summary box for well-known things, no CAPTCHA.
+  - name: ddg definitions
+    disabled: false
