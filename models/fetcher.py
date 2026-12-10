@@ -1047,11 +1047,11 @@ ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;ma
   <tr><td>Agents that rewrite whole files</td><td><code>qwen3-coder-next</code></td><td>castor</td><td>Copies unchanged code back at ~340 tok/s, but writes new code at ~50. Prefer agents that send small edits instead.</td></tr>
   <tr><td>Chat while castor is busy</td><td><code>qwen3.6-35b-a3b</code></td><td>pollux</td><td>~100 tok/s, 256k context. A good second agent model.</td></tr>
   <tr><td>Step-by-step reasoning</td><td><code>gpt-oss-120b</code></td><td>pollux</td><td>Thinks before answering. ~50 tok/s, 128k context.</td></tr>
-  <tr><td>No refusals, fast</td><td><code>qwen4-35b</code></td><td>castor</td><td>Qwen4 with the refusals removed, as fast as the original. 1M context, no images.</td></tr>
+  <tr><td>No refusals, fast</td><td><code>qwen4-35b</code></td><td>castor</td><td>Qwen4 with the refusals removed, as fast as the original. 1M context, reads images.</td></tr>
   <tr><td>No refusals, harder questions</td><td><code>qwen3.8-flash-next-uncensored</code></td><td>pollux</td><td>Smarter, but slow to read long prompts (~550 tok/s). Keep prompts short.</td></tr>
   <tr><td>Search and RAG</td><td><code>qwen3-embedding-0.6b</code></td><td>pollux</td><td>Embeddings only (<code>/v1/embeddings</code>). Always loaded.</td></tr>
  </table>
- <p class="gnote">Most models think briefly before answering (<code>qwen4-35b</code> does not unless asked). Sending <code>"reasoning_effort": "none"</code> turns thinking off on every model here, which is fastest for routine edits; <code>"high"</code> asks for more. Speeds are for one request at a time; the hub's Models section shows what is loaded right now.</p>
+ <p class="gnote">Most models think briefly before answering (<code>qwen4-35b</code> does not unless the request sends <code>"enable_thinking": true</code>). Sending <code>"reasoning_effort": "none"</code> turns thinking off on every model here, which is fastest for routine edits; <code>"high"</code> asks for more. Speeds are for one request at a time; the hub's Models section shows what is loaded right now.</p>
 </div>
 <div class="gpane" id="g-new" hidden>
  <p class="gintro">Paste a Hugging Face link above and the page tags each version as fitting one box, needing cluster mode, or too big. What else decides whether a model is worth the download:</p>
@@ -1273,7 +1273,7 @@ const GM=[
  {id:'qwen3-coder-next',name:'Qwen3-Coder-Next 80B',ctx:262144,out:32768,think:0},
  {id:'qwen3.6-35b-a3b',name:'Qwen3.6 35B',ctx:262144,out:32768,think:1},
  {id:'gpt-oss-120b',name:'gpt-oss 120B',ctx:131072,out:32768,think:1},
- {id:'qwen4-35b',name:'Qwen4 35B uncensored',ctx:1048576,out:32768,think:1},
+ {id:'qwen4-35b',name:'Qwen4 35B uncensored',ctx:1048576,out:32768,think:1,img:1},
  {id:'qwen3.8-flash-next-uncensored',name:'Qwen3.8 Flash-Next uncensored',ctx:262144,out:32768,think:1},
  {id:'minimax-m2.5',name:'MiniMax M2.5 230B',ctx:32768,out:8192,think:1}];
 const GW=location.hostname.endsWith('.local')?'pollux.local':'pollux';

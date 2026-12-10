@@ -42,7 +42,7 @@ ORDER = ["qwen4-35b-a3b", "qwen3.8-flash-next", "qwen3.8-flash-next-1m", "qwen3-
 DEFAULT = "qwen4-35b-a3b"      # for new chats, unless a default was already chosen in the admin page
 WEB_SEARCH = {"web.search.enable": True, "web.search.engine": "searxng",
               "web.search.searxng_query_url": "http://searxng:8080/search?q=<query>"}
-VISION = {"qwen4-35b-a3b"}     # the only model here that reads images; the others get no image button
+VISION = {"qwen4-35b-a3b", "qwen4-35b"}     # the models here that read images; the others get no image button
 # Context in tokens, for models llama-swap doesn't report it for until they have loaded (-c in llm/config,
 # cluster/serve.sh). A chat is summarised once it reaches COMPACT_AT of its model's context.
 CONTEXT = {"minimax-m2.5": 32768, "qwen3.8-flash-next": 262144, "qwen3.8-flash-next-1m": 1048576, "cluster": 65536}
