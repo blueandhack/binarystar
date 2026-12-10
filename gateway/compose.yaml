@@ -249,3 +249,11 @@ volumes:
   litellm-pg:
   open-webui:
   jupyter:
+
+# A fixed range, so the vpn container (compose.vpn.yaml) can keep one address that Open WebUI's DNS
+# points at. Outside Docker's own ranges (172.17-31, 192.168), so it never clashes with them.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.77.10.0/24

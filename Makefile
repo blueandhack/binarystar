@@ -8,15 +8,17 @@ export
 BUILDX_NO_DEFAULT_ATTESTATIONS := 1
 
 LLM     = docker compose -f llm/compose.yaml --env-file .env
-# With NORDVPN_PRIVATE_KEY in .env, the chat page's tools go out through NordVPN (gateway/compose.vpn.yaml).
-GATEWAY = docker compose -f gateway/compose.yaml $(if $(NORDVPN_PRIVATE_KEY),-f gateway/compose.vpn.yaml) --env-file .env
+# With NORDVPN_PRIVATE_KEY in .env, the chat page's tools go out through NordVPN (gateway/compose.vpn.yaml),
+# unless the hub's VPN switch wrote off to gateway/state/vpn (host/vpn.py).
+VPN_ON  = $(if $(NORDVPN_PRIVATE_KEY),$(if $(filter off,$(shell cat gateway/state/vpn 2>/dev/null)),,on))
+GATEWAY = docker compose -f gateway/compose.yaml $(if $(VPN_ON),-f gateway/compose.vpn.yaml) --env-file .env
 OPS     = docker compose -f ops/compose.yaml --env-file .env
 MODELS  = docker compose -f models/compose.yaml --env-file .env
 HUB_PEER = $(if $(filter castor,$(NODE)),pollux=http://$(POLLUX_LINK_IP):80,castor=http://$(CASTOR_LINK_IP):80)
 export HUB_PEER
 HUB     = docker compose -f hub/compose.yaml --env-file .env
 
-.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall backup updates memory
+.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall backup updates memory vpn-switch vpn-apply
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -53,6 +55,12 @@ gateway:       ## Phase 2, on pollux: LiteLLM + Open WebUI in front of both boxe
 	LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16) \
 	VIDEOS_SHA=$$(sha256sum gateway/videos.py | cut -c1-16) $(GATEWAY) up -d --build --remove-orphans
 	-python3 gateway/webui-models.py
+
+vpn-switch:    ## on pollux: let the hub's VPN row turn NordVPN for the chat page's tools on and off (once)
+	sudo ./host/vpn.py install
+
+vpn-apply:     # what the switch runs (host/vpn.py): the tools and Open WebUI, with or without the VPN
+	$(GATEWAY) up -d --no-build --remove-orphans open-webui searxng playwright jupyter
 
 webui-models:  ## on pollux: plain names, descriptions and box icons for the models on the chat page
 	python3 gateway/webui-models.py

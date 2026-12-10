@@ -1,0 +1,7 @@
+# Gluetun's control server (:8000 in the vpn container, gateway/compose.vpn.yaml). The hub reads the
+# VPN's state and exit address from it. Every route not listed here is refused, so nothing in the
+# vpn container's network (code the model runs in jupyter shares it) can stop the VPN or read its key.
+[[roles]]
+name = "hub"
+routes = ["GET /v1/vpn/status", "GET /v1/publicip/ip"]
+auth = "none"

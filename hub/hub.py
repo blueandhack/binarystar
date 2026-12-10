@@ -8,7 +8,7 @@ both boxes (GPU memory, power, disk, downloads, updates), every model with its i
 web page and API with who can reach it and its login, and the commands worth remembering. Live
 numbers (tokens per second, requests, power, versions, backups) come from Prometheus on pollux. The same facts are tools for
 the chat page at /mcp (an MCP server). Its only controls are Load and Unload buttons for the image and video
-models (CONTROL), so the page needs no login. Runs on both boxes ("hub"
+models (CONTROL) and the switch for the chat tools' VPN (host/vpn.py), so the page needs no login. Runs on both boxes ("hub"
 in hub/compose.yaml); each checks its own services and asks the other box's hub over the cable.
 
 Standard library only.
@@ -37,8 +37,14 @@ TEXTFILE = pathlib.Path("/textfile")       # ops/textfile: what host/updates.py 
 # The models the page's Load and Unload buttons may switch: pollux's image and video models (README,
 # "Images" and "Video"), which hold up to ~33 GiB while loaded. Nothing else: the page has no login on the home network. A button
 # on the other box's hub is passed on to this box's over the cable.
-CONTROL = {"qwen-image-edit", "z-image-turbo", "minimax-h3", "ltx-2.3"}
+CONTROL = {"qwen-image-edit", "z-image-turbo", "chroma-uncanny", "minimax-h3", "ltx-2.3"}
 IMAGES_EXCLUSIVE = os.environ.get("IMAGES_EXCLUSIVE", "true").lower() == "true"
+# NordVPN for the chat page's tools (gateway/compose.vpn.yaml), on the box whose .env has its key. The
+# switch is one word in a file that host/vpn.py's path unit applies; state and exit address come from
+# Gluetun's control server, which allows only those two reads (gateway/gluetun-auth.toml).
+VPN = os.environ.get("VPN") == "yes"
+VPN_API = "http://10.77.10.53:8000"
+VPN_STATE = pathlib.Path("/vpn-state/vpn")
 PENDING = {}    # model -> when its Load was pressed: "loading" before llama-swap lists it as starting
 
 # What each box runs: (port, path for the link). Status is a plain TCP check of the port.
@@ -126,6 +132,7 @@ def local():
     out["disk_free"], out["disk_size"] = st.f_bavail * st.f_frsize, st.f_blocks * st.f_frsize
     out["ports"] = {p: tcp("127.0.0.1", p, 0.5) for p in PORTS.get(BOX, [])}
     out["chat_https"] = SNAP["chat_https"]
+    out["vpn"] = vpn()
     try:
         out["downloads"] = [{"model": j["repo"], "have": j["have"], "total": j["total"], "status": j["status"],
                              "rate": j.get("rate", 0), "eta": j.get("eta")}
@@ -475,6 +482,51 @@ def mcp(msg):
     return {"jsonrpc": "2.0", "id": mid, "result": result}
 
 
+def vpn_want():
+    try:
+        return "off" if VPN_STATE.read_text().strip() == "off" else "on"
+    except OSError:
+        return "on"
+
+
+def vpn():
+    """The VPN switch and what the tunnel does now; None on a box without the VPN."""
+    if not VPN:
+        return None
+    out = {"want": vpn_want(), "status": None}
+    try:
+        out["status"] = get_json(VPN_API + "/v1/vpn/status", 1)["status"]
+        ip = get_json(VPN_API + "/v1/publicip/ip", 1)
+        out.update(ip=ip.get("public_ip"), city=ip.get("city"), country=ip.get("country"))
+    except Exception:
+        pass      # no vpn container: switched off, or still starting
+    return out
+
+
+def vpn_switch(want):
+    """Turn the VPN on or off on whichever box has it: write the switch, host/vpn.py does the rest."""
+    if want not in ("on", "off"):
+        return 400, {"error": "want on or off"}
+    if not VPN:
+        if "=" not in PEER:
+            return 404, {"error": "no VPN on this box"}
+        base = PEER.split("=", 1)[1].rstrip("/")
+        req = urllib.request.Request(base + "/api/vpn", method="POST", data=json.dumps({"want": want}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            out = r.status, json.load(r)
+        try:
+            SNAP["peer"], SNAP["peer_t"] = get_json(base + "/api/local", 6), time.time()
+        except Exception:
+            pass
+        return out
+    tmp = VPN_STATE.with_suffix(".tmp")
+    tmp.write_text(want + "\n")
+    os.replace(tmp, VPN_STATE)
+    SNAP["local"] = local()
+    return 200, {"ok": True, "want": want}
+
+
 def control(action, model):
     """Load or unload one of CONTROL on whichever box serves it. Loading returns at once and goes on in
     the background (it takes 10-40 s); the page shows "loading" until llama-swap reports it ready."""
@@ -570,14 +622,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send(500, json.dumps({"error": str(e)}), "application/json")
 
     def do_POST(self):
-        if self.path.split("?")[0] == "/api/model":
+        if self.path.split("?")[0] in ("/api/model", "/api/vpn"):
             # JSON only: a web page elsewhere cannot send that here without a CORS preflight, which
             # this server does not answer, so only this page's own buttons get through.
             if not (self.headers.get("Content-Type") or "").startswith("application/json"):
                 return self.send(415, json.dumps({"error": "send JSON"}), "application/json")
             try:
                 req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
-                code, out = control(req.get("action"), req.get("model"))
+                if self.path.split("?")[0] == "/api/vpn":
+                    code, out = vpn_switch(req.get("want"))
+                else:
+                    code, out = control(req.get("action"), req.get("model"))
             except Exception as e:
                 code, out = 502, {"error": str(e)}
             return self.send(code, json.dumps(out), "application/json")
@@ -734,6 +789,7 @@ a{color:inherit}
 .kv .two{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:17px;max-height:34px;color:var(--ink)}
 .kv .flags{display:flex;gap:16px;white-space:nowrap;overflow:hidden}
 .kv .x.cap{text-align:right}
+.kv .x.b{display:flex;justify-content:flex-end}
 .kv .nps{display:flex;gap:18px;overflow:hidden;white-space:nowrap}
 .kv .np{flex:none}.kv .np .h{display:block;margin-bottom:3px}.kv .np .sp{text-transform:none;letter-spacing:0}.kv .np .m{color:var(--ink)}
 .mk{flex:none}.mk.pollux{color:var(--pollux)}.mk.castor{color:var(--castor)}.mk.idle{opacity:.4}.mk.down{color:var(--faint)}
@@ -1089,6 +1145,24 @@ function net(n){const ps=Object.entries(PB(n).net||{}).filter(([,d])=>NETR[d.rol
 function svc(n){const c=MEM(n).c,ks=Object.keys(c).sort((a,b)=>c[b]-c[a]),all=ks.map(k=>`${k} ${mib(c[k])}`).join(' · '),two=ks.map(k=>`${esc(k)}&nbsp;${mib(c[k]).replace(' ','&nbsp;')}`).join(' · ');
  if(!ks.length)return `<div class="one m mute">${isUp(n)?'not measured yet · make memory':'—'}</div><div class="x"></div>`;
  return `<div class="two m" title="${esc(all)}">${two}</div><div class="x cap mute">${gib(ks.reduce((a,k)=>a+c[k],0))} in all</div>`}
+// NordVPN for the chat page's tools (search, page reading, code), on the box that has it. A click
+// writes the switch (POST /api/vpn); host/vpn.py restarts the tools and Open WebUI, about 30 s, so the
+// row says Switching until the tunnel matches the switch.
+let VPNP=null;   // {want, t}: a click not yet carried out
+function vpnRow(n){const b=B(n),v=b.vpn,none=t=>`<div class="one m mute">${t}</div><div class="x"></div>`;
+ if(b.down)return none('—');
+ if(!v)return none(n==='pollux'?'not set up · NORDVPN_PRIVATE_KEY in .env':'none · the chat tools run on pollux');
+ const live=v.status==='running',done=v.want==='on'?live&&v.ip:!v.status;
+ if(VPNP&&(VPNP.want===v.want&&done||Date.now()-VPNP.t>180000))VPNP=null;
+ const busy=VPNP||!done,where=[v.city,v.country].filter(Boolean).map(esc).join(', ');
+ const txt=v.want==='off'?(busy?'switching off':`<span class="ink">off</span><span class="mute"> · tools use the home connection</span>`)
+  :done?`<span class="ink">on</span><span class="mute"> · ${where||'connected'} · ${esc(v.ip)}</span>`:busy&&VPNP?'switching on':'<span class="red">on · not connected yet</span>';
+ const btn=VPNP?'<button class="act" disabled>Switching</button>'
+  :`<button class="act" data-vpn="${v.want==='off'?'on':'off'}" title="Restarts the chat page and its tools: about 30 s">${v.want==='off'?'Turn on':'Turn off'}</button>`;
+ return `<div class="one m mute" title="web search, page reading and code go out through NordVPN">${txt}</div><div class="x b">${btn}</div>`}
+async function vpnSet(want,el){el.disabled=true;el.textContent='Switching';VPNP={want,t:Date.now()};
+ try{const r=await fetch('/api/vpn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({want})});
+  if(!r.ok){VPNP=null;el.textContent=((await r.json()).error||'failed').slice(0,10)}}catch(e){VPNP=null;el.textContent='failed'}setTimeout(refresh,1500)}
 function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),down=!!b.down;
  const gp=pct(g.used,g.total),dp=b.disk_size?100*(1-b.disk_free/b.disk_size):0,mp=b.mem_total?100*(1-b.mem_avail/b.mem_total):0;
  const state=down?'<span class="cap red">■ not answering</span>':!b.llm&&!b.cluster?'<span class="cap red">■ model server down</span>':b.cluster?'<span class="cap ink">□ cluster mode</span>':'<span class="cap ink">■ up</span>';
@@ -1108,6 +1182,7 @@ function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),dow
   <div class="kv"><span class="k">Model drive</span><div><div class="top m"><span>${gb(b.disk_free)} free / ${gb(b.disk_size)}</span><span class="mute">${dp?dp.toFixed(0)+'% used':''}</span></div>${meter(dp)}</div>${side('/srv/models')}</div>
   <div class="kv"><span class="k">Downloads</span><div>${d0?`<div class="top m"><span class="ell">${esc(d0.model.split('/').pop())}${dl.length>1?` <span class="mute">+${dl.length-1}</span>`:''}</span><span class="mute">${dlp.toFixed(1)}% of ${gb(d0.total)}${d0.eta?' · '+ago(d0.eta)+' left':''}</span></div>${meter(dlp)}`:'<span class="mute">none</span>'}</div><div class="x"></div></div>
   <div class="kv"><span class="k">Network</span>${net(n)}</div>
+  <div class="kv"><span class="k">VPN</span>${vpnRow(n)}</div>
   <div class="kv"><span class="k">Updates</span><div class="flags cap">${u?(fl.length?fl.map(([c,s])=>`<span class="flag ${c}">${esc(s)}</span>`).join(''):'<span class="mute">all current</span>'):'<span class="mute">not checked yet · make updates</span>'}</div>
    ${side(u&&u.checked?'checked '+ago(ST.time-u.checked)+' ago':'')}</div>
   <div class="kv"><span class="k">Software</span><div class="one m mute">${['llama-swap','llama.cpp','kernel','tailscale'].map(c=>vs[c]?`${c} ${esc(String(vs[c]).replace(/^1\.1\.1-dev /,''))}`:'').filter(Boolean).join(' · ')||'—'}</div><div class="x"></div></div>
@@ -1116,11 +1191,11 @@ function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),dow
 // ---- Models --------------------------------------------------------------------------------
 const CLUSTER={id:'cluster',name:'Cluster: one huge model on both boxes',desc:'Answers only while cluster mode is on: Qwen3.5 397B or MiniMax REAP 139B across both boxes.'};
 // Same order as the chat menu (gateway/webui-models.py, ORDER): the usual first choice first.
-const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','qwen3.8-flash-next-1m','qwen3-coder-next','qwen3.6-35b-a3b','gpt-oss-120b','qwen4-35b','qwen3.8-flash-next-uncensored','qwen4-35b-cyber','minimax-m2.5','cluster','qwen-image-edit','z-image-turbo','minimax-h3','ltx-2.3','qwen3-embedding-0.6b','qwen3-reranker-0.6b','qwen3.5-4b'];
+const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','qwen3.8-flash-next-1m','qwen3-coder-next','qwen3.6-35b-a3b','gpt-oss-120b','qwen4-35b','qwen3.8-flash-next-uncensored','qwen4-35b-cyber','minimax-m2.5','cluster','qwen-image-edit','z-image-turbo','chroma-uncanny','minimax-h3','ltx-2.3','qwen3-embedding-0.6b','qwen3-reranker-0.6b','qwen3.5-4b'];
 const rank=id=>{const i=ORDER.indexOf(id);return i<0?ORDER.length:i};
 // Load and Unload buttons for the image and video models (CONTROL in hub.py).
-const CONTROL=['qwen-image-edit','z-image-turbo','minimax-h3','ltx-2.3'];
-const kind=id=>/embedding/.test(id)?'embed':/rerank/.test(id)?'rerank':/image|z-image/.test(id)?'image':/minimax-h3|ltx/.test(id)?'video':'chat';
+const CONTROL=['qwen-image-edit','z-image-turbo','chroma-uncanny','minimax-h3','ltx-2.3'];
+const kind=id=>/embedding/.test(id)?'embed':/rerank/.test(id)?'rerank':/image|chroma/.test(id)?'image':/minimax-h3|ltx/.test(id)?'video':'chat';
 let SEL=null,TAB='curl';
 // Each box's model list as last seen, so a box that stops answering keeps its rows (marked unreachable)
 // instead of the table, and everything under it, shrinking.
@@ -1217,9 +1292,10 @@ function copy(t,el){const was=el.textContent,done=()=>{el.textContent='Copied';s
  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).then(done);
  const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();   // plain HTTP: no clipboard API
  try{document.execCommand('copy');done()}finally{ta.remove()}}
-document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-tab],[data-copycode],[data-sel]');if(!t)return;
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-tab],[data-copycode],[data-sel]');if(!t)return;
  if(t.dataset.copy!=null){ev.stopPropagation();return copy(t.dataset.copy,t)}
  if(t.dataset.ctl){ev.stopPropagation();return ctl(t.dataset.ctl,t.dataset.id,t)}
+ if(t.dataset.vpn){ev.stopPropagation();return vpnSet(t.dataset.vpn,t)}
  if(t.dataset.tab){TAB=t.dataset.tab;return drawCall()}
  if(t.dataset.copycode)return copy($('code').textContent,t);
  if(t.dataset.sel){SEL=t.dataset.sel;drawModels()}});

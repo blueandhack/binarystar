@@ -1,7 +1,8 @@
-# Added to gateway/compose.yaml by make gateway when NORDVPN_PRIVATE_KEY is set in .env: the chat
-# page's tools that reach the internet (SearXNG's searches, Playwright's page reads, and the code
-# the jupyter container runs) leave home through NordVPN instead of the home connection. Open WebUI,
-# LiteLLM and the rest stay on the home connection.
+# Added to gateway/compose.yaml by make gateway when NORDVPN_PRIVATE_KEY is set in .env and the
+# hub's VPN switch isn't off (gateway/state/vpn, host/vpn.py). The chat page's tools that reach the
+# internet (SearXNG's searches, Playwright's page reads, and the code the jupyter container runs)
+# then leave home through NordVPN instead of the home connection, and so do Open WebUI's DNS
+# lookups. LiteLLM, the models and the rest of Open WebUI stay on the home connection.
 #
 # The three run inside the vpn container's network (network_mode), so they have no network of their
 # own: the vpn container answers for them under their old names (the aliases below), and Open WebUI
@@ -34,9 +35,18 @@ services:
       timeout: 5s
       start_period: 90s
       retries: 3
+    volumes:
+      - ./gluetun-auth.toml:/gluetun/auth/config.toml:ro    # its control server: two reads, for the hub
     networks:
       default:
+        ipv4_address: 10.77.10.53     # Open WebUI's DNS server, below; the hub reads it here too
         aliases: [searxng, playwright, jupyter]
+
+  # Open WebUI looks up each page's name before Playwright reads it (to refuse addresses at home), so
+  # its DNS goes through the tunnel too: Gluetun's resolver. Container names still resolve as before.
+  # While the VPN is down, Open WebUI can't look up any name outside the lab.
+  open-webui:
+    dns: [10.77.10.53]
 
   searxng:
     network_mode: service:vpn
