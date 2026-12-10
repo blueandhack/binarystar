@@ -986,6 +986,9 @@ function issues(){const out=[],add=(sev,text)=>out.push({sev,text}),pm=PM();
   const q=PB(n).queued;if(q)add('info',`${n}: ${cnt(q,'request')} queued`);
   const ea=PB(n).exporter_age;if(ea!=null&&ea>300)add('warn',`${n}: exporter silent for ${ago(ea)}`)}
  for(const e of EP){const s=epState(e);if(s==='down'&&!(e[2]!=='nas'&&!isUp(e[2])))add(e[2]==='nas'?'warn':'crit',`${e[0]}${e[2]==='castor'||e[2]==='pollux'?' on '+e[2]:''} is down`)}
+ for(const n of BOXES){const v=B(n).vpn;if(!v||B(n).down||VPNP)continue;   // the chat tools' VPN (vpnRow)
+  if(v.want==='off')add('warn','VPN off: web search, page reading and code use the home connection');
+  else if(!(v.status==='running'&&v.ip))add('crit','VPN down: web search, page reading and code are stopped')}
  if(!pm.ok)add('warn','Prometheus not answering: live numbers are stale');
  else{for(const t of pm.targets||[])if(!t.up&&t.job!=='cluster')add('warn',`Prometheus can't scrape ${t.instance}`);
   const bt=(pm.backup||{}).ts;if(bt&&ST.time-bt>36*3600)add('warn',`last backup ${ago(ST.time-bt)} ago`)}

@@ -20,9 +20,11 @@ import os
 import pathlib
 import subprocess
 import sys
+import time
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 STATE = REPO / "gateway" / "state"
+WAIT_UP = 15 * 60          # how long a failed switch-on waits for the tunnel before giving up
 UNITS = {
     "bstar-vpn.service": """[Unit]
 Description=Binary Star: VPN for the chat page's tools on or off (host/vpn.py)
@@ -30,6 +32,7 @@ After=docker.service
 
 [Service]
 Type=oneshot
+TimeoutStartSec=30min
 ExecStart=/usr/bin/python3 {script} apply
 """,
     "bstar-vpn.path": """[Unit]
@@ -52,13 +55,33 @@ def want():
         return "on"
 
 
+def vpn_health():
+    r = subprocess.run(["docker", "inspect", "-f", "{{.State.Health.Status}}", "vpn"], capture_output=True, text=True)
+    return r.stdout.strip()
+
+
 def apply():
     # A click while this runs doesn't start the unit again: go round until the switch holds still.
-    done = None
+    done, tries = None, 0
     while (w := want()) != done:
+        tries += 1
+        if tries > 5:
+            sys.exit("vpn: gave up after 5 tries")
         print(f"vpn: applying {w}", flush=True)
-        subprocess.run(["make", "-C", str(REPO), "vpn-apply"], check=True)
-        done = w
+        if subprocess.run(["make", "-C", str(REPO), "vpn-apply"]).returncode == 0:
+            done = w
+            continue
+        if w != "on":
+            sys.exit("vpn: switching off failed")
+        # Most likely the tunnel wasn't up within its 90 s. Compose then leaves the three tools
+        # stopped, which is safe (nothing leaves home; the chat page's badge says VPN DOWN), and
+        # Gluetun keeps trying servers. Wait for it, then go round: make vpn-apply starts them.
+        print("vpn: the tunnel isn't up yet; the tools stay stopped until it is", flush=True)
+        end = time.time() + WAIT_UP
+        while want() == "on" and vpn_health() != "healthy":
+            if time.time() > end:
+                sys.exit(f"vpn: the tunnel didn't come up in {WAIT_UP // 60} min; the tools stay stopped")
+            time.sleep(10)
 
 
 def install():

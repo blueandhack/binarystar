@@ -75,18 +75,20 @@ services:
               "cryptography>=50.0.0,<51" "black>=26.10.1,<27" "filelock>=4.2.1,<5" "fsspec>=2026.6.0,<2027" \
               "datasets>=5.2.0,<6" "pyarrow>=24.0.0,<25" "transformers>=5.10.0,<6" && pip check
         # Temporary chats leave nothing on disk (open-webui/private_chats.py, README "Temporary chats").
-        COPY open-webui/patch.py open-webui/private_chats.py /tmp/binarystar/
+        # The VPN badge's status route (open-webui/vpn_status.py; its badge is brand/loader.js).
+        COPY open-webui/patch.py open-webui/private_chats.py open-webui/vpn_status.py /tmp/binarystar/
         RUN python3 /tmp/binarystar/patch.py && rm -rf /tmp/binarystar
         # Binary Star's look (open-webui/brand): the hub's colours and fonts in custom.css, which
-        # Open WebUI loads on every page, and the favicon. Open WebUI refills its static folder
-        # from build/static on each start, so they go there; the build stops if one is gone. Its
+        # Open WebUI loads on every page, the VPN badge in loader.js (loaded the same way), and the
+        # favicon. Open WebUI refills its static folder from build/static on each start, so they go
+        # there; the build stops if one is gone. Its
         # license allows the favicon and splash on a deployment used by at most 50 people. The
         # loading screen's logo is set in index.html (preload and <img>, each once per theme); it
         # points at the animated splash.svg / splash-dark.svg instead of Open WebUI's PNGs, which
         # the app still uses elsewhere.
         COPY open-webui/brand/ /tmp/brand/
         RUN set -e; cd /app/build; \
-            for f in custom.css favicon.png favicon-96x96.png favicon.ico favicon.svg apple-touch-icon.png; do \
+            for f in custom.css loader.js favicon.png favicon-96x96.png favicon.ico favicon.svg apple-touch-icon.png; do \
               [ -f "static/$$f" ] || { echo "brand: build/static/$$f is gone" >&2; exit 1; }; \
               cp "/tmp/brand/$$f" "static/$$f"; done; \
             cp /tmp/brand/favicon.png favicon.png; \
@@ -124,8 +126,12 @@ services:
       CODE_INTERPRETER_JUPYTER_AUTH_TOKEN: ${JUPYTER_TOKEN:-}
       # Speech to text runs in Open WebUI itself (Whisper large-v3-turbo on the CPU); skip silence first.
       WHISPER_VAD_FILTER: "true"
+      # The chat tools' VPN, for the badge on the chat page (open-webui/vpn_status.py): yes when
+      # this box has one (never the key itself), and the hub's switch, read-only.
+      BINARYSTAR_VPN: ${NORDVPN_PRIVATE_KEY:+yes}
     volumes:
       - open-webui:/app/backend/data
+      - ./state:/binarystar-state:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

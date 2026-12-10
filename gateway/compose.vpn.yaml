@@ -26,6 +26,11 @@ services:
       SERVER_COUNTRIES: ${NORDVPN_COUNTRY:-}
       # Open WebUI reaches SearXNG (8080), Playwright (3000) and Jupyter (8888) through here.
       FIREWALL_INPUT_PORTS: "8080,3000,8888"
+      # NordVPN's server list, fetched again every day and kept in the gluetun volume. The list
+      # built into the image goes stale: on 2026-12-10, 35 of the 36 servers a start tried were no
+      # longer NordVPN's, and the start took four minutes.
+      UPDATER_PERIOD: 24h
+      UPDATER_VPN_SERVICE_PROVIDERS: nordvpn
     # Gluetun's own check, with more time to start: when a server doesn't answer within 6 s it moves
     # to another, and the first deploy took five tries (about 30 s). The image's 10 s start period
     # marked it unhealthy before then, and make gateway gave up on the three tools.
@@ -36,6 +41,7 @@ services:
       start_period: 90s
       retries: 3
     volumes:
+      - gluetun:/gluetun                                     # servers.json, the fresh server list
       - ./gluetun-auth.toml:/gluetun/auth/config.toml:ro    # its control server: two reads, for the hub
     networks:
       default:
@@ -62,3 +68,6 @@ services:
     network_mode: service:vpn
     depends_on:
       vpn: {condition: service_healthy}
+
+volumes:
+  gluetun:

@@ -1,4 +1,4 @@
-"""Wire private_chats.py into Open WebUI (run by the image build in gateway/compose.yaml).
+"""Wire private_chats.py and vpn_status.py into Open WebUI (run by the image build in gateway/compose.yaml).
 
 Each change finds its place by an exact piece of Open WebUI's code that must occur once. When a new
 Open WebUI moves one, the build stops here with the file and the text it looked for, and the
@@ -73,4 +73,12 @@ edit("routers/retrieval.py",
      "        " + IMPORT + "is_temporary_request\n\n"
      "        if config['web.search.bypass_embedding_and_retrieval'] or is_temporary_request():\n")
 
-print("patch.py: temporary chats patched")
+# The VPN badge's status route (vpn_status.py), registered before the page's catch-all mount.
+shutil.copy(HERE / "vpn_status.py", APP / "utils" / "binarystar_vpn.py")
+edit("main.py",
+     "\n@app.get('/health')\n",
+     "\nfrom open_webui.utils.binarystar_vpn import router as _binarystar_vpn_router\n\n"
+     "app.include_router(_binarystar_vpn_router)\n\n\n"
+     "@app.get('/health')\n")
+
+print("patch.py: temporary chats and the VPN badge's route patched")
