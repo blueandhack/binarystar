@@ -73,16 +73,21 @@ models:
 
   qwen4-35b-cyber:
     name: "Security: Qwen4 35B Cyber"
-    description: "Qwen4 tuned for authorized security work (red-teaming, exploits, threat intel), with fewer refusals there. ~45 tok/s, 256k context."
-    # sergiogmn's Qwen4-35B-A3B-Cyber, Q8_0 (55 GiB, two files): the official BF16 weights with a
-    # rank-2 refusal edit on 84 tensors in layers 8-35, the vision tower untouched. Its GGUF has no
-    # MTP layer, so it gets ${fast} only. No mmproj downloaded, so no images. Tested 2026-12-10:
-    # loads in ~19 s, 45 tok/s on code with thinking off, like the official Qwen4 Q8 here.
-    cmd: |
-      ${server}
-      -m /models/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF/Qwen4-35B-A3B-Cyber-Q8_0-00001-of-00002.gguf
-      -c 262144
-      ${fast}
+    description: "Qwen4 tuned for authorized security work (red-teaming, exploits, threat intel), with fewer refusals there. ~150 tok/s, 1M context, reads images."
+    # sergiogmn's Qwen4-35B-A3B-Cyber on Halogen (README, "Uncensored models"): a checkpoint built
+    # here with `halogen quant` from the author's full BF16 weights (no LoRA merge), started through
+    # halogen-ctl (ctl.py has its settings). Like the official Qwen4, thinking is on by default (it
+    # lowers this model's refusal rate on security work), 1M context, reads images.
+    # Before Halogen, sergiogmn's Q8_0 GGUF on llama.cpp (~45 tok/s, 256k context, no images, no MTP
+    # layer), which stays on castor; to go back, swap the cmd for this one:
+    #   cmd: |
+    #     ${server}
+    #     -m /models/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF/Qwen4-35B-A3B-Cyber-Q8_0-00001-of-00002.gguf
+    #     -c 262144
+    #     ${fast}
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-cyber
+    checkEndpoint: /v1/models
+    unloadTimeout: 60
 
   qwen4-35b-a3b:
     name: "Fastest: Qwen4 35B"

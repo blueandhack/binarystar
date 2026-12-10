@@ -59,6 +59,17 @@ MODELS = {
         "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-abliterated.hgn", "HALOGEN_VISION_TOWER": "1",
                 "HALOGEN_CTX": "1048576", "HALOGEN_ENABLE_THINKING": "0"},
     },
+    # sergiogmn's Qwen4-35B-A3B-Cyber as a Halogen checkpoint, built here with `halogen quant` from
+    # the author's full BF16 weights (no LoRA merge; README, "Uncensored models"). Same settings as
+    # the official Qwen4 above: thinking on by default (it lowers the model's refusal rate on
+    # security work), 1M context, and the stock vision tower (the edit leaves it untouched, so it
+    # reads images). Folder: the checkpoint and its lookup table, the published draft heads, vision
+    # tower and tokenizer.
+    "local/halogen-qwen4-35b-a3b-cyber": {
+        "tokenizer": True,
+        "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-cyber.hgn", "HALOGEN_VISION_TOWER": "1",
+                "HALOGEN_CTX": "1048576"},
+    },
     # The same model on Gufo (qwen4-35b before 2026-12-09; castor.yaml has the line to go back).
     "SC117/Qwen4-35B-A3B-abliterated-UD-GGUF": {
         "engine": "gufo",
