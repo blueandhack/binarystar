@@ -1041,7 +1041,7 @@ ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;ma
  <p class="gintro">Every model below is already served. Apps reach them all through the gateway with one key; the model id picks which one answers. Each box runs one chat model at a time, so asking for another unloads the current one (the next request waits while it loads, 10–60 s). If several people share a box, agree on one.</p>
  <table class="gt">
   <tr><th>For</th><th>Model id</th><th>Box</th><th>Why</th></tr>
-  <tr><td>Agents, coding, everyday chat</td><td><code>qwen4-35b-a3b</code></td><td>castor</td><td>The first choice. ~130 tok/s, answers start at once, 1M context, reads images, reliable tool calls.</td></tr>
+  <tr><td>Agents, coding, everyday chat</td><td><code>qwen4-35b-a3b</code></td><td>castor</td><td>The first choice. ~160 tok/s, answers start at once, 1M context, reads images, reliable tool calls.</td></tr>
   <tr><td>Hard problems</td><td><code>qwen3.8-flash-next</code></td><td>castor</td><td>A bigger, smarter model at ~100 tok/s. Takes all of castor; the first request waits ~45 s.</td></tr>
   <tr><td>A whole codebase or book in one prompt</td><td><code>qwen3.8-flash-next-1m</code></td><td>castor</td><td>Flash-Next stretched to 1M tokens. Slightly worse on short prompts, so use it only for long ones. <code>qwen4-35b-a3b</code> also takes 1M and reads faster.</td></tr>
   <tr><td>Agents that rewrite whole files</td><td><code>qwen3-coder-next</code></td><td>castor</td><td>Copies unchanged code back at ~340 tok/s, but writes new code at ~50. Prefer agents that send small edits instead.</td></tr>

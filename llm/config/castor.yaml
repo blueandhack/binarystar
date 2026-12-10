@@ -54,7 +54,8 @@ models:
     # halogen-ctl (ctl.py has its settings). Tested 2026-12-09 against the same model on Gufo:
     # 156/93 tok/s on code/prose (Gufo 146/70), 243 on whole-file edits (Gufo 318), ~3,300-3,750
     # tok/s prompt reading (Gufo ~2,950-3,300), follow-up turns in 0.07 s; 0 of 24 grey-zone
-    # requests refused, MMLU-Pro 96/120 (Gufo 95), HumanEval 51/60 (Gufo 54). 48 GiB held, plus a
+    # requests refused, MMLU-Pro 96/120 (Gufo 95), HumanEval 51/60 (Gufo 54). With draft head v2
+    # (since that evening) 163 tok/s on code, ~4,000-4,200 tok/s prompt reading. 48 GiB held, plus a
     # 19 GiB lookup table in the file cache (Gufo: 36 GiB). Reads images. Thinking off unless the
     # request sends "enable_thinking": true (reasoning_effort alone is ignored while it is off).
     # To go back to Gufo (faster whole-file edits, less memory), swap the cmd for this one:
@@ -72,10 +73,10 @@ models:
 
   qwen4-35b-a3b:
     name: "Fastest: Qwen4 35B"
-    description: "The first choice for chat and agents: ~130 tok/s, answers start at once, 1M context, reads images."
+    description: "The first choice for chat and agents: ~160 tok/s, answers start at once, 1M context, reads images."
     # The official Qwen4 (qwen4-35b above is SC117's uncensored version) on Halogen
-    # (README, "Engines"): 137 tok/s on code, ~240 on whole-file edits, ~3,850 tok/s prompt
-    # reading, follow-up turns in 0.07 s. 1M context, Qwen4's native length (ctl.py): a 996k-token
+    # (README, "Engines"): with Peonist's draft head v2 (since 2026-12-09), 168 tok/s on code, ~244 on
+    # whole-file edits, ~4,000-4,200 tok/s prompt reading, follow-up turns in 0.07 s. 1M context, Qwen4's native length (ctl.py): a 996k-token
     # prompt took 6.8 min to read the first time and was answered at 93 tok/s. 48 GiB held (weights
     # 18, context pool 25), plus a 19 GiB lookup table read through the file cache. Images on.
     # Halogen runs in its own container, started through halogen-ctl (llm/halogen/ctl.py);
