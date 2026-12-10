@@ -301,6 +301,15 @@ def job_view(j):
     status = j.get("status")
     if not status:  # started by pull.sh: infer from the files
         status = "done" if total and have >= total * 0.999 else "downloading (pull.sh)"
+    note = j.get("note", "")
+    if status == "done" and total and have < total * 0.999:
+        # Finished, then deleted from this box (the job's note outlives the files): say so rather
+        # than show a done job at 0% with a Serve button for files that aren't there.
+        status = "deleted"
+        on_nas = j.get("push_nas") or j.get("source") in ("nas", "box")
+        note = (f"Deleted from {BOX} after it finished. "
+                + (f"It was copied to the NAS: Copy to {BOX} in the Library brings it back." if on_nas
+                   else "Download it again to bring it back."))
     jid = job_id(j["repo"], j["pattern"])
     now = time.time()
     samples = [x for x in speed.get(jid, []) if now - x[0] <= 60 and x[1] <= have] + [(now, have)]
@@ -310,7 +319,7 @@ def job_view(j):
     served = False
     if status == "done":
         served = f"/models/{j['repo']}/" in served_text()
-    return {**j, "box": BOX, "have": have, "rate": rate, "status": status, "served": served,
+    return {**j, "box": BOX, "have": have, "rate": rate, "status": status, "note": note, "served": served,
             "eta": (total - have) / rate if rate > 0 and total > have else None}
 
 
@@ -1160,7 +1169,7 @@ async function act(box,what,repo,pattern,source,push_nas){try{const r=await api(
  if(what==='serve')NOTE=r.already?`Already on ${box}'s model list as ${r.id}.`:`Added to ${box} as ${r.id}. Use it at http://${box}:8080/v1 now. To reach it through the gateway, also add it to gateway/litellm.yaml.`;refresh()}
  catch(e){NOTE='Error: '+e.message;refresh()}}
 const ACTIVE=['queued','downloading','checking','joining','copying to NAS','copying from NAS','downloading (pull.sh)'];
-function stTag(s){return s==='done'?'t-ok':s==='failed'?'t-bad':['cancelled','queued'].includes(s)?'t-off':'t-info'}
+function stTag(s){return s==='done'?'t-ok':s==='failed'?'t-bad':['cancelled','queued','deleted'].includes(s)?'t-off':'t-info'}
 // next refresh starts 3s after the last one finished (15s while the tab is hidden), so slow answers never pile up
 async function loop(){try{await refresh()}catch(e){}setTimeout(loop,document.hidden?15000:3000)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
@@ -1180,14 +1189,14 @@ function draw(){const infos=Object.values(STATE).map(s=>s.info),all=Object.value
   const pct=j.total?Math.min(100,100*j.have/j.total):0,cls=j.status==='done'?'done':j.status==='failed'?'failed':j.status==='queued'?'queued':'';
   const mine=j.by==='fetcher',a=(w,label,cls2,extra='')=>`<button class="${cls2} sm" onclick="act('${esc(j.box)}','${w}','${esc(j.repo)}','${esc(j.pattern)}'${extra})">${label}</button>`;
   return `<tr><td><div class="name">${esc(j.repo)}</div><div class="sub">${esc(j.pattern)} · ${esc(j.box)}${j.source==='nas'?' · from NAS':j.source==='box'?' · to NAS':''}${mine?'':' · pull.sh'}</div></td>
-  <td><div class="row" style="gap:8px"><span class="tag ${stTag(j.status)}">${esc(j.status.replace(' (pull.sh)',''))}</span><span class="sub">${gb(j.have)} of ${gb(j.total)} · ${pct.toFixed(1)}%</span></div>
+  <td><div class="row" style="gap:8px"><span class="tag ${stTag(j.status)}">${esc(j.status.replace(' (pull.sh)',''))}</span><span class="sub">${j.status==='deleted'?gb(j.total):`${gb(j.have)} of ${gb(j.total)} · ${pct.toFixed(1)}%`}</span></div>
   <div class="meter ${cls}"><i style="width:${pct.toFixed(1)}%"></i></div>${j.note?`<div class="sub" style="margin-top:6px">${esc(j.note)}</div>`:''}</td>
   <td class="num">${j.rate>0?gb(j.rate)+'/s':''}</td><td class="num">${dur(j.eta)}</td><td style="text-align:right;white-space:nowrap">
   ${mine&&ACTIVE.includes(j.status)?a('cancel','Stop','quiet'):''}
   ${mine&&['failed','cancelled'].includes(j.status)?a('download','Resume','',`,'${j.source}',${!!j.push_nas}`):''}
   ${j.status==='done'&&j.served?`<span class="tag t-ok" title="In ${esc(j.box)}'s llama-swap model list">served on ${esc(j.box)}</span>`:''}
   ${j.status==='done'&&!j.served&&j.total<=104*2**30?a('serve','Serve on '+esc(j.box),'quiet'):''}
-  ${mine&&['done','failed','cancelled'].includes(j.status)?`<button class="link" title="Remove from this list. The files stay." onclick="act('${esc(j.box)}','forget','${esc(j.repo)}','${esc(j.pattern)}')">Remove</button>`:''}
+  ${mine&&['done','failed','cancelled','deleted'].includes(j.status)?`<button class="link" title="Remove from this list. The files stay." onclick="act('${esc(j.box)}','forget','${esc(j.repo)}','${esc(j.pattern)}')">Remove</button>`:''}
   </td></tr>`}).join('')+'</table>';$('jobs').innerHTML=h;
  $('updated').textContent='Updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
 // ---------------------------------------------------------------- library
