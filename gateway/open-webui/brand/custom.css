@@ -11,3 +11,9 @@ html.dark{--app-bg:#151513;--app-fg:#F2F1EC}
  --app-font-family:"Helvetica Neue","Neue Haas Grotesk Text","Arial Nova",Helvetica,Arial;
  --font-mono:"JetBrains Mono","IBM Plex Mono","SF Mono",ui-monospace,Menlo,Consolas,monospace
 }
+
+/* The loading screen: the page's own paper or carbon behind the animated mark (splash.svg, set in
+   index.html by the image build), centred. The selectors outrank Open WebUI's #fff / #000, and
+   !important its <img>'s inline style. */
+html:not(.dark) body #splash-screen,html.dark body #splash-screen{background:var(--app-bg)}
+#splash-screen #logo{height:9rem!important;top:50%!important;transform:translate(-50%,-50%)!important}
