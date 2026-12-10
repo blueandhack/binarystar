@@ -33,6 +33,12 @@ services:
       dockerfile_inline: |
         FROM postgres:19
         RUN rm /usr/local/bin/gosu
+        # Debian's security updates for packages the postgres image still has old (Trivy,
+        # host/updates.py scan): glibc, OpenSSL, zstd. --only-upgrade adds nothing new.
+        RUN apt-get update \
+         && apt-get install -y --only-upgrade --no-install-recommends \
+              libc6 libc-bin libc-l10n locales libssl3t64 openssl openssl-provider-legacy libzstd1 zstd \
+         && rm -rf /var/lib/apt/lists/*
     image: binarystar/postgres
     container_name: litellm-db
     restart: unless-stopped
@@ -56,8 +62,18 @@ services:
         # floor, so a newer Open WebUI that ships these already is left alone, and the next major as
         # a ceiling. pip check stops the build if anything no longer fits. Drop a line once Open
         # WebUI's image has the version.
+        RUN apt-get update \
+         && apt-get install -y --only-upgrade --no-install-recommends \
+              libc6 libc-bin libc-dev-bin libc6-dev libdbus-1-3 libzstd1 \
+         && rm -rf /var/lib/apt/lists/*
+        # torch and torchvision move together, from PyTorch's CPU-only index (PyPI's torch is the
+        # multi-GB GPU build). datasets 5 is the first that allows the fixed fsspec.
+        RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
+              "torch>=2.10.0,<2.11" "torchvision>=0.25.0,<0.26"
         RUN pip install --no-cache-dir "PyJWT>=2.14.0,<3" "Authlib>=1.9.1,<2" "joserfc>=1.7.5,<2" \
-              "sentence-transformers>=5.6.0,<6" "pypdf>=6.21.4,<7" && pip check
+              "sentence-transformers>=5.6.0,<6" "pypdf>=6.21.4,<7" \
+              "cryptography>=50.0.0,<51" "black>=26.10.1,<27" "filelock>=4.2.1,<5" "fsspec>=2026.6.0,<2027" \
+              "datasets>=5.2.0,<6" "pyarrow>=24.0.0,<25" "transformers>=5.10.0,<6" && pip check
         # Temporary chats leave nothing on disk (open-webui/private_chats.py, README "Temporary chats").
         COPY open-webui/patch.py open-webui/private_chats.py /tmp/binarystar/
         RUN python3 /tmp/binarystar/patch.py && rm -rf /tmp/binarystar
@@ -116,6 +132,9 @@ services:
       dockerfile_inline: |
         FROM python:3.15-alpine
         RUN apk add --no-cache ffmpeg
+        # videos.py needs no pip at run time; pip's own vendored setuptools (70.3.0) is the one
+        # vulnerability Trivy finds here, so pip and the copy ensurepip keeps both go.
+        RUN pip uninstall -y pip && rm -rf /usr/local/lib/python3*/ensurepip
     image: binarystar/videos
     container_name: videos
     restart: unless-stopped
@@ -176,8 +195,15 @@ services:
         RUN apt-get update \
          && apt-get install -y --only-upgrade --no-install-recommends \
               libgssapi-krb5-2 libk5crypto3 libkrb5-3 libkrb5support0 \
-              openssl libssl3t64 openssl-provider-legacy libzstd1 zlib1g \
+              openssl libssl3t64 openssl-provider-legacy libzstd1 zlib1g libc6 libc-bin libdbus-1-3 \
          && rm -rf /var/lib/apt/lists/*
+        # torch from PyTorch's CPU-only index, into Kokoro's own environment, which has no pip:
+        # ensurepip adds one for this step and it is removed again.
+        RUN /app/.venv/bin/python3 -m ensurepip \
+         && /app/.venv/bin/python3 -m pip install -q --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
+              "torch>=2.10.0,<2.11" \
+         && /app/.venv/bin/python3 -m pip check \
+         && /app/.venv/bin/python3 -m pip uninstall -y -q pip
         USER appuser
     image: binarystar/kokoro
     container_name: kokoro
@@ -196,6 +222,12 @@ services:
         RUN mkdir /opt/playwright && cd /opt/playwright \
          && npm install --no-fund --no-audit playwright@1.65.2 \
          && rm -rf /root/.npm /usr/lib/node_modules/npm /usr/bin/npm /usr/bin/npx
+        # Ubuntu's security updates the Playwright image lacks (Trivy): glibc and dbus.
+        RUN apt-get update \
+         && apt-get install -y --only-upgrade --no-install-recommends \
+              libc6 libc-bin dbus dbus-bin dbus-daemon dbus-session-bus-common dbus-system-bus-common \
+              dbus-user-session libdbus-1-3 \
+         && rm -rf /var/lib/apt/lists/*
     image: binarystar/playwright
     container_name: playwright
     restart: unless-stopped

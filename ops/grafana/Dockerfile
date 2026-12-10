@@ -8,6 +8,8 @@
 ARG GRAFANA_VERSION=13.4.0
 FROM grafana/grafana:${GRAFANA_VERSION}
 USER root
+# Alpine's security updates the Grafana image lacks (Trivy, host/updates.py scan): BusyBox and OpenSSL.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client libcrypto3 libssl3
 COPY brand/ /tmp/brand/
 RUN set -e; cd /usr/share/grafana/public; \
     swap() { src=$1; shift; n=0; \
