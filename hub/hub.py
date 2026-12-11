@@ -1370,8 +1370,9 @@ const writing=n=>{const l=LIVE(n),b=B(n);return l?l.some(q=>(b.loaded||[]).inclu
 function flows(){const f={},cl=!!B('castor').cluster,o=TR('pollux','open-webui'),mx=a=>Math.max(0,...a);
  const srv=n=>{const l=LIVE(n);return (l?l.length:busy(n))?Math.max(((B(n).traffic||{}).llm)||0,1):0};
  f.pollux=srv('pollux');f.castor=cl?0:srv('castor');f.cluster=cl&&busy('castor')?1:0;f.models=mx([f.pollux,f.castor,f.cluster]);
- // a model's open request is open through LiteLLM too, even while it moves no bytes (a long prompt)
- const l=TR('pollux','litellm')||(f.models?1:0);
+ // LiteLLM's own bytes, less its Postgres writes (usage logs, after each request), which have their own
+ // line; a model's open request is open through LiteLLM too, even while it moves no bytes (a long prompt)
+ const raw=c=>((B('pollux').traffic||{})[c])||0,lb=raw('litellm')-raw('litellm-db'),l=(lb>3e3?lb:0)||(f.models?1:0);
  f.owui=o;f['owui-llm']=o&&l?Math.min(o,l):0;f.apps=l&&(!o||l>3*o)?l:0;f.db=TR('pollux','litellm-db');
  for(const k of TUN.concat(HELP))f[k]=TR('pollux',k);f.tools=mx(TUN.concat(HELP).map(k=>f[k]));
  for(const n of BOXES){const b=B(n),hal=m=>HAL.includes((b.engines||{})[m]);
