@@ -13,7 +13,10 @@
    SWITCHING until the new state shows, across a reload too.
 
    Hidden when the box has no VPN or no one is signed in. Asks every 15 s while the tab is open,
-   every 3 s while switching. */
+   every 3 s while switching.
+
+   On a phone (narrower than 768 px) it says less (■ VPN, ■ VPN OFF), and when the message box is
+   at the bottom of the screen it sits on the box's top edge instead of over its send button. */
 (() => {
   const RED = '#D3241A';
   const TEXT = {
@@ -24,6 +27,7 @@
   const place = e => [e.city, e.country === 'United States' ? 'US' : e.country].filter(Boolean).join(', ');
   const KEY = 'bstar-vpn-switching';       // sessionStorage: {want, until}, so a reload keeps it
   const SWITCH_MAX = 5 * 60 * 1000;        // stop saying SWITCHING after this; the state shows as it is
+  const PHONE = matchMedia('(max-width: 767px)');
   let el = null, label = null, btn = null, last = null, arm = 0, timer = null;
 
   function pending() {
@@ -74,11 +78,11 @@
     const lands = [...new Set(exits.map(e => e.country === 'United States' ? 'US' : e.country).filter(Boolean))];
     const where = exits.map(e => `${TOOL[e.tool] || e.tool}: ${place(e) || 'connected'}`).join('\n');
     if (p) {
-      label.textContent = 'VPN · switching ' + p.want + '…';
+      label.textContent = PHONE.matches ? 'VPN …' : 'VPN · switching ' + p.want + '…';
       b.title = `Turning the VPN ${p.want}. Web search, page reading and code are back in 10-30 seconds; the chat keeps working.`;
       b.style.color = 'var(--app-fg,#111110)';
     } else {
-      label.textContent = on ? `VPN · ${exits.length} exits` + (lands.length === 1 ? ' · ' + lands[0] : '')
+      label.textContent = on ? (PHONE.matches ? 'VPN' : `VPN · ${exits.length} exits` + (lands.length === 1 ? ' · ' + lands[0] : ''))
                              : TEXT[s.state][0];
       b.title = on ? `Each tool goes out through its own NordVPN server, and moves to a new one every 1-3 hours.\n\n${where}`
               : s.state === 'down' ? `The VPN is on, but ${(s.stopped || []).map(t => (TOOL[t] || t).toLowerCase()).join(', ') || 'a tunnel'} `
@@ -98,7 +102,27 @@
       ? 'Send web search, page reading and code through NordVPN again. They pause for 10-30 seconds; the chat keeps working.'
       : 'Let web search, page reading and code use the home connection. They pause for a few seconds; the chat keeps working.';
     b.style.display = 'flex';
+    dock();
   }
+
+  // On a phone, keep clear of the message box: if it reaches the bottom corner, sit on its top edge.
+  function dock() {
+    if (!el || el.style.display === 'none') return;
+    let bottom = 10, right = 12;
+    const box = PHONE.matches && document.getElementById('message-input-container');
+    if (box) {
+      const r = box.getBoundingClientRect(), top = innerHeight - 10 - el.offsetHeight;
+      if (r.height && r.bottom > top && r.top < innerHeight - 10) {
+        bottom = Math.round(innerHeight - r.top) - 1;
+        right = Math.max(0, Math.round(innerWidth - r.right));
+      }
+    }
+    el.style.bottom = bottom + 'px';
+    el.style.right = right + 'px';
+  }
+  setInterval(dock, 400);
+  addEventListener('resize', dock);
+  PHONE.addEventListener('change', () => show());
 
   async function press() {
     const want = btn.dataset.want;

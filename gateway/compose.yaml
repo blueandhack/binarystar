@@ -86,7 +86,9 @@ services:
         # license allows the favicon and splash on a deployment used by at most 50 people. The
         # loading screen's logo is set in index.html (preload and <img>, each once per theme); it
         # points at the animated splash.svg / splash-dark.svg instead of Open WebUI's PNGs, which
-        # the app still uses elsewhere.
+        # the app still uses elsewhere. touch.js (pull to refresh, the status bar's colour) is loaded
+        # right after loader.js, with the tags that let iOS open the page from the home screen
+        # full-screen, as "Binary Star".
         COPY open-webui/brand/ /tmp/brand/
         RUN set -e; cd /app/build; \
             for f in custom.css loader.js favicon.png favicon-96x96.png favicon.ico favicon.svg apple-touch-icon.png; do \
@@ -97,6 +99,11 @@ services:
             for p in splash splash-dark; do \
               [ "$$(grep -o "'/static/$$p.png'" index.html | wc -l)" -eq 2 ] || { echo "brand: index.html no longer loads /static/$$p.png twice" >&2; exit 1; }; \
               sed -i "s#'/static/$$p.png'#'/static/$$p.svg'#g" index.html; done; \
+            cp /tmp/brand/touch.js static/; \
+            loader='<script src="/static/loader.js" defer crossorigin="use-credentials"></script>'; \
+            [ "$$(grep -cF "$$loader" index.html)" -eq 1 ] || { echo "brand: index.html no longer loads /static/loader.js once" >&2; exit 1; }; \
+            sed -i "s#$$loader#&<script src=\"/static/touch.js\" defer crossorigin=\"use-credentials\"></script><meta name=\"apple-mobile-web-app-capable\" content=\"yes\" /><meta name=\"mobile-web-app-capable\" content=\"yes\" /><meta name=\"apple-mobile-web-app-status-bar-style\" content=\"default\" /><meta name=\"apple-mobile-web-app-title\" content=\"Binary Star\" />#" index.html; \
+            grep -q '/static/touch.js' index.html; \
             rm -rf /tmp/brand
     image: binarystar/open-webui
     container_name: open-webui

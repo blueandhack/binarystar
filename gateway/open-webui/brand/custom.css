@@ -118,6 +118,44 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
 .tabs :is([role=tablist],[role=group])>span,nav[aria-label=Breadcrumb] ol{
  font:500 10.5px/1.2 var(--font-mono)!important;letter-spacing:.09em;text-transform:uppercase}
 
+/* Phones and tablets: an app, not a web page (touch.js does the gestures and the status bar). */
+/* Pull to refresh: a tag in the hub's micro-label with its ink meter, sliding down from the top. */
+#bstar-pull{position:fixed;left:50%;top:env(safe-area-inset-top,0px);z-index:2147483645;pointer-events:none;
+ display:flex;align-items:center;gap:10px;height:30px;padding:0 12px;opacity:0;transform:translate(-50%,-44px);
+ background:var(--app-bg);color:var(--bstar-ink);border:1px solid var(--bstar-ink);
+ font:500 10.5px/1 var(--font-mono);letter-spacing:.09em;text-transform:uppercase;white-space:nowrap}
+#bstar-pull.back{transition:transform .25s cubic-bezier(.2,.8,.2,1),opacity .25s}
+#bstar-pull i{position:relative;width:48px;height:7px;border:1px solid var(--bstar-ink);
+ background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),var(--bstar-hair) calc(25% - 1px) 25%)}
+#bstar-pull b{position:absolute;inset:0 auto 0 0;background:var(--bstar-ink)}
+#bstar-pull i.busy b{width:100%!important;animation:bstar-busy .8s linear infinite}
+@keyframes bstar-busy{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){#bstar-pull.back{transition:none}#bstar-pull i.busy b{animation:none}}
+
+@media (pointer:coarse){
+ /* The page itself never bounces or zooms on a double tap; panes keep their own momentum scrolling. */
+ html,body{overscroll-behavior:none}
+ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+ /* Controls answer the moment a finger lands, and long-pressing one opens no callout or selection. */
+ :is(button,[role=button],[role=menuitem],[role=option],[role=tab],[aria-label="Chat history"] a):active{opacity:.55;transition:none}
+ :is(button,[role=button],[role=tab],[aria-label="Chat history"],[data-main-chat-pane]>nav){
+  -webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+ /* Room for a fingertip (about 40 px, Apple's guide is 44). */
+ [data-main-chat-pane]>nav button,#controls-container button{min-width:40px;min-height:40px}
+ [aria-label="Chat history"] #sidebar-chat-item{min-height:40px;align-items:center}
+ .hover-reveal.size-7,[id^=message-] button.size-7{width:36px;height:36px}
+}
+
+@media (max-width:767px){
+ /* The top bar is solid paper with the ink rule, so the chat scrolls under it like an app's. */
+ [data-main-chat-pane]>nav{background:var(--app-bg);border-bottom:1px solid var(--bstar-ink);padding-top:max(6px,env(safe-area-inset-top))}
+ /* The drawer covers the page, so the VPN badge (loader.js) steps aside while it is open. */
+ body:has([aria-label="Chat history"][data-state=true]) #bstar-vpn{display:none!important}
+ /* A long model name fits on a phone: smaller, and over two lines if it must. */
+ #chat-pane .text-3xl h2{font-size:22px;line-height:1.05}
+ #chat-pane .text-3xl h2,#chat-pane .text-3xl h2 .line-clamp-1{-webkit-line-clamp:2;line-clamp:2}
+}
+
 /* The loading screen: the page's own paper or carbon behind the animated mark (splash.svg, set in
    index.html by the image build), centred. The selectors outrank Open WebUI's #fff / #000, and
    !important its <img>'s inline style. */
