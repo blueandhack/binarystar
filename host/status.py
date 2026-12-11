@@ -125,7 +125,8 @@ def boxes():
         svc = green("all services up") if not missing else red("down: " + ", ".join(missing))
         if extra:
             svc += "  " + yellow("cluster: " + ", ".join(extra))
-        net = {"gateway": green("own cable, shared"), "client": cyan("cable via the other box"),
+        net = {"gateway": green("own cable, shared"), "gateway-wifi": yellow("own Wi-Fi, shared (router cable slow)"),
+               "client": cyan("cable via the other box"),
                "wifi": yellow("Wi-Fi")}.get(kv.get("uplink", ""), dim("Wi-Fi (uplink service off)"))
         print(f"  {boxname(b):<8} {svc}   {dim('up ' + dur(up))}   network: {net}")
         print(f"           loaded  {loaded}")

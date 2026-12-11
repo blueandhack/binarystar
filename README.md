@@ -93,7 +93,7 @@ journalctl -u bstar-uplink     # every change, with times
 
 Every 5 seconds each box looks at its Ethernet ports. A port that gets an address from the router (DHCP) is a **router port**. A port with a cable but no DHCP for 10 seconds is the **link** to the other box: it gets the box's link address (castor 10.77.0.1, pollux 10.77.0.2) and jumbo frames, and both move with the cable. Then the box picks a role:
 
-- **gateway**: one of its ports reaches the router, so it forwards the other box's traffic out of it (NAT; the router needs no setup).
+- **gateway**: one of its ports reaches the router, so it forwards the other box's traffic out of it (NAT; the router needs no setup). If that cable came up slower than 1 Gbit/s (a damaged or old cable falls back to 100 Mbit/s) and the box's Wi-Fi also reaches the router, its traffic and the other box's, IPv4 and IPv6, leave by Wi-Fi instead (shown as `gateway-wifi`); connections made to the cable's address are still answered over the cable, and it goes back to the cable within about 10 s if the Wi-Fi stops reaching the router. Measured 2026-12-11 with pollux's cable at 100 Mbit/s: Hugging Face downloads 89 Mbit/s over the cable, 518 Mbit/s over pollux's Wi-Fi (960 Mbit/s link). `SLOW_MBPS=0` in the service's environment turns this off.
 - **client**: no router cable, but the other box is a gateway, so IPv4 internet and LAN traffic goes over the link and out of that cable.
 - **wifi**: no router cable on either box.
 
@@ -117,7 +117,7 @@ Under heavy traffic, three settings keep the boxes responsive:
 The network itself measured fine on 2026-12-09: 6.7 Gbit/s over the link in one TCP stream, and NAS and router pings of 1–2 ms while both boxes pushed to the NAS. Its weak points are the hardware:
 
 - **One router cable for both boxes.** castor has no router cable, so its internet and NAS traffic goes through pollux and both boxes share pollux's 1 Gbit port. A cable from castor's free port to the router doubles that: each box then uses its own, and `uplink.sh` needs no change.
-- **pollux's router cable.** It dropped for 3 s at 02:41, and at 01:43 it came back at 100 Mbit/s, a typical sign of a damaged cable or port. The port also counts transmit errors (`ip -s link show <port>`). If `journalctl -k | grep 'Link is'` shows more drops or a 100 Mbps link, replace the cable or use another router port.
+- **pollux's router cable.** It dropped for 3 s at 02:41, and at 01:43 it came back at 100 Mbit/s, a typical sign of a damaged cable or port. The port also counts transmit errors (`ip -s link show <port>`). It was at 100 Mbit/s again on 2026-12-11, when `uplink.sh` learned to send traffic over Wi-Fi while the cable is slow. If `journalctl -k | grep 'Link is'` shows more drops or a 100 Mbps link, replace the cable or use another router port.
 
 ### Firewall
 

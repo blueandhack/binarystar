@@ -17,7 +17,13 @@
 # Then it picks the box's role:
 #
 #   gateway   one of its ports reaches the router: it forwards the other box's traffic out of it
-#             (NAT, so the router needs no setup)
+#             (NAT, so the router needs no setup). If that cable came up slower than SLOW_MBPS
+#             (1000: a damaged or old cable falls back to 100 Mb/s) and the box's Wi-Fi also
+#             reaches the router, its internet and LAN traffic, IPv4 and IPv6, and the other box's,
+#             leave by Wi-Fi instead (state "gateway-wifi"; a 960 Mb/s Wi-Fi link downloaded 5x
+#             faster than a 100 Mb/s cable). Connections made to the cable's address are still
+#             answered over the cable. Back on the cable within ~10 s if the Wi-Fi stops reaching
+#             the router; SLOW_MBPS=0 in the service's environment turns this off.
 #   client    no router cable, but the other box is a working gateway: IPv4 internet and LAN
 #             traffic goes over the link and out of the other box's cable instead of Wi-Fi
 #   wifi      neither: plain Wi-Fi
@@ -45,8 +51,11 @@ GRACE=${GRACE:-10}             # seconds with a cable and no DHCP before a port 
 LINKNET=10.77.0.0/30
 PROBE_TABLE=177                # "everything via the other box", used to test it
 WIFI_TABLE=178                 # replies to connections that arrived over Wi-Fi
+CABLE_TABLE=179                # replies to connections that arrived over a slow router cable
 PROBE_PREF=5300                # after Tailscale's rules (5210-5270), before main (32766)
 WIFI_PREF=5310
+CABLE_PREF=5320
+SLOW_MBPS=${SLOW_MBPS:-1000}   # a router cable slower than this hands the internet to Wi-Fi (0: never)
 STATE=/run/bstar-uplink        # role, read by host/status.py
 PORTS_FILE=/run/bstar-uplink.ports
 
@@ -54,6 +63,8 @@ declare -A UP_SINCE
 ROLE=wifi LINK_PORT= WIRED= ROUTER= LAN= ME= PEER= WIFI=
 ROUTER_PORTS=()
 C_LAN= C_ROUTER=               # what client_on routed, so client_off removes exactly that
+USE_WIFI= VIA_WIFI= WFAILS=0   # a gateway with a slow cable: should / does its traffic leave by Wi-Fi
+W_DEV= W_LAN= W_ROUTER= W_V6=  # what wifi_uplink_on routed, so wifi_uplink_off removes exactly that
 
 log() { echo "uplink: $*"; }
 
@@ -146,6 +157,17 @@ find_router() { # the router, its network, and a router port that really reaches
   WIFI=$(wifi_port)
   LAN=$( { [ -n "$WIRED" ] && subnet_of "$WIRED"; [ -n "$WIFI" ] && subnet_of "$WIFI"; } | head -1)
   [ -n "$LAN" ] || LAN=$C_LAN
+  # A slow router cable: use the Wi-Fi instead while it reaches the router (one lost ping is not
+  # a lost Wi-Fi). Its LAN must be the cable's, so the router and the NAS stay the same.
+  USE_WIFI=
+  if [ -n "$WIRED" ] && [ "$SLOW_MBPS" -gt 0 ] 2>/dev/null && [ "$(speed "$WIRED")" -lt "$SLOW_MBPS" ] \
+     && [ -n "$WIFI" ] && has_lease "$WIFI" && [ "$(subnet_of "$WIFI")" = "$LAN" ]; then
+    if ping -n -q -c 1 -W 1 -I "$WIFI" "$ROUTER" >/dev/null 2>&1 || ping -n -q -c 1 -W 2 -I "$WIFI" "$ROUTER" >/dev/null 2>&1; then
+      USE_WIFI=1 WFAILS=0
+    elif [ -n "$VIA_WIFI" ] && [ $((WFAILS += 1)) -lt 2 ]; then
+      USE_WIFI=1
+    fi
+  fi
   return 0
 }
 
@@ -216,10 +238,55 @@ gateway_off() { # empty chains forward nothing; ip_forward stays as Docker set i
   return 0
 }
 
+wifi_uplink_on() { # re-asserted every pass. Routes at metric 40 come before DHCP's (cable 100,
+  # Wi-Fi 600), so the box's own traffic and the other box's (NAT names no port) leave by Wi-Fi.
+  local w c v6
+  w=$(ip -4 -o addr show dev "$WIFI" scope global | awk '{print $4}' | cut -d/ -f1 | head -1)
+  c=$(ip -4 -o addr show dev "$WIRED" scope global | awk '{print $4}' | cut -d/ -f1 | head -1)
+  [ -n "$w" ] && [ -n "$LAN" ] && [ -n "$ROUTER" ] || return 0
+  v6=$(ip -6 route show default dev "$WIFI" proto ra 2>/dev/null | awk '/ via /{for(i=1;i<NF;i++) if($i=="via"){print $(i+1); exit}}')
+  if [ -n "$W_DEV" ] && { [ "$W_DEV" != "$WIFI" ] || [ "$W_LAN" != "$LAN" ] || [ "$W_ROUTER" != "$ROUTER" ] || [ "$W_V6" != "$v6" ]; }; then
+    wifi_uplink_off
+  fi
+  W_DEV=$WIFI W_LAN=$LAN W_ROUTER=$ROUTER W_V6=$v6
+  ip route replace default via "$ROUTER" dev "$WIFI" metric 40
+  ip route replace "$LAN" dev "$WIFI" src "$w" metric 40
+  ip route replace "$ROUTER" dev "$WIFI" src "$w" metric 40     # DHCP adds a /32 for the router
+  [ -n "$v6" ] && ip -6 route replace default via "$v6" dev "$WIFI" metric 40
+  if [ -n "$c" ]; then                                           # answer the cable's address over the cable
+    ip route replace table $CABLE_TABLE "$LAN" dev "$WIRED" src "$c"
+    ip route replace table $CABLE_TABLE default via "$ROUTER" dev "$WIRED"
+    if ! ip rule show pref $CABLE_PREF | grep -q "from $c "; then
+      while ip rule del pref $CABLE_PREF 2>/dev/null; do :; done
+      ip rule add pref $CABLE_PREF from "$c" lookup $CABLE_TABLE
+    fi
+  fi
+}
+
+wifi_uplink_off() {
+  if [ -n "$W_DEV" ]; then
+    ip route del default via "$W_ROUTER" dev "$W_DEV" metric 40 2>/dev/null
+    ip route del "$W_LAN" dev "$W_DEV" metric 40 2>/dev/null
+    ip route del "$W_ROUTER" dev "$W_DEV" metric 40 2>/dev/null
+    [ -n "$W_V6" ] && ip -6 route del default via "$W_V6" dev "$W_DEV" metric 40 2>/dev/null
+  fi
+  if ip rule show pref $CABLE_PREF | grep -q .; then
+    while ip rule del pref $CABLE_PREF 2>/dev/null; do :; done
+    ip route flush table $CABLE_TABLE 2>/dev/null
+  fi
+  W_DEV= W_LAN= W_ROUTER= W_V6=
+  return 0
+}
+
 cleanup() {    # back to plain DHCP + Wi-Fi (the link address stays unless "all")
-  local p
+  local p w r
   identity
-  client_off; gateway_off
+  client_off; gateway_off; wifi_uplink_off
+  w=$(wifi_port)     # Wi-Fi routes a run that was killed left behind (only this script uses metric 40)
+  if [ -n "$w" ]; then
+    ip -4 route show dev "$w" | grep -E " metric 40( |$)" | while read -r r; do ip route del $r dev "$w" 2>/dev/null; done
+    ip -6 route show default dev "$w" | grep -E " metric 40( |$)" | while read -r r; do ip -6 route del $r dev "$w" 2>/dev/null; done
+  fi
   while ip rule del pref $PROBE_PREF 2>/dev/null; do :; done
   ip route flush table $PROBE_TABLE 2>/dev/null
   iptables -D "$(fwd_chain)" -j BSTAR-FWD 2>/dev/null; iptables -X BSTAR-FWD 2>/dev/null
@@ -235,7 +302,7 @@ cleanup() {    # back to plain DHCP + Wi-Fi (the link address stays unless "all"
 # ------------------------------------------------------------------ loop
 
 run() {
-  local fails=0 want p desc last_desc=
+  local fails=0 want p desc last_desc= st
   cleanup
   trap 'log "stopping, back to plain routing"; cleanup; exit 0' TERM INT
   identity
@@ -258,24 +325,37 @@ run() {
       want=wifi
     fi
     if [ "$want" != "$ROLE" ]; then
-      case "$ROLE" in gateway) gateway_off ;; client) client_off ;; esac
+      case "$ROLE" in gateway) gateway_off; wifi_uplink_off; VIA_WIFI= ;; client) client_off ;; esac
       if [ "$want" = gateway ]; then
         while ip rule del pref $PROBE_PREF 2>/dev/null; do :; done
         ip route flush table $PROBE_TABLE 2>/dev/null
       fi
       log "$ROLE -> $want"
       ROLE=$want
-      echo "$ROLE" > "$STATE"
     fi
-    case "$ROLE" in gateway) gateway_on ;; client) client_on ;; esac
+    case "$ROLE" in
+      gateway)
+        gateway_on
+        if [ -n "$USE_WIFI" ]; then
+          [ -n "$VIA_WIFI" ] || log "router cable $WIRED is $(speed "$WIRED") Mb/s, under $SLOW_MBPS: traffic leaves by Wi-Fi ($WIFI)"
+          VIA_WIFI=1; wifi_uplink_on
+        elif [ -n "$VIA_WIFI" ]; then
+          log "traffic leaves by the router cable $WIRED again"; VIA_WIFI=; wifi_uplink_off
+        fi ;;
+      client) client_on ;;
+    esac
+    st=$ROLE; [ "$ROLE" = gateway ] && [ -n "$VIA_WIFI" ] && st=gateway-wifi
+    [ "$(cat "$STATE" 2>/dev/null)" = "$st" ] || echo "$st" > "$STATE"
     desc=""
     for p in $(eth_ports); do
       if [ "$p" = "$LINK_PORT" ]; then desc+="$p=link "
+      elif [ "$p" = "$WIRED" ] && [ -n "$VIA_WIFI" ]; then desc+="$p=router(slow) "
       elif [ "$p" = "$WIRED" ]; then desc+="$p=router "
       elif [[ " ${ROUTER_PORTS[*]:-} " == *" $p "* ]]; then desc+="$p=router(no-reply) "
       elif carrier "$p"; then desc+="$p=waiting "
       else desc+="$p=unplugged "; fi
     done
+    [ -n "$VIA_WIFI" ] && desc+="$WIFI=internet "
     echo "$desc" > "$PORTS_FILE"
     if [ "$desc" != "$last_desc" ]; then log "ports: $desc"; last_desc=$desc; fi
     sleep "$EVERY"
@@ -290,12 +370,13 @@ status() {
   echo "role: $role"
   case "$role" in
     gateway) echo "  sharing this box's router cable with the other box ($PEER)" ;;
+    gateway-wifi) echo "  the router cable is slower than ${SLOW_MBPS} Mb/s: this box's traffic and the other box's ($PEER) leave by Wi-Fi" ;;
     client) echo "  using the other box's router cable over the link ($PEER)" ;;
     wifi) echo "  on Wi-Fi: no router cable on either box" ;;
   esac
   for p in $ports; do
     n=${p%%=*}
-    echo "  port $n: ${p#*=}$(carrier "$n" && echo ", $(speed "$n") Mb/s")"
+    echo "  port $n: ${p#*=}$(carrier "$n" && [ "$(speed "$n")" -gt 0 ] && echo ", $(speed "$n") Mb/s")"
   done
   nas=$(findmnt --fstab -t nfs,nfs4 -no SOURCE 2>/dev/null | head -1 | cut -d: -f1)   # the NAS, from /etc/fstab
   for p in 1.1.1.1 $nas "$PEER"; do
