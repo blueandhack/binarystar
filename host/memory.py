@@ -14,6 +14,10 @@ in its diagram (each model's GPU memory, each service's RAM) and on each box's c
               by its process name.
   RAM         per container, from its cgroup: memory in use less the file cache it could drop
               (what docker stats shows). GPU memory is not in it, so the two never count twice.
+  Containers  every container on the box, running or stopped, from one docker inspect: its image,
+              state and health, compose project, when it started (or stopped, and its exit code),
+              how often Docker restarted it, and the CPU time its cgroup has used. The hub's
+              Containers section shows them beside host/updates.py's image checks.
 
 It runs here, not in a container, because seeing every process and naming every container needs
 the host; no container gets Docker's socket or the host's process table for it.
@@ -22,6 +26,7 @@ the host; no container gets Docker's socket or the host's process table for it.
   sudo ./host/memory.py             # what each model and container costs now
   sudo ./host/memory.py uninstall   # remove the timer and its textfile
 """
+import datetime
 import json
 import os
 import pathlib
@@ -148,26 +153,51 @@ def models_gpu():
     return models, {k: v for k, v in other.items() if v >= OTHER_MIN}
 
 
-def containers_ram():
-    """{container name: bytes}: memory.current less inactive_file, as docker stats counts it."""
+def stamp(s):
+    """Docker's RFC 3339 time (nanoseconds, Z) as Unix seconds; 0 for its "never" (year 1)."""
     try:
-        ps = subprocess.run(["docker", "ps", "--no-trunc", "--format", "{{.ID}} {{.Names}}"],
-                            capture_output=True, text=True, timeout=20).stdout
-    except (OSError, subprocess.TimeoutExpired):
+        t = datetime.datetime.strptime(s[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=datetime.timezone.utc)
+    except (TypeError, ValueError):
+        return 0
+    return int(t.timestamp()) if t.year > 1970 else 0
+
+
+def cgroup(cid):
+    for base in (f"/sys/fs/cgroup/system.slice/docker-{cid}.scope", f"/sys/fs/cgroup/docker/{cid}"):
+        if os.path.isdir(base):
+            return pathlib.Path(base)
+    return None
+
+
+def containers():
+    """{name: facts} for every container, running or stopped. A running one also has "ram" (bytes:
+    memory.current less inactive_file, as docker stats counts it) and "cpu" (seconds used so far)."""
+    try:
+        ids = subprocess.run(["docker", "ps", "-aq", "--no-trunc"], capture_output=True, text=True, timeout=20).stdout.split()
+        info = json.loads(subprocess.run(["docker", "inspect", *ids], capture_output=True, text=True,
+                                         timeout=20).stdout or "[]") if ids else []
+    except (OSError, subprocess.TimeoutExpired, ValueError):
         return {}
     out = {}
-    for line in ps.split("\n"):
-        if " " not in line:
-            continue
-        cid, name = line.split(" ", 1)
-        for base in (f"/sys/fs/cgroup/system.slice/docker-{cid}.scope", f"/sys/fs/cgroup/docker/{cid}"):
+    for c in info:
+        st, labels = c.get("State") or {}, (c.get("Config") or {}).get("Labels") or {}
+        f = {"image": (c.get("Config") or {}).get("Image", ""), "state": st.get("Status", ""),
+             "health": (st.get("Health") or {}).get("Status", ""),
+             "project": labels.get("com.docker.compose.project", ""),
+             "policy": ((c.get("HostConfig") or {}).get("RestartPolicy") or {}).get("Name", "") or "no",
+             "started": stamp(st.get("StartedAt")), "finished": stamp(st.get("FinishedAt")),
+             "exit": st.get("ExitCode", 0), "restarts": c.get("RestartCount", 0)}
+        base = cgroup(c["Id"]) if st.get("Running") else None
+        if base:
             try:
-                current = int(pathlib.Path(base, "memory.current").read_text())
-                stat = dict(l.split() for l in pathlib.Path(base, "memory.stat").read_text().splitlines())
+                current = int((base / "memory.current").read_text())
+                stat = dict(l.split() for l in (base / "memory.stat").read_text().splitlines())
+                f["ram"] = max(0, current - int(stat.get("inactive_file", 0)))
+                cpu = dict(l.split() for l in (base / "cpu.stat").read_text().splitlines())
+                f["cpu"] = int(cpu.get("usage_usec", 0)) / 1e6
             except (OSError, ValueError):
-                continue
-            out[name] = max(0, current - int(stat.get("inactive_file", 0)))
-            break
+                pass
+        out[c.get("Name", "").lstrip("/")] = f
     return out
 
 
@@ -177,7 +207,8 @@ def esc(v):
 
 def write():
     models, other = models_gpu()
-    ram = containers_ram()
+    cts = containers()
+    ram = {k: f["ram"] for k, f in cts.items() if "ram" in f}
     lines = ["# HELP bstar_model_gpu_memory_bytes GPU memory each loaded model holds (host/memory.py)",
              "# TYPE bstar_model_gpu_memory_bytes gauge"]
     lines += [f'bstar_model_gpu_memory_bytes{{model="{esc(k)}"}} {v}' for k, v in sorted(models.items())]
@@ -187,6 +218,19 @@ def write():
     lines += ["# HELP bstar_container_memory_bytes RAM each container uses, less file cache it could drop",
               "# TYPE bstar_container_memory_bytes gauge"]
     lines += [f'bstar_container_memory_bytes{{container="{esc(k)}"}} {v}' for k, v in sorted(ram.items())]
+    each = lambda name, help_, kind, key, only=lambda f: True: (
+        [f"# HELP {name} {help_}", f"# TYPE {name} {kind}"]
+        + [f'{name}{{container="{esc(k)}"}} {f[key]}' for k, f in sorted(cts.items()) if key in f and only(f)])
+    lines += ["# HELP bstar_container_info Every container, running or stopped: image, state, health, compose project, restart policy",
+              "# TYPE bstar_container_info gauge"]
+    lines += [f'bstar_container_info{{container="{esc(k)}",image="{esc(f["image"])}",state="{esc(f["state"])}",'
+              f'health="{esc(f["health"])}",project="{esc(f["project"])}",policy="{esc(f["policy"])}"}} 1' for k, f in sorted(cts.items())]
+    lines += each("bstar_container_started_seconds", "When the container last started", "gauge", "started", lambda f: f["started"])
+    lines += each("bstar_container_finished_seconds", "When a stopped container stopped", "gauge", "finished",
+                  lambda f: f["state"] != "running" and f["finished"])
+    lines += each("bstar_container_exit_code", "A stopped container's exit code", "gauge", "exit", lambda f: f["state"] != "running")
+    lines += each("bstar_container_restarts", "How often Docker has restarted the container since it was created", "gauge", "restarts")
+    lines += each("bstar_container_cpu_seconds_total", "CPU time the container has used since it started", "counter", "cpu")
     lines += ["# HELP bstar_memory_last_run_seconds When host/memory.py last wrote this file",
               "# TYPE bstar_memory_last_run_seconds gauge", f"bstar_memory_last_run_seconds {int(time.time())}"]
     OUT.parent.mkdir(parents=True, exist_ok=True)
@@ -194,11 +238,11 @@ def write():
     tmp.write_text("\n".join(lines) + "\n")
     os.chmod(tmp, 0o644)
     os.replace(tmp, OUT)        # whole, so a scrape never sees half
-    return models, other, ram
+    return models, other, ram, cts
 
 
 def show():
-    models, other, ram = write() if os.geteuid() == 0 else sys.exit("run with sudo: it reads every process")
+    models, other, ram, cts = write() if os.geteuid() == 0 else sys.exit("run with sudo: it reads every process")
     gib = lambda b: f"{b / 2**30:6.2f} GiB"
     print("GPU memory")
     for k, v in sorted(models.items(), key=lambda kv: -kv[1]):
@@ -208,6 +252,10 @@ def show():
     print("RAM")
     for k, v in sorted(ram.items(), key=lambda kv: -kv[1]):
         print(f"  {gib(v)}  {k}")
+    print("Containers")
+    for k, f in sorted(cts.items()):
+        st = f["state"] + (f" ({f['health']})" if f["health"] else "") + (f", exit {f['exit']}" if f["state"] != "running" else "")
+        print(f"  {k:24} {st:24} {f['image']}")
 
 
 def install():
