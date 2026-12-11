@@ -36,10 +36,16 @@ macros:
     loom-serve --listen=127.0.0.1:${PORT}
     --device=amdgpu://?completion_spin_ns=4294967295
 
+# Each model's capabilities.context is its context in tokens, the same number its engine is started
+# with (-c below; HALOGEN_CTX or the checkpoint's own length in llm/halogen/ctl.py). llama-swap
+# learns it from the engine only once a model has loaded, so without it the hub and the chat page
+# know no context for a model that isn't in memory. Change both together.
 models:
   qwen3-coder-next:
     name: "Coding: Qwen3-Coder-Next 80B"
     description: "Coding model. Fastest here at rewriting whole files (~340 tok/s); ~50 tok/s on new text. 256k context."
+    capabilities:
+      context: 262144
     cmd: |
       ${server}
       -m /models/unsloth/Qwen3-Coder-Next-GGUF/Qwen3-Coder-Next-UD-Q4_K_XL.gguf
@@ -49,6 +55,8 @@ models:
   qwen4-35b:
     name: "Uncensored: Qwen4 35B"
     description: "Qwen4 without refusals, as fast as the original: ~150 tok/s, answers start at once, 1M context, reads images."
+    capabilities:
+      context: 1048576
     # SC117's abliterated Qwen4 on Halogen (README, "Uncensored models"): a checkpoint built here
     # with `halogen quant` from the official BF16 weights plus SC117's edit, started through
     # halogen-ctl (ctl.py has its settings). Tested 2026-12-09 against the same model on Gufo:
@@ -74,6 +82,8 @@ models:
   qwen4-35b-cyber:
     name: "Security: Qwen4 35B Cyber"
     description: "Qwen4 tuned for authorized security work (red-teaming, exploits, threat intel), with fewer refusals there. ~150 tok/s, 1M context, reads images."
+    capabilities:
+      context: 1048576
     # sergiogmn's Qwen4-35B-A3B-Cyber on Halogen (README, "Uncensored models"): a checkpoint built
     # here with `halogen quant` from the author's full BF16 weights (no LoRA merge), started through
     # halogen-ctl (ctl.py has its settings). Like the official Qwen4, thinking is on by default (it
@@ -92,6 +102,8 @@ models:
   qwen4-35b-a3b:
     name: "Fastest: Qwen4 35B"
     description: "The first choice for chat and agents: ~160 tok/s, answers start at once, 1M context, reads images."
+    capabilities:
+      context: 1048576
     # The official Qwen4 (qwen4-35b above is SC117's uncensored version) on Halogen
     # (README, "Engines"): with Peonist's draft head v2 (since 2026-12-09), 168 tok/s on code, ~244 on
     # whole-file edits, ~4,000-4,200 tok/s prompt reading, follow-up turns in 0.07 s. 1M context, Qwen4's native length (ctl.py): a 996k-token
@@ -109,6 +121,8 @@ models:
   qwen3.8-flash-next:
     name: "Big: Qwen3.8 Flash-Next"
     description: "A bigger model, still ~100 tok/s, 256k context. Takes all of castor: the first request waits ~45 s while it loads."
+    capabilities:
+      context: 262144
     # Halogen only (README, "Engines"): 101 tok/s on code, 144 on whole-file edits, ~2,250 tok/s
     # prompt reading, follow-up turns in 0.12 s; about twice qwen3-coder-next on llama.cpp. Holds
     # 89 GiB (weights 62, context pool 14, working memory 12) plus a 48 GiB lookup table read
@@ -120,6 +134,8 @@ models:
   qwen3.8-flash-next-1m:
     name: "Long: Qwen3.8 Flash-Next, 1M context"
     description: "Big: Qwen3.8 Flash-Next stretched to 1M tokens, for a whole codebase or book. Slightly worse on short prompts, so use it only for long ones."
+    capabilities:
+      context: 1048576
     # Flash-Next is natively 262,144; this stretches it by static YaRN (factor 4; ctl.py, "variants"),
     # which rescales every prompt, short ones too, so it is its own entry (README, "Engines"). A
     # 996k-token prompt took 10.5 min to read the first time and was answered at 77 tok/s.
@@ -130,6 +146,8 @@ models:
   minimax-m2.5:
     name: "Agent: MiniMax M2.5 230B"
     description: "Large agent model that thinks before answering. The slowest here (~30 tok/s); 32k context."
+    capabilities:
+      context: 32768
     # 102GiB of weights. With a 16-bit context cache (8.4GiB) the GPU ran out of memory at
     # startup; the 8-bit cache (4.2GiB) fits, 108GiB of the 114GiB limit. --cache-ram caps the
     # prompt cache in system RAM (default 8GiB), which the weights leave little of.

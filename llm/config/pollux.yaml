@@ -49,10 +49,16 @@ macros:
     loom-serve --listen=127.0.0.1:${PORT}
     --device=amdgpu://?completion_spin_ns=4294967295
 
+# Each model's capabilities.context is its context in tokens, the same number its engine is started
+# with (-c below; HALOGEN_CTX or the checkpoint's own length in llm/halogen/ctl.py). llama-swap
+# learns it from the engine only once a model has loaded, so without it the hub and the chat page
+# know no context for a model that isn't in memory. Change both together.
 models:
   gpt-oss-120b:
     name: "Reasoning: gpt-oss 120B"
     description: "OpenAI's open model; thinks before answering. ~50 tok/s, 128k context."
+    capabilities:
+      context: 131072
     cmd: |
       ${server}
       -m /models/ggml-org/gpt-oss-120b-GGUF/gpt-oss-120b-MXFP4.gguf
@@ -62,6 +68,8 @@ models:
   qwen3.6-35b-a3b:
     name: "Fast: Qwen3.6 35B"
     description: "Quick chat on pollux, free while castor is busy. ~110-130 tok/s, fast whole-file edits, 256k context."
+    capabilities:
+      context: 262144
     # Stays on llama.cpp. Loom's Qwen3.6 package wrote faster than MTP here (114 against 91 tok/s) and
     # reads prompts faster (~2,900 against ~1,800 tok/s), but keeps only the first ~4k tokens of a
     # chat between turns: each follow-up in a 28k-token chat waited 11s, against 0.2s here. Agents
@@ -84,6 +92,8 @@ models:
   qwen3.8-flash-next-uncensored:
     name: "Uncensored: Qwen3.8 Flash-Next"
     description: "The smartest model without refusals (abliterated Flash-Next). ~55 tok/s, but slow to read long prompts (~550 tok/s). 256k context."
+    capabilities:
+      context: 262144
     # SC117's abliterated build of IST Austria's GSQ-RCO quantization, IQ3_S (README, "Uncensored
     # models"). Halogen runs only the original, so this runs on llama.cpp at about half its speed.
     # Shard 1 (51 GiB) is the weights; shard 2 is a 27 GiB lookup table that --lazy-mode reads
@@ -101,6 +111,8 @@ models:
   qwen3-embedding-0.6b:
     name: "Embeddings: Qwen3-Embedding 0.6B"
     description: "Turns text into vectors for search. Not a chat model."
+    capabilities:
+      context: 8192
     ttl: 0
     cmd: |
       ${server}
@@ -112,6 +124,8 @@ models:
   qwen3-reranker-0.6b:
     name: "Reranker: Qwen3-Reranker 0.6B"
     description: "Sorts search results by how well they answer a question. Not a chat model."
+    capabilities:
+      context: 16384
     ttl: 0
     cmd: |
       ${server}
@@ -124,6 +138,8 @@ models:
   qwen3.5-4b:
     name: "Helper: Qwen3.5 4B"
     description: "Writes chat titles, tags, follow-up suggestions and search queries for the chat page."
+    capabilities:
+      context: 65536
     ttl: 0
     cmd: |
       ${server}

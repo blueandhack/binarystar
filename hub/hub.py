@@ -1257,7 +1257,7 @@ function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),dow
  </section>`}).join(''))}
 
 // ---- Models --------------------------------------------------------------------------------
-const CLUSTER={id:'cluster',name:'Cluster: one huge model on both boxes',desc:'Answers only while cluster mode is on: Qwen3.5 397B or MiniMax REAP 139B across both boxes.'};
+const CLUSTER={id:'cluster',ctx:65536,name:'Cluster: one huge model on both boxes',desc:'Answers only while cluster mode is on: Qwen3.5 397B or MiniMax REAP 139B across both boxes.'};
 // Same order as the chat menu (gateway/webui-models.py, ORDER): the usual first choice first.
 const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','qwen3.8-flash-next-1m','qwen3-coder-next','qwen3.6-35b-a3b','gpt-oss-120b','qwen4-35b','qwen3.8-flash-next-uncensored','qwen4-35b-cyber','minimax-m2.5','cluster','qwen-image-edit','z-image-turbo','chroma-uncanny','minimax-h3','ltx-2.3','qwen3-embedding-0.6b','qwen3-reranker-0.6b','qwen3.5-4b'];
 const rank=id=>{const i=ORDER.indexOf(id);return i<0?ORDER.length:i};
