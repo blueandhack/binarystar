@@ -8,7 +8,10 @@
    - The status bar and browser chrome in the page's own paper or carbon. Open WebUI writes
      #ffffff / #121212 into <meta name=theme-color> whenever it applies a theme; this puts back the
      colour the page is really drawn in (custom.css, or the user's own under Settings > Colors).
-   - Taps that answer at once: iOS only shows :active (custom.css) once a page listens for touches. */
+   - Taps that answer at once: iOS only shows :active (custom.css) once a page listens for touches.
+   - Menus as bottom sheets on a phone (custom.css places them): a dimmed scrim behind an open
+     sheet, which closes it when tapped, and a sheet follows a finger dragging it down and closes
+     when let go far enough down (or flicked). */
 (() => {
   const PAPER = { light: '#F2F1EC', dark: '#151513' };    // custom.css --app-bg
   const root = document.documentElement;
@@ -32,7 +35,8 @@
   /* ---- pull to refresh ---- */
   const MARK = 72;          // px of (damped) pull that arms the reload
   const MAX = 110;
-  const SKIP = 'input,textarea,select,[contenteditable="true"],.ProseMirror,[role=dialog],[role=menu],[role=listbox],canvas,video,.cm-editor,#bstar-vpn';
+  const SHEET = 'body>[data-dropdown],body>div:has(>* #model-selector-list)';    // custom.css
+  const SKIP = 'input,textarea,select,[contenteditable="true"],.ProseMirror,[role=dialog],[role=menu],[role=listbox],canvas,video,.cm-editor,#bstar-vpn,#bstar-scrim,' + SHEET;
   let strip = null, text = null, bar = null;
   let y0 = 0, x0 = 0, pull = 0, state = 'idle';   // idle | maybe | pulling | done
 
@@ -114,4 +118,78 @@
   }
   document.addEventListener('touchend', end, { passive: true });
   document.addEventListener('touchcancel', () => { if (state !== 'done') { state = 'idle'; settle(); } }, { passive: true });
+
+  /* ---- bottom sheets (phones) ---- */
+  const PHONE = matchMedia('(max-width: 767px)');
+  const open = () => PHONE.matches ? [...document.querySelectorAll(SHEET)] : [];
+  let scrim = null;
+
+  // Open WebUI's menus close on Escape, or on a press outside them.
+  function shut(sheet) {
+    const t = sheet.contains(document.activeElement) ? document.activeElement : sheet;
+    t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+    setTimeout(() => {
+      if (!sheet.isConnected) return;
+      for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
+        document.body.dispatchEvent(new (type.startsWith('pointer') ? PointerEvent : MouseEvent)(type, { bubbles: true, cancelable: true, clientX: 1, clientY: 1 }));
+    }, 80);
+  }
+
+  function sync() {
+    const any = open().length > 0;
+    if (any && !scrim) {
+      scrim = document.createElement('div');
+      scrim.id = 'bstar-scrim';
+      scrim.setAttribute('aria-hidden', 'true');
+      scrim.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const s = open(); if (s.length) shut(s[s.length - 1]); });
+      document.body.appendChild(scrim);
+    } else if (!any && scrim) {
+      scrim.remove();
+      scrim = null;
+    }
+  }
+  new MutationObserver(sync).observe(document.body, { childList: true });
+
+  // Drag a sheet down to close it.
+  let drag = null;    // {sheet, y0, t0, dy, on}
+  document.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || !PHONE.matches) return;
+    const sheet = e.target.closest && e.target.closest(SHEET);
+    if (!sheet) return;
+    let s = e.target;
+    for (; s && s !== sheet; s = s.parentElement) {
+      const o = getComputedStyle(s).overflowY;
+      if ((o === 'auto' || o === 'scroll') && s.scrollHeight > s.clientHeight + 1 && s.scrollTop > 0) return;
+    }
+    drag = { sheet, y0: e.touches[0].clientY, t0: Date.now(), dy: 0, on: false };
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!drag) return;
+    const dy = e.touches[0].clientY - drag.y0;
+    if (!drag.on) {
+      if (dy < -4) { drag = null; return; }      // scrolling the sheet's list up
+      if (dy < 8) return;
+      drag.on = true;
+      drag.sheet.style.transition = 'none';
+    }
+    if (e.cancelable) e.preventDefault();
+    drag.dy = Math.max(0, dy - 8);
+    drag.sheet.style.translate = `0 ${drag.dy}px`;
+  }, { passive: false });
+  function letGo() {
+    if (!drag) return;
+    const { sheet, dy, t0, on } = drag;
+    drag = null;
+    if (!on) return;
+    const fast = dy > 40 && dy / Math.max(1, Date.now() - t0) > 0.6;
+    sheet.style.transition = 'translate .2s cubic-bezier(.2,.8,.2,1)';
+    if (dy > 110 || fast) {
+      sheet.style.translate = '0 100%';
+      setTimeout(() => shut(sheet), 180);
+    } else {
+      sheet.style.translate = '';
+    }
+  }
+  document.addEventListener('touchend', letGo, { passive: true });
+  document.addEventListener('touchcancel', letGo, { passive: true });
 })();

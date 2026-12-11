@@ -56,6 +56,8 @@ html:not(.dark) body::after{content:"";position:fixed;inset:0;pointer-events:non
   border:1px solid var(--bstar-ink)!important}
  .markdown-prose th{border-bottom:1px solid var(--bstar-ink)!important}
  .markdown-prose td{border-bottom:1px solid var(--bstar-hair)!important}
+ /* on a phone the model picker is a bottom sheet (below), whose panel needs no frame of its own */
+ @media (pointer:coarse) and (max-width:767px){:is(body>div:has(>* #model-selector-list)>*,body>[data-dropdown] .app-dropdown-menu){border:0!important}}
 }
 /* Open WebUI's own keyboard focus ring, in ink instead of the blue it writes as a fixed colour. */
 :focus-visible{outline-color:var(--bstar-ink)!important}
@@ -95,6 +97,7 @@ a{text-decoration-thickness:1px;text-underline-offset:2px}
 /* Activity on the home screen: a section head with a 1px ink rule, hairlines between rows. */
 div:has(>#activity-heading){padding-bottom:6px;border-bottom:1px solid var(--bstar-ink);margin-bottom:0}
 #activity-heading,[aria-label="Chat history"] h2,[aria-label="Chat history"] h2 *{color:var(--bstar-ink)!important}
+[aria-label="Chat history"] h2 *{font-size:inherit!important}
 [aria-label="Chat history"] [role=listitem]>h3{color:var(--bstar-mute)!important}
 div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
 
@@ -132,29 +135,99 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
 @keyframes bstar-busy{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){#bstar-pull.back{transition:none}#bstar-pull i.busy b{animation:none}}
 
+/* Touch screens: sized for a fingertip. Open WebUI sizes the page from html's font-size times its
+   own UI scale (Settings > Interface), so a larger base here grows text, spacing and icons in
+   proportion and keeps the user's scale on top. Then every control gets a 44 px target (Apple's
+   guide; Android asks 48 dp): rows are made taller, icon buttons wider, toggles larger. */
 @media (pointer:coarse){
- /* The page itself never bounces or zooms on a double tap; panes keep their own momentum scrolling. */
+ html{font-size:calc(18px * var(--app-text-scale,1))}
  html,body{overscroll-behavior:none}
  html{touch-action:manipulation;-webkit-text-size-adjust:100%}
- /* Controls answer the moment a finger lands, and long-pressing one opens no callout or selection. */
- :is(button,[role=button],[role=menuitem],[role=option],[role=tab],[aria-label="Chat history"] a):active{opacity:.55;transition:none}
- :is(button,[role=button],[role=tab],[aria-label="Chat history"],[data-main-chat-pane]>nav){
+ #activity-heading,[aria-label="Chat history"] h2,[aria-label="Chat history"] [role=listitem]>h3,
+ #response-message-model-name,.markdown-prose thead,.tabs :is([role=tablist],[role=group])>span,
+ nav[aria-label=Breadcrumb] ol{font-size:11.5px!important}
+
+ /* A control answers the moment a finger lands; long-pressing one opens no callout. */
+ :is(button,[role=button],[role^=menuitem],[role=option],[role=tab],[aria-label="Chat history"] a,div:has(>#activity-heading)+ul a):active{opacity:.55;transition:none}
+ :is(button,[role=button],[role=tab],[role^=menuitem],[role=option],[aria-label="Chat history"],[data-main-chat-pane]>nav){
   -webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
- /* Room for a fingertip (about 40 px, Apple's guide is 44). */
- [data-main-chat-pane]>nav button,#controls-container button{min-width:40px;min-height:40px}
- [aria-label="Chat history"] #sidebar-chat-item{min-height:40px;align-items:center}
- .hover-reveal.size-7,[id^=message-] button.size-7{width:36px;height:36px}
+
+ /* Top bar, message box, scroll-to-bottom, a dialog's close */
+ [data-main-chat-pane]>nav button,#controls-container button,[role=dialog] button[aria-label=Close]{min-width:44px;min-height:44px}
+ #message-input-container button{min-height:44px}
+ /* the message box's own row is narrow on a phone: its icons give up width, not height */
+ #message-input-container button:not([aria-label^="Selected model"]){min-width:38px}
+ #message-input-container button:has(>svg:only-child),#message-input-container button:has(>div>svg:only-child){width:38px}
+ #message-input-container div.overflow-x-auto:has(button){min-width:44px;flex-shrink:0}
+ #message-input-container [aria-label^="Selected model"],#message-input-container [aria-label^="Selected model"] *{font-size:14px}
+ #message-input-container [aria-label="Model controls"]{margin-inline-end:0}
+ [aria-label="Scroll to bottom"]{min-width:44px;min-height:44px}
+ #bstar-vpn{height:36px!important}
+
+ /* Messages: the buttons under each, and the suggested follow-ups */
+ .hover-reveal.size-7,[id^=message-] button.size-7{width:40px;height:40px}
+ #messages-container button:has(>[class*=line-clamp]),#messages-container button.w-full{min-height:44px}
+
+ /* Home: the activity rows */
+ div:has(>#activity-heading)+ul a{height:44px!important}
+ div:has(>#activity-heading) button{min-width:44px;min-height:44px}
+
+ /* Side panel: every row 44-48 px, its ⋯ menus 44 px squares */
+ [aria-label="Chat history"] :is(a,button){min-height:44px;min-width:44px}
+ [aria-label="Chat history"] div:has(>h2){height:44px!important}
+ [aria-label="Chat history"] h2+span,[aria-label="Chat history"] :is(button[aria-label=More],button[aria-label="New Folder"]){min-width:44px}
+ [aria-label="Chat history"] #sidebar-chat-item{min-height:48px;padding-block:0;align-items:center}
+ [aria-label="Chat history"] #sidebar-chat-item a{align-self:stretch}
+ [aria-label="Chat history"] #sidebar-chat-item-menu button{min-width:44px;min-height:44px}
+
+ /* Menus and the model picker: 48 px rows in 16 px type, 44 px buttons inside them */
+ [role=menu] [role^=menuitem]{min-height:48px;min-width:44px;font-size:16px}
+ [role=menu] :is([role^=menuitem],[role=presentation]){height:auto!important;min-height:48px}
+ [role=menu] [role^=menuitem] :not(svg,svg *,[role=switch],[role=switch] *){font-size:inherit}
+ #model-selector-list [role=option]{min-height:52px;font-size:16px}
+ #model-selector-list [role=option] *:not(svg,svg *){font-size:inherit}
+ :is(#model-selector-list,[role=menu]) button[aria-label="More Options"]{min-width:44px;min-height:44px}
+ body>div:has(#model-selector-list) :is(button,input){min-height:44px}
+ body>div:has(#model-selector-list) button{min-width:44px}
+
+ /* Forms: settings tabs, selects and buttons 44 px; text fields in 16 px, so iOS never zooms them;
+    toggles half as large again (scaled toward their right edge, where they sit). */
+ [role=tab],select,[id^=tab-] button:not([role=switch]),[id^=settings-tabs] button{min-height:44px}
+ [id^=settings-tabs] button{min-width:44px}
+ input:is([type=text],[type=search],[type=email],[type=password],[type=url],[type=number],:not([type])),select,textarea{font-size:16px!important}
+ input:is([type=text],[type=search],[type=email],[type=password],[type=url],[type=number],:not([type])):not(#chat-input *){min-height:44px}
+ input[type=color]{width:36px!important;height:36px!important}
+ [role=switch]{transform:scale(1.5);transform-origin:100% 50%;margin-inline-start:14px}
 }
 
-@media (max-width:767px){
+/* Phones: an app's layout. */
+@media (pointer:coarse) and (max-width:767px){
+ /* Menus become bottom sheets: full width, from the bottom edge, over a dimmed page (touch.js adds
+    the scrim, closes a sheet on a tap outside it or a swipe down, and moves it with the finger). */
+ :is(body>[data-dropdown],body>div:has(>* #model-selector-list)){
+  position:fixed!important;inset:auto 0 0 0!important;width:auto!important;max-width:none!important;
+  transform:none!important;max-height:85dvh!important;padding:0 0 env(safe-area-inset-bottom)!important;
+  background:var(--app-bg)!important;border:0!important;border-top:1px solid var(--bstar-ink)!important;
+  animation:bstar-sheet .26s cubic-bezier(.2,.8,.2,1)}
+ :is(body>[data-dropdown],body>div:has(>* #model-selector-list))::before{content:"";display:block;flex:none;
+  width:40px;height:4px;margin:10px auto 6px;background:var(--bstar-mute)}
+ :is(body>div:has(>* #model-selector-list)>*,body>[data-dropdown] .app-dropdown-menu){width:auto!important;
+  max-width:none!important;max-height:none!important;border:0!important;background:none!important}
+ #model-selector-list{max-height:62dvh!important}
+ #bstar-scrim{position:fixed;inset:0;z-index:9998;background:rgba(17,17,16,.42);animation:bstar-fade .2s}
+ body:has(>#bstar-scrim) #bstar-vpn{display:none!important}
+
  /* The top bar is solid paper with the ink rule, so the chat scrolls under it like an app's. */
  [data-main-chat-pane]>nav{background:var(--app-bg);border-bottom:1px solid var(--bstar-ink);padding-top:max(6px,env(safe-area-inset-top))}
  /* The drawer covers the page, so the VPN badge (loader.js) steps aside while it is open. */
  body:has([aria-label="Chat history"][data-state=true]) #bstar-vpn{display:none!important}
- /* A long model name fits on a phone: smaller, and over two lines if it must. */
- #chat-pane .text-3xl h2{font-size:22px;line-height:1.05}
+ /* A long model name fits: smaller, and over two lines if it must. */
+ #chat-pane .text-3xl h2{font-size:24px;line-height:1.05}
  #chat-pane .text-3xl h2,#chat-pane .text-3xl h2 .line-clamp-1{-webkit-line-clamp:2;line-clamp:2}
 }
+@keyframes bstar-sheet{from{translate:0 100%}}
+@keyframes bstar-fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){:is(body>[data-dropdown],body>div:has(>* #model-selector-list),#bstar-scrim){animation:none!important}}
 
 /* The loading screen: the page's own paper or carbon behind the animated mark (splash.svg, set in
    index.html by the image build), centred. The selectors outrank Open WebUI's #fff / #000, and
