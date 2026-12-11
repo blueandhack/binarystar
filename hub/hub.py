@@ -786,6 +786,7 @@ a{color:inherit}
 .kv .top span:first-child{color:var(--ink)}
 .kv .x svg{display:block;width:120px;height:28px}
 .kv .one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.kv.svc{cursor:pointer}.kv.svc.open{height:auto;min-height:50px;padding:8px 0}.kv.svc.open .two{-webkit-line-clamp:unset;max-height:none}
 .kv .two{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:17px;max-height:34px;color:var(--ink)}
 .kv .flags{display:flex;gap:16px;white-space:nowrap;overflow:hidden}
 .kv .x.cap{text-align:right}
@@ -861,11 +862,40 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
    nothing animated is left to lose. */
 .ix-a{animation-duration:8s;animation-iteration-count:1}.ix-orbit{animation-name:ix-orbit}@keyframes ix-orbit{0%{transform:translate(100px,60px) rotate(-300deg) translate(-100px,-60px);animation-timing-function:cubic-bezier(.3,.15,.25,1)}44%,100%{transform:translate(100px,60px) rotate(0deg) translate(-100px,-60px)}}.ix-pol{animation-name:ix-pol}@keyframes ix-pol{0%{transform:translate(-48px,0);animation-timing-function:cubic-bezier(.6,0,.3,1)}44%,100%{transform:translate(0,0)}}.ix-cas{animation-name:ix-cas}@keyframes ix-cas{0%{transform:translate(48px,0);animation-timing-function:cubic-bezier(.6,0,.3,1)}44%,100%{transform:translate(0,0)}}.ix-ring{stroke-width:6px;animation-name:ix-ring}@keyframes ix-ring{0%,40%{stroke-width:10px}50%,100%{stroke-width:6px}}.ix-hand{opacity:0;animation-name:ix-hand}@keyframes ix-hand{0%,43%{opacity:1;transform:translate(124px,0) scaleX(1) translate(-124px,0);animation-timing-function:cubic-bezier(.5,0,.75,0)}51%{opacity:1;transform:translate(124px,0) scaleX(0) translate(-124px,0)}52%,100%{opacity:0;transform:translate(124px,0) scaleX(0) translate(-124px,0)}}.ix-echo{opacity:0;animation-name:ix-echo}@keyframes ix-echo{0%,44%{opacity:0;transform:translate(122px,60px) scale(1) translate(-122px,-60px)}45%{opacity:.6}58%,100%{opacity:0;transform:translate(122px,60px) scale(1.5) translate(-122px,-60px)}}@media(prefers-reduced-motion:reduce){.ix-a{animation:none}}
 
-@media(max-width:1180px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.cell:nth-child(3n+1){padding-left:0}.spec{display:none}.mast{grid-template-columns:auto 1fr}}
-@media(max-width:980px){.boxes,.cols{grid-template-columns:1fr}.cols{row-gap:46px}.call{grid-template-columns:1fr;height:auto}.ci{border-right:0;border-bottom:1px solid var(--hair);height:150px}.tabs,pre.code{margin-left:0}}
+@media(max-width:1180px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.cell:nth-child(3n+1){padding-left:0}.mast{grid-template-columns:auto 1fr;row-gap:12px}.spec{grid-column:1/-1;grid-row:2;padding-bottom:0}}
+@media(max-width:980px){.boxes,.cols{grid-template-columns:1fr}.cols{row-gap:46px}.call{grid-template-columns:1fr;height:auto}.ci{border-right:0;border-bottom:1px solid var(--hair);height:150px}.tabs,pre.code{margin-left:0}
+ .dgw svg{min-width:0;max-width:440px}
+ .sh{grid-template-columns:40px minmax(0,1fr);grid-template-rows:24px auto;row-gap:6px;height:auto}
+ .sh .note{grid-column:1/-1;justify-self:start;white-space:normal;line-height:13px}
+ .tbl.models,.tbl.eps{overflow-x:visible}.models .tr,.eps .tr{min-width:0}.models .tr.th,.eps .tr.th{display:none}
+ .models .tr:not(.th){height:auto;grid-template-columns:10px auto auto minmax(0,1fr) auto;gap:5px 14px;padding:12px 0;align-items:center}
+ .models .tr>.sq{grid-area:1/1;align-self:start;margin-top:5px}.models .tr>.nm2{grid-area:1/2/3/5}
+ .models .tr>:nth-child(7){grid-area:1/5;justify-self:end;align-self:start}.models .tr>:nth-child(8){grid-area:2/5;align-self:end}
+ .models .tr>.idc{grid-area:3/2/4/6}.models .tr>.boxc{grid-area:4/2}.models .tr>:nth-child(5){grid-area:4/3;text-align:left}.models .tr>:nth-child(6){grid-area:4/4;text-align:left}
+ .models .tr>:nth-child(5)::after{content:" ctx"}.models .tr>:nth-child(6)::after{content:" tok/s"}.models .tr>:nth-child(5)::after,.models .tr>:nth-child(6)::after{color:var(--mute)}
+ .nm2 b{white-space:normal}.nm2 b em{display:inline-block;margin-left:8px}
+ .nm2 span{white-space:normal;line-height:16px}
+ .eps .tr:not(.th){height:auto;grid-template-columns:10px minmax(0,1fr) auto;gap:5px 14px;padding:12px 0}
+ .eps .tr>.sq{grid-area:1/1}.eps .tr>:nth-child(2){grid-area:1/2}.eps .tr>:nth-child(4){grid-area:1/3}
+ .eps .tr>:nth-child(3){grid-area:2/2/3/4;white-space:normal}.eps .tr>:nth-child(5){grid-area:3/2;white-space:normal;overflow-wrap:anywhere}.eps .tr>:nth-child(8){grid-area:3/3}
+ .eps .tr>:nth-child(6){grid-area:4/2}.eps .tr>:nth-child(7){grid-area:4/3;justify-self:end}
+ .eps .tr>:nth-child(6)::before{content:"from "}.eps .tr>:nth-child(7) .auth::before{content:"auth: ";font-weight:500;color:var(--mute)}}
 @media(max-width:720px){main{padding:18px 16px 56px}.mast{grid-template-columns:1fr;gap:12px}.verdict{text-align:left}.word h1{font-size:34px}
  .strip{grid-template-columns:repeat(2,minmax(0,1fr))}.cell:nth-child(n){padding-left:12px}.cell:nth-child(2n+1){padding-left:0}.cell .num{font-size:36px}
- .sh .note,.bxh .role,.kv .np.aux{display:none}.kv{grid-template-columns:92px minmax(0,1fr)}.kv .x{display:none}footer{flex-direction:column}
+ .mast{grid-template-columns:1fr}.spec{grid-row:3}
+ .attn{height:70px;align-items:flex-start;align-content:flex-start;flex-wrap:wrap;gap:6px 16px;padding:9px 0;white-space:normal;overflow-x:hidden;overflow-y:auto}
+ .attn .flag{flex:0 1 auto;align-items:flex-start}.attn .flag::before{margin-top:2px}
+ #mmeta{height:26px}
+ .cell{height:156px}.cell .num{margin-top:8px}.cell .sub{height:30px;line-height:15px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+ .bxh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:34px 28px;column-gap:12px;height:auto;padding:10px 0 8px}
+ .bxh .id{display:contents}.bxh .role{grid-area:2/1/3/4;align-self:start;white-space:normal;line-height:13px;max-height:26px}
+ .kv{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:26px 36px;gap:2px 12px;height:78px;align-content:center}
+ .kv>.k{grid-area:1/1}.kv>.x{grid-area:1/2;justify-self:end}.kv>:nth-child(2){grid-area:2/1/3/3;align-self:start}
+ .kv .x svg{width:96px;height:22px}.kv .one{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:17px;max-height:34px}
+ .kv .flags{flex-wrap:wrap;row-gap:4px;white-space:normal;max-height:34px}
+ .kv.svc{grid-template-rows:26px 68px;height:110px}.kv .two{-webkit-line-clamp:4;max-height:68px}.kv.svc.open{grid-template-rows:26px auto;height:auto}
+ .ci{height:190px;padding-right:0} pre.code{height:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+ footer{flex-direction:column}
  .hy .tr,.vs .tr,.hy .tr.th,.vs .tr.th{grid-template-columns:minmax(0,112px) minmax(0,1fr);grid-template-rows:20px 20px;gap:2px 12px;align-content:center;height:58px}
  .hy .tr>div:first-child,.vs .tr>div:first-child,.hy .tr.th>span:first-child,.vs .tr.th>span:first-child{grid-row:1/3;white-space:normal;line-height:1.25}
  .hy .tr>div,.vs .tr>div{display:flex;align-items:center;gap:7px}.hy .tr>div.m,.vs .tr>div.m{display:block}.tr .ph{display:inline;vertical-align:-1px;margin-right:7px}
@@ -1059,6 +1089,21 @@ const E=[ // [id, path, kind, inks in while ...]
  ['prom-pollux',`M512 ${LP+222}V${LP+198}`,'scrape'],
  ['prom-castor',`M540 ${LP+274}V${LC+44}`,'scrape'],
  ['graf-prom',`M616 ${LP+248}H600`,'scrape']];
+// Below 980 px the same parts stack in one column, 400 wide: clients, then pollux's lane, the link,
+// castor's lane. They keep their ids, so drawDiagram updates either drawing.
+const NARROW=matchMedia('(max-width:980px)');
+const NP=100,NC=870,NB=[18,209],NW=173;   // the top of each lane; the two columns
+const NXY={browser:[NB[0],0,NW,56],apps:[NB[1],0,NW,56],
+ owui:[NB[0],NP+44,NW,56],litellm:[NB[1],NP+44,NW,56],'swap-pollux':[18,NP+124,364,150],
+ prom:[NB[0],NP+534,NW,52],graf:[NB[1],NP+534,NW,52],'hub-pollux':[NB[0],NP+600,NW,52],'fetch-pollux':[NB[1],NP+600,NW,52],backup:[NB[0],NP+666,NW,52],
+ cluster:[NB[0],NC+44,NW,56],'swap-castor':[18,NC+124,364,150],'hub-castor':[NB[0],NC+534,NW,52],'fetch-castor':[NB[1],NC+534,NW,52]};
+const EN={'browser-owui':'M104 56V142','apps-litellm':'M296 56V142','owui-litellm':`M191 ${NP+72}H207`,
+ 'litellm-pollux':`M296 ${NP+100}V${NP+122}`,'litellm-castor':`M382 ${NP+80}H391V${NC+199}H384`,'litellm-cluster':`M391 ${NC+72}H193`,
+ 'pollux-mem':`M200 ${NP+274}V${NP+292}`,'castor-mem':`M200 ${NC+274}V${NC+292}`,
+ 'prom-pollux':`M18 ${NP+552}H12V${NP+199}H16`,'prom-castor':`M18 ${NP+568}H9V${NC+199}H16`,'graf-prom':`M209 ${NP+560}H193`};
+const pos=n=>{if(!NARROW.matches)return n;const [x,y,w,h]=NXY[n.id];return {...n,x,y,w,h}};
+// The In memory panel beside (wide) or under (narrow) each llama-swap: x, y, width, and the most rows it lists.
+const memBox=box=>{const sw=pos(N.find(n=>n.swap===box));return NARROW.matches?{X:18,Y:sw.y+170,W:364,max:5,two:1}:{X:656,Y:sw.y,W:512,max:5}};
 function nodeState(n){if(n.ext)return 'ext';
  if(n.backup){const t=(PM().backup||{}).ts;return !t?'off':ST.time-t<36*3600?'up':'down'}
  if(!isUp(n.box))return 'down';if(n.hub)return 'up';
@@ -1068,16 +1113,31 @@ function nodeUrl(n){if(n.ep!=null)return epUrl(EP[n.ep]);if(n.hub)return `http:/
 function drawDiagramOnce(){
  const lane=(n,y)=>`<rect class="lane" x="218.5" y="${y+.5}" width="965" height="290"/><rect class="lanetab ${n}" x="218" y="${y}" width="5" height="291"/>`;
  const label=(n,y)=>`<text class="ln halo" x="236" y="${y+28}">${n}</text><text class="lr halo" x="${n==='pollux'?314:322}" y="${y+27}">${ROLE[n]}</text>`;
- const node=n=>{const u=nodeUrl(n),inner=`<g class="n" id="n-${n.id}" data-st="${nodeState(n)}"><title id="tt-${n.id}">${esc(n.t)}${u?' · '+esc(u):''}</title>
+ const node=n0=>{const n=pos(n0),u=nodeUrl(n),inner=`<g class="n" id="n-${n.id}" data-st="${nodeState(n)}"><title id="tt-${n.id}">${esc(n.t)}${u?' · '+esc(u):''}</title>
   <rect class="box" x="${n.x+.5}" y="${n.y+.5}" width="${n.w}" height="${n.h}"/><rect class="st" x="${n.x+n.w-16}" y="${n.y+12}" width="7" height="7"/>
   <text class="t" x="${n.x+14}" y="${n.y+23}">${esc(n.t)}</text><text class="s" x="${n.x+14}" y="${n.y+40}">${esc(n.s)}</text>
   ${n.ct?`<text class="ram" id="ram-${n.id}" x="${n.x+n.w-24}" y="${n.y+23}" text-anchor="end"></text>`:''}
   ${n.swap?`<g id="dsw-${n.swap}"></g>`:''}</g>`;return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${inner}</a>`:inner};
- const mem=(box,y)=>`<g><rect x="656.5" y="${y+.5}" width="512" height="150" fill="var(--paper)" stroke="var(--ink)"/><g id="dmem-${box}"></g></g>`;
- $('diagram').innerHTML=`<svg class="dg" viewBox="0 0 1200 640" role="img" aria-label="How a request flows through Binary Star">
- <defs><marker id="arw" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--ink)"/></marker>
+ const mem=box=>{const m=memBox(box);return `<g><rect x="${m.X+.5}" y="${m.Y+.5}" width="${m.W}" height="${m.two?40+m.max*36:150}" fill="var(--paper)" stroke="var(--ink)"/><g id="dmem-${box}"></g></g>`};
+ const defs=`<defs><marker id="arw" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--ink)"/></marker>
   <marker id="arwm" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--mute)"/></marker>
-  <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--paper)"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--hair)" stroke-width="2"/></pattern></defs>
+  <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--paper)"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--hair)" stroke-width="2"/></pattern></defs>`;
+ const legend=[['<path class="e req" d="M0 4H34"/>','request'],['<path class="e scrape" d="M0 4H34"/>','metrics scrape'],['<path class="e on" d="M0 4H34" style="animation:none"/>','tokens flowing'],
+  ['<rect x="0.5" y="-3.5" width="34" height="14" fill="url(#hatch)" stroke="var(--mute)"/>','switched off'],['<rect x="0.5" y="-3.5" width="34" height="14" fill="none" stroke="var(--ink)" stroke-dasharray="3 3"/>','outside the boxes'],
+  ['<rect x="0.5" y="-3.5" width="34" height="14" fill="none" stroke="var(--red)" stroke-width="2"/>','down']];
+ if(NARROW.matches){
+  const nlane=(n,y,h)=>`<rect class="lane" x="0.5" y="${y+.5}" width="399" height="${h}"/><rect class="lanetab ${n}" x="0" y="${y}" width="5" height="${h+1}"/><text class="ln halo" x="18" y="${y+28}">${n}</text>`;
+  $('diagram').innerHTML=`<svg class="dg" viewBox="0 0 400 1560" role="img" aria-label="How a request flows through Binary Star">${defs}
+  <line class="wire" x1="0" y1="78.5" x2="400" y2="78.5"/><rect x="62" y="71" width="276" height="16" fill="var(--paper)"/><text class="lr" x="200" y="82" text-anchor="middle">home network · tailscale · firewall</text>
+  ${nlane('pollux',NP,736)}${nlane('castor',NC,604)}
+  <line class="wire" x1="0" y1="${NP+750}" x2="400" y2="${NP+750}"/><line class="wire" x1="0" y1="${NP+754}" x2="400" y2="${NP+754}"/>
+  <rect x="22" y="${NP+743}" width="356" height="18" fill="var(--paper)"/><text class="wirel" x="200" y="${NP+756}" text-anchor="middle">10 GbE direct link · 10.77.0.0/30 · jumbo frames</text>
+  ${E.map(([id,,k])=>`<path class="e ${k}" id="e-${id}" d="${EN[id]}"/>`).join('')}
+  ${N.map(node).join('')}${mem('pollux')}${mem('castor')}
+  <g class="lg" transform="translate(18 ${NC+626})">${legend.map(([g,s],i)=>`<g transform="translate(${i<3?0:191} ${(i%3)*25})">${g}<text x="44" y="8">${s}</text></g>`).join('')}</g>
+  </svg>`;return}
+ $('diagram').innerHTML=`<svg class="dg" viewBox="0 0 1200 640" role="img" aria-label="How a request flows through Binary Star">
+ ${defs}
  <line class="wire" x1="196.5" y1="${LP}" x2="196.5" y2="${LC+291}"/>
  <text transform="translate(190 ${(LP+LC+291)/2}) rotate(-90)" text-anchor="middle" class="lr">home network · tailscale · firewall</text>
  ${lane('pollux',LP)}${lane('castor',LC)}
@@ -1086,7 +1146,7 @@ function drawDiagramOnce(){
  ${E.map(([id,d,k])=>`<path class="e ${k}" id="e-${id}" d="${d}"/>`).join('')}
  ${label('pollux',LP)}${label('castor',LC)}
  ${N.map(node).join('')}
- ${mem('pollux',LP+46)}${mem('castor',LC+46)}
+ ${mem('pollux')}${mem('castor')}
  <g class="lg" transform="translate(656 ${LC+226})"><path class="e req" d="M0 4H34"/><text x="44" y="8">request</text>
   <path class="e scrape" d="M150 4H184"/><text x="194" y="8">metrics scrape</text>
   <path class="e on" d="M330 4H364" style="animation:none"/><text x="374" y="8">tokens flowing</text>
@@ -1102,7 +1162,7 @@ function drawDiagram(){
   setText('tt-'+n.id,n.t+(u?' · '+u:'')+(have.length?'\nRAM: '+have.sort((a,b)=>c[b]-c[a]).map(k=>k+' '+mib(c[k])).join(', '):''))}
  const cl=!!B('castor').cluster,lit={any:BOXES.some(busy),pollux:busy('pollux'),castor:busy('castor')&&!cl,cluster:cl&&busy('castor')};
  for(const [id,,,when] of E){const el=$('e-'+id);if(el)el.classList.toggle('on',!!(when&&lit[when]))}
- for(const box of BOXES){const b=B(box),p=PB(box),sw=N.find(n=>n.swap===box),x=sw.x+14,y=sw.y;
+ for(const box of BOXES){const b=B(box),p=PB(box),sw=pos(N.find(n=>n.swap===box)),x=sw.x+14,y=sw.y;
   const st=b.down?['bad','No answer']:!b.llm?(b.cluster?['idle','Lent to cluster']:['bad','Down']):busy(box)?['gen','Writing']:(b.starting||[]).length?['ld','Loading']:['idle','Idle'];
   const engines=[...new Set((b.loaded||[]).concat(b.starting||[]).map(m=>(b.engines||{})[m]).filter(Boolean))];
   put('dsw-'+box,`<line class="hair" x1="${sw.x}" y1="${y+54}" x2="${sw.x+sw.w}" y2="${y+54}"/>
@@ -1116,20 +1176,24 @@ function drawDiagram(){
   const mem=MEM(box);
   for(const id of Object.keys(mem.g))if(!rows.some(r=>r.id===id))rows.push({id,on:1,eng:id==='cluster'?'llama.cpp RPC':''});
   for(const [pn,v] of Object.entries(mem.o))rows.push({id:pn,on:1,eng:'not a model',gb:v,other:1});
-  const X=656,Y=sw.y,max=5,more=rows.length>max?rows.length-(max-1):0,shown=more?rows.slice(0,max-1):rows;
-  let h=`<text class="mh" x="${X+16}" y="${Y+23}">In memory</text><text class="mhr" x="${X+496}" y="${Y+23}" text-anchor="end">${g.used!=null?gib(g.used)+' / '+gib(g.total):''}</text>
-   <line class="rule" x1="${X}" y1="${Y+34.5}" x2="${X+512}" y2="${Y+34.5}"/>`;
-  if(b.down)h+=`<text class="meng" x="${X+16}" y="${Y+60}">${esc(box)} is not answering: ${esc((b.error||'').slice(0,70))}</text>`;
-  else if(!rows.length)h+=`<text class="meng" x="${X+16}" y="${Y+60}">Nothing loaded. The first request for a model loads it (5–60 s).</text>`;
-  shown.forEach((r,i)=>{const yy=Y+58+i*22,spd=p.speed&&p.speed[r.id],kv=p.kv&&p.kv[r.id],wr=p.busy&&p.busy[r.id],
-    gm=r.gb??mem.g[r.id],eng=r.eng||(b.engines||{})[r.id]||'';
+  const {X,Y,W,max,two}=memBox(box),R=X+W-16,more=rows.length>max?rows.length-(max-1):0,shown=more?rows.slice(0,max-1):rows,rh=two?36:22;
+  let h=`<text class="mh" x="${X+16}" y="${Y+23}">In memory</text><text class="mhr" x="${R}" y="${Y+23}" text-anchor="end">${g.used!=null?gib(g.used)+' / '+gib(g.total):''}</text>
+   <line class="rule" x1="${X}" y1="${Y+34.5}" x2="${X+W}" y2="${Y+34.5}"/>`;
+  if(b.down)h+=two?`<text class="meng" x="${X+16}" y="${Y+60}">${esc(box)} is not answering:</text><text class="meng" x="${X+16}" y="${Y+78}">${esc((b.error||'').slice(0,48))}</text>`
+   :`<text class="meng" x="${X+16}" y="${Y+60}">${esc(box)} is not answering: ${esc((b.error||'').slice(0,70))}</text>`;
+  else if(!rows.length)h+=two?`<text class="meng" x="${X+16}" y="${Y+60}">Nothing loaded. The first request for a model</text><text class="meng" x="${X+16}" y="${Y+78}">loads it (5–60 s).</text>`
+   :`<text class="meng" x="${X+16}" y="${Y+60}">Nothing loaded. The first request for a model loads it (5–60 s).</text>`;
+  shown.forEach((r,i)=>{const yy=Y+58+i*rh,spd=p.speed&&p.speed[r.id],kv=p.kv&&p.kv[r.id],wr=p.busy&&p.busy[r.id],
+    gm=r.gb??mem.g[r.id],eng=r.eng||(b.engines||{})[r.id]||'',sp=r.ld?'loading…':spd?tps(spd)+' tok/s':'',gt=gm!=null?gib(gm):'';
    h+=`<g><title>${esc([r.id,eng,gm!=null?gib(gm)+' of GPU memory':'',wr?'writing':'',kv?`KV cache ${Math.round(kv*100)}% full`:''].filter(Boolean).join(' · '))}</title>
-   <rect class="mk ${box}" x="${X+16}" y="${yy-8}" width="7" height="7" ${r.ld?'opacity=".35"':''}${r.other?' style="fill:var(--faint)"':''}/><text class="mid${r.other?' oth':''}" x="${X+32}" y="${yy}">${esc(r.id)}</text>
-   <text class="meng" x="${X+244}" y="${yy}">${esc(eng)}</text>
-   <text class="mgb" x="${X+392}" y="${yy}" text-anchor="end">${gm!=null?gib(gm):''}</text>
-   <text class="mspd${wr?' wr':''}" x="${X+496}" y="${yy}" text-anchor="end">${r.ld?'loading…':spd?tps(spd)+' tok/s':''}</text></g>
-   ${i<shown.length-1?`<line class="hair" x1="${X+16}" y1="${yy+8}" x2="${X+496}" y2="${yy+8}"/>`:''}`});
-  if(more)h+=`<text class="meng" x="${X+32}" y="${Y+58+(max-1)*22}">+ ${more} more: ${esc(rows.slice(max-1).map(r=>r.id).join(', '))}</text>`;
+   <rect class="mk ${box}" x="${X+16}" y="${yy-8}" width="7" height="7" ${r.ld?'opacity=".35"':''}${r.other?' style="fill:var(--faint)"':''}/><text class="mid${r.other?' oth':''}" x="${X+32}" y="${yy}">${esc(r.id)}</text>`+
+   (two?`<text class="mspd${wr?' wr':''}" x="${R}" y="${yy}" text-anchor="end">${sp}</text>
+   <text class="meng" x="${X+32}" y="${yy+16}">${esc(eng)}</text><text class="mgb" x="${R}" y="${yy+16}" text-anchor="end">${gt}</text></g>`
+   :`<text class="meng" x="${X+244}" y="${yy}">${esc(eng)}</text>
+   <text class="mgb" x="${X+392}" y="${yy}" text-anchor="end">${gt}</text>
+   <text class="mspd${wr?' wr':''}" x="${R}" y="${yy}" text-anchor="end">${sp}</text></g>`)+
+   (i<shown.length-1?`<line class="hair" x1="${X+16}" y1="${yy+rh-14}" x2="${R}" y2="${yy+rh-14}"/>`:'')});
+  if(more){const rest=rows.slice(max-1).map(r=>r.id).join(', ');h+=`<text class="meng" x="${X+32}" y="${Y+58+(max-1)*rh}">+ ${more} more: ${esc(two&&rest.length>40?rest.slice(0,39)+'…':rest)}</text>`}
   put('dmem-'+box,h)}}
 
 // ---- Boxes ---------------------------------------------------------------------------------
@@ -1151,7 +1215,8 @@ function svc(n){const c=MEM(n).c,ks=Object.keys(c).sort((a,b)=>c[b]-c[a]),all=ks
 // NordVPN for the chat page's tools (search, page reading, code), on the box that has it. A click
 // writes the switch (POST /api/vpn); host/vpn.py restarts the tools and Open WebUI, about 30 s, so the
 // row says Switching until the tunnel matches the switch.
-let VPNP=null;   // {want, t}: a click not yet carried out
+let VPNP=null;
+const SVC={};   // box -> its Services row shows every container (a click toggles it)   // {want, t}: a click not yet carried out
 function vpnRow(n){const b=B(n),v=b.vpn,none=t=>`<div class="one m mute">${t}</div><div class="x"></div>`;
  if(b.down)return none('—');
  if(!v)return none(n==='pollux'?'not set up · NORDVPN_PRIVATE_KEY in .env':'none · the chat tools run on pollux');
@@ -1181,14 +1246,14 @@ function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),dow
   <div class="kv"><span class="k">GPU</span><div class="one m">${p.gpu_busy!=null?Math.round(p.gpu_busy)+'% busy':'—'} · ${p.gpu_temp!=null?Math.round(p.gpu_temp)+' °C':'—'} · ${p.gpu_watts!=null?p.gpu_watts.toFixed(0)+' W':'—'}<span class="mute"> · ${tps(p.gen_tps)} out · ${tps(p.prompt_tps)} in tok/s</span></div>
    <div class="x">${spark([[n,SER('watts')[n]]],120,28)}</div></div>
   <div class="kv"><span class="k">Memory</span><div><div class="top m"><span>${gib(b.mem_avail)} free / ${gib(b.mem_total)}</span><span class="mute">load ${b.load!=null?b.load.toFixed(2):'—'}</span></div>${meter(mp)}</div>${side('shared with gpu')}</div>
-  <div class="kv"><span class="k">Services</span>${svc(n)}</div>
+  <div class="kv svc${SVC[n]?' open':''}" data-svc="${n}" title="${SVC[n]?'Show less':'Show every container'}"><span class="k">Services <span class="faint">${SVC[n]?'−':'+'}</span></span>${svc(n)}</div>
   <div class="kv"><span class="k">Model drive</span><div><div class="top m"><span>${gb(b.disk_free)} free / ${gb(b.disk_size)}</span><span class="mute">${dp?dp.toFixed(0)+'% used':''}</span></div>${meter(dp)}</div>${side('/srv/models')}</div>
   <div class="kv"><span class="k">Downloads</span><div>${d0?`<div class="top m"><span class="ell">${esc(d0.model.split('/').pop())}${dl.length>1?` <span class="mute">+${dl.length-1}</span>`:''}</span><span class="mute">${dlp.toFixed(1)}% of ${gb(d0.total)}${d0.eta?' · '+ago(d0.eta)+' left':''}</span></div>${meter(dlp)}`:'<span class="mute">none</span>'}</div><div class="x"></div></div>
   <div class="kv"><span class="k">Network</span>${net(n)}</div>
   <div class="kv"><span class="k">VPN</span>${vpnRow(n)}</div>
   <div class="kv"><span class="k">Updates</span><div class="flags cap">${u?(fl.length?fl.map(([c,s])=>`<span class="flag ${c}">${esc(s)}</span>`).join(''):'<span class="mute">all current</span>'):'<span class="mute">not checked yet · make updates</span>'}</div>
    ${side(u&&u.checked?'checked '+ago(ST.time-u.checked)+' ago':'')}</div>
-  <div class="kv"><span class="k">Software</span><div class="one m mute">${['llama-swap','llama.cpp','kernel','tailscale'].map(c=>vs[c]?`${c} ${esc(String(vs[c]).replace(/^1\.1\.1-dev /,''))}`:'').filter(Boolean).join(' · ')||'—'}</div><div class="x"></div></div>
+  <div class="kv"><span class="k">Software</span><div class="two m mute">${['llama-swap','llama.cpp','kernel','tailscale'].map(c=>vs[c]?`${c} ${esc(String(vs[c]).replace(/^1\.1\.1-dev /,''))}`:'').filter(Boolean).join(' · ')||'—'}</div><div class="x"></div></div>
  </section>`}).join(''))}
 
 // ---- Models --------------------------------------------------------------------------------
@@ -1295,19 +1360,21 @@ function copy(t,el){const was=el.textContent,done=()=>{el.textContent='Copied';s
  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).then(done);
  const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();   // plain HTTP: no clipboard API
  try{document.execCommand('copy');done()}finally{ta.remove()}}
-document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-tab],[data-copycode],[data-sel]');if(!t)return;
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-tab],[data-copycode],[data-sel],[data-svc]');if(!t)return;
  if(t.dataset.copy!=null){ev.stopPropagation();return copy(t.dataset.copy,t)}
  if(t.dataset.ctl){ev.stopPropagation();return ctl(t.dataset.ctl,t.dataset.id,t)}
  if(t.dataset.vpn){ev.stopPropagation();return vpnSet(t.dataset.vpn,t)}
  if(t.dataset.tab){TAB=t.dataset.tab;return drawCall()}
  if(t.dataset.copycode)return copy($('code').textContent,t);
- if(t.dataset.sel){SEL=t.dataset.sel;drawModels()}});
+ if(t.dataset.sel){SEL=t.dataset.sel;drawModels()}
+ if(t.dataset.svc){SVC[t.dataset.svc]=!SVC[t.dataset.svc];drawBoxes()}});
 
 function draw(){drawAttention();drawKpis();drawDiagram();drawBoxes();drawModels();drawEndpoints();drawUpkeep();tick()}
 async function refresh(){try{const r=await fetch('/api/status',{cache:'no-store'});ST=await r.json();SKEW=Date.now()/1000-ST.time}catch(e){}draw()}
 setText('foot','served by '+HOST);
 try{if(ST)SKEW=Date.now()/1000-ST.time;drawDiagramOnce();drawCmds();if(ST)draw()}finally{document.documentElement.classList.add('drawn')}
 if(!ST)refresh();
+NARROW.addEventListener('change',()=>{drawDiagramOnce();for(const k in SEEN)if(/^d(sw|mem)-/.test(k))delete SEEN[k];if(ST)drawDiagram()});
 setInterval(()=>{if(!document.hidden)refresh()},5000);setInterval(tick,1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 </script><div id="drawn"></div></body></html>
