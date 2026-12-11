@@ -1119,7 +1119,7 @@ ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;ma
   <tr><td>Hard problems</td><td><code>qwen3.8-flash-next</code></td><td>castor</td><td>A bigger, smarter model at ~100 tok/s. Takes all of castor; the first request waits ~45 s.</td></tr>
   <tr><td>A whole codebase or book in one prompt</td><td><code>qwen3.8-flash-next-1m</code></td><td>castor</td><td>Flash-Next stretched to 1M tokens. Slightly worse on short prompts, so use it only for long ones. <code>qwen4-35b-a3b</code> also takes 1M and reads faster.</td></tr>
   <tr><td>Agents that rewrite whole files</td><td><code>qwen3-coder-next</code></td><td>castor</td><td>Copies unchanged code back at ~340 tok/s, but writes new code at ~50. Prefer agents that send small edits instead.</td></tr>
-  <tr><td>Chat while castor is busy</td><td><code>qwen3.6-35b-a3b</code></td><td>pollux</td><td>~100 tok/s, 256k context. A good second agent model.</td></tr>
+  <tr><td>Chat while castor is busy</td><td><code>qwen4-35b-a3b-pollux</code></td><td>pollux</td><td>The same Qwen4 on pollux: ~160 tok/s, 1M context, reads images. A good second agent model.</td></tr>
   <tr><td>Step-by-step reasoning</td><td><code>gpt-oss-120b</code></td><td>pollux</td><td>Thinks before answering. ~50 tok/s, 128k context.</td></tr>
   <tr><td>No refusals, fast</td><td><code>qwen4-35b</code></td><td>castor</td><td>Qwen4 with the refusals removed, as fast as the original. 1M context, reads images.</td></tr>
   <tr><td>No refusals, harder questions</td><td><code>qwen3.8-flash-next-uncensored</code></td><td>pollux</td><td>Smarter, but slow to read long prompts (~550 tok/s). Keep prompts short.</td></tr>
@@ -1347,7 +1347,7 @@ const GM=[
  {id:'qwen3.8-flash-next',name:'Qwen3.8 Flash-Next',ctx:262144,out:32768,think:1},
  {id:'qwen3.8-flash-next-1m',name:'Qwen3.8 Flash-Next 1M',ctx:1048576,out:32768,think:1},
  {id:'qwen3-coder-next',name:'Qwen3-Coder-Next 80B',ctx:262144,out:32768,think:0},
- {id:'qwen3.6-35b-a3b',name:'Qwen3.6 35B',ctx:262144,out:32768,think:1},
+ {id:'qwen4-35b-a3b-pollux',name:'Qwen4 35B (pollux)',ctx:1048576,out:32768,think:1,img:1},
  {id:'gpt-oss-120b',name:'gpt-oss 120B',ctx:131072,out:32768,think:1},
  {id:'qwen4-35b',name:'Qwen4 35B uncensored',ctx:1048576,out:32768,think:1,img:1},
  {id:'qwen3.8-flash-next-uncensored',name:'Qwen3.8 Flash-Next uncensored',ctx:262144,out:32768,think:1},

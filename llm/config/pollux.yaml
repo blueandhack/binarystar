@@ -26,7 +26,7 @@ macros:
     -ub 2048 -b 2048 --spec-type ngram-mod,draft-mtp --spec-draft-n-max 2
     --spec-ngram-mod-n-match 12 --spec-ngram-mod-n-min 32 --spec-ngram-mod-n-max 256
   # The same with a separate DFlash2 draft model (-md, named by the model entry) guessing 7 tokens
-  # a step in place of MTP's 2 (Qwen3.6; README, "Speed").
+  # a step in place of MTP's 2 (Qwen3.6, which pollux ran until 2026-12-11; README, "Speed").
   fast-dflash: >
     -ub 2048 -b 2048 --spec-type ngram-mod,draft-dflash2 --spec-draft-n-max 7
     --spec-ngram-mod-n-match 12 --spec-ngram-mod-n-min 32 --spec-ngram-mod-n-max 256
@@ -71,33 +71,32 @@ models:
       -c 131072
       ${fast}
 
-  qwen3.6-35b-a3b:
-    name: "Fast: Qwen3.6 35B"
-    description: "Quick chat on pollux, free while castor is busy. ~110-130 tok/s, fast whole-file edits, 256k context."
+  qwen4-35b-a3b-pollux:
+    name: "Fast: Qwen4 35B on pollux"
+    description: "The same Qwen4 as castor's first choice, free while castor is busy. ~160 tok/s, answers start at once, 1M context, reads images."
     capabilities:
-      context: 262144
-      in: [text]
+      context: 1048576
+      in: [text, image]
       tools: true
-    # Stays on llama.cpp. Loom's Qwen3.6 package wrote faster than MTP here (114 against 91 tok/s) and
-    # reads prompts faster (~2,900 against ~1,800 tok/s), but keeps only the first ~4k tokens of a
-    # chat between turns: each follow-up in a 28k-token chat waited 11s, against 0.2s here. Agents
-    # resend the whole chat every turn, so that costs more than it gains. Loom's Qwen4 package
-    # does not have this problem (castor). To try Loom again:
-    #   cmd: ${loom} --model=/models/loom/Qwen3.6-35B-A3B --memory_bytes=48gib
-    #   checkEndpoint: /v1/models
-    #   useModelName: "Qwen/Qwen3.6-35B-A3B"
-    # Guessing: text-copy (ngram) plus a DFlash2 draft model (block diffusion, 7 tokens a step)
-    # in place of the file's MTP layer. Thinking on, against ${fast-mtp}: code 90 -> 110 tok/s,
-    # prose 103 -> 119; whole-file edits unchanged (255 tok/s, exact); same memory (~32 GB at
-    # 262k). DFlash2 alone was faster on code but halved edit speed (README, "Speed").
-    capacities: {mem: 33}     # 32.1 measured
+    # The official Qwen4 on Halogen, as castor's qwen4-35b-a3b (the same files and ctl.py settings),
+    # in place of Qwen3.6 on llama.cpp since 2026-12-11. Measured on pollux the same day (README,
+    # "Speed" method), Qwen3.6 -> Qwen4: code 115 -> 139 tok/s and prose 92 -> 106 with thinking on,
+    # 121 -> 159 and 63 -> 103 with it off, whole-file edits 253 -> 274 (exact), prompt reading
+    # ~1,850 -> ~4,050 tok/s, follow-up in a 25k-token chat 0.26 -> 0.07 s. MMLU-Pro (120 questions,
+    # worked) 88 -> 99, HumanEval 55 -> 54 of 60. It needs 21 GiB more, so it no longer stays
+    # loaded beside a video model. To go back to Qwen3.6 (models/pull.sh fast):
+    #   cmd: |
+    #     ${server}
+    #     -m /models/unsloth/Qwen3.6-35B-A3B-MTP-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
+    #     -md /models/aminya/Qwen3.6-35B-A3B-DFlash2-GGUF/Qwen3.6-35B-A3B-DFlash2-Q8_0.gguf
+    #     -c 262144
+    #     ${fast-dflash}
+    # with mem 33, context 262144 and in [text].
+    capacities: {mem: 54}     # 35.1 GPU + 18.4 weights in the file cache (Halogen 0.23.1)
     evict_cost: 3              # the quick chat model: unloaded last
-    cmd: |
-      ${server}
-      -m /models/unsloth/Qwen3.6-35B-A3B-MTP-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
-      -md /models/aminya/Qwen3.6-35B-A3B-DFlash2-GGUF/Qwen3.6-35B-A3B-DFlash2-Q8_0.gguf
-      -c 262144
-      ${fast-dflash}
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/peonist-ai/halogen-qwen4-35b-a3b-ht4
+    checkEndpoint: /v1/models
+    unloadTimeout: 60
 
   qwen3.8-flash-next-uncensored:
     name: "Uncensored: Qwen3.8 Flash-Next"
@@ -267,14 +266,16 @@ models:
 
 # Which models share pollux is decided by memory (llama-swap's capacity router; README, "Sharing
 # memory"). Each model declares its size in GiB (capacities.mem); any set whose sizes add up to at most
-# the pool stays loaded together: Qwen3.6 beside a video model (79) or beside two image models (up to
-# 89), gpt-oss-120b beside UnCanny (89) or Z-Image (81). A model that doesn't fit unloads the cheapest
+# the pool stays loaded together: Qwen4 beside any one image model (up to 88) or beside Z-Image and
+# UnCanny (90), but not beside a video model (96-100); gpt-oss-120b beside UnCanny (89) or Z-Image
+# (81). A model that doesn't fit unloads the cheapest
 # set of idle models (lowest summed evict_cost, then the fewest); a request waits rather than unload
 # one that is still answering. A video model looks idle to llama-swap while it works (gateway/videos.py
 # only checks on the job now and then), so it costs the most to unload.
 #
-# Measured 2026-12-11 on pollux, each model alone beside the always-on ones (GPU memory, which here is
-# all a model holds; image and video models at their peak while working). With the always-on models
+# Measured 2026-12-11 on pollux, each model alone beside the always-on ones (GPU memory, plus on
+# Halogen its weight files, which it keeps in the file cache; image and video models at their peak
+# while working). With the always-on models
 # loaded and the chat page's services running, pollux has 103 GiB available; the pool leaves 13 of
 # them for those services to grow (Jupyter and the models' terminal may each take 16). The always-on
 # models declare no size: they are counted in that 103, so they never need room and are never

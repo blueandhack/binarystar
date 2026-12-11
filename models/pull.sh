@@ -9,7 +9,8 @@
 #   ./models/pull.sh ltx         # LTX-2.3, the second video model, also with sound (~34GB)
 #   ./models/pull.sh cluster     # the two-box models for Phase 3 (~340GB)
 #   ./models/pull.sh reap        # or one of them: reap (148GB) | qwen397 (190GB)
-#   ./models/pull.sh loom-qwen3.6  # Loom's Qwen3.6 package (22GB), only to try it (pollux.yaml)
+#   ./models/pull.sh fast        # Qwen3.6-35B-A3B and its DFlash2 draft (23GB), to go back to it (pollux.yaml)
+#   ./models/pull.sh loom-qwen3.6  # Loom's Qwen3.6 package (22GB), only to try it (README, "Engines")
 #   ./models/pull.sh loom-qwen4  # Loom's Qwen4 package (37GB), to go back to Loom (castor.yaml)
 #   ./models/pull.sh halogen     # Halogen's Qwen4-35B-A3B (37GB) and Qwen3.8-Flash-Next (111GB)
 #
@@ -130,8 +131,9 @@ loom_get() {  # repo:preset name: a Loom package (program, tokenizer and GGUF we
 
 gpt_oss()   { get ggml-org/gpt-oss-120b-GGUF        'gpt-oss-120b-MXFP4.gguf'; }
 coder()     { get unsloth/Qwen3-Coder-Next-GGUF     'Qwen3-Coder-Next-UD-Q4_K_XL.gguf'; }
-# The MTP repo: same weights plus the layer that guesses the next tokens (see ${fast-mtp}), and
-# the DFlash2 draft model pollux.yaml now guesses with instead (README, "Speed").
+# Qwen3.6, pollux's quick chat model until 2026-12-11 (now Halogen's Qwen4; pollux.yaml has the lines to
+# go back). The MTP repo: same weights plus the layer that guesses the next tokens (see ${fast-mtp}),
+# and the DFlash2 draft model pollux.yaml guessed with instead (README, "Speed").
 fast()      { get unsloth/Qwen3.6-35B-A3B-MTP-GGUF  'Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf'
               get aminya/Qwen3.6-35B-A3B-DFlash2-GGUF 'Qwen3.6-35B-A3B-DFlash2-Q8_0.gguf'; }
 # Uncensored models (README, "Uncensored models"): Qwen4 with its guessing layer in a separate file,
@@ -215,8 +217,9 @@ qwen397()   { get unsloth/Qwen3.5-397B-A17B-GGUF    'UD-IQ4_XS/*'; }
 
 case "${1:-}" in
   phase1)  gpt_oss; coder; fast ;;
+  fast)    fast ;;
   castor)  coder; qwen4; halogen_qwen4; minimax ;;
-  pollux)  gpt_oss; fast; flash_unc; embedder; reranker; helper; img_edit; img_fast; img_photo ;;
+  pollux)  gpt_oss; halogen_qwen4; flash_unc; embedder; reranker; helper; img_edit; img_fast; img_photo ;;
   images)  img_edit; img_fast; img_photo ;;
   video)   video ;;
   ltx)     ltx ;;
