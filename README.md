@@ -1,7 +1,7 @@
 <h1>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo/animated/intro-on-dark.svg">
-    <img src="assets/logo/animated/intro-on-light.svg" alt="Binary Star: pollux and castor orbit each other and lock into the logo" width="540">
+    <img src="assets/logo/animated/intro-on-light.svg" alt="Binary Star: castor's ring draws round pollux's disc and slides aside into the logo" width="540">
   </picture>
 </h1>
 

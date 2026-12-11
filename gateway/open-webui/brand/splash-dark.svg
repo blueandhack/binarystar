@@ -1,13 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="160" viewBox="0 -20 200 160" role="img" aria-label="Binary Star">
 <title>Binary Star</title>
-<!-- The chat page's splash (gateway/compose.yaml): the intro's lock-in (assets/logo/animated), cut to
-     a second, then a slow pulse from castor's ring until Open WebUI has loaded. -->
-<style>.a{animation-duration:2.5s;animation-iteration-count:1;animation-fill-mode:both}.in{animation-name:in}@keyframes in{0%{opacity:0}8%,100%{opacity:1}}.orbit{animation-name:orbit}@keyframes orbit{0%{transform:translate(100px,60px) rotate(-90deg) translate(-100px,-60px);animation-timing-function:cubic-bezier(.3,.15,.25,1)}44%,100%{transform:translate(100px,60px) rotate(0deg) translate(-100px,-60px)}}.pol{animation-name:pol}@keyframes pol{0%{transform:translate(-12px,0);animation-timing-function:cubic-bezier(.6,0,.3,1)}44%,100%{transform:translate(0,0)}}.cas{animation-name:cas}@keyframes cas{0%{transform:translate(12px,0);animation-timing-function:cubic-bezier(.6,0,.3,1)}44%,100%{transform:translate(0,0)}}.ring{stroke-width:6px;animation-name:ring}@keyframes ring{0%,40%{stroke-width:10px}50%,100%{stroke-width:6px}}.hand{opacity:0;animation-name:hand}@keyframes hand{0%,43%{opacity:1;transform:translate(124px,0) scaleX(1) translate(-124px,0);animation-timing-function:cubic-bezier(.5,0,.75,0)}51%{opacity:1;transform:translate(124px,0) scaleX(0) translate(-124px,0)}52%,100%{opacity:0;transform:translate(124px,0) scaleX(0) translate(-124px,0)}}.echo{opacity:0;animation:echo 1.6s cubic-bezier(.2,.6,.35,1) 1.1s infinite forwards}@keyframes echo{0%{opacity:.7;transform:translate(122px,60px) scale(1) translate(-122px,-60px)}70%,100%{opacity:0;transform:translate(122px,60px) scale(1.34) translate(-122px,-60px)}}@media (prefers-reduced-motion:reduce){.a,.echo{animation:none}}</style>
-<g class="a in">
-<g class="a orbit">
-<g class="a pol"><path fill="#F5A742" fill-rule="evenodd" d="M94.49 17.06A46 46 0 1 0 94.49 102.94A51 51 0 0 1 94.49 17.06ZM108.49 25.56A46 46 0 0 1 108.49 94.44A37 37 0 0 1 108.49 25.56Z"/></g>
-<g class="a cas"><path class="a hand" fill="#8CCBFF" d="M110.91 27.86A46 46 0 0 1 110.91 92.14A34 34 0 0 1 110.91 27.86Z"/><circle class="a ring" cx="122" cy="60" r="44" fill="none" stroke="#8CCBFF"/></g>
-</g>
-<circle class="echo" cx="122" cy="60" r="44" fill="none" stroke="#8CCBFF" stroke-width="2"/>
-</g>
+<!-- The chat page's splash (gateway/compose.yaml): the intro's eclipse (assets/logo/animated) in
+     1.65 s, then castor's ring breathes slowly until Open WebUI has loaded. -->
+<style>.a{animation-duration:1.65s;animation-iteration-count:1;animation-fill-mode:both}.disc{animation-name:disc}.mv{animation-name:draw,slide}@keyframes disc{0%,6.06%{opacity:0;animation-timing-function:cubic-bezier(.2,0,0,1)}30.3%,100%{opacity:1}}@keyframes draw{0%,12.12%{stroke-dasharray:0 101;animation-timing-function:cubic-bezier(.45,0,.15,1)}48.48%,100%{stroke-dasharray:101 0}}@keyframes slide{0%,51.52%{transform:translate(-44px,0);animation-timing-function:cubic-bezier(.7,0,.3,1)}100%{transform:translate(0,0)}}.wait{animation:wait 1.8s ease-in-out 2s infinite}@keyframes wait{50%{opacity:.4}}@media (prefers-reduced-motion:reduce){.a,.wait{animation:none}}</style>
+<mask id="cut" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112"><rect x="26" y="4" width="150" height="112" fill="#fff"/><path class="a mv" d="M122 16a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z" fill="none" stroke="#000" stroke-width="14" pathLength="100"/></mask><g mask="url(#cut)"><circle class="a disc" cx="78" cy="60" r="46" fill="#F5A742"/></g>
+<g class="wait"><path class="a mv" d="M122 16a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z" fill="none" stroke="#8CCBFF" stroke-width="6" pathLength="100"/></g>
 </svg>

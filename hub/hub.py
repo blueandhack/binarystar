@@ -1281,16 +1281,14 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
    motion) the script after the mark swaps the animated parts for a still drawing of that frame. iPhone
    Safari lost the mark on a real phone, never in the simulator: whatever its animation engine does,
    nothing animated is left to lose. */
-/* The logo's intro: the amber disc (pollux) appears, the blue ring (castor) draws itself around it, then
-   slides right into place, cutting the disc as it goes (a total eclipse becoming the mark). 1.65 s, inside
-   the mark's own box, once per tab (the bar's links don't replay it), and not at all with reduced motion.
-   The cut is a paper-coloured stroke under the ring: the mark always sits on the paper. */
-.bsl{overflow:hidden;flex:none}.bsl .cut{stroke:var(--paper)}
-.bsl .mv{transform-box:fill-box;transform-origin:center;transform:rotate(-90deg);stroke-dasharray:100 100}
+/* The logo's intro, the same as assets/logo/animated: pollux's disc fades in, castor's ring draws round
+   it from 12 o'clock, then slides right into place, its mask cutting the disc as it goes. 1.65 s, inside
+   the mark's own box, once per tab (the bar's links don't replay it), and not at all with reduced motion. */
+.bsl{overflow:hidden;flex:none}
 .bsl-play .disc{animation:bsl-in .4s cubic-bezier(.2,0,0,1) .1s backwards}
 .bsl-play .mv{animation:bsl-draw .6s cubic-bezier(.45,0,.15,1) .2s backwards,bsl-slide .8s cubic-bezier(.7,0,.3,1) .85s backwards}
-@keyframes bsl-in{from{opacity:0}}@keyframes bsl-draw{from{stroke-dashoffset:100}}
-@keyframes bsl-slide{from{transform:translateX(-44px) rotate(-90deg)}}
+@keyframes bsl-in{from{opacity:0}}@keyframes bsl-draw{from{stroke-dasharray:0 101}to{stroke-dasharray:101 0}}
+@keyframes bsl-slide{from{transform:translate(-44px,0)}}
 @media(prefers-reduced-motion:reduce){.bsl *{animation:none!important}}
 
 /* Below 1180 px each container is three lines instead of a table row:
@@ -1363,7 +1361,7 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
 <nav class="bar cap" aria-label="Binary Star pages"><div><a href="/" aria-current="page">Status</a><a href="/models/">Models</a><span class="who">%BOX%</span><a href="/logout">Sign out</a></div></nav>
 <main>
 <header class="mast">
- <div class="word"><svg class="bsl" viewBox="26 4 150 112" width="58" height="43" aria-hidden="true"><circle class="disc" cx="78" cy="60" r="46" fill="#D9821A"/><circle class="mv cut" cx="122" cy="60" r="44" fill="none" stroke-width="14" pathLength="100"/><circle class="mv" cx="122" cy="60" r="44" fill="none" stroke="#2E74C2" stroke-width="6" pathLength="100"/></svg><script>{const s=document.currentScript.previousElementSibling;try{if(!sessionStorage.getItem('bsl')){sessionStorage.setItem('bsl','1');requestAnimationFrame(()=>s.classList.add('bsl-play'))}}catch(e){}}</script><h1>Binary Star</h1></div>
+ <div class="word"><svg class="bsl" viewBox="26 4 150 112" width="58" height="43" aria-hidden="true"><mask id="bsl-cut" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112"><rect x="26" y="4" width="150" height="112" fill="#fff"/><path class="mv" d="M122 16a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z" fill="none" stroke="#000" stroke-width="14" pathLength="100"/></mask><g mask="url(#bsl-cut)"><circle class="disc" cx="78" cy="60" r="46" fill="#D9821A"/></g><path class="mv" d="M122 16a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z" fill="none" stroke="#2E74C2" stroke-width="6" pathLength="100"/></svg><script>{const s=document.currentScript.previousElementSibling;try{if(!sessionStorage.getItem('bsl')){sessionStorage.setItem('bsl','1');requestAnimationFrame(()=>s.classList.add('bsl-play'))}}catch(e){}}</script><h1>Binary Star</h1></div>
  <div class="spec cap"><b>castor + pollux</b> · two Ryzen AI Max+ 395 boxes · 2 × 128 GB unified memory · one API</div>
  <div class="verdict" id="verdict"><span class="v" id="verdict-t">All clear</span><span class="t cap" id="age">checking</span></div>
 </header>
