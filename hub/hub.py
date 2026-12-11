@@ -1080,7 +1080,7 @@ const N=[
  {id:'browser',x:16,y:LP+46,w:150,h:56,t:'Browser',s:'chat · hub · grafana',ext:1},
  {id:'apps',x:16,y:LP+126,w:150,h:56,t:'Apps and agents',s:'api · own key each',ext:1},
  {id:'owui',x:236,y:LP+46,w:170,h:56,t:'Open WebUI',s:':3000 · chat page',box:'pollux',port:3000,ep:0,
-  ct:['open-webui','docling','kokoro','jupyter','searxng','playwright','videos','vpn-search','vpn-read','vpn-code']},
+  ct:['open-webui','docling','kokoro','jupyter','searxng','playwright','videos','resolver','vpn-search','vpn-read','vpn-code']},
  {id:'litellm',x:236,y:LP+126,w:170,h:56,t:'LiteLLM',s:':4000 · keys · logs',box:'pollux',port:4000,ep:2,ct:['litellm','litellm-db']},
  {id:'swap-pollux',x:446,y:LP+46,w:170,h:150,t:'llama-swap',s:':8080 · loads on demand',box:'pollux',port:8080,ep:5,swap:'pollux',ct:['llm','halogen-ctl']},
  {id:'hub-pollux',x:236,y:LP+222,w:172,h:52,t:'Hub',s:':80 · status · mcp',box:'pollux',hub:1,ct:['hub']},
@@ -1228,7 +1228,7 @@ function svc(n){const c=MEM(n).c,ks=Object.keys(c).sort((a,b)=>c[b]-c[a]),all=ks
  if(!ks.length)return `<div class="one m mute">${isUp(n)?'not measured yet · make memory':'—'}</div><div class="x"></div>`;
  return `<div class="two m" title="${esc(all)}">${two}</div><div class="x cap mute">${gib(ks.reduce((a,k)=>a+c[k],0))} in all</div>`}
 // NordVPN for the chat page's tools (search, page reading, code), on the box that has it. A click
-// writes the switch (POST /api/vpn); host/vpn.py restarts the tools and Open WebUI, about 30 s, so the
+// writes the switch (POST /api/vpn); host/vpn.py restarts the tools and Open WebUI's resolver, 10-30 s, so the
 // row says Switching until the tunnel matches the switch.
 let VPNP=null;
 const SVC={};   // box -> its Services row shows every container (a click toggles it)   // {want, t}: a click not yet carried out
@@ -1244,7 +1244,7 @@ function vpnRow(n){const b=B(n),v=b.vpn,none=t=>`<div class="one m mute">${t}</d
  const txt=v.want==='off'?(busy?'switching off':`<span class="ink">off</span><span class="mute"> · tools use the home connection</span>`)
   :done?`<span class="ink">on</span><span class="mute"> · ${cities}</span>`:busy&&VPNP?'switching on':`<span class="red">on · ${v.up} of ${v.tunnels.length} up</span><span class="mute"> · ${cities}</span>`;
  const btn=VPNP?'<button class="act" disabled>Switching</button>'
-  :`<button class="act" data-vpn="${v.want==='off'?'on':'off'}" title="Restarts the chat page and its tools: about 30 s">${v.want==='off'?'Turn on':'Turn off'}</button>`;
+  :`<button class="act" data-vpn="${v.want==='off'?'on':'off'}" title="Restarts the chat page's tools (10-30 s); the chat page stays up">${v.want==='off'?'Turn on':'Turn off'}</button>`;
  return `<div class="one m mute" title="${esc(tip)}">${txt}</div><div class="x b">${btn}</div>`}
 async function vpnSet(want,el){el.disabled=true;el.textContent='Switching';VPNP={want,t:Date.now()};
  try{const r=await fetch('/api/vpn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({want})});

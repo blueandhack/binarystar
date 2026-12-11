@@ -9,8 +9,8 @@
      ■ VPN · SWITCHING ON…   after an admin pressed the button, until the change has taken
 
    An admin also gets a button on the badge: TURN OFF (pressed twice: the first press asks CONFIRM
-   OFF), or TURN ON. Switching recreates Open WebUI as well, so the page's server is away for about
-   half a minute; the badge says SWITCHING until the new state shows, across a reload too.
+   OFF), or TURN ON. Switching restarts the tools (not this page) for 10-30 s; the badge says
+   SWITCHING until the new state shows, across a reload too.
 
    Hidden when the box has no VPN or no one is signed in. Asks every 15 s while the tab is open,
    every 3 s while switching. */
@@ -75,7 +75,7 @@
     const where = exits.map(e => `${TOOL[e.tool] || e.tool}: ${place(e) || 'connected'}`).join('\n');
     if (p) {
       label.textContent = 'VPN · switching ' + p.want + '…';
-      b.title = `Turning the VPN ${p.want}. The chat page restarts too: it is back in about half a minute.`;
+      b.title = `Turning the VPN ${p.want}. Web search, page reading and code are back in 10-30 seconds; the chat keeps working.`;
       b.style.color = 'var(--app-fg,#111110)';
     } else {
       label.textContent = on ? `VPN · ${exits.length} exits` + (lands.length === 1 ? ' · ' + lands[0] : '')
@@ -95,8 +95,8 @@
     btn.textContent = want === 'on' ? 'Turn on' : armed ? 'Confirm off' : 'Turn off';
     btn.style.color = armed ? RED : 'inherit';
     btn.title = want === 'on'
-      ? 'Send web search, page reading and code through NordVPN again. The chat page restarts (about half a minute).'
-      : 'Let web search, page reading and code use the home connection. The chat page restarts (about half a minute).';
+      ? 'Send web search, page reading and code through NordVPN again. They pause for 10-30 seconds; the chat keeps working.'
+      : 'Let web search, page reading and code use the home connection. They pause for a few seconds; the chat keeps working.';
     b.style.display = 'flex';
   }
 

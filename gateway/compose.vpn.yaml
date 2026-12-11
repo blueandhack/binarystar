@@ -5,7 +5,8 @@
 # downloads) come from one address:
 #
 #   vpn-search  10.77.10.53  SearXNG's searches
-#   vpn-read    10.77.10.54  Playwright's page reads, and Open WebUI's DNS lookups (for those pages)
+#   vpn-read    10.77.10.54  Playwright's page reads, and Open WebUI's DNS lookups (for those pages,
+#                            through the resolver)
 #   vpn-code    10.77.10.55  whatever the code the jupyter container runs fetches
 #
 # Every 1-3 hours, at a random time and when its tool is idle, host/vpn.py's rotate timer moves each
@@ -93,10 +94,13 @@ services:
         aliases: [jupyter]
 
   # Open WebUI looks up each page's name before Playwright reads it (to refuse addresses at home), so
-  # its DNS goes through the page-reading tunnel: Gluetun's resolver there. Container names still
-  # resolve as before. While that tunnel is down, Open WebUI can't look up any name outside the lab.
-  open-webui:
-    dns: [10.77.10.54]
+  # its DNS goes through the page-reading tunnel: its resolver (gateway/resolver.py, Open WebUI's DNS
+  # server either way) asks Gluetun's there. Only the resolver changes, so switching leaves Open WebUI
+  # running. Container names still resolve as before. While that tunnel is down, Open WebUI can't
+  # look up any name outside the lab.
+  resolver:
+    environment:
+      UPSTREAM: 10.77.10.54
 
   searxng:
     network_mode: service:vpn-search

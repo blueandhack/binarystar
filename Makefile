@@ -59,8 +59,8 @@ gateway:       ## Phase 2, on pollux: LiteLLM + Open WebUI in front of both boxe
 vpn-switch:    ## on pollux: the hub's VPN switch, and the tunnels' moves to new servers (once; again after UNITS change)
 	sudo ./host/vpn.py install
 
-vpn-apply:     # what the switch runs (host/vpn.py): the tools and Open WebUI, with or without the VPN
-	$(GATEWAY) up -d --no-build --remove-orphans open-webui searxng playwright jupyter
+vpn-apply:     # what the switch runs (host/vpn.py): the tools and Open WebUI's resolver, with or without the VPN
+	$(GATEWAY) up -d --no-build --remove-orphans resolver searxng playwright jupyter
 
 webui-models:  ## on pollux: plain names, descriptions and box icons for the models on the chat page
 	python3 gateway/webui-models.py

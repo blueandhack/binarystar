@@ -132,10 +132,29 @@ services:
     volumes:
       - open-webui:/app/backend/data
       - ./state:/binarystar-state:ro
+    # Lookups go to the resolver below, which never changes address: turning the VPN on or off then
+    # changes only the resolver and the tools, and Open WebUI (the chat page) keeps running.
+    dns: [10.77.10.50]
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
       - "3000:8080"
+
+  # Open WebUI's DNS server (resolver.py): passes each lookup on to Docker's own resolver, or with the
+  # VPN on (compose.vpn.yaml) to the page-reading tunnel's, with no fallback to the home network.
+  resolver:
+    image: python:3.15-alpine
+    container_name: resolver
+    restart: unless-stopped
+    command: ["python3", "-u", "/resolver.py"]
+    environment:
+      UPSTREAM: 127.0.0.11
+    volumes:
+      - ./resolver.py:/resolver.py:ro
+    mem_limit: 64m
+    networks:
+      default:
+        ipv4_address: 10.77.10.50
 
   # Video for the chat page (gateway/videos.py): OpenAI's video API in front of MiniMax H3 on pollux's
   # model server, turning its AVI into MP4. No published port: only Open WebUI reaches it, as
@@ -256,8 +275,8 @@ volumes:
   open-webui:
   jupyter:
 
-# A fixed range, so the VPN tunnels (compose.vpn.yaml) keep the addresses that Open WebUI's DNS and
-# the hub point at. Outside Docker's own ranges (172.17-31, 192.168), so it never clashes with them.
+# A fixed range, so the resolver and the VPN tunnels (compose.vpn.yaml) keep the addresses that
+# Open WebUI's DNS and the hub point at. Outside Docker's own ranges (172.17-31, 192.168), so it never clashes with them.
 networks:
   default:
     ipam:

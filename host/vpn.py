@@ -10,8 +10,8 @@ sees the change and runs `apply`, which starts the gateway with or without gatew
   off  all four use the home connection
 
 No file, or no NORDVPN_PRIVATE_KEY in .env, is the same as make gateway always did: on when the key
-is set. Switching recreates the three tools and Open WebUI (its DNS changes), so the chat page is
-gone for about half a minute.
+is set. Switching recreates the three tools and Open WebUI's resolver (gateway/resolver.py), not
+Open WebUI: the chat page stays up, and web search, page reading and code are back in 10-30 s.
 
 The moves. A timer runs `rotate` every 5 minutes. Each tunnel stays on its server for a random 1-3
 hours; then, once its tool has been idle for 30 s (under 64 KiB through the tunnel), it reconnects,

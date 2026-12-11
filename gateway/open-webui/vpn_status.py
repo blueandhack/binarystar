@@ -13,8 +13,8 @@ The answer also says whether this user is an admin, who gets a button on the bad
 
 POST /api/binarystar/vpn {"want": "on" | "off"}, admins only: turns the VPN on or off. It asks this
 box's hub to (POST /api/vpn, the same as the hub's VPN row), so the hub stays the only writer of the
-switch. host/vpn.py then applies it, which recreates Open WebUI too (its DNS goes through the VPN):
-the chat page is away for half a minute.
+switch. host/vpn.py then applies it: it restarts the tools and Open WebUI's resolver, not Open
+WebUI, so the chat page stays up.
 
 The switch is gateway/state/vpn (written by the hub, applied by host/vpn.py), mounted read-only.
 Each tunnel's state comes from its Gluetun control server, which allows only these two reads
