@@ -10,8 +10,10 @@ version one file at a time (resumes after drops, checks each file's SHA-256), op
 it to the NAS, and can add it to the box's llama-swap config.
 
 Runs on both boxes ("fetcher" in models/compose.yaml). Either box's page shows both: requests
-for the other box go to its fetcher over the private link. No login: keep :8090 on the home
-network and Tailscale, like every other port here.
+for the other box go to its fetcher over the private link. People open it through the hub, at
+http://<box>/models/, which asks for the hub's password and passes each request on (hub/hub.py).
+So :8090 itself answers only this box (the hub) and the other box's fetcher over the link; a browser
+that opens it directly is sent to /models/ on the hub.
 
 Standard library only.
 """
@@ -34,6 +36,7 @@ import urllib.request
 
 BOX = os.environ.get("BOX", "box")
 PEERS = dict(p.split("=", 1) for p in os.environ.get("PEERS", "").split(",") if "=" in p)
+PEER_IPS = {urllib.parse.urlsplit(u).hostname for u in PEERS.values()} - {None}   # the boxes' link addresses
 MODELS = pathlib.Path(os.environ.get("MODELS", "/models"))
 NAS = pathlib.Path(os.environ.get("NAS", "/nas"))
 TOKEN_FILE = pathlib.Path(os.environ.get("HF_TOKEN_FILE", "/hf/token"))
@@ -808,7 +811,26 @@ class Handler(http.server.BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         return origin is None or urllib.parse.urlsplit(origin).netloc.lower() == host
 
+    def caller_ok(self):
+        """This box (the hub, its own checks) or a fetcher over the link: nobody else, since only the
+        hub asks for a password."""
+        try:
+            ip = ipaddress.ip_address(self.client_address[0])
+            ip = getattr(ip, "ipv4_mapped", None) or ip
+        except ValueError:
+            return False
+        return ip.is_loopback or str(ip) in PEER_IPS
+
     def route(self, method):
+        if not self.caller_ok():
+            host = urllib.parse.urlsplit("//" + (self.headers.get("Host") or "")).hostname or ""
+            if method == "GET" and host and self.trusted(method):
+                self.send_response(302)
+                self.send_header("Location", f"http://{host}/models" + (self.path if self.path.startswith("/") else "/"))
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            return self.send(403, {"error": f"open the Models page through the hub: http://{host or BOX}/models/"})
         if not self.trusted(method):
             return self.send(403, {"error": "request refused: open this page by the box's name or address"})
         u = urllib.parse.urlparse(self.path)
@@ -877,6 +899,14 @@ body{margin:0;background:var(--paper);color:var(--ink2);font:14.5px/1.55 var(--g
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.55;
  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .07 0 0 0 0 .07 0 0 0 0 .06 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
 main{position:relative;max-width:1160px;margin:0 auto;padding:30px 36px 80px}
+/* The bar shared with the hub (hub/hub.py), which serves this page at /models/. Full width, its
+   links at the same place on both pages (the hub's column is wider). */
+.bar{position:relative;z-index:2;border-bottom:1px solid var(--hair)}
+.bar>div{display:flex;align-items:stretch;gap:24px;height:40px;max-width:1320px;margin:0 auto;padding:0 36px}
+.bar a{display:flex;align-items:center;color:var(--mute);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.bar a:hover{color:var(--ink)}.bar a[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
+.bar .who{margin-left:auto;display:flex;align-items:center;gap:7px;color:var(--mute)}.bar .who::before{content:"";width:7px;height:7px;background:var(--%BOX%)}
+@media(max-width:600px){.bar>div{padding:0 16px}}
 a{color:var(--ink)}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 code{font:12.5px var(--mono);color:var(--ink);background:var(--paper2);padding:1px 5px}
@@ -888,8 +918,6 @@ code{font:12.5px var(--mono);color:var(--ink);background:var(--paper2);padding:1
 .mast h1 .mark{flex:none}
 .mast .where{align-self:end;color:var(--mute);padding-bottom:3px}
 .mast nav{text-align:right;white-space:nowrap}
-.mast nav a{display:block;font:800 17px/1 var(--grot);letter-spacing:-.02em;text-transform:uppercase;color:var(--ink);text-decoration:none;border-bottom:2px solid transparent;transition:border-color .15s}
-.mast nav a:hover{border-bottom-color:var(--ink)}
 .mast nav span{display:block;margin-top:8px;color:var(--mute);height:13px}
 .lede{color:var(--ink2);margin:18px 0 0;max-width:68ch;text-wrap:pretty}
 .sec{margin-top:46px}
@@ -1047,11 +1075,13 @@ ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;ma
  #jobs td.num:empty{display:none}#jobs td.num{display:inline-block;margin-right:14px}
  table.gt,table.gt tbody,table.gt tr,table.gt td{display:block}table.gt tr:first-child{display:none}
  table.gt tr{padding:12px 0;border-bottom:1px solid var(--hair)}table.gt td{padding:2px 0!important;border:0;width:auto!important}.gctl input{width:100%}.gctl label{flex:1 1 100%}}
-</style></head><body><main>
+</style></head><body>
+<nav class="bar cap" aria-label="Binary Star pages"><div><a href="/">Status</a><a href="/models/" aria-current="page">Models</a><span class="who">%BOX%</span><a href="/logout">Sign out</a></div></nav>
+<main>
 <header class="mast">
  <h1><svg class="mark" viewBox="26 4 150 112" width="58" height="43" aria-hidden="true" style="overflow:visible"><g class="ix-a ix-all"><g class="ix-a ix-orbit"><g class="ix-a ix-pol"><path fill="#D9821A" fill-rule="evenodd" d="M94.49 17.06A46 46 0 1 0 94.49 102.94A51 51 0 0 1 94.49 17.06ZM108.49 25.56A46 46 0 0 1 108.49 94.44A37 37 0 0 1 108.49 25.56Z"/></g><g class="ix-a ix-cas"><path class="ix-a ix-hand" fill="#2E74C2" d="M110.91 27.86A46 46 0 0 1 110.91 92.14A34 34 0 0 1 110.91 27.86Z"/><circle class="ix-a ix-ring" cx="122" cy="60" r="44" fill="none" stroke="#2E74C2"/></g></g><circle class="ix-a ix-echo" cx="122" cy="60" r="44" fill="none" stroke="#2E74C2" stroke-width="1.5"/></g></svg><script>{const s=document.currentScript.previousElementSibling,f=()=>{s.innerHTML='<path fill="#D9821A" fill-rule="evenodd" d="M94.49 17.06A46 46 0 1 0 94.49 102.94A51 51 0 0 1 94.49 17.06ZM108.49 25.56A46 46 0 0 1 108.49 94.44A37 37 0 0 1 108.49 25.56Z"/><circle cx="122" cy="60" r="44" fill="none" stroke="#2E74C2" stroke-width="6"/>'};matchMedia('(prefers-reduced-motion: reduce)').matches?f():setTimeout(f,5000)}</script>Models</h1>
  <div class="where cap">Hugging Face → box drive → NAS · GGUF only · one download at a time per box</div>
- <nav><a id="hub" href="/">← Binary Star</a><span class="cap" id="updated"></span></nav>
+ <nav><span class="cap" id="updated"></span></nav>
 </header>
 <p class="lede">Every model on the NAS and on both boxes, with its model card. Paste a Hugging Face link to get a new one: the page lists every GGUF version with its size and whether it fits, then downloads the one you pick. The guide says which model to use for what, what makes a model worth downloading, and how to connect a coding agent.</p>
 
@@ -1130,11 +1160,13 @@ let BOXES=[],TARGET=null,SELF=null,LAST=null,SEL=null;const $=id=>document.getEl
 const gb=b=>b>=1e12?(b/1e12).toFixed(2)+' TB':b>=1e9?(b/1e9).toFixed(1)+' GB':(b/1e6).toFixed(0)+' MB';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dur=s=>s==null?'':s>=3600?Math.floor(s/3600)+' h '+Math.round(s%3600/60)+' min':s>=60?Math.round(s/60)+' min':Math.round(s)+' s';
-$('hub').href=`${location.protocol}//${location.hostname}/`;
+// The hub serves this page at /models/ and asks for its password; when the sign-in runs out, go
+// through its sign-in page and come back here.
+function signin(r){if(r.status!==401)return false;location.href='/login?next='+encodeURIComponent(location.pathname+location.search);return true}
 async function api(box,path,body,ms){const o=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
- if(ms)o.signal=AbortSignal.timeout(ms);let r;try{r=await fetch(`/api/box/${box}${path}`,o)}catch(e){throw new Error(e.name==='TimeoutError'?`${box} did not answer in ${ms/1000}s`:e.message)}
- const j=await r.json().catch(()=>({error:r.statusText}));if(!r.ok)throw new Error(j.error||r.statusText);return j}
-async function init(){const b=await (await fetch('/api/boxes')).json();BOXES=b.boxes;TARGET=SELF=b.self;drawSeg();loop();loadLib();
+ if(ms)o.signal=AbortSignal.timeout(ms);let r;try{r=await fetch(`api/box/${box}${path}`,o)}catch(e){throw new Error(e.name==='TimeoutError'?`${box} did not answer in ${ms/1000}s`:e.message)}
+ if(signin(r))throw new Error('signed out');const j=await r.json().catch(()=>({error:r.statusText}));if(!r.ok)throw new Error(j.error||r.statusText);return j}
+async function init(){const br=await fetch('api/boxes');if(signin(br))return;const b=await br.json();BOXES=b.boxes;TARGET=SELF=b.self;drawSeg();loop();loadLib();
  $('q').addEventListener('input',drawLib);setInterval(()=>{if(!document.hidden&&!OPEN.size)loadLib()},60000);
  $('url').addEventListener('keydown',e=>{if(e.key==='Enter')doCheck()})}
 function drawSeg(){$('boxSeg').innerHTML=BOXES.map(b=>`<button class="${b===TARGET?'on':''}" onclick="pick('${b}')">${b}</button>`).join('')}
@@ -1383,6 +1415,7 @@ init();
 </script></body></html>"""
 
 
+PAGE = PAGE.replace("%BOX%", BOX)
 PAGE_BYTES = PAGE.encode()
 PAGE_GZ = gzip.compress(PAGE_BYTES, 9)
 PAGE_ETAG = '"' + hashlib.sha256(PAGE_BYTES).hexdigest()[:16] + '"'

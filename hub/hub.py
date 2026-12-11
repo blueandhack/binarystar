@@ -8,21 +8,30 @@ both boxes (GPU memory, power, disk, downloads, updates), every model with its i
 web page and API with who can reach it and its login, and the commands worth remembering. Live
 numbers (tokens per second, requests, power, versions, backups) come from Prometheus on pollux. The same facts are tools for
 the chat page at /mcp (an MCP server). Its only controls are Load and Unload buttons for the image and video
-models (CONTROL) and the switch for the chat tools' VPN (host/vpn.py), so the page needs no login. Runs on both boxes ("hub"
-in hub/compose.yaml); each checks its own services and asks the other box's hub over the cable.
+models (CONTROL) and the switch for the chat tools' VPN (host/vpn.py). It also serves the Models page
+(models/fetcher.py) at /models/, and asks one password for both (make password; see "Sign-in" below).
+Runs on both boxes ("hub" in hub/compose.yaml); each checks its own services and asks the other box's
+hub over the cable.
 
 Standard library only.
 """
+import getpass
 import gzip
+import hashlib
+import hmac
+import http.client
 import http.server
+import ipaddress
 import json
 import math
 import os
 import pathlib
 import re
+import secrets
 import socket
 import socketserver
 import struct
+import sys
 import threading
 import time
 import urllib.parse
@@ -37,7 +46,7 @@ TEXTFILE = pathlib.Path("/textfile")       # ops/textfile: what host/updates.py 
 NETDEV = TEXTFILE / "bstar_memory.prom"     # host/memory.py: each container's veth on the host
 
 # The models the page's Load and Unload buttons may switch: pollux's image and video models (README,
-# "Images" and "Video"), which hold up to ~33 GiB while loaded. Nothing else: the page has no login on the home network. A button
+# "Images" and "Video"), which hold up to ~33 GiB while loaded. Nothing else, even signed in. A button
 # on the other box's hub is passed on to this box's over the cable.
 CONTROL = {"qwen-image-edit", "z-image-turbo", "chroma-uncanny", "minimax-h3", "ltx-2.3"}
 # NordVPN for the chat page's tools (gateway/compose.vpn.yaml), on the box whose .env has its key. The
@@ -50,6 +59,133 @@ VPN_TUNNELS = [("vpn-search", "search", "10.77.10.53"), ("vpn-read", "page readi
 VPN_STATE = pathlib.Path("/vpn-state/vpn")
 VPN_ROTATE = pathlib.Path("/vpn-state/rotate/vpn.json")
 PENDING = {}    # model -> when its Load was pressed: "loading" before llama-swap lists it as starting
+
+# ---- Sign-in -------------------------------------------------------------------------------------
+# The hub and the Models page behind it (/models/, models/fetcher.py on 127.0.0.1:8090) ask for one
+# password per box. make password stores only its PBKDF2 hash, as HUB_PASSWORD_HASH in .env. A signed-in
+# browser holds a cookie signed with a key made from that hash, so a new password signs every browser
+# out. With no hash set, nobody gets in: the sign-in page says how to set one. Machines get in without
+# the password, each only where it needs to:
+#   the other box's hub, over the link      /api/local, and the Load, Unload and VPN buttons it passes on
+#   this box's containers                   /mcp, the lab tools for the chat page (read-only)
+#   Open WebUI's VPN badge                  /api/vpn, with the key the hub keeps in gateway/state/hub-key;
+#                                           the code and terminal containers can reach the hub, so being
+#                                           a container is not enough to switch the VPN
+PASSWORD_HASH = os.environ.get("HUB_PASSWORD_HASH", "")
+COOKIE = "bstar_hub"
+SESSION_S = 30 * 86400
+SESSION_KEY = hmac.new(PASSWORD_HASH.encode(), b"binarystar hub session", hashlib.sha256).digest()
+KEY_FILE = pathlib.Path("/vpn-state/hub-key")
+FETCHER = ("127.0.0.1", int(os.environ.get("FETCHER_PORT", "8090")))
+PBKDF2_ROUNDS = 600_000
+FAILS = {}                      # client address -> (wrong passwords in a row, when the last came)
+CHECKING = threading.Lock()     # one password check at a time: each costs ~0.3 s of CPU
+
+
+def hash_password(pw):
+    salt = secrets.token_bytes(16)
+    return f"pbkdf2_sha256:{PBKDF2_ROUNDS}:{salt.hex()}:{hashlib.pbkdf2_hmac('sha256', pw.encode(), salt, PBKDF2_ROUNDS).hex()}"
+
+
+def password_ok(pw):
+    try:
+        algo, rounds, salt, want = PASSWORD_HASH.split(":")
+        got = hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), int(rounds)).hex()
+    except ValueError:
+        return False
+    return algo == "pbkdf2_sha256" and hmac.compare_digest(got, want)
+
+
+def wait_before_try(ip):
+    """Seconds this address must wait before its next try: none for the first five wrong passwords,
+    then 15 s, doubling to at most 15 min."""
+    n, last = FAILS.get(ip, (0, 0))
+    return 0 if n < 5 else max(0, last + min(15 * 2 ** (n - 5), 900) - time.time())
+
+
+def session_cookie():
+    exp = str(int(time.time()) + SESSION_S)
+    return exp + "." + hmac.new(SESSION_KEY, exp.encode(), hashlib.sha256).hexdigest()
+
+
+def session_ok(value):
+    exp, _, sig = (value or "").partition(".")
+    return (bool(PASSWORD_HASH) and exp.isdigit() and int(exp) > time.time()
+            and hmac.compare_digest(sig, hmac.new(SESSION_KEY, exp.encode(), hashlib.sha256).hexdigest()))
+
+
+def hub_key():
+    """The key Open WebUI's VPN badge sends with its switch (gateway/open-webui/vpn_status.py), made
+    once and kept in gateway/state, which Open WebUI mounts read-only and no tool container mounts."""
+    try:
+        return KEY_FILE.read_text().strip()
+    except OSError:
+        pass
+    key = secrets.token_hex(32)
+    try:
+        fd = os.open(KEY_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(key + "\n")
+        return key
+    except FileExistsError:
+        return KEY_FILE.read_text().strip()
+    except OSError as e:
+        print(f"no key for the VPN badge ({e}): only this page can switch the VPN", flush=True)
+        return ""
+
+
+HUB_KEY = ""
+PEER_IP = (urllib.parse.urlsplit(PEER.split("=", 1)[1]).hostname or "") if "=" in PEER else ""   # its link address
+BRIDGES = {"t": 0, "nets": []}
+
+
+def bridges():
+    """This box's Docker networks (docker0 and the compose networks, br-*), from the host's routes."""
+    if time.time() - BRIDGES["t"] > 60:
+        nets = []
+        try:
+            for line in open("/proc/net/route").read().splitlines()[1:]:
+                f = line.split()
+                if f[0] == "docker0" or f[0].startswith("br-"):
+                    dest, mask = (socket.inet_ntoa(struct.pack("<I", int(x, 16))) for x in (f[1], f[7]))
+                    nets.append(ipaddress.ip_network(f"{dest}/{mask}", strict=False))
+        except (OSError, ValueError, IndexError):
+            pass
+        BRIDGES.update(t=time.time(), nets=nets)
+    return BRIDGES["nets"]
+
+
+def host_ok(host):
+    """Turn away a name that isn't one of the box's own: a site that points its own name at this
+    box's address (DNS rebinding) would otherwise read the page as if it were that site."""
+    name = urllib.parse.urlsplit("//" + (host or "").strip().lower()).hostname or ""
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        return bool(name) and ("." not in name or name.endswith((".local", ".ts.net")))
+
+
+def esc_html(s):
+    return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def set_password():
+    """make password: ask for the password twice and store its hash in this box's .env."""
+    env = pathlib.Path(__file__).resolve().parent.parent / ".env"
+    pw = getpass.getpass("New password for the hub and the Models page on this box: ")
+    if len(pw) < 10:
+        raise SystemExit("Use at least 10 characters.")
+    if getpass.getpass("Again: ") != pw:
+        raise SystemExit("The two didn't match; nothing changed.")
+    line = "HUB_PASSWORD_HASH=" + hash_password(pw)
+    text = env.read_text() if env.exists() else ""
+    if re.search(r"(?m)^HUB_PASSWORD_HASH=.*$", text):
+        text = re.sub(r"(?m)^HUB_PASSWORD_HASH=.*$", lambda m: line, text)
+    else:
+        text += ("" if text.endswith("\n") or not text else "\n") + line + "\n"
+    env.write_text(text)
+    print(f"Saved its hash in {env}. Restarting the hub signs every browser out.")
 
 # What each box runs: (port, path for the link). Status is a plain TCP check of the port.
 PORTS = {"castor": [8080, 8081, 8090], "pollux": [3000, 3001, 4000, 8080, 8090, 9090]}
@@ -729,38 +865,169 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    # ---- Who is asking ------------------------------------------------------------------------
+    def source(self):
+        """self (this box), peer (the other box's hub, over the link), container (one of this box's
+        Docker networks) or person (a browser on the home network or Tailscale)."""
+        try:
+            ip = ipaddress.ip_address(self.client_address[0])
+            ip = getattr(ip, "ipv4_mapped", None) or ip
+        except ValueError:
+            return "person"
+        if ip.is_loopback:
+            return "self"
+        if PEER_IP and str(ip) == PEER_IP:
+            return "peer"
+        if ip.version == 4 and any(ip in n for n in bridges()):
+            return "container"
+        return "person"
+
+    def signed_in(self):
+        if not host_ok(self.headers.get("Host")):
+            return False
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == COOKIE and session_ok(v):
+                return True
+        return False
+
+    def redirect(self, where, cookie=None, code=303):
+        self.send_response(code)
+        self.send_header("Location", where)
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        if cookie is not None:
+            self.send_header("Set-Cookie", f"{COOKIE}={cookie}; Path=/; HttpOnly; SameSite=Lax; "
+                             f"Max-Age={SESSION_S if cookie else 0}")
+        self.end_headers()
+
+    def refuse(self, path):
+        """Not signed in: pages go to the sign-in page and come back after; calls get a 401."""
+        if "/api/" in path or self.command == "POST":
+            return self.send(401, json.dumps({"error": "sign in again", "signin": "/login"}), "application/json")
+        nxt = self.path if self.path.startswith("/") and not self.path.startswith("//") else "/"
+        self.redirect("/login?" + urllib.parse.urlencode({"next": nxt}), code=302)
+
+    def login_page(self, code=200, error="", nxt="/"):
+        msg = error or ("" if PASSWORD_HASH else f"No password is set on {BOX} yet. On {BOX}, in ~/binarystar, run make password.")
+        html = (LOGIN.replace("%BOX%", BOX).replace("%NEXT%", esc_html(nxt)).replace("%MSG%", esc_html(msg))
+                .replace("%OFF%", "" if PASSWORD_HASH else " disabled"))
+        self.send(code, html, "text/html; charset=utf-8")
+
+    def login(self):
+        form = urllib.parse.parse_qs(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4096)).decode(errors="replace"))
+        nxt = (form.get("next") or ["/"])[0]
+        if not nxt.startswith("/") or nxt.startswith("//") or "\\" in nxt:
+            nxt = "/"
+        origin = self.headers.get("Origin")
+        if not host_ok(self.headers.get("Host")) or (origin and origin != "null"
+                                                    and urllib.parse.urlsplit(origin).netloc.lower() != (self.headers.get("Host") or "").lower()):
+            return self.login_page(403, "Open this page by the box's name or address, then sign in.", nxt)
+        if not PASSWORD_HASH:
+            return self.login_page(503, nxt=nxt)
+        ip = self.client_address[0]
+        wait = wait_before_try(ip)
+        if wait:
+            return self.login_page(429, f"Too many wrong passwords. Try again in {math.ceil(wait)} s.", nxt)
+        with CHECKING:
+            ok = password_ok((form.get("password") or [""])[0])
+        if not ok:
+            n = FAILS.get(ip, (0, 0))[0] + 1
+            FAILS[ip] = (n, time.time())
+            print(f"wrong hub password from {ip} ({n} in a row)", flush=True)
+            return self.login_page(401, "Wrong password.", nxt)
+        FAILS.pop(ip, None)
+        self.redirect(nxt, session_cookie())
+
+    def proxy(self, path):
+        """The Models page (models/fetcher.py) at /models/: the request goes to it on this box
+        unchanged but for the path, with the browser's Host and Origin, which its own checks read."""
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0)) if self.command == "POST" else None
+        hdr = {k: self.headers[k] for k in ("Host", "Origin", "Content-Type", "Accept-Encoding", "If-None-Match")
+               if self.headers.get(k)}
+        c = http.client.HTTPConnection(*FETCHER, timeout=120)     # its slowest calls (a model card) take up to 60 s
+        try:
+            c.request(self.command, path, body=body, headers=hdr)
+            r = c.getresponse()
+            data = r.read()
+        except OSError as e:
+            return self.send(502, json.dumps({"error": f"the Models page did not answer: {e}"}), "application/json")
+        finally:
+            c.close()
+        self.send_response(r.status)
+        for k in ("Content-Type", "Content-Encoding", "ETag", "Cache-Control", "Vary"):
+            if r.getheader(k):
+                self.send_header(k, r.getheader(k))
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    # ---- Routes --------------------------------------------------------------------------------
     def do_GET(self):
         path = self.path.split("?")[0]
         try:
+            if path == "/login":
+                q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                nxt = (q.get("next") or ["/"])[0]
+                if self.signed_in() and nxt.startswith("/") and not nxt.startswith("//"):
+                    return self.redirect(nxt, code=302)
+                return self.login_page(nxt=nxt if nxt.startswith("/") and not nxt.startswith("//") else "/")
+            if path == "/logout":
+                return self.redirect("/login", cookie="")
+            if path == "/api/local" and self.source() in ("self", "peer"):
+                return self.send(200, json.dumps(SNAP["local"] or local()), "application/json")
+            if path == "/mcp":     # no server-sent event stream: every answer comes back on its POST
+                return self.send(405, "use POST", "text/plain")
+            if not self.signed_in():
+                return self.refuse(path)
             if path in ("/", "/index.html"):
                 return self.send_page()
             if path == "/api/local":
                 return self.send(200, json.dumps(SNAP["local"] or local()), "application/json")
             if path == "/api/status":
                 return self.send(200, json.dumps(status()), "application/json")
-            if path == "/mcp":     # no server-sent event stream: every answer comes back on its POST
-                return self.send(405, "use POST", "text/plain")
+            if path == "/models":
+                return self.redirect("/models/", code=301)
+            if path.startswith("/models/"):
+                return self.proxy(self.path[len("/models"):])
             self.send(404, "not found", "text/plain")
         except Exception as e:
             self.send(500, json.dumps({"error": str(e)}), "application/json")
 
     def do_POST(self):
-        if self.path.split("?")[0] in ("/api/model", "/api/vpn"):
+        path = self.path.split("?")[0]
+        if path == "/login":
+            return self.login()
+        if path == "/mcp":
+            if self.source() == "person":
+                return self.send(403, json.dumps({"error": "the lab tools answer this box's containers only"}), "application/json")
+            return self.mcp_call()
+        if path in ("/api/model", "/api/vpn"):
+            src = self.source()
+            key = self.headers.get("X-Hub-Key") or ""
+            if not (self.signed_in() or src == "peer"
+                    or (path == "/api/vpn" and src in ("self", "container") and HUB_KEY and hmac.compare_digest(key, HUB_KEY))):
+                return self.refuse(path)
             # JSON only: a web page elsewhere cannot send that here without a CORS preflight, which
             # this server does not answer, so only this page's own buttons get through.
             if not (self.headers.get("Content-Type") or "").startswith("application/json"):
                 return self.send(415, json.dumps({"error": "send JSON"}), "application/json")
             try:
                 req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
-                if self.path.split("?")[0] == "/api/vpn":
+                if path == "/api/vpn":
                     code, out = vpn_switch(req.get("want"))
                 else:
                     code, out = control(req.get("action"), req.get("model"))
             except Exception as e:
                 code, out = 502, {"error": str(e)}
             return self.send(code, json.dumps(out), "application/json")
-        if self.path.split("?")[0] != "/mcp":
-            return self.send(404, "not found", "text/plain")
+        if path.startswith("/models/"):
+            if not self.signed_in():
+                return self.refuse(path)
+            return self.proxy(self.path[len("/models"):])
+        self.send(404, "not found", "text/plain")
+
+    def mcp_call(self):
         try:
             msg = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"null")
             out = [r for r in map(mcp, msg) if r] if isinstance(msg, list) else mcp(msg)
@@ -801,6 +1068,14 @@ body{margin:0;background:var(--paper);color:var(--ink2);font:14px/1.45 var(--gro
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.55;
  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .07 0 0 0 0 .07 0 0 0 0 .06 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
 main{position:relative;max-width:1320px;margin:0 auto;padding:30px 36px 80px}
+/* The bar shared with the Models page (models/fetcher.py): which page, which box, sign out. Full
+   width, its links at the same place on both pages (their columns differ). */
+.bar{position:relative;z-index:2;border-bottom:1px solid var(--hair)}
+.bar>div{display:flex;align-items:stretch;gap:24px;height:40px;max-width:1320px;margin:0 auto;padding:0 36px}
+.bar a{display:flex;align-items:center;color:var(--mute);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.bar a:hover{color:var(--ink)}.bar a[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
+.bar .who{margin-left:auto;display:flex;align-items:center;gap:7px;color:var(--mute)}.bar .who::before{content:"";width:7px;height:7px;background:var(--%BOX%)}
+@media(max-width:720px){.bar>div{padding:0 16px}}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .m{font-family:var(--mono);font-size:12px;letter-spacing:.01em}
@@ -1049,7 +1324,9 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
  .hy .tr>div,.vs .tr>div{display:flex;align-items:center;gap:7px}.hy .tr>div.m,.vs .tr>div.m{display:block}.tr .ph{display:inline;vertical-align:-1px;margin-right:7px}
  .cmds .tr{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:11px 0}.cmds .tr>div:nth-child(2){grid-row:2;grid-column:1/-1}
  .cmds kbd{overflow-wrap:anywhere}}
-</style></head><body><main>
+</style></head><body>
+<nav class="bar cap" aria-label="Binary Star pages"><div><a href="/" aria-current="page">Status</a><a href="/models/">Models</a><span class="who">%BOX%</span><a href="/logout">Sign out</a></div></nav>
+<main>
 <header class="mast">
  <div class="word"><svg viewBox="26 4 150 112" width="58" height="43" aria-hidden="true" style="overflow:visible;flex:none"><g class="ix-a ix-all"><g class="ix-a ix-orbit"><g class="ix-a ix-pol"><path fill="#D9821A" fill-rule="evenodd" d="M94.49 17.06A46 46 0 1 0 94.49 102.94A51 51 0 0 1 94.49 17.06ZM108.49 25.56A46 46 0 0 1 108.49 94.44A37 37 0 0 1 108.49 25.56Z"/></g><g class="ix-a ix-cas"><path class="ix-a ix-hand" fill="#2E74C2" d="M110.91 27.86A46 46 0 0 1 110.91 92.14A34 34 0 0 1 110.91 27.86Z"/><circle class="ix-a ix-ring" cx="122" cy="60" r="44" fill="none" stroke="#2E74C2"/></g></g><circle class="ix-a ix-echo" cx="122" cy="60" r="44" fill="none" stroke="#2E74C2" stroke-width="1.5"/></g></svg><script>{const s=document.currentScript.previousElementSibling,f=()=>{s.innerHTML='<path fill="#D9821A" fill-rule="evenodd" d="M94.49 17.06A46 46 0 1 0 94.49 102.94A51 51 0 0 1 94.49 17.06ZM108.49 25.56A46 46 0 0 1 108.49 94.44A37 37 0 0 1 108.49 25.56Z"/><circle cx="122" cy="60" r="44" fill="none" stroke="#2E74C2" stroke-width="6"/>'};matchMedia('(prefers-reduced-motion: reduce)').matches?f():setTimeout(f,5000)}</script><h1>Binary Star</h1></div>
  <div class="spec cap"><b>castor + pollux</b> · two Ryzen AI Max+ 395 boxes · 2 × 128 GB unified memory · one API</div>
@@ -1095,9 +1372,10 @@ const BOXES=['castor','pollux'];
 const ROLE={castor:'coding and agent models · cluster-mode head',pollux:'chat · embeddings · images · video · gateway · monitoring'};
 // Reach each box by the same kind of name this page was opened with: pollux.local, pollux (Tailscale), ...
 function host(box){const m=HOST.match(/^(castor|pollux)(.*)$/);return m?box+m[2]:box+'.local'}
-// The model servers, the Models page and Prometheus have no login, so the firewall (host/firewall.sh) keeps
-// them to Tailscale and the link: from a .local page they open by the box's Tailscale name.
-const TAILNET_ONLY=[8080,8081,8090,9090];
+// The model servers and Prometheus have no login, so the firewall (host/firewall.sh) keeps them to
+// Tailscale and the link: from a .local page they open by the box's Tailscale name. The Models page
+// (:8090) answers only this box and the other one; people open it through the hub, at /models/.
+const TAILNET_ONLY=[8080,8081,9090];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const GiB=2**30;
 const gib=b=>b==null?'—':(b/GiB).toFixed(b>=100*GiB?0:1)+' GiB';
@@ -1138,21 +1416,22 @@ const EP=[
  ['llama-swap','castor\'s model server; its page shows what is loaded and the logs','castor',8080,'/ui','none'],
  ['llama-swap','pollux\'s model server','pollux',8080,'/ui','none'],
  ['Cluster mode','One huge model across both boxes, while switched on','castor',8081,'/','none',{optional:1}],
- ['Models page','The library on the NAS and both boxes; paste a Hugging Face link to download','pollux',8090,'/','none'],
- ['Models page','The same page, served by castor','castor',8090,'/','none'],
+ ['Models page','The library on the NAS and both boxes; paste a Hugging Face link to download','pollux',8090,'/models/','login',{via:1}],
+ ['Models page','The same page, served by castor\'s hub','castor',8090,'/models/','login',{via:1}],
  ['Prometheus','Raw metrics behind Grafana, kept 90 days','pollux',9090,'/','none'],
- ['Hub MCP','lab_status and list_models tools for the chat page','pollux',80,'/mcp','none',{nolink:1,hub:1}],
+ ['Hub MCP','lab_status and list_models tools for the chat page; answers the box\'s containers only','pollux',80,'/mcp','none',{nolink:1,hub:1}],
  ['NAS','Synology DSM; models in /volume1/models, nightly backups','nas',5000,'/','login'],
  ['Tailscale','Machines, keys, SSH','ext','https://login.tailscale.com/admin/machines','','login'],
  ['Hugging Face','Tokens and gated-model licenses for the boxes\' account','ext','https://huggingface.co/settings/tokens','','login']];
 function epUrl(e){if(e[2]==='ext')return e[3];
+ if((e[6]||{}).via)return `http://${host(e[2])}${e[4]}`;   // through the hub: port 80, the hub's sign-in
  const b=B(e[2]);if(e[3]===3000&&b.chat_https)return b.chat_https+e[4];   // the microphone works only on HTTPS
  if(e[2]==='nas'){return ST&&ST.nas_host?`http://${ST.nas_host}:5000/`:''}
  let h=host(e[2]);if(TAILNET_ONLY.includes(e[3])&&h.endsWith('.local'))h=e[2];
  return `http://${h}${e[3]===80?'':':'+e[3]}${e[4]}`}
 function epState(e){if(e[2]==='ext')return 'ext';if(e[2]==='nas')return ST.nas==null?'ext':ST.nas?'up':'down';
  if(!isUp(e[2]))return 'down';if((e[6]||{}).hub)return 'up';return portUp(e[2],e[3])?'up':(e[6]||{}).optional?'off':'down'}
-const epReach=e=>e[2]==='ext'?'internet':e[2]==='nas'?'home network':TAILNET_ONLY.includes(e[3])?'tailscale · link':'home network · tailscale';
+const epReach=e=>e[2]==='ext'?'internet':(e[6]||{}).hub?'the box\'s containers':e[2]==='nas'?'home network':TAILNET_ONLY.includes(e[3])&&!(e[6]||{}).via?'tailscale · link':'home network · tailscale';
 
 // ---- What needs attention ------------------------------------------------------------------
 function issues(){const out=[],add=(sev,text)=>out.push({sev,text}),pm=PM();
@@ -1466,7 +1745,7 @@ function vpnRow(n){const b=B(n),v=b.vpn,none=t=>`<div class="one m mute">${t}</d
   :`<button class="act" data-vpn="${v.want==='off'?'on':'off'}" title="Restarts the chat page's tools (10-30 s); the chat page stays up">${v.want==='off'?'Turn on':'Turn off'}</button>`;
  return `<div class="one m mute" title="${esc(tip)}">${txt}</div><div class="x b">${btn}</div>`}
 async function vpnSet(want,el){el.disabled=true;el.textContent='Switching';VPNP={want,t:Date.now()};
- try{const r=await fetch('/api/vpn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({want})});
+ try{const r=await fetch('/api/vpn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({want})});if(signin(r))return;
   if(!r.ok){VPNP=null;el.textContent=((await r.json()).error||'failed').slice(0,10)}}catch(e){VPNP=null;el.textContent='failed'}setTimeout(refresh,1500)}
 function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),down=!!b.down;
  const gp=pct(g.used,g.total),dp=b.disk_size?100*(1-b.disk_free/b.disk_size):0,mp=b.mem_total?100*(1-b.mem_avail/b.mem_total):0;
@@ -1542,7 +1821,7 @@ function drawCall(ms){const m=(ms||allModels()).find(x=>x.id===SEL)||{id:'qwen4-
  put('tabs',['curl','python','env'].map(t=>`<button class="${t===TAB?'on':''}" data-tab="${t}">${{curl:'curl',python:'Python',env:'Agent settings'}[t]}</button>`).join('')+`<span class="sp"></span><button class="cp" data-copycode="1">Copy</button>`);
  setText('code',code[TAB])}
 async function ctl(action,id,el){el.disabled=true;el.textContent=action==='load'?'Loading':'Unloading';
- try{const r=await fetch('/api/model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,model:id})});
+ try{const r=await fetch('/api/model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,model:id})});if(signin(r))return;
   if(!r.ok)el.textContent=((await r.json()).error||'failed').slice(0,10)}catch(e){el.textContent='failed'}setTimeout(refresh,1500)}
 
 // ---- Containers ----------------------------------------------------------------------------
@@ -1647,7 +1926,9 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[d
  if(t.dataset.svc){SVC[t.dataset.svc]=!SVC[t.dataset.svc];drawBoxes()}});
 
 function draw(){drawAttention();drawKpis();drawDiagram();drawBoxes();drawContainers();drawModels();drawEndpoints();drawUpkeep();tick()}
-async function refresh(){try{const r=await fetch('/api/status',{cache:'no-store'});ST=await r.json();SKEW=Date.now()/1000-ST.time}catch(e){}draw()}
+// Signed out (the 30 days ran out, or a new password): back through the sign-in page to here.
+function signin(r){if(r.status!==401)return false;location.href='/login?next='+encodeURIComponent(location.pathname+location.search);return true}
+async function refresh(){try{const r=await fetch('/api/status',{cache:'no-store'});if(signin(r))return;ST=await r.json();SKEW=Date.now()/1000-ST.time}catch(e){}draw()}
 setText('foot','served by '+HOST);
 try{if(ST)SKEW=Date.now()/1000-ST.time;drawDiagramOnce();drawCmds();if(ST)draw()}finally{document.documentElement.classList.add('drawn')}
 if(!ST)refresh();
@@ -1658,7 +1939,79 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()}
 """
 
 
+PAGE = PAGE.replace("%BOX%", BOX)
+
+# The sign-in page: the hub's masthead, the form, and what the password covers. %BOX%, %NEXT%, %MSG%
+# and %OFF% are filled in per request (login_page).
+LOGIN = r"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Sign in · Binary Star</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B0D12'/%3E%3Cg transform='translate(6.00 12.59) scale(0.34667) translate(-26 -4)'%3E%3Cmask id='m' maskUnits='userSpaceOnUse' x='26' y='4' width='150' height='112'%3E%3Crect x='26' y='4' width='150' height='112' fill='%23fff'/%3E%3Ccircle cx='122' cy='60' r='44' fill='none' stroke='%23000' stroke-width='22'/%3E%3C/mask%3E%3Ccircle cx='78' cy='60' r='46' fill='%23F5A742' mask='url(%23m)'/%3E%3Ccircle cx='122' cy='60' r='44' fill='none' stroke='%238CCBFF' stroke-width='12'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+:root{--paper:#F2F1EC;--paper2:#E8E6DF;--ink:#111110;--ink2:#2E2E2B;--mute:#6B6963;--faint:#A19E96;--hair:rgba(17,17,16,.14);--red:#D3241A;
+--pollux:#D9821A;--castor:#2E74C2;
+--grot:"Helvetica Neue","Neue Haas Grotesk Text","Arial Nova",Helvetica,Arial,sans-serif;
+--mono:"JetBrains Mono","IBM Plex Mono","SF Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;background:var(--paper)}
+body{margin:0;background:var(--paper);color:var(--ink2);font:14px/1.5 var(--grot)}
+main{max-width:1320px;margin:0 auto;padding:30px 36px 80px}
+.cap{font:500 10.5px/1.2 var(--mono);letter-spacing:.09em;text-transform:uppercase}
+.mast{display:grid;grid-template-columns:auto 1fr;align-items:end;gap:28px;padding-bottom:16px;border-bottom:3px solid var(--ink)}
+.word{display:flex;align-items:center;gap:16px}
+.word h1{margin:0;font:800 46px/.9 var(--grot);letter-spacing:-.045em;color:var(--ink);text-transform:uppercase;white-space:nowrap}
+.spec{justify-self:end;color:var(--mute);padding-bottom:3px}
+.spec b{font-weight:500}.bx{color:var(--%BOX%)}
+.gate{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:64px;margin-top:46px}
+.sh{display:grid;grid-template-columns:40px auto;align-items:baseline;gap:0 14px;padding-bottom:9px;border-bottom:2px solid var(--ink);min-height:38px}
+.sh .no{font:500 12px var(--mono);color:var(--mute)}
+.sh h2{margin:0;font:800 22px/1 var(--grot);letter-spacing:-.03em;text-transform:uppercase;color:var(--ink)}
+form{padding-top:24px}
+label{display:block;color:var(--mute);margin-bottom:9px}
+.row{display:flex}
+#pw{flex:1;min-width:0;height:46px;padding:0 13px;border:1px solid var(--ink);border-right:0;border-radius:0;background:#FBFAF7;color:var(--ink);font:15px var(--mono);letter-spacing:.04em}
+button{flex:none;height:46px;padding:0 24px;border:1px solid var(--ink);border-radius:0;background:var(--ink);color:var(--paper);font:800 13px/1 var(--grot);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+button:hover{background:#000}
+:disabled{cursor:not-allowed}button:disabled{background:var(--faint);border-color:var(--faint)}#pw:disabled{border-color:var(--faint);background:var(--paper2)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.msg{height:34px;margin:0;padding-top:12px;color:var(--red)}
+.u{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.notes{padding-top:24px;max-width:60ch}
+.notes p{margin:0 0 14px;text-wrap:pretty}
+code{font:12.5px var(--mono);color:var(--ink);background:var(--paper2);padding:1px 5px}
+@media(max-width:860px){.gate{grid-template-columns:1fr;gap:40px}}
+@media(max-width:600px){main{padding:18px 16px 56px}.mast{grid-template-columns:1fr;gap:12px}.spec{justify-self:start}.word h1{font-size:34px}}
+</style></head><body><main>
+<header class="mast">
+ <div class="word"><svg viewBox="26 4 150 112" width="58" height="43" aria-hidden="true" style="overflow:visible;flex:none"><path fill="#D9821A" fill-rule="evenodd" d="M94.49 17.06A46 46 0 1 0 94.49 102.94A51 51 0 0 1 94.49 17.06ZM108.49 25.56A46 46 0 0 1 108.49 94.44A37 37 0 0 1 108.49 25.56Z"/><circle cx="122" cy="60" r="44" fill="none" stroke="#2E74C2" stroke-width="6"/></svg><h1>Binary Star</h1></div>
+ <div class="spec cap"><b class="bx">%BOX%</b> · status and models</div>
+</header>
+<div class="gate">
+ <section><div class="sh"><span class="no">01</span><h2>Sign in</h2></div>
+  <form method="post" action="/login">
+   <input class="u" type="text" name="username" value="binarystar" autocomplete="username" tabindex="-1" aria-hidden="true">
+   <input type="hidden" name="next" value="%NEXT%">
+   <label class="cap" for="pw">Password for %BOX%</label>
+   <div class="row"><input id="pw" type="password" name="password" autocomplete="current-password" required autofocus%OFF%><button%OFF%>Sign in</button></div>
+   <p class="msg cap" role="alert">%MSG%</p>
+  </form></section>
+ <section><div class="sh"><span class="no">02</span><h2>This password</h2></div>
+  <div class="notes">
+   <p>It opens this box's hub and its Models page, and keeps this browser signed in for 30 days. castor and pollux each keep their own, so sign in on each.</p>
+   <p>To set or change it, run <code>make password</code> in <code>~/binarystar</code> on the box. A new password signs every browser out.</p>
+   <p>Over Tailscale it travels encrypted. On the home network it goes as plain HTTP, like Open WebUI's sign-in, so use Tailscale on a network you don't trust.</p>
+  </div></section>
+</div>
+</main></body></html>
+"""
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["password"]:
+        raise SystemExit(set_password())
+    HUB_KEY = hub_key()
+    if not PASSWORD_HASH:
+        print("no HUB_PASSWORD_HASH in .env: nobody can sign in until make password sets one", flush=True)
     threading.Thread(target=collect_local, daemon=True).start()
     threading.Thread(target=collect_inflight, daemon=True).start()
     if 3000 in PORTS.get(BOX, []):

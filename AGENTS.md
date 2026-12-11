@@ -13,6 +13,7 @@ message or a code default.
 | Value | Where it lives | In the repo, write |
 |---|---|---|
 | Passwords and keys (LiteLLM master key, Postgres, Grafana, Open WebUI secret) | `.env` on each box (gitignored) | the `change-me` placeholders in `.env.example` |
+| The hub's password (hub and Models page) | its PBKDF2 hash, `HUB_PASSWORD_HASH` in `.env` on each box, written by `make password` | the empty line in `.env.example`; never a hash of a real password |
 | Alert email address, mail server login (`ALERT_EMAIL`, `SMTP_*`) | `.env` on pollux | the empty lines in `.env.example`, `<who gets the alerts>` |
 | NordVPN key and country, the tunnels' control key (`NORDVPN_PRIVATE_KEY`, `NORDVPN_COUNTRY`, `VPN_CONTROL_KEY`) | `.env` on pollux | the empty lines in `.env.example`, `<access token>` |
 | Hugging Face token | `~/.cache/huggingface/token` on each box | nothing; read the file |
@@ -43,6 +44,7 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
 |---|---|---|
 | NAS address | `/etc/fstab` NFS line, and `NAS_HOST` in `.env` | `sudo systemctl daemon-reload && sudo systemctl restart mnt-nas-models.automount`, `make hub`, `sudo ./host/firewall.sh install` |
 | LiteLLM master key, Open WebUI secret | `.env` | `make gateway` |
+| The hub's password (hub and Models page) | nothing: `make password` asks for it and writes the hash to `.env` | `make password` (it restarts the hub, which signs every browser out) |
 | Grafana admin password (pollux) | `GRAFANA_ADMIN_PASSWORD` in `.env`. Grafana reads it only on its first start, so `make monitor` alone changes nothing | `sed -n 's/^GRAFANA_ADMIN_PASSWORD=//p' .env \| tr -d '\n' \| docker exec -i grafana grafana cli admin reset-admin-password --password-from-stdin` |
 | Postgres password (pollux) | `POSTGRES_PASSWORD` in `.env`. Postgres reads it only on its first start | `docker exec litellm-db psql -U litellm -c "ALTER USER litellm PASSWORD '$(sed -n 's/^POSTGRES_PASSWORD=//p' .env)'"`, then `make gateway` |
 | Alert email: address, mail server, app password (pollux) | `ALERT_EMAIL`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` in `.env` | `make monitor`, then Test on Grafana's contact point |

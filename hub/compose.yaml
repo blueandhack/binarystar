@@ -12,8 +12,13 @@ services:
       PEER: ${HUB_PEER}
       NAS_HOST: ${NAS_HOST:-}          # the NAS card's link and up/down check
       VPN: ${NORDVPN_PRIVATE_KEY:+yes}  # this box has the chat tools' VPN; yes or empty, never the key
+      # The sign-in for the hub and the Models page: the password's PBKDF2 hash, set by make password.
+      # Empty: nobody can sign in.
+      HUB_PASSWORD_HASH: ${HUB_PASSWORD_HASH:-}
     volumes:
       - ./hub.py:/app/hub.py:ro
       - ${MODELS_DIR}:/host-models:ro
       - ../ops/textfile:/textfile:ro     # host/updates.py's findings, for the Updates line
-      - ../gateway/state:/vpn-state      # the VPN switch: the hub writes on or off, host/vpn.py applies it
+      # The VPN switch: the hub writes on or off, host/vpn.py applies it. Also hub-key, which Open
+      # WebUI's VPN badge sends to switch it (gateway/open-webui/vpn_status.py).
+      - ../gateway/state:/vpn-state

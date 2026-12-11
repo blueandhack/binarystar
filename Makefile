@@ -18,7 +18,7 @@ HUB_PEER = $(if $(filter castor,$(NODE)),pollux=http://$(POLLUX_LINK_IP):80,cast
 export HUB_PEER
 HUB     = docker compose -f hub/compose.yaml --env-file .env
 
-.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall backup updates cleanup memory vpn-switch vpn-apply
+.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall password backup updates cleanup memory vpn-switch vpn-apply
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -98,7 +98,11 @@ bench:         ## speed test one model on this box: make bench MODEL=gpt-oss-120
 hub:           ## (re)start the hub page on port 80
 	$(HUB) up -d --force-recreate
 
-fetcher:       ## (re)start the model fetcher web page on :8090
+password:      ## set the password for this box's hub and Models page (asks for it), then restart the hub
+	@python3 hub/hub.py password
+	$(HUB) up -d --force-recreate
+
+fetcher:       ## (re)start the model fetcher (the Models page, served by the hub at /models/)
 	$(MODELS) up -d --force-recreate
 
 uplink:        ## find the link and router ports, share a router cable (run once on each box; automatic after)

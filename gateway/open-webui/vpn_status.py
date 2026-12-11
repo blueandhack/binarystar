@@ -13,7 +13,8 @@ The answer also says whether this user is an admin, who gets a button on the bad
 
 POST /api/binarystar/vpn {"want": "on" | "off"}, admins only: turns the VPN on or off. It asks this
 box's hub to (POST /api/vpn, the same as the hub's VPN row), so the hub stays the only writer of the
-switch. host/vpn.py then applies it: it restarts the tools and Open WebUI's resolver, not Open
+switch. The hub asks a browser for its password; Open WebUI sends instead the key the hub keeps in
+gateway/state/hub-key (no tool container mounts that folder). host/vpn.py then applies it: it restarts the tools and Open WebUI's resolver, not Open
 WebUI, so the chat page stays up.
 
 The switch is gateway/state/vpn (written by the hub, applied by host/vpn.py), mounted read-only.
@@ -36,6 +37,7 @@ router = APIRouter()
 STATE = pathlib.Path("/binarystar-state/vpn")
 TUNNELS = [("search", "10.77.10.53"), ("page reading", "10.77.10.54"), ("code", "10.77.10.55")]
 HUB = "http://host.docker.internal"     # this box's hub (hub/hub.py, port 80)
+KEY = pathlib.Path("/binarystar-state/hub-key")
 
 
 def _get(addr, path):
@@ -69,8 +71,12 @@ def _status():
 
 
 def _switch(want):
+    try:
+        key = KEY.read_text().strip()
+    except OSError:
+        raise HTTPException(502, "the hub hasn't made its key yet (gateway/state/hub-key): restart it with make hub")
     req = urllib.request.Request(HUB + "/api/vpn", method="POST", data=json.dumps({"want": want}).encode(),
-                                 headers={"Content-Type": "application/json"})
+                                 headers={"Content-Type": "application/json", "X-Hub-Key": key})
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
             return json.load(r)

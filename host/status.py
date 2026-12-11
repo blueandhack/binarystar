@@ -256,7 +256,7 @@ def main():
         print(logo() + " " + bold("Binary Star") + dim(f"  {time.strftime('%Y-%m-%d %H:%M:%S')}  from {ME}") + "\n")
         for section in (boxes, downloads, nas, jobs):
             section()
-        print(dim("Grafana http://pollux:3001 · models http://pollux:8090 · chat http://pollux:3000"))
+        print(dim("Grafana http://pollux:3001 · models http://pollux/models/ · chat http://pollux:3000"))
         if not watch:
             return
         time.sleep(30)

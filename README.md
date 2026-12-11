@@ -7,7 +7,7 @@
 
 Two Minisforum MS-S1 MAX boxes (Ryzen AI Max+ 395, 128GB unified memory each), **castor** and **pollux**, serving local LLMs behind one OpenAI-compatible endpoint. Everything that runs on them is in this repo, so either box can be rebuilt with `make up`.
 
-**Start here: http://pollux.local** (or castor.local; over Tailscale, http://pollux). The hub opens with what needs attention, live totals (tokens per second, requests, GPU memory and power, the last backup) and a live diagram of how it all connects: each box's Docker networks and the containers on them, how a request flows (client, Open WebUI or LiteLLM, llama-swap on each box, castor's over the link, and the models in memory, each line moving while traffic really crosses it), and how the chat tools leave home (search, page reading and code each inside their own NordVPN tunnel, with the city it is in now; everything else by the home connection). The hub reads two things live, every few seconds: the bytes through each container's network (its veth on the host, which `host/memory.py` names), and the requests llama-swap is passing to a model, from its event stream, whatever the engine. So the chat page's line moves while a browser uses it, a tunnel's while its tool fetches and a box's while it answers, faster the more bytes it carries, and each stops within seconds. Open WebUI and apps both reach LiteLLM; while both are busy at once, the apps line moves only when LiteLLM carries clearly more than Open WebUI does. Below that: each box's GPU memory, power, drive, downloads and updates; every container on both boxes, running or stopped, with its image and version, state and health, uptime, restarts, CPU and RAM, and whether a newer image or a vulnerability fix waits (a crashed, restarting or unhealthy container is also listed under Attention); every model with its id, context, speed and a copyable curl, Python or agent setting; every endpoint with who can reach it and its login; updates, vulnerabilities and versions side by side; and the commands worth remembering. On a phone or tablet (under 980 px) nothing is left out: the diagram is redrawn in one column, each model and endpoint row stacks its fields, and the Services line shows every container when you tap it (on any screen). Live numbers come from Prometheus on pollux. It serves the same facts as tools for the chat page (`/mcp`). `hub/hub.py` runs on port 80 on both boxes and starts with `make up`; `make hub` restarts it.
+**Start here: http://pollux.local** (or castor.local; over Tailscale, http://pollux). The hub opens with what needs attention, live totals (tokens per second, requests, GPU memory and power, the last backup) and a live diagram of how it all connects: each box's Docker networks and the containers on them, how a request flows (client, Open WebUI or LiteLLM, llama-swap on each box, castor's over the link, and the models in memory, each line moving while traffic really crosses it), and how the chat tools leave home (search, page reading and code each inside their own NordVPN tunnel, with the city it is in now; everything else by the home connection). The hub reads two things live, every few seconds: the bytes through each container's network (its veth on the host, which `host/memory.py` names), and the requests llama-swap is passing to a model, from its event stream, whatever the engine. So the chat page's line moves while a browser uses it, a tunnel's while its tool fetches and a box's while it answers, faster the more bytes it carries, and each stops within seconds. Open WebUI and apps both reach LiteLLM; while both are busy at once, the apps line moves only when LiteLLM carries clearly more than Open WebUI does. Below that: each box's GPU memory, power, drive, downloads and updates; every container on both boxes, running or stopped, with its image and version, state and health, uptime, restarts, CPU and RAM, and whether a newer image or a vulnerability fix waits (a crashed, restarting or unhealthy container is also listed under Attention); every model with its id, context, speed and a copyable curl, Python or agent setting; every endpoint with who can reach it and its login; updates, vulnerabilities and versions side by side; and the commands worth remembering. On a phone or tablet (under 980 px) nothing is left out: the diagram is redrawn in one column, each model and endpoint row stacks its fields, and the Services line shows every container when you tap it (on any screen). Live numbers come from Prometheus on pollux. It serves the same facts as tools for the chat page (`/mcp`). A bar at the top switches between this status page and the Models page (`/models/`, see Getting more models), which the hub serves too, and both ask for the box's password (see Signing in). `hub/hub.py` runs on port 80 on both boxes and starts with `make up`; `make hub` restarts it.
 
 Speed is limited by memory bandwidth (about 215 GB/s measured), so the lab runs mixture-of-experts models and skips dense 70B ones. The second box adds memory, not speed: a model that fits on one box runs faster there than split across two.
 
@@ -20,8 +20,8 @@ Speed is limited by memory bandwidth (about 215 GB/s measured), so the lab runs 
 | `llm/halogen/` | `halogen-ctl`, which starts Halogen and Gufo containers for llama-swap (README, Engines) | both |
 | `llm/config/` | Which models each box serves: `phase1.yaml`, `castor.yaml`, `pollux.yaml` | both |
 | `models/pull.sh` | Downloads the model files the configs expect | both |
-| `hub/hub.py` | The hub on port 80: every service, its address and status | both |
-| `models/fetcher.py` | Web page on `:8090`: the model library (NAS and both boxes, with model cards), and downloads from any Hugging Face link | both |
+| `hub/hub.py` | The hub on port 80: every service, its address and status; serves the Models page at `/models/`, behind one password per box (`make password`) | both |
+| `models/fetcher.py` | The Models page, which the hub serves at `/models/`: the model library (NAS and both boxes, with model cards), and downloads from any Hugging Face link. It runs on `:8090`, which answers only the hub and the other box | both |
 | `models/nas.sh` | Copies models to and from the Synology NAS | both |
 | `host/uplink.sh` | Finds which port has the link and which the router, on any port, and shares a router cable between the boxes (`make uplink`) | both |
 | `host/firewall.sh` | Host firewall: the model servers, fetcher and Prometheus answer Tailscale and the link only; the home network gets ssh, the hub and the pages with a login (`make firewall`) | both |
@@ -121,7 +121,7 @@ The network itself measured fine on 2026-12-09: 6.7 Gbit/s over the link in one 
 
 ### Firewall
 
-`host/firewall.sh` (the `bstar-firewall` service, `make firewall` once on each box) loads its own nftables table at boot. llama-swap, the fetcher, Prometheus and node-exporter have no login, so they answer only over Tailscale (`http://castor:8090`) and the link. From the home network, ssh, the hub (`http://castor.local/`) and the pages with their own login (Open WebUI, Grafana, LiteLLM) get in, plus ping, DHCP, mDNS and Tailscale's direct connections; a `.local` hub links the others by their Tailscale name. It filters before Docker's port forwarding, so published container ports are covered too (ufw can't do that), and it leaves the traffic pollux routes for castor alone.
+`host/firewall.sh` (the `bstar-firewall` service, `make firewall` once on each box) loads its own nftables table at boot. llama-swap, Prometheus and node-exporter have no login, so they answer only over Tailscale (`http://castor:8080`) and the link; the fetcher (`:8090`) answers only the hub and the other box. From the home network, ssh and the pages with their own login (the hub with the Models page, `http://castor.local/`; Open WebUI, Grafana, LiteLLM) get in, plus ping, DHCP, mDNS and Tailscale's direct connections; a `.local` hub links the others by their Tailscale name. It filters before Docker's port forwarding, so published container ports are covered too (ufw can't do that), and it leaves the traffic pollux routes for castor alone.
 
 ```bash
 sudo ./host/firewall.sh status          # on or off, and how much it dropped
@@ -130,6 +130,18 @@ sudo ./host/firewall.sh uninstall       # everything open again
 ```
 
 To open a port to the home network, add it to `LAN_TCP` in the script and run `make firewall` again.
+
+### Signing in
+
+The hub and its Models page ask for a password, one per box. Set it on each box (it asks twice, then restarts the hub):
+
+```bash
+make password
+```
+
+Only its PBKDF2 hash is kept, as `HUB_PASSWORD_HASH` in `.env`. Until one is set, the hub shows only the sign-in page and nobody gets in. A browser stays signed in to that box for 30 days; running `make password` again signs every browser out. After five wrong passwords from one address, each next try waits longer, up to 15 minutes. Over Tailscale the password travels encrypted; on the home network it goes as plain HTTP, as Open WebUI's sign-in does.
+
+Machines get in without it, each only where it needs to: the other box's hub over the link (its status, and the Load, Unload and VPN buttons it passes on), this box's containers to `/mcp` (the chat page's lab tools, read-only), and Open WebUI's VPN badge, which sends the key the hub keeps in `gateway/state/hub-key`. The fetcher on `:8090` answers only the hub and the other box's fetcher, and sends a browser that opens it directly to `/models/` on the hub.
 
 ## Checking on things
 
@@ -148,7 +160,7 @@ sudo ./host/memory.py             # the same numbers again
 
 ## Getting more models
 
-Open **http://pollux:8090** (or castor:8090; both pages show both boxes).
+Open **http://pollux/models/** (or `pollux.local/models/`, or castor's; both pages show both boxes), or the Models tab at the top of the hub. It asks for the hub's password (see Signing in).
 
 **Library** lists every model on the NAS and on both boxes: where each version is, which are served, the size, and, once opened, the model card: maker, architecture, parameters, context, license, base model, downloads, and the Hugging Face README. Cards are fetched by the box that serves the page and kept for a week in `$MODELS_DIR/.library`. Loom packages show their settings from `model.json` and the card of the loom-fun repo they came from; Halogen packages (`.hgn` files) are listed as one version each. Each version offers **Copy to <box>** (from the NAS), **Copy to NAS** (when only a box has it) and **Serve on <box>**. A version over one box's limit is offered only to castor, where cluster mode runs. The NAS keeps a copy of everything, so a model a box no longer needs can be deleted from it and copied back in minutes.
 
