@@ -184,6 +184,24 @@ models:
       -c 32768 -ctk q8_0 -ctv q8_0 --cache-ram 4096
       ${fast}
 
+  # On trial since 2026-12-11, against minimax-m2.5: MiniMax M2.7, the same design and size (228B,
+  # minimax-m2), at unsloth's UD-Q3_K_XL (95 GiB of weights, 7 less than M2.5's Q3_K_M), which
+  # leaves room for twice the context with the same 8-bit cache. Not in the gateway or the chat page
+  # until it has been compared; then one of the two goes.
+  minimax-m2.7:
+    name: "Agent: MiniMax M2.7 230B (trial)"
+    description: "On trial against MiniMax M2.5: the newer MiniMax, same size, thinks before answering. 64k context."
+    capabilities:
+      context: 65536
+      in: [text]
+      tools: true
+    capacities: {mem: 108}    # to be measured; like M2.5, nothing else fits beside it
+    cmd: |
+      ${server}
+      -m /models/unsloth/MiniMax-M2.7-GGUF/UD-Q3_K_XL/MiniMax-M2.7-UD-Q3_K_XL-00001-of-00004.gguf
+      -c 65536 -ctk q8_0 -ctv q8_0 --cache-ram 4096
+      ${fast}
+
 # Which models share castor is decided by memory (llama-swap's capacity router; README, "Sharing
 # memory"). Each model declares its size in GiB (capacities.mem). Any set of models whose sizes add
 # up to at most the pool stays loaded together: Qwen4 beside Qwen3-Coder-Next (110), or two Qwen4s
