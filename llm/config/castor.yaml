@@ -115,7 +115,7 @@ models:
 
   qwen4-35b-a3b:
     name: "Fastest: Qwen4 35B"
-    description: "The first choice for chat and agents: ~160 tok/s, answers start at once, 1M context, reads images."
+    description: "The first choice for chat and agents: ~160 tok/s on new text, ~275 when rewriting code, answers start at once, 1M context, reads images."
     capabilities:
       context: 1048576
       in: [text, image]
