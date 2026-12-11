@@ -19,6 +19,7 @@ import json
 import math
 import os
 import pathlib
+import re
 import socket
 import socketserver
 import struct
@@ -33,6 +34,7 @@ PORT = int(os.environ.get("PORT", "80"))
 NAS_HOST = os.environ.get("NAS_HOST", "")    # the NAS's address, from NAS_HOST in .env; empty: no NAS card status
 GiB = 2**30
 TEXTFILE = pathlib.Path("/textfile")       # ops/textfile: what host/updates.py found (updates, vulnerabilities)
+NETDEV = TEXTFILE / "bstar_memory.prom"     # host/memory.py: each container's veth on the host
 
 # The models the page's Load and Unload buttons may switch: pollux's image and video models (README,
 # "Images" and "Video"), which hold up to ~33 GiB while loaded. Nothing else: the page has no login on the home network. A button
@@ -135,6 +137,10 @@ def local():
     out["ports"] = {p: tcp("127.0.0.1", p, 0.5) for p in PORTS.get(BOX, [])}
     out["chat_https"] = SNAP["chat_https"]
     out["vpn"] = vpn()
+    out["traffic"] = traffic()
+    now = time.time()
+    out["inflight"] = [{"model": q["model"], "path": q["path"], "age": int(now - q["t"]), "done": "end" in q}
+                       for q in list(INFLIGHT.values()) if now - q["t"] < 3600 and now - q.get("end", now) <= LINGER]
     try:
         out["downloads"] = [{"model": j["repo"], "have": j["have"], "total": j["total"], "status": j["status"],
                              "rate": j.get("rate", 0), "eta": j.get("eta")}
@@ -145,6 +151,88 @@ def local():
     out["updates"] = updates()
     out.update(host())
     return out
+
+
+# Traffic through each container's network, for the diagram's lines: host/memory.py names each running
+# container's veth (every 15 s), and the hub reads those counters itself on each pass (every ~3 s; it
+# shares the host's network, so /sys/class/net is the host's). Containers sharing a network (a tool
+# and its tunnel) report the same bytes.
+TRAFFIC = {"mtime": 0.0, "map": {}, "last": {}, "rates": {}}
+
+
+def traffic():
+    """{container: bytes a second in and out}: the larger of the last two readings, so a line stays
+    lit across the short gaps between a stream's chunks."""
+    try:
+        mtime = NETDEV.stat().st_mtime
+        if mtime != TRAFFIC["mtime"]:
+            found = {}
+            for line in NETDEV.read_text().splitlines():
+                if line.startswith("bstar_container_netdev{"):
+                    lab = dict(re.findall(r'(\w+)="([^"]*)"', line))
+                    if re.fullmatch(r"[\w.-]+", lab.get("device", "")):
+                        found.setdefault(lab.get("container", ""), []).append(lab["device"])
+            TRAFFIC["mtime"], TRAFFIC["map"] = mtime, found
+    except OSError:
+        return {}
+    now, out = time.monotonic(), {}
+    for name, devs in TRAFFIC["map"].items():
+        try:
+            total = sum(int((pathlib.Path("/sys/class/net", d, "statistics") / f).read_text())
+                        for d in devs for f in ("rx_bytes", "tx_bytes"))
+        except (OSError, ValueError):
+            continue        # the container restarted since memory.py looked: a new veth soon
+        prev, TRAFFIC["last"][name] = TRAFFIC["last"].get(name), (now, total)
+        if not prev or now - prev[0] < 0.5 or total < prev[1]:
+            continue        # first reading, too soon after the last one, or a new veth
+        rates = (TRAFFIC["rates"].get(name, [])[-1:] + [(total - prev[1]) / (now - prev[0])])
+        TRAFFIC["rates"][name] = rates
+        out[name] = int(max(rates))
+    return out
+
+
+# Requests llama-swap is passing to a model right now, from its own event stream (/api/events, the
+# feed behind its activity view): each request as it starts and as it ends, whatever engine answers
+# it, so a Halogen model counts too. The stream's first event is a snapshot of what is open. A
+# finished request stays listed for LINGER seconds, so one shorter than the hub's 3-s pass still shows.
+INFLIGHT = {}       # request id -> {"model", "path", "t": when it was first seen, "end": when it finished}
+LINGER = 4
+QUIET_PATHS = re.compile(r"/(metrics|health|props|slots|models|running)$")    # polls, not requests
+
+
+def collect_inflight():
+    def seen(q):
+        path = q.get("req_path") or ""
+        if q.get("id") is not None and not QUIET_PATHS.search(path):
+            INFLIGHT.setdefault(str(q["id"]), {"t": time.time()}).update(model=q.get("model") or "", path=path)
+    while True:
+        try:
+            # a long quiet spell ends the read; reconnecting gets a fresh snapshot
+            with urllib.request.urlopen("http://127.0.0.1:8080/api/events", timeout=300) as r:
+                for raw in r:
+                    line = raw.decode("utf-8", "replace").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    ev = json.loads(line[5:])
+                    if ev.get("type") != "inflight":
+                        continue
+                    d = ev.get("data")
+                    d = json.loads(d) if isinstance(d, str) else d or {}
+                    if d.get("operation") == "snapshot":
+                        INFLIGHT.clear()
+                        for q in d.get("requests") or []:
+                            seen(q)
+                    elif d.get("operation") == "upsert":
+                        seen(d.get("request") or {})
+                    elif d.get("operation") == "remove" and str(d.get("id")) in INFLIGHT:
+                        INFLIGHT[str(d.get("id"))]["end"] = time.time()
+                        for k, q in list(INFLIGHT.items()):
+                            if time.time() - q.get("end", time.time()) > LINGER:
+                                INFLIGHT.pop(k, None)
+        except Exception:
+            pass
+        INFLIGHT.clear()        # llama-swap restarted or reloaded its config: nothing is open
+        time.sleep(3)
 
 
 def engine(cmd):
@@ -972,7 +1060,7 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
 <section class="sec"><div class="sh"><span class="no">01</span><h2>Readouts</h2><span class="note cap" id="clock"></span></div>
  <div class="strip" id="kpis"></div></section>
 
-<section class="sec"><div class="sh"><span class="no">02</span><h2>How it connects</h2><span class="note cap">every container, by network · requests ink in while a box writes</span></div>
+<section class="sec"><div class="sh"><span class="no">02</span><h2>How it connects</h2><span class="note cap">every container, by network · a line moves while traffic crosses it</span></div>
  <div class="dgw" id="diagram"></div></section>
 
 <section class="sec"><div class="sh"><span class="no">03</span><h2>Boxes</h2><span class="note cap">the GPU may use 114 GiB of each box's 128 GB</span></div>
@@ -1176,25 +1264,26 @@ const NETS=[
  ['host network',[664,LP+528,506,86],[10,NP+1300,380,152]],
  ['docker network · llm',[232,LC+42,938,188],[10,NC+42,380,496]],
  ['host network',[232,LC+248,614,88],[10,NC+552,380,152]]];
-const E=[ // [id, wide path, narrow path (none: wide only), kind, inks in while ...]
- ['browser-owui',`M166 ${LP+94}H246`,`M107 56V${NP+64}`,'req','any'],
- ['apps-litellm',`M166 ${LP+174}H246`,`M293 56V${NP+64}`,'req','any'],
- ['owui-litellm',`M333 ${LP+122}V${LP+144}`,`M192 ${NP+94}H206`,'req','any'],
- ['litellm-db',`M308 ${LP+202}V${LP+224}`,`M293 ${NP+122}V${NP+132}`,'req'],
- ['owui-tools',`M418 ${LP+94}H452V${LP+244}H840.5`,null,'bus'],
- ...[91,149,207].map((d,i)=>['owui-t'+i,`M452 ${LP+d}H468`,null,'req']),
- ...[519.5,626.5,733.5,840.5].map((x,i)=>['owui-h'+i,`M${x} ${LP+244}V${LP+254}`,null,'req']),
- ...[[91,914],[149,926],[207,938]].map(([d,x],i)=>['vpn-out'+i,`M890 ${LP+d}H${x}V66`,null,'req']),
- ['p-swap-ctl',`M418 ${LP+376}H468`,`M107 ${NP+872}V${NP+882}`,'req'],
- ['p-swap-eng',`M418 ${LP+457}H468`,`M293 ${NP+872}V${NP+882}`,'req'],
- ['p-ctl-eng',`M555 ${LP+402}V${LP+412}`,`M192 ${NP+917}H206`,'req'],
- ['c-swap-ctl',`M418 ${LC+92}H468`,`M107 ${NC+216}V${NC+226}`,'req'],
- ['c-swap-eng',`M418 ${LC+173}H468`,`M293 ${NC+216}V${NC+226}`,'req'],
- ['c-ctl-eng',`M555 ${LC+118}V${LC+128}`,`M192 ${NC+261}H206`,'req'],
+const TUN=['vpn-search','vpn-read','vpn-code'],HELP=['docling','kokoro','videos','resolver'];
+const E=[ // [id, wide path, narrow path (none: wide only), kind, what moves it (flows below)]
+ ['browser-owui',`M166 ${LP+94}H246`,`M107 56V${NP+64}`,'req','owui'],
+ ['apps-litellm',`M166 ${LP+174}H246`,`M293 56V${NP+64}`,'req','apps'],
+ ['owui-litellm',`M333 ${LP+122}V${LP+144}`,`M192 ${NP+94}H206`,'req','owui-llm'],
+ ['litellm-db',`M308 ${LP+202}V${LP+224}`,`M293 ${NP+122}V${NP+132}`,'req','db'],
+ ['owui-tools',`M418 ${LP+94}H452V${LP+244}H840.5`,null,'bus','tools'],
+ ...[91,149,207].map((d,i)=>['owui-t'+i,`M452 ${LP+d}H468`,null,'req',TUN[i]]),
+ ...[519.5,626.5,733.5,840.5].map((x,i)=>['owui-h'+i,`M${x} ${LP+244}V${LP+254}`,null,'req',HELP[i]]),
+ ...[[91,914],[149,926],[207,938]].map(([d,x],i)=>['vpn-out'+i,`M890 ${LP+d}H${x}V66`,null,'req',TUN[i]]),
+ ['p-swap-ctl',`M418 ${LP+376}H468`,`M107 ${NP+872}V${NP+882}`,'req','pollux:start'],
+ ['p-swap-eng',`M418 ${LP+457}H468`,`M293 ${NP+872}V${NP+882}`,'req','pollux:eng'],
+ ['p-ctl-eng',`M555 ${LP+402}V${LP+412}`,`M192 ${NP+917}H206`,'req','pollux:start'],
+ ['c-swap-ctl',`M418 ${LC+92}H468`,`M107 ${NC+216}V${NC+226}`,'req','castor:start'],
+ ['c-swap-eng',`M418 ${LC+173}H468`,`M293 ${NC+216}V${NC+226}`,'req','castor:eng'],
+ ['c-ctl-eng',`M555 ${LC+118}V${LC+128}`,`M192 ${NC+261}H206`,'req','castor:start'],
  ['prom-pollux',`M333 ${LP+552}V${LP+502}`,null,'scrape'],
  ['prom-castor',`M300 ${LP+604}V${LC+64}`,null,'scrape'],
  ['graf-prom',`M470 ${LP+578}H420`,`M208 ${NP+1258}H194`,'scrape'],
- ['litellm-out',`M400 ${LP+202}V${LP+320}`,`M378 ${NP+108}H386V${NP+797}`,'bus','any'],
+ ['litellm-out',`M400 ${LP+202}V${LP+320}`,`M378 ${NP+108}H386V${NP+797}`,'bus','models'],
  ['litellm-pollux',`M400 ${LP+320}V${LP+348}`,`M386 ${NP+797}H380`,'req','pollux'],
  // over: drawn last, on a paper-coloured underlay, so the lines it crosses pass under it
  ['litellm-castor',`M400 ${LP+320}H436V${LC+150}H420`,`M386 ${NP+797}V${NC+141}H380`,'req over','castor'],
@@ -1236,7 +1325,7 @@ function drawDiagramOnce(){const nar=NARROW.matches;
  const defs=`<defs><marker id="arw" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--ink)"/></marker>
   <marker id="arwm" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--mute)"/></marker>
   <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--paper)"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--hair)" stroke-width="2"/></pattern></defs>`;
- const legend=[['<path class="e req" d="M0 4H34"/>','request'],['<path class="e scrape" d="M0 4H34"/>','metrics scrape'],['<path class="e on" d="M0 4H34" style="animation:none"/>','tokens flowing'],
+ const legend=[['<path class="e req" d="M0 4H34"/>','request'],['<path class="e scrape" d="M0 4H34"/>','metrics scrape'],['<path class="e on" d="M0 4H34" style="animation:none"/>','traffic now'],
   ['<rect class="net" x="0.5" y="-3.5" width="34" height="14"/>','docker network'],
   ['<rect x="0.5" y="-3.5" width="34" height="14" fill="url(#hatch)" stroke="var(--mute)"/>','switched off'],['<rect x="0.5" y="-3.5" width="34" height="14" fill="none" stroke="var(--ink)" stroke-dasharray="3 3"/>','outside the boxes'],
   ['<rect x="0.5" y="-3.5" width="34" height="14" fill="none" stroke="var(--red)" stroke-width="2"/>','down']];
@@ -1266,6 +1355,26 @@ function drawDiagramOnce(){const nar=NARROW.matches;
  <g class="lg" transform="translate(862 ${LC+262})">${legend.map(([g,s],i)=>`<g transform="translate(${i<4?0:150} ${(i%4)*19})">${g}<text x="44" y="8">${s}</text></g>`).join('')}</g>
  </svg>`}
 function busy(n){const p=PB(n);return (p.inflight||0)>0||(p.gen_tps||0)>.5}
+// What crosses each line now, in bytes a second (1: moving, amount unknown). Two live sources from
+// each box's hub: traffic, the bytes through each container's network over the last ~6 s (less than
+// QUIET is background: health checks, the hubs' polls, a tunnel's keepalives), and inflight, the
+// requests llama-swap is passing to a model, from its event stream. A tool shares its tunnel's
+// network, so a tunnel's bytes are its tool's. Open WebUI and apps both reach LiteLLM; while both
+// are busy at once, apps light only when LiteLLM moves clearly more than Open WebUI does. Cluster
+// mode bypasses llama-swap, so its line follows Prometheus. A hub too old to send these falls back
+// to Prometheus' requests and tokens for the model lines.
+const QUIET={'vpn-search':8e3,'vpn-read':8e3,'vpn-code':8e3,resolver:200},HAL=['Halogen','Gufo'];
+const TR=(box,c)=>{const v=((B(box).traffic||{})[c])||0;return v>(QUIET[c]??3e3)?v:0};
+const LIVE=n=>B(n).inflight;
+const writing=n=>{const l=LIVE(n),b=B(n);return l?l.some(q=>(b.loaded||[]).includes(q.model)):busy(n)};
+function flows(){const f={},cl=!!B('castor').cluster,o=TR('pollux','open-webui'),l=TR('pollux','litellm'),mx=a=>Math.max(0,...a);
+ f.owui=o;f['owui-llm']=o&&l?Math.min(o,l):0;f.apps=l&&(!o||l>3*o)?l:0;f.db=TR('pollux','litellm-db');
+ for(const k of TUN.concat(HELP))f[k]=TR('pollux',k);f.tools=mx(TUN.concat(HELP).map(k=>f[k]));
+ const srv=n=>{const l=LIVE(n);return (l?l.length:busy(n))?Math.max(((B(n).traffic||{}).llm)||0,1):0};
+ f.pollux=srv('pollux');f.castor=cl?0:srv('castor');f.cluster=cl&&busy('castor')?1:0;f.models=mx([f.pollux,f.castor,f.cluster]);
+ for(const n of BOXES){const b=B(n),hal=m=>HAL.includes((b.engines||{})[m]);
+  f[n+':start']=(b.starting||[]).some(hal)?1:0;f[n+':eng']=(LIVE(n)||[]).some(q=>hal(q.model))?f[n]||1:0}
+ return f}
 function drawDiagram(){
  const v=B('pollux').vpn,nar=NARROW.matches;
  for(const n of N){const el=$('n-'+n.id),s=nodeState(n);if(el&&el.getAttribute('data-st')!==s)el.setAttribute('data-st',s);
@@ -1276,19 +1385,21 @@ function drawDiagram(){
   if(!n.ct)continue;const c=MEM(n.box).c,have=n.ct.filter(k=>c[k]!=null),u=nodeUrl(n);
   setText('ram-'+n.id,have.length?mib(have.reduce((a,k)=>a+c[k],0)):'');
   setText('tt-'+n.id,n.t+(u?' · '+u:'')+(have.length?'\nRAM: '+have.sort((a,b)=>c[b]-c[a]).map(k=>k+' '+mib(c[k])).join(', '):''))}
- const cl=!!B('castor').cluster,lit={any:BOXES.some(busy),pollux:busy('pollux'),castor:busy('castor')&&!cl,cluster:cl&&busy('castor')};
+ const fl=flows();
  {const on=v&&v.want!=='off',d1=$('vpn-d1');
   setText('vpn-d1',!v?'No VPN':on?'VPN on':'VPN off');if(d1)d1.setAttribute('class','d1'+(on&&v.up<v.tunnels.length?' bad':on?'':' idle'));
   setText('vpn-d2',!v?'NORDVPN_PRIVATE_KEY not set':on?`${v.up} of ${v.tunnels.length} tunnels up`:'the tools use the home line')}
  for(let i=0;i<3;i++){const el=$('e-vpn-out'+i);if(el)el.classList.toggle('dim',!(v&&v.want!=='off'))}
- for(const [id,,,,when] of E){const el=$('e-'+id);if(el)el.classList.toggle('on',!!(when&&lit[when]))}
+ // the more bytes, the faster the dashes run
+ for(const [id,,,,by] of E){const el=$('e-'+id),v=by?fl[by]||0:0;if(!el)continue;el.classList.toggle('on',v>0);
+  const d=v>=2e5?'.35s':v>=2e4?'.55s':'.9s';if(v>0&&el.style.animationDuration!==d)el.style.animationDuration=d}
  for(const box of BOXES){const b=B(box),p=PB(box),sw=pos(N.find(n=>n.swap===box)),x=sw.x+14,y=sw.y;
-  const st=b.down?['bad','No answer']:!b.llm?(b.cluster?['idle','Lent to cluster']:['bad','Down']):busy(box)?['gen','Writing']:(b.starting||[]).length?['ld','Loading']:['idle','Idle'];
+  const st=b.down?['bad','No answer']:!b.llm?(b.cluster?['idle','Lent to cluster']:['bad','Down']):writing(box)?['gen','Writing']:(b.starting||[]).length?['ld','Loading']:['idle','Idle'];
   const engines=[...new Set((b.loaded||[]).concat(b.starting||[]).map(m=>(b.engines||{})[m]).filter(Boolean))];
   put('dsw-'+box,`<line class="hair" x1="${sw.x}" y1="${y+54}" x2="${sw.x+sw.w}" y2="${y+54}"/>
    <text class="d1 ${st[0]}" x="${x}" y="${y+78}">${st[1]}</text>
    <text class="d2" x="${x}" y="${y+100}">${tps(p.gen_tps)} tok/s out</text>
-   <text class="d2" x="${x}" y="${y+118}">${p.inflight||0} running · ${p.queued||0} queued</text>
+   <text class="d2" x="${x}" y="${y+118}">${LIVE(box)?LIVE(box).filter(q=>!q.done).length:p.inflight||0} running · ${p.queued||0} queued</text>
    <text class="d2" x="${x}" y="${y+138}" style="fill:var(--mute)">${esc(engines.join(' · ')||'no engine running')}</text>`);
   const g=gpu(box);
   let rows=(b.loaded||[]).map(id=>({id,on:1})).concat((b.starting||[]).filter(id=>!(b.loaded||[]).includes(id)).map(id=>({id,ld:1})));
@@ -1303,7 +1414,7 @@ function drawDiagram(){
    :`<text class="meng" x="${X+16}" y="${Y+60}">${esc(box)} is not answering: ${esc((b.error||'').slice(0,70))}</text>`;
   else if(!rows.length)h+=two?`<text class="meng" x="${X+16}" y="${Y+60}">Nothing loaded. The first request for a model</text><text class="meng" x="${X+16}" y="${Y+78}">loads it (5–60 s).</text>`
    :`<text class="meng" x="${X+16}" y="${Y+60}">Nothing loaded. The first request for a model loads it (5–60 s).</text>`;
-  shown.forEach((r,i)=>{const yy=Y+58+i*rh,spd=p.speed&&p.speed[r.id],kv=p.kv&&p.kv[r.id],wr=p.busy&&p.busy[r.id],
+  shown.forEach((r,i)=>{const yy=Y+58+i*rh,spd=p.speed&&p.speed[r.id],kv=p.kv&&p.kv[r.id],wr=(p.busy&&p.busy[r.id])||(LIVE(box)||[]).some(q=>q.model===r.id),
     gm=r.gb??mem.g[r.id],eng=r.eng||(b.engines||{})[r.id]||'',sp=r.ld?'loading…':spd?tps(spd)+' tok/s':'',gt=gm!=null?gib(gm):'';
    h+=`<g><title>${esc([r.id,eng,gm!=null?gib(gm)+' of GPU memory':'',wr?'writing':'',kv?`KV cache ${Math.round(kv*100)}% full`:''].filter(Boolean).join(' · '))}</title>
    <rect class="mk ${box}" x="${X+16}" y="${yy-8}" width="7" height="7" ${r.ld?'opacity=".35"':''}${r.other?' style="fill:var(--faint)"':''}/><text class="mid${r.other?' oth':''}" x="${X+32}" y="${yy}">${esc(r.id)}</text>`+
@@ -1538,7 +1649,7 @@ setText('foot','served by '+HOST);
 try{if(ST)SKEW=Date.now()/1000-ST.time;drawDiagramOnce();drawCmds();if(ST)draw()}finally{document.documentElement.classList.add('drawn')}
 if(!ST)refresh();
 NARROW.addEventListener('change',()=>{drawDiagramOnce();for(const k in SEEN)if(/^d(sw|mem)-/.test(k))delete SEEN[k];if(ST)drawDiagram()});
-setInterval(()=>{if(!document.hidden)refresh()},5000);setInterval(tick,1000);
+setInterval(()=>{if(!document.hidden)refresh()},3000);setInterval(tick,1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 </script><div id="drawn"></div></body></html>
 """
@@ -1546,6 +1657,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()}
 
 if __name__ == "__main__":
     threading.Thread(target=collect_local, daemon=True).start()
+    threading.Thread(target=collect_inflight, daemon=True).start()
     if 3000 in PORTS.get(BOX, []):
         threading.Thread(target=collect_chat_https, daemon=True).start()
     if "=" in PEER:

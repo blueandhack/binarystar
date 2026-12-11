@@ -18,6 +18,10 @@ in its diagram (each model's GPU memory, each service's RAM) and on each box's c
               state and health, compose project, when it started (or stopped, and its exit code),
               how often Docker restarted it, and the CPU time its cgroup has used. The hub's
               Containers section shows them beside host/updates.py's image checks.
+  Network     which of the host's veth interfaces is each running container's (its eth0's peer,
+              found through the sysfs the container mounted; containers sharing another's network
+              share its veth). The hub reads those interfaces' byte counters itself every few
+              seconds, to light the lines of its diagram that traffic is crossing now.
 
 It runs here, not in a container, because seeing every process and naming every container needs
 the host; no container gets Docker's socket or the host's process table for it.
@@ -169,15 +173,37 @@ def cgroup(cid):
     return None
 
 
+def netdevs(pid, host_links):
+    """The host's names of the veths whose other ends are the network interfaces of process pid's
+    network namespace: each interface's iflink is its peer's index on the host. A tunnel (wireguard)
+    or loopback links to itself, and is skipped."""
+    out = []
+    for dev in pathlib.Path(f"/proc/{pid}/root/sys/class/net").glob("*"):
+        try:
+            link, index = int((dev / "iflink").read_text()), int((dev / "ifindex").read_text())
+        except (OSError, ValueError):
+            continue
+        if link != index and link in host_links:
+            out.append(host_links[link])
+    return sorted(out)
+
+
 def containers():
     """{name: facts} for every container, running or stopped. A running one also has "ram" (bytes:
-    memory.current less inactive_file, as docker stats counts it) and "cpu" (seconds used so far)."""
+    memory.current less inactive_file, as docker stats counts it), "cpu" (seconds used so far) and,
+    unless it uses the host's network, "net" (the host's veths for its network)."""
     try:
         ids = subprocess.run(["docker", "ps", "-aq", "--no-trunc"], capture_output=True, text=True, timeout=20).stdout.split()
         info = json.loads(subprocess.run(["docker", "inspect", *ids], capture_output=True, text=True,
                                          timeout=20).stdout or "[]") if ids else []
     except (OSError, subprocess.TimeoutExpired, ValueError):
         return {}
+    host_links = {}
+    for dev in pathlib.Path("/sys/class/net").glob("veth*"):
+        try:
+            host_links[int((dev / "ifindex").read_text())] = dev.name
+        except (OSError, ValueError):
+            pass
     out = {}
     for c in info:
         st, labels = c.get("State") or {}, (c.get("Config") or {}).get("Labels") or {}
@@ -197,6 +223,8 @@ def containers():
                 f["cpu"] = int(cpu.get("usage_usec", 0)) / 1e6
             except (OSError, ValueError):
                 pass
+            if ((c.get("HostConfig") or {}).get("NetworkMode") or "") not in ("host", "none") and st.get("Pid"):
+                f["net"] = netdevs(st["Pid"], host_links)
         out[c.get("Name", "").lstrip("/")] = f
     return out
 
@@ -231,6 +259,10 @@ def write():
     lines += each("bstar_container_exit_code", "A stopped container's exit code", "gauge", "exit", lambda f: f["state"] != "running")
     lines += each("bstar_container_restarts", "How often Docker has restarted the container since it was created", "gauge", "restarts")
     lines += each("bstar_container_cpu_seconds_total", "CPU time the container has used since it started", "counter", "cpu")
+    lines += ["# HELP bstar_container_netdev The host's veth for a running container's network (the hub reads its counters)",
+              "# TYPE bstar_container_netdev gauge"]
+    lines += [f'bstar_container_netdev{{container="{esc(k)}",device="{esc(d)}"}} 1'
+              for k, f in sorted(cts.items()) for d in f.get("net", [])]
     lines += ["# HELP bstar_memory_last_run_seconds When host/memory.py last wrote this file",
               "# TYPE bstar_memory_last_run_seconds gauge", f"bstar_memory_last_run_seconds {int(time.time())}"]
     OUT.parent.mkdir(parents=True, exist_ok=True)
