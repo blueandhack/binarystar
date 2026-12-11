@@ -72,6 +72,24 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
   `castor.local`) and that the pages still open over Tailscale. For a risky change, first schedule
   an undo: `sudo systemd-run --on-active=180 nft delete table inet bstar_fw`.
 
+## Model capabilities
+
+Each model's `capabilities` in `llm/config/castor.yaml` and `pollux.yaml` (`context`, `in`, `tools`)
+must match what its engine really does. llama-swap learns these from the engine only once a model
+has loaded, so the hub and the chat page (`gateway/webui-models.py`: the summarising point, the
+image button) rely on the config, and a value set there overrides the engine's even while loaded.
+
+- When a model's `cmd`, checkpoint, engine, `-c`, or its `HALOGEN_CTX` or variant in
+  `llm/halogen/ctl.py` changes, or a model is added, update its capabilities in the same commit.
+- Take the values from the engine, not from the description: with the box idle, load the model
+  (`curl localhost:8080/upstream/<id>/v1/models`), read its entry in `localhost:8080/v1/models`
+  (`context_length`, `capabilities.function_calling`, `architecture.input_modalities`), then
+  unload it (`curl -X POST localhost:8080/api/models/unload/<id>`).
+- Models not for chat (embedding, reranker) report tool calling from their chat template; they keep
+  `disableAuto: true`.
+- A copied config reloads llama-swap at once (`--watch-config`), and the reload unloads every
+  model, so deploy one while the box is idle.
+
 ## Commits
 
 Conventional Commits: `type(scope): subject`, for example `fix(hub): ...` or `feat(host): ...`.
