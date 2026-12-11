@@ -79,7 +79,7 @@ services:
         # The VPN badge's status route (open-webui/vpn_status.py; its badge is brand/loader.js).
         COPY open-webui/patch.py open-webui/private_chats.py open-webui/vpn_status.py /tmp/binarystar/
         RUN python3 /tmp/binarystar/patch.py && rm -rf /tmp/binarystar
-        # Binary Star's look (open-webui/brand): the hub's colours and fonts in custom.css, which
+        # Binary Star's look (open-webui/brand): the hub's printed-sheet style in custom.css, which
         # Open WebUI loads on every page, the VPN badge in loader.js (loaded the same way), and the
         # favicon. Open WebUI refills its static folder from build/static on each start, so they go
         # there; the build stops if one is gone. Its

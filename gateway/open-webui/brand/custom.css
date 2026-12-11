@@ -1,16 +1,122 @@
-/* Binary Star on the chat page: the hub's paper and carbon ink, its grotesque and its mono.
-   Open WebUI loads this file on every page (/static/custom.css). It mixes every grey it draws from
-   --app-bg and --app-fg (Settings > General > Colors writes the same two on <html>), so these two
-   pairs recolour the whole page, light and dark. Someone who picks their own colours there still
-   gets theirs: those sit on the element itself and win over this file. */
+/* Binary Star on the chat page: the hub's printed operations sheet (hub/hub.py) carried into Open
+   WebUI. Paper and carbon ink, square corners, 1px rules where Open WebUI draws shadows, the
+   grotesque for reading and the mono, uppercase and tracked, for labels. Red marks faults and
+   nothing else; green and blue are not accents here (blue is castor's mark on the hub), so focus,
+   links, toggles and "done" ticks are ink.
+
+   Open WebUI loads this file on every page (/static/custom.css). It works through Open WebUI's own
+   theme variables where they exist, and otherwise through ids, roles and aria labels rather than
+   utility classes, so a new Open WebUI mostly leaves it standing:
+   - every grey is mixed from --app-bg and --app-fg (Settings > General > Colors writes the same two
+     on <html>, and someone who picks their own there still gets theirs);
+   - Tailwind's --radius-*, --tw-shadow and --color-* give the corners, shadows and accents. */
 html:not(.dark){--app-bg:#F2F1EC;--app-fg:#111110}
 html.dark{--app-bg:#151513;--app-fg:#F2F1EC}
 
-/* Open WebUI puts --app-font-family in front of its own font list. */
 :root{
+ /* Open WebUI puts --app-font-family in front of its own font list. */
  --app-font-family:"Helvetica Neue","Neue Haas Grotesk Text","Arial Nova",Helvetica,Arial;
- --font-mono:"JetBrains Mono","IBM Plex Mono","SF Mono",ui-monospace,Menlo,Consolas,monospace
+ --font-mono:"JetBrains Mono","IBM Plex Mono","SF Mono",ui-monospace,Menlo,Consolas,monospace;
+ --bstar-ink:var(--app-fg);
+ --bstar-mute:color-mix(in oklab,var(--app-fg) 58%,var(--app-bg));
+ --bstar-paper2:color-mix(in oklab,var(--app-fg) 5%,var(--app-bg));
+ --bstar-hair:color-mix(in oklab,var(--app-fg) 14%,transparent);
+ --bstar-red:#D3241A;
+ --radius-xs:0;--radius-sm:0;--radius-md:0;--radius-lg:0;--radius-xl:0;--radius-2xl:0;--radius-3xl:0;--radius-4xl:0;
+ --color-blue-50:var(--app-base-50);--color-blue-100:var(--app-base-100);--color-blue-200:var(--app-base-200);
+ --color-blue-300:var(--app-fg);--color-blue-400:var(--app-fg);--color-blue-500:var(--app-fg);
+ --color-blue-600:var(--app-fg);--color-blue-700:var(--app-fg);--color-blue-800:var(--app-fg);
+ --color-blue-900:var(--app-fg);--color-blue-950:var(--app-fg);
+ --color-green-400:var(--app-fg);--color-green-500:var(--app-fg);--color-green-600:var(--app-fg);
+ --color-emerald-400:var(--app-fg);--color-emerald-500:var(--app-fg);--color-emerald-600:var(--app-fg);
+ --color-red-400:var(--bstar-red);--color-red-500:var(--bstar-red);--color-red-600:var(--bstar-red);
+ --color-red-700:var(--bstar-red)
 }
+/* In the dark, Open WebUI darkens --app-bg by 60% for the page and 20% for panels, which turns the
+   carbon to black. Keep the carbon, with panels a shade lighter, as paper2 is on the hub. */
+html.dark{--app-base-1000:var(--app-bg);--app-base-950:color-mix(in oklab,var(--app-fg) 4%,var(--app-bg))}
+
+/* Paper grain, as on the hub: a faint noise over the whole sheet (light theme only). */
+html:not(.dark) body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:2147483646;opacity:.55;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .07 0 0 0 0 .07 0 0 0 0 .06 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+/* Square corners, everywhere: also the pills and circles Open WebUI writes as fixed radii. */
+*,*::before,*::after{border-radius:0!important}
+
+/* No shadows or glows. What Open WebUI lifts off the page with a shadow (menus, popovers, dialogs,
+   toasts) is drawn with a 1px ink rule instead. Focus rings stay (Tailwind draws them through
+   --tw-ring-shadow, not --tw-shadow). */
+*{--tw-shadow:0 0 #0000!important;--tw-drop-shadow: !important}
+#chat-pane .blur-2xl{display:none}
+/* Some of Open WebUI's borders are Tailwind "!" utilities, which sit in @layer utilities; an
+   !important there beats any !important outside a layer. Between layers the earliest wins, so the
+   rules that must outrank them go in Tailwind's first layer, theme. */
+@layer theme{
+ :is(.shadow,.shadow-md,.shadow-lg,.shadow-xl,.shadow-2xl,.shadow-3xl,[role=menu],[role=dialog]>div,[data-sonner-toast]){
+  border:1px solid var(--bstar-ink)!important}
+ .markdown-prose th{border-bottom:1px solid var(--bstar-ink)!important}
+ .markdown-prose td{border-bottom:1px solid var(--bstar-hair)!important}
+}
+/* Open WebUI's own keyboard focus ring, in ink instead of the blue it writes as a fixed colour. */
+:focus-visible{outline-color:var(--bstar-ink)!important}
+::selection{background:var(--app-fg);color:var(--app-bg)}
+
+body{font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+a{text-decoration-thickness:1px;text-underline-offset:2px}
+
+/* The hub's micro-label: mono, uppercase, tracked. */
+#activity-heading,
+[aria-label="Chat history"] h2,
+[aria-label="Chat history"] [role=listitem]>h3,
+#response-message-model-name,
+.markdown-prose thead{
+ font:500 10.5px/1.2 var(--font-mono)!important;letter-spacing:.09em;text-transform:uppercase}
+/* Figures that change (ages, counts, shortcuts) in the mono. */
+[aria-label="Chat history"] [role=listitem] .shrink-0.text-\[0\.625rem\],
+#activity-heading~* .tabular-nums,
+.hover-reveal>span{font-family:var(--font-mono);letter-spacing:.02em}
+.hover-reveal>span{background:none!important;border:1px solid var(--bstar-hair)}
+
+/* Rules: the side panel and the tab bar end in a 1px ink line, like the hub's ruled strips. */
+[role=navigation][aria-label="Chat history"]{border-inline-end:1px solid var(--bstar-ink)}
+#controls-container .h-9:has([role=tablist]){border-bottom:1px solid var(--bstar-ink)}
+#chat-panel-main-chat-view{margin-top:1px}
+.panel-tab{background:none!important;color:var(--bstar-mute)}
+.panel-tab:hover{color:var(--bstar-ink)}
+.panel-tab:has([aria-selected=true]){color:var(--bstar-ink);box-shadow:inset 0 -2px 0 var(--bstar-ink)}
+
+/* The new-chat greeting: the model's name set like a section head on the hub. */
+#chat-pane .text-3xl h2{font:800 30px/1 var(--app-font-family);letter-spacing:-.035em;text-transform:uppercase;color:var(--bstar-ink)}
+
+/* The message box: an ink outline on the paper, 2px while you type. */
+#message-input-container{border:1px solid var(--bstar-ink)!important;background:var(--app-bg)!important}
+#message-input-container:focus-within{outline:1px solid var(--bstar-ink);outline-offset:0}
+
+/* Activity on the home screen: a section head with a 1px ink rule, hairlines between rows. */
+div:has(>#activity-heading){padding-bottom:6px;border-bottom:1px solid var(--bstar-ink);margin-bottom:0}
+#activity-heading,[aria-label="Chat history"] h2,[aria-label="Chat history"] h2 *{color:var(--bstar-ink)!important}
+[aria-label="Chat history"] [role=listitem]>h3{color:var(--bstar-mute)!important}
+div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
+
+/* Messages. What you sent sits on paper2 behind a 2px ink bar; answers are set like the hub's text. */
+.user-message .rounded-3xl{background:var(--bstar-paper2)!important;border-inline-start:2px solid var(--bstar-ink)}
+#response-message-model-name{color:var(--bstar-ink)}
+.markdown-prose :is(h1,h2){font-weight:800;letter-spacing:-.025em;color:var(--bstar-ink)}
+.markdown-prose h2{padding-bottom:6px;border-bottom:2px solid var(--bstar-ink)}
+.markdown-prose h3{font-weight:700;letter-spacing:-.01em;color:var(--bstar-ink)}
+.markdown-prose hr{border-color:var(--bstar-ink)!important;opacity:1}
+.markdown-prose blockquote{border-inline-start:2px solid var(--bstar-ink)!important;color:var(--bstar-mute)}
+.markdown-prose a{color:var(--bstar-ink);text-decoration:underline}
+.markdown-prose .codespan{font-family:var(--font-mono);font-size:.86em;background:var(--bstar-paper2)!important;
+ border:1px solid var(--bstar-hair);color:var(--bstar-ink)!important}
+.markdown-prose thead{color:var(--bstar-ink)!important}
+
+/* Settings: each group headed like a section of the hub, the side list's groups and the
+   breadcrumb as micro-labels. */
+[id^=tab-] h3:first-child{font:800 15px/1 var(--app-font-family)!important;letter-spacing:-.02em;text-transform:uppercase;
+ color:var(--bstar-ink)!important;padding-bottom:8px;border-bottom:2px solid var(--bstar-ink)}
+.tabs :is([role=tablist],[role=group])>span,nav[aria-label=Breadcrumb] ol{
+ font:500 10.5px/1.2 var(--font-mono)!important;letter-spacing:.09em;text-transform:uppercase}
 
 /* The loading screen: the page's own paper or carbon behind the animated mark (splash.svg, set in
    index.html by the image build), centred. The selectors outrank Open WebUI's #fff / #000, and
