@@ -42,7 +42,6 @@ ORDER = ["qwen4-35b-a3b", "qwen3.8-flash-next", "qwen3.8-flash-next-1m", "qwen3-
 DEFAULT = "qwen4-35b-a3b"      # for new chats, unless a default was already chosen in the admin page
 WEB_SEARCH = {"web.search.enable": True, "web.search.engine": "searxng",
               "web.search.searxng_query_url": "http://searxng:8080/search?q=<query>"}
-VISION = {"qwen4-35b-a3b", "qwen4-35b", "qwen4-35b-cyber"}     # the models here that read images; the others get no image button
 # Context in tokens: llama-swap reports each model's (capabilities.context in llm/config); this adds
 # the models it doesn't serve (cluster/serve.sh). A chat is summarised once it reaches COMPACT_AT of
 # its model's context.
@@ -300,7 +299,9 @@ def main():
             if m["id"] in IMAGE_MODELS:
                 continue
             models.append({"id": m["id"], "box": box, "name": m.get("name") or m["id"],
-                           "description": m.get("description") or "", "ctx": m.get("context_length")})
+                           "description": m.get("description") or "", "ctx": m.get("context_length"),
+                           # reads images: capabilities.in in llm/config; the others get no image button
+                           "vision": "image" in ((m.get("architecture") or {}).get("input_modalities") or [])})
     models += EXTRA
     named = {m["id"] for m in models}
     arena = {**ARENA, "routes": [i for i in ARENA["routes"] if i in named]}
@@ -308,7 +309,7 @@ def main():
     for m in models:
         m["icon"] = icon(m["box"])
         m["hidden"] = m["id"] in HIDDEN
-        m["vision"] = m["id"] in VISION
+        m["vision"] = bool(m.get("vision"))
         ctx = m.get("ctx") or CONTEXT.get(m["id"])
         m["compact_at"] = int(ctx * COMPACT_AT) if ctx and not m["hidden"] else None
     print(f"open-webui: naming {len(models)} models")
