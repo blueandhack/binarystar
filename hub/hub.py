@@ -1136,7 +1136,11 @@ a{color:inherit}
 
 /* Diagram */
 .dgw{overflow-x:auto;border-bottom:1px solid var(--ink)}
-.dgw svg{display:block;width:100%;min-width:940px;height:auto}
+.dgw{--dgh:max(792px,calc(100vh - 72px))}
+/* The whole drawing in one screen: no taller than the window (less room for the section's heading), so
+   it shrinks with a short window, but never below 792 px (0.72 of its size), where its smallest labels
+   are still 7 px. Drawn from the left edge; a short window leaves room on its right. */
+.dgw svg{display:block;width:100%;min-width:940px;height:auto;max-height:var(--dgh)}
 .dg text{font-family:var(--grot)}
 .dg .lane{fill:none;stroke:var(--ink);stroke-width:1}
 .dg .lanetab.pollux{fill:var(--pollux)}.dg .lanetab.castor{fill:var(--castor)}
@@ -1299,17 +1303,18 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
  .ctrs .tr .flags{margin-left:auto;padding-left:14px;max-height:none;justify-content:flex-end}}
 /* Large screens: the diagram and the two boxes side by side, the boxes one above the other; the
    containers in two halves. */
-@media(min-width:1800px){.ctrs.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 48px;align-items:start;overflow-x:visible}
+@media(min-width:1800px){.pair{--dgh:max(792px,calc(100vh - 72px))}
+ .ctrs.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 48px;align-items:start;overflow-x:visible}
  .ctrs.two .tr,.ctrs.two .grp{min-width:0}
  .ctrs.two .tr{grid-template-columns:10px minmax(0,1.25fr) minmax(0,1.6fr) 66px 78px 50px 46px 62px minmax(0,1.1fr);gap:12px}
- .pair{display:grid;grid-template-columns:minmax(0,1fr) 604px;gap:0 48px;align-items:start}
+ .pair{display:grid;grid-template-columns:minmax(0,calc(var(--dgh) * 12 / 11)) minmax(604px,1fr);gap:0 48px;align-items:start}
  .pair>*{min-width:0}.pair .boxes{grid-template-columns:1fr;row-gap:30px}
  .pair .bxh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:34px 28px;column-gap:12px;height:auto;padding:10px 0 8px}
  .pair .bxh .id{display:contents}.pair .bxh .role{grid-area:2/1/3/4;align-self:start;white-space:normal;line-height:13px;max-height:26px}}
 @media(max-width:1180px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.cell:nth-child(3n+1){padding-left:0}.mast{grid-template-columns:auto 1fr;row-gap:12px}.spec{grid-column:1/-1;grid-row:2;padding-bottom:0}}
 @media(max-width:980px){.bxh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:34px 28px;column-gap:12px;height:auto;padding:10px 0 8px} .bxh .id{display:contents}.bxh .role{grid-area:2/1/3/4;align-self:start;white-space:normal;line-height:13px;max-height:26px}
  .boxes,.cols{grid-template-columns:1fr}.cols{row-gap:46px}.call{grid-template-columns:1fr;height:auto}.ci{border-right:0;border-bottom:1px solid var(--hair);height:150px}.tabs,pre.code{margin-left:0}
- .dgw svg{min-width:0;max-width:440px}
+ .dgw svg{min-width:0;max-width:440px;max-height:none}
  .sh{grid-template-columns:40px minmax(0,1fr);grid-template-rows:24px auto;row-gap:6px;height:auto}
  .sh .note{grid-column:1/-1;justify-self:start;white-space:normal;line-height:13px}
  .tbl.models,.tbl.eps{overflow-x:visible}.models .tr,.eps .tr{min-width:0}.models .tr.th,.eps .tr.th{display:none}
@@ -1647,7 +1652,7 @@ function drawDiagramOnce(){const nar=NARROW.matches;
   </svg>`;return}
  const lane=(n,y,h)=>`<rect class="lane" x="218.5" y="${y+.5}" width="965" height="${h}"/><rect class="lanetab ${n}" x="218" y="${y}" width="5" height="${h+1}"/>`;
  const label=(n,y)=>`<text class="ln halo" x="236" y="${y+28}">${n}</text><text class="lr halo" x="${n==='pollux'?314:322}" y="${y+27}">${ROLE[n]}</text>`;
- $('diagram').innerHTML=`<svg class="dg" viewBox="0 0 1200 1100" role="img" aria-label="${aria}">${defs}
+ $('diagram').innerHTML=`<svg class="dg" viewBox="0 0 1200 1100" preserveAspectRatio="xMinYMin meet" role="img" aria-label="${aria}">${defs}
  <line class="wire" x1="196.5" y1="${LP}" x2="196.5" y2="${LC+348}"/>
  <text transform="translate(190 ${LP+440}) rotate(-90)" text-anchor="middle" class="lr">home network · tailscale · firewall</text>
  ${lane('pollux',LP,626)}${lane('castor',LC,348)}${link(218,1184,LP+639,875,370)}${nets}
