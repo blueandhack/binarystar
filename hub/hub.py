@@ -315,6 +315,27 @@ def metrics():
                           ("cmem", "bstar_container_memory_bytes", "container")):
         for r in pq(q):
             box(r["metric"]).setdefault(key, {})[r["metric"].get(label, "")] = num(r["value"][1])
+    # Every container (host/memory.py, every 15 s), with host/updates.py's image checks (hourly) and
+    # vulnerability scan (weekly) beside it.
+    for r in pq("bstar_container_info"):
+        m = r["metric"]
+        box(m).setdefault("ct", {})[m.get("container", "")] = {k: m.get(k, "") for k in ("image", "state", "health", "project", "policy")}
+    for key, q in (("started", "bstar_container_started_seconds"), ("finished", "bstar_container_finished_seconds"),
+                   ("exit", "bstar_container_exit_code"), ("restarts", "bstar_container_restarts"),
+                   ("restarts_1h", "delta(bstar_container_restarts[1h])"),
+                   ("cpu", "rate(bstar_container_cpu_seconds_total[1m])"), ("ram", "bstar_container_memory_bytes"),
+                   ("newer", "bstar_image_outdated"), ("stale", "bstar_container_restart_needed")):
+        for r in pq(q):
+            c = box(r["metric"]).get("ct", {}).get(r["metric"].get("container", ""))
+            if c is not None:
+                c[key] = num(r["value"][1])
+    for r in pq("bstar_container_image_info"):
+        c = box(r["metric"]).get("ct", {}).get(r["metric"].get("container", ""))
+        if c is not None and r["metric"].get("version"):
+            c["version"] = r["metric"]["version"]
+    for r in pq('bstar_image_vulnerabilities{severity=~"CRITICAL|HIGH"} > 0'):
+        m = r["metric"]
+        box(m).setdefault("vuln", {}).setdefault(m.get("image", ""), {})[m.get("severity", "").lower()] = num(r["value"][1])
     for r in pq("bstar_net_port"):
         d = box(r["metric"]).setdefault("net", {}).setdefault(r["metric"].get("device", ""), {})
         d["role"], d["inet"] = r["metric"].get("role", ""), r["metric"].get("internet") == "1"
@@ -852,6 +873,14 @@ pre.code{margin:0 0 0 22px;height:180px;overflow:auto;padding:12px 0 14px;font:1
 .eps .tr{grid-template-columns:10px minmax(0,1fr) minmax(0,1.9fr) 78px minmax(0,1.5fr) 180px 72px 48px}
 .eps .tr:not(.th){height:46px}
 .eps a{font-weight:700;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--hair)}.eps a:hover{border-bottom-color:var(--ink)}
+.ctrs .tr{grid-template-columns:10px minmax(0,1.3fr) minmax(0,1.7fr) minmax(0,1fr) 92px 62px 58px 72px minmax(0,1.3fr)}
+.ctrs .tr:not(.th):not(.grp){height:52px}
+.ctrs .tr>div{min-width:0}.ctrs .l{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:17px}
+.ctrs .l2{font-size:12px;color:var(--mute)}.ctrs .l2.cap{font-size:10.5px}
+.ctrs code{font:12px var(--mono);color:var(--ink)}
+.ctrs .tr .flags{display:flex;flex-wrap:wrap;gap:3px 14px;max-height:34px;overflow:hidden}.ctrs .tr .flags .flag{flex:none}
+.ctrs .grp{display:flex;align-items:center;gap:9px;height:40px;border-bottom:1px solid var(--ink);min-width:900px}
+.ctrs .grp b{font:800 15px var(--grot);letter-spacing:-.02em;text-transform:uppercase;color:var(--ink)}
 .auth{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .auth.none{color:var(--ink);font-weight:700}
 
@@ -877,6 +906,16 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
    nothing animated is left to lose. */
 .ix-a{animation-duration:8s;animation-iteration-count:1}.ix-orbit{animation-name:ix-orbit}@keyframes ix-orbit{0%{transform:translate(100px,60px) rotate(-300deg) translate(-100px,-60px);animation-timing-function:cubic-bezier(.3,.15,.25,1)}44%,100%{transform:translate(100px,60px) rotate(0deg) translate(-100px,-60px)}}.ix-pol{animation-name:ix-pol}@keyframes ix-pol{0%{transform:translate(-48px,0);animation-timing-function:cubic-bezier(.6,0,.3,1)}44%,100%{transform:translate(0,0)}}.ix-cas{animation-name:ix-cas}@keyframes ix-cas{0%{transform:translate(48px,0);animation-timing-function:cubic-bezier(.6,0,.3,1)}44%,100%{transform:translate(0,0)}}.ix-ring{stroke-width:6px;animation-name:ix-ring}@keyframes ix-ring{0%,40%{stroke-width:10px}50%,100%{stroke-width:6px}}.ix-hand{opacity:0;animation-name:ix-hand}@keyframes ix-hand{0%,43%{opacity:1;transform:translate(124px,0) scaleX(1) translate(-124px,0);animation-timing-function:cubic-bezier(.5,0,.75,0)}51%{opacity:1;transform:translate(124px,0) scaleX(0) translate(-124px,0)}52%,100%{opacity:0;transform:translate(124px,0) scaleX(0) translate(-124px,0)}}.ix-echo{opacity:0;animation-name:ix-echo}@keyframes ix-echo{0%,44%{opacity:0;transform:translate(122px,60px) scale(1) translate(-122px,-60px)}45%{opacity:.6}58%,100%{opacity:0;transform:translate(122px,60px) scale(1.5) translate(-122px,-60px)}}@media(prefers-reduced-motion:reduce){.ix-a{animation:none}}
 
+@media(max-width:1180px){.tbl.ctrs{overflow-x:visible}.ctrs .tr,.ctrs .grp{min-width:0}.ctrs .tr.th{display:none}
+ .ctrs .tr:not(.th):not(.grp){height:auto;grid-template-columns:10px auto auto minmax(0,1fr);gap:4px 14px;padding:12px 0}
+ .ctrs .tr>.sq{grid-area:1/1;align-self:start;margin-top:5px}.ctrs .tr>:nth-child(2){grid-area:1/2/2/5}.ctrs .tr>:nth-child(3){grid-area:2/2/3/5}
+ .ctrs .tr>:nth-child(4){grid-area:3/2}.ctrs .tr>:nth-child(5){grid-area:3/3}.ctrs .tr>:nth-child(6){grid-area:3/4}
+ .ctrs .tr>:nth-child(7){grid-area:4/2}.ctrs .tr>:nth-child(8){grid-area:4/3}.ctrs .tr>:nth-child(9){grid-area:5/2/6/5}
+ .ctrs .l{display:inline}.ctrs .l2{margin-left:8px}.ctrs .tr>:nth-child(4) .l2{margin-left:4px}.ctrs .tr>.r{text-align:left}
+ .ctrs .tr>:nth-child(5)::before{content:"· ";color:var(--faint)}
+ .ctrs .tr>:nth-child(6)::after{content:" restarts"}.ctrs .tr>:nth-child(7)::after{content:" cpu"}.ctrs .tr>:nth-child(8)::after{content:" ram"}
+ .ctrs .tr>:nth-child(6)::after,.ctrs .tr>:nth-child(7)::after,.ctrs .tr>:nth-child(8)::after{color:var(--mute)}
+ .ctrs .tr .flags{max-height:none}}
 @media(max-width:1180px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.cell:nth-child(3n+1){padding-left:0}.mast{grid-template-columns:auto 1fr;row-gap:12px}.spec{grid-column:1/-1;grid-row:2;padding-bottom:0}}
 @media(max-width:980px){.boxes,.cols{grid-template-columns:1fr}.cols{row-gap:46px}.call{grid-template-columns:1fr;height:auto}.ci{border-right:0;border-bottom:1px solid var(--hair);height:150px}.tabs,pre.code{margin-left:0}
  .dgw svg{min-width:0;max-width:440px}
@@ -933,19 +972,22 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
 <section class="sec"><div class="sh"><span class="no">03</span><h2>Boxes</h2><span class="note cap">the GPU may use 114 GiB of each box's 128 GB</span></div>
  <div class="boxes" id="boxes"></div></section>
 
-<section class="sec"><div class="sh"><span class="no">04</span><h2>Models</h2><span class="note cap" id="mmeta"></span></div>
+<section class="sec"><div class="sh"><span class="no">04</span><h2>Containers</h2><span class="note cap" id="cmeta"></span></div>
+ <div class="tbl ctrs" id="ctrs"></div></section>
+
+<section class="sec"><div class="sh"><span class="no">05</span><h2>Models</h2><span class="note cap" id="mmeta"></span></div>
  <div class="tbl models" id="models"></div>
  <div class="call"><div class="ci" id="callinfo"></div><div><div class="tabs" id="tabs"></div><pre class="code" id="code"></pre></div></div></section>
 
-<section class="sec"><div class="sh"><span class="no">05</span><h2>Endpoints</h2><span class="note cap">home network: pages with a login, the hub, ssh · the rest: Tailscale and the link</span></div>
+<section class="sec"><div class="sh"><span class="no">06</span><h2>Endpoints</h2><span class="note cap">home network: pages with a login, the hub, ssh · the rest: Tailscale and the link</span></div>
  <div class="tbl eps" id="eps"></div></section>
 
 <section class="sec cols">
- <div><div class="sh"><span class="no">06</span><h2>Upkeep</h2><span class="note cap" id="hymeta"></span></div><div class="tbl hy" id="hygiene"></div></div>
- <div><div class="sh"><span class="no">07</span><h2>Versions</h2><span class="note cap">red: the boxes differ</span></div><div class="tbl vs" id="versions"></div></div>
+ <div><div class="sh"><span class="no">07</span><h2>Upkeep</h2><span class="note cap" id="hymeta"></span></div><div class="tbl hy" id="hygiene"></div></div>
+ <div><div class="sh"><span class="no">08</span><h2>Versions</h2><span class="note cap">red: the boxes differ</span></div><div class="tbl vs" id="versions"></div></div>
 </section>
 
-<section class="sec"><div class="sh"><span class="no">08</span><h2>Runbook</h2><span class="note cap">click a command to copy it</span></div><div class="tbl cmds" id="cmds"></div></section>
+<section class="sec"><div class="sh"><span class="no">09</span><h2>Runbook</h2><span class="note cap">click a command to copy it</span></div><div class="tbl cmds" id="cmds"></div></section>
 
 <footer class="cap"><span>Never forward these ports to the internet. From outside, use Tailscale.</span><span id="foot"></span></footer>
 </main>
@@ -1030,6 +1072,9 @@ function issues(){const out=[],add=(sev,text)=>out.push({sev,text}),pm=PM();
    if(u.checked&&ST.time-u.checked>3*3600)add('warn',`${n}: update check last ran ${ago(ST.time-u.checked)} ago`)}
   const q=PB(n).queued;if(q)add('info',`${n}: ${cnt(q,'request')} queued`);
   const ea=PB(n).exporter_age;if(ea!=null&&ea>300)add('warn',`${n}: exporter silent for ${ago(ea)}`)}
+ for(const n of BOXES){if(B(n).down)continue;const ct=CT(n);if(!ct)continue;   // containers (drawContainers)
+  for(const [k,c] of Object.entries(ct)){const bad=ctBad(c);if(bad)add(bad[0],`${n}: ${k} ${bad[1]}`)}}
+ for(const n of BOXES){const a=PB(n).mem_age;if(a!=null&&a>300&&!B(n).down)add('warn',`${n}: container readings ${ago(a)} old · make memory`)}
  for(const e of EP){const s=epState(e);if(s==='down'&&!(e[2]!=='nas'&&!isUp(e[2])))add(e[2]==='nas'?'warn':'crit',`${e[0]}${e[2]==='castor'||e[2]==='pollux'?' on '+e[2]:''} is down`)}
  for(const n of BOXES){const v=B(n).vpn;if(!v||B(n).down||VPNP)continue;   // the chat tools' VPN (vpnRow)
   if(v.want==='off')add('warn','VPN off: web search, page reading and code use the home connection');
@@ -1326,6 +1371,46 @@ async function ctl(action,id,el){el.disabled=true;el.textContent=action==='load'
  try{const r=await fetch('/api/model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,model:id})});
   if(!r.ok)el.textContent=((await r.json()).error||'failed').slice(0,10)}catch(e){el.textContent='failed'}setTimeout(refresh,1500)}
 
+// ---- Containers ----------------------------------------------------------------------------
+// Every container on both boxes: host/memory.py every 15 s (state, health, uptime, restarts, CPU,
+// RAM), host/updates.py hourly (a newer image, a restart to use one) and weekly (vulnerabilities).
+const CT=n=>{const p=PB(n);return p.mem_age!=null&&p.mem_age<120?p.ct||null:null};
+// A container worth an Attention line: [severity, what]. A stop by hand exits 0, 137 or 143.
+function ctBad(c){if(c.state==='restarting')return ['crit','is restarting'];if(c.state==='dead')return ['crit','is dead'];
+ if(c.health==='unhealthy')return ['crit','is unhealthy'];
+ if(c.restarts_1h>0)return ['warn',`restarted ${cnt(Math.round(c.restarts_1h),'time')} in the last hour`];
+ if(c.state==='exited'&&![0,137,143].includes(c.exit))return ['warn',`exited with code ${c.exit}`];return null}
+// The table keeps the tallest height it has had in this browser, per layout, so a container that
+// comes and goes (Halogen's engine, cluster mode) never moves what is below it.
+let CTH={};try{CTH=JSON.parse(localStorage.getItem('bstar-ctr-h')||'{}')}catch(e){}
+function drawContainers(){const groups=[];let all=0,run=0;
+ for(const n of BOXES){const ct=CT(n),vu=PB(n).vuln||{};if(!ct)continue;
+  const rows=Object.entries(ct).map(([k,c])=>({k,c,v:vu[c.image]||{}})).sort((a,b)=>a.c.project.localeCompare(b.c.project)||a.k.localeCompare(b.k));
+  const r=rows.filter(x=>x.c.state==='running').length;all+=rows.length;run+=r;groups.push({n,rows,r})}
+ setText('cmeta',all?`${cnt(all,'container')} · ${run} running · cpu in % of one core`:'');
+ // an image reference: registry host (tooltip only), repository, then tag and the version it says it is
+ const img=c=>{const ref=c.image.replace(/@sha256:[0-9a-f]+$/,''),m=ref.match(/^(?:([^/]+[.:][^/]*)\/)?([^:]+)(?::(.+))?$/)||[],tag=m[3]||'',
+   ver=c.version&&!tag.includes(c.version)?c.version:'';return [m[2]||ref,[tag,ver].filter(Boolean).join(' · ')]};
+ put('ctrs',`<div class="tr th cap"><span></span><span>Container</span><span>Image</span><span>State</span><span>Uptime</span><span class="r">Restarts</span><span class="r">CPU</span><span class="r">RAM</span><span>Updates</span></div>`+
+  (groups.length?groups.map(({n,rows,r})=>`<div class="grp">${mark(n,'',15)}<b>${n}</b><span class="cap mute">${cnt(rows.length,'container')} · ${r} running</span></div>`+
+   rows.map(({k,c,v})=>{const on=c.state==='running',bad=ctBad(c),[repo,tag]=img(c);
+   const fl=[];if(v.critical)fl.push(['crit',cnt(v.critical,'critical CVE')]);if(v.high)fl.push(['warn',cnt(v.high,'high CVE')]);
+   if(c.newer)fl.push(['info','newer image']);if(c.stale)fl.push(['warn','restart to update']);
+   const r1=c.restarts_1h>0,ttl=[k,c.image,c.version?'version '+c.version:'','compose project '+(c.project||'none'),'restart policy '+c.policy].filter(Boolean).join(' · ');
+   return `<div class="tr" title="${esc(ttl)}"><span class="sq ${bad&&bad[0]==='crit'?'down':on?'on':''}"></span>
+    <div><code class="l">${esc(k)}</code><span class="l l2 cap">${esc(c.project||'no compose project')}</span></div>
+    <div class="m"><span class="l">${esc(repo)}</span><span class="l l2">${esc(tag||(repo.startsWith('binarystar/')?'built here':'latest'))}</span></div>
+    <div><span class="l state${on?' on':bad?' bad':''}">${on?'running':esc(c.state)+(c.state==='exited'?' '+c.exit:'')}</span>${c.health?`<span class="l l2 state${c.health==='unhealthy'?' bad':''}">${esc(c.health)}</span>`:''}</div>
+    <div class="m mute">${on?(c.started?upt(ST.time-c.started):'—'):c.finished?ago(ST.time-c.finished)+' ago':'—'}</div>
+    <div class="r m${r1?' red':''}"${r1?` title="${Math.round(c.restarts_1h)} in the last hour"`:''}>${c.restarts??'—'}</div>
+    <div class="r m">${on&&c.cpu!=null?(c.cpu*100).toFixed(c.cpu<.1?1:0)+'%':'<span class="faint">—</span>'}</div>
+    <div class="r m">${on&&c.ram!=null?mib(c.ram):'<span class="faint">—</span>'}</div>
+    <div class="flags cap">${fl.length?fl.map(([s,t])=>`<span class="flag ${s}">${esc(t)}</span>`).join(''):'<span class="mute">current</span>'}</div></div>`}).join('')).join('')
+  :`<div class="tr"><span></span><div class="mute" style="grid-column:2/-1">No container readings: host/memory.py writes them every 15 s (make memory).</div></div>`));
+ const el=$('ctrs'),key=matchMedia('(max-width:1180px)').matches?'n':'w',h=[...el.children].reduce((a,c)=>a+c.offsetHeight,0);
+ if(h>(CTH[key]||0)){CTH[key]=h;try{localStorage.setItem('bstar-ctr-h',JSON.stringify(CTH))}catch(e){}}
+ el.style.minHeight=CTH[key]+'px'}
+
 // ---- Endpoints -----------------------------------------------------------------------------
 function drawEndpoints(){put('eps',`<div class="tr th cap"><span></span><span>Service</span><span>What</span><span>Box</span><span>Address</span><span>Reachable from</span><span>Login</span><span></span></div>`+
  EP.map(e=>{const u=epUrl(e),s=epState(e),shown=u.replace(/^https?:\/\//,'').replace(/\/$/,'');
@@ -1387,7 +1472,7 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[d
  if(t.dataset.sel){SEL=t.dataset.sel;drawModels()}
  if(t.dataset.svc){SVC[t.dataset.svc]=!SVC[t.dataset.svc];drawBoxes()}});
 
-function draw(){drawAttention();drawKpis();drawDiagram();drawBoxes();drawModels();drawEndpoints();drawUpkeep();tick()}
+function draw(){drawAttention();drawKpis();drawDiagram();drawBoxes();drawContainers();drawModels();drawEndpoints();drawUpkeep();tick()}
 async function refresh(){try{const r=await fetch('/api/status',{cache:'no-store'});ST=await r.json();SKEW=Date.now()/1000-ST.time}catch(e){}draw()}
 setText('foot','served by '+HOST);
 try{if(ST)SKEW=Date.now()/1000-ST.time;drawDiagramOnce();drawCmds();if(ST)draw()}finally{document.documentElement.classList.add('drawn')}
