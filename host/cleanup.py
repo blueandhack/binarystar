@@ -92,6 +92,13 @@ def bases(dockerfile, args):
     return found
 
 
+def compose_config(main, overrides):
+    cmd = ["docker", "compose", "--project-directory", str(main.parent)]
+    for f in [main] + overrides:
+        cmd += ["-f", str(f)]
+    return sh(*cmd, "--env-file", str(REPO / ".env"), "--profile", "*", "config", "--format", "json")
+
+
 def wanted():
     """Every image reference this box's configuration names. Raises if a compose file can't be read."""
     env = {**env_values(REPO / ".env.example"), **{k: v for k, v in env_values(REPO / ".env").items() if v}}
@@ -100,13 +107,14 @@ def wanted():
     if m:
         refs.add(m.group(1))
     for main in sorted(REPO.glob("*/compose.yaml")):
-        files = [main] + sorted(main.parent.glob("compose.*.yaml"))
-        cmd = ["docker", "compose", "--project-directory", str(main.parent)]
-        for f in files:
-            cmd += ["-f", str(f)]
-        cmd += ["--env-file", str(REPO / ".env"), "--profile", "*", "config", "--format", "json"]
-        rc, out, err = sh(*cmd)
+        overrides = sorted(main.parent.glob("compose.*.yaml"))
+        rc, out, err = compose_config(main, overrides)
+        if rc != 0 and overrides:
+            # An override this box can't configure isn't in use here: the VPN file on castor, which
+            # has no NordVPN key. The main file alone must still read, or nothing is removed.
+            rc, out, err = compose_config(main, [])
         if rc != 0:
+            err = "\n".join(line for line in err.splitlines() if "level=warning" not in line)
             raise RuntimeError(f"{main.relative_to(REPO)}: {err.strip()[:300]}")
         for svc in json.loads(out).get("services", {}).values():
             if svc.get("image"):
