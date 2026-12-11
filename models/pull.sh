@@ -144,7 +144,8 @@ flash_unc() { get SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF 'IQ3_S/*'
 minimax()   { get unsloth/MiniMax-M2.5-GGUF         'Q3_K_M/*'; }
 embedder()  { get Qwen/Qwen3-Embedding-0.6B-GGUF    'Qwen3-Embedding-0.6B-Q8_0.gguf'; }
 reranker()  { get ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF 'qwen3-reranker-0.6b-q8_0.gguf'; }
-helper()    { get ggml-org/Qwen3.5-4B-GGUF 'Qwen3.5-4B-Q8_0.gguf'; }
+helper()    { get ggml-org/Qwen3.5-4B-GGUF 'Qwen3.5-4B-Q8_0.gguf'
+              get ggml-org/Qwen3.5-4B-GGUF 'mtp-Qwen3.5-4B-Q8_0.gguf'; }   # its MTP layer (pollux.yaml)
 # Image models for the chat page, run by stable-diffusion.cpp (README, "Images"). Qwen-Image-Edit
 # 2511 edits and combines pictures. lightx2v publishes it with its 4-step Lightning LoRA merged in, as
 # an FP8 file; the llm image's sd-cli converts that to Q8_0 GGUF (20 s; needs make up first) and the

@@ -161,10 +161,18 @@ models:
       in: [text]
       tools: true
     ttl: 0
+    # Guessing: the model's MTP layer (ggml-org's separate file) plus text-copy (ngram), at the
+    # default batch size. Measured 2026-12-11 on a 3.3k-token chat: writing 44 -> ~100 tok/s,
+    # follow-up suggestions 5.3 -> 3.2 s, titles 1.72 -> 1.62 s, for 2.6 GiB more (10.1 in all).
+    # -ub/-b 2048 changed nothing on this small model and cost 1.6 GiB more; the 4-bit file wrote
+    # faster than this 8-bit one alone (62 tok/s) but not with the same guessing (106 against 126).
     cmd: |
       ${server}
       -m /models/ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0.gguf
+      -md /models/ggml-org/Qwen3.5-4B-GGUF/mtp-Qwen3.5-4B-Q8_0.gguf
       -c 65536 --reasoning-budget 0
+      --spec-type ngram-mod,draft-mtp --spec-draft-n-max 2
+      --spec-ngram-mod-n-match 12 --spec-ngram-mod-n-min 32 --spec-ngram-mod-n-max 256
 
   # Image models for the chat page (README, "Images"), run by stable-diffusion.cpp. sd-server loads
   # the weights at its first picture, not at start, and needs more while making one than between
@@ -275,12 +283,12 @@ models:
 #
 # Measured 2026-12-11 on pollux, each model alone beside the always-on ones (GPU memory, plus on
 # Halogen its weight files, which it keeps in the file cache; image and video models at their peak
-# while working). With the always-on models
-# loaded and the chat page's services running, pollux has 103 GiB available; the pool leaves 13 of
-# them for those services to grow (Jupyter and the models' terminal may each take 16). The always-on
-# models declare no size: they are counted in that 103, so they never need room and are never
-# unloaded to make some. llama-swap measures nothing: when a model's engine, files or context
-# change, or a model is added, measure it and set its size in the same commit.
+# while working). With the always-on models loaded and the chat page's services running, pollux has
+# about 100 GiB available (103 before the helper's MTP layer); the pool leaves about 10 of them for
+# those services to grow (Jupyter and the models' terminal may each take 16). The always-on models
+# declare no size: they are counted in that 100, so they never need room and are never unloaded to
+# make some. llama-swap measures nothing: when a model's engine, files or context change, or a model
+# is added, measure it and set its size in the same commit.
 routing:
   router:
     use: capacity
