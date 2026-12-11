@@ -1,6 +1,7 @@
 # Runs on pollux: the LiteLLM gateway (:4000), Open WebUI (:3000), and the helpers only Open WebUI
 # reaches (no published ports): SearXNG (web search), Docling (reading files), Jupyter (running code),
-# Kokoro (speech), Playwright (a browser for reading web pages) and videos (making videos).
+# Open Terminal (a workspace where models run commands and make files), Kokoro (speech), Playwright
+# (a browser for reading web pages) and videos (making videos).
 services:
   litellm:
     image: ghcr.io/berriai/litellm:main-stable@sha256:e66ca4822ce39747f4e27137370bc426d49432d5f0097ea23dfc4aafa4980aab
@@ -124,6 +125,8 @@ services:
       SEARXNG_QUERY_URL: http://searxng:8080/search?q=<query>
       # The jupyter container's token; make webui-models gives it to Open WebUI.
       CODE_INTERPRETER_JUPYTER_AUTH_TOKEN: ${JUPYTER_TOKEN:-}
+      # The open-terminal container's key; make webui-models puts it in Open WebUI's machine connection.
+      OPEN_TERMINAL_API_KEY: ${OPEN_TERMINAL_API_KEY:-}
       # Speech to text runs in Open WebUI itself (Whisper large-v3-turbo on the CPU); skip silence first.
       WHISPER_VAD_FILTER: "true"
       # The chat tools' VPN, for the badge on the chat page (open-webui/vpn_status.py): yes when
@@ -216,6 +219,31 @@ services:
     volumes:
       - jupyter:/home/jovyan/work
 
+  # A terminal for the chat page's models: Open Terminal, Open WebUI's own. A Linux workspace where a
+  # model runs commands and Python, writes files and shows them in the chat with a download button
+  # (CSV, Excel, Word, PDF, PowerPoint, pictures; the image has openpyxl, python-docx, python-pptx,
+  # weasyprint and matplotlib). Open WebUI reaches it at http://open-terminal:8010 with
+  # OPEN_TERMINAL_API_KEY; make webui-models registers it as a machine that only admins can pick.
+  # Port 8010, not its usual 8000: with the VPN it runs in vpn-code's network, where Gluetun's control
+  # server has 8000. No published port, no host folders, no Docker socket, and capped like jupyter;
+  # inside, the model has passwordless sudo. Its files stay in the open-terminal volume until deleted.
+  # The virtual desktop, its browser and the coding-agent CLIs are off.
+  open-terminal:
+    image: ghcr.io/open-webui/open-terminal:0.19.0@sha256:7573ee1240e3d175b768beeb5d93cd9448e55a3533739a3f12777d32e7b23fd3
+    container_name: open-terminal
+    restart: unless-stopped
+    command: ["run", "--port", "8010"]
+    environment:
+      OPEN_TERMINAL_API_KEY: ${OPEN_TERMINAL_API_KEY:-}
+      OPEN_TERMINAL_ENABLE_DESKTOP: "false"
+      OPEN_TERMINAL_ENABLE_BROWSER: "false"
+      OPEN_TERMINAL_ENABLE_AGENTS: "false"
+    mem_limit: 16g
+    cpus: 8
+    pids_limit: 2048
+    volumes:
+      - open-terminal:/home/user
+
   # Text to speech for the chat page's read-aloud and voice calls: Kokoro, OpenAI's /v1/audio/speech
   # API on the CPU. Built with Debian's security updates for the packages below, which its image
   # lacks; the base is pinned by digest, so Renovate proposes each new Kokoro build.
@@ -274,6 +302,7 @@ volumes:
   litellm-pg:
   open-webui:
   jupyter:
+  open-terminal:
 
 # A fixed range, so the resolver and the VPN tunnels (compose.vpn.yaml) keep the addresses that
 # Open WebUI's DNS and the hub point at. Outside Docker's own ranges (172.17-31, 192.168), so it never clashes with them.

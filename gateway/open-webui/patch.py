@@ -67,6 +67,17 @@ edit("utils/tools.py",
      "    for func in builtin_functions:\n"
      "        callable = await get_async_tool_function_and_apply_extra_params(\n")
 
+# A temporary chat never uses a machine (the open-terminal container): its tools write files that
+# stay, and the image handler copies the chat's pictures onto it. Dropped before anything reads it.
+edit("utils/middleware.py",
+     "    if not isinstance(metadata.get('chat_id'), str):\n"
+     "        metadata['chat_id'] = ''\n",
+     "    if not isinstance(metadata.get('chat_id'), str):\n"
+     "        metadata['chat_id'] = ''\n"
+     "    if is_temporary_chat_id(metadata['chat_id']):\n"
+     "        form_data.pop('machine_id', None)\n"
+     "        form_data.pop('terminal_id', None)\n")
+
 # Web search in a temporary chat hands the pages to the model without storing them in the vector DB.
 edit("routers/retrieval.py",
      "        if config['web.search.bypass_embedding_and_retrieval']:\n",
@@ -81,4 +92,4 @@ edit("main.py",
      "app.include_router(_binarystar_vpn_router)\n\n\n"
      "@app.get('/health')\n")
 
-print("patch.py: temporary chats and the VPN badge's route patched")
+print("patch.py: temporary chats (and their machine) and the VPN badge's route patched")

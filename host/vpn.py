@@ -5,12 +5,12 @@ The switch. The hub's VPN row (hub/hub.py) writes on or off to gateway/state/vpn
 sees the change and runs `apply`, which starts the gateway with or without gateway/compose.vpn.yaml
 (make vpn-apply). The hub gets no Docker socket for it: it only writes one word to one file.
 
-  on   search, page reading and code each go out through their own NordVPN tunnel; Open WebUI looks
-       names up through the page-reading one
-  off  all four use the home connection
+  on   search, page reading and code (jupyter and open-terminal) each go out through their own
+       NordVPN tunnel; Open WebUI looks names up through the page-reading one
+  off  all of them use the home connection
 
 No file, or no NORDVPN_PRIVATE_KEY in .env, is the same as make gateway always did: on when the key
-is set. Switching recreates the three tools and Open WebUI's resolver (gateway/resolver.py), not
+is set. Switching recreates the tools and Open WebUI's resolver (gateway/resolver.py), not
 Open WebUI: the chat page stays up, and web search, page reading and code are back in 10-30 s.
 
 The moves. A timer runs `rotate` every 5 minutes. Each tunnel stays on its server for a random 1-3

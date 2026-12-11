@@ -17,6 +17,9 @@ prompt, and the file in data/uploads, kept for good. Here:
 - A temporary chat gets only the built-in tools in TEMPORARY_CHAT_TOOLS, which read or make things
   without saving them. The others write something that lasts (a note, a memory, a calendar event,
   an automation, a skill...), and a tool a new Open WebUI adds stays out until it is listed here.
+- A temporary chat never uses a machine (the open-terminal container), even one picked in the chat
+  box: patch.py drops it from the request, so the model gets no terminal tools and the chat's
+  pictures are not copied there.
 """
 import contextvars
 import logging

@@ -1125,7 +1125,7 @@ const N=[
  {id:'browser',x:16,y:LP+46,w:150,h:56,t:'Browser',s:'chat · hub · grafana',ext:1},
  {id:'apps',x:16,y:LP+126,w:150,h:56,t:'Apps and agents',s:'api · own key each',ext:1},
  {id:'owui',x:236,y:LP+46,w:170,h:56,t:'Open WebUI',s:':3000 · chat page',box:'pollux',port:3000,ep:0,
-  ct:['open-webui','docling','kokoro','jupyter','searxng','playwright','videos','resolver','vpn-search','vpn-read','vpn-code']},
+  ct:['open-webui','docling','kokoro','jupyter','open-terminal','searxng','playwright','videos','resolver','vpn-search','vpn-read','vpn-code']},
  {id:'litellm',x:236,y:LP+126,w:170,h:56,t:'LiteLLM',s:':4000 · keys · logs',box:'pollux',port:4000,ep:2,ct:['litellm','litellm-db']},
  {id:'swap-pollux',x:446,y:LP+46,w:170,h:150,t:'llama-swap',s:':8080 · loads on demand',box:'pollux',port:8080,ep:5,swap:'pollux',ct:['llm','halogen-ctl']},
  {id:'hub-pollux',x:236,y:LP+222,w:172,h:52,t:'Hub',s:':80 · status · mcp',box:'pollux',hub:1,ct:['hub']},

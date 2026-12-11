@@ -7,7 +7,7 @@
 #   vpn-search  10.77.10.53  SearXNG's searches
 #   vpn-read    10.77.10.54  Playwright's page reads, and Open WebUI's DNS lookups (for those pages,
 #                            through the resolver)
-#   vpn-code    10.77.10.55  whatever the code the jupyter container runs fetches
+#   vpn-code    10.77.10.55  whatever the code the jupyter and open-terminal containers run fetches
 #
 # Every 1-3 hours, at a random time and when its tool is idle, host/vpn.py's rotate timer moves each
 # tunnel to another random server (README, "VPN for the chat page's tools"). LiteLLM, the models and
@@ -47,7 +47,7 @@ x-env: &env
   UPDATER_VPN_SERVICE_PROVIDERS: nordvpn
   # The control server (:8000): the two reads in gluetun-auth.toml are open, for the hub and the
   # chat page's badge; every other route (the rotate timer's reconnect) needs this key, which code
-  # in jupyter can't see.
+  # in jupyter and open-terminal can't see.
   HTTP_CONTROL_SERVER_AUTH_DEFAULT_ROLE: '{"auth":"apikey","apikey":"${VPN_CONTROL_KEY:?set VPN_CONTROL_KEY in .env (see .env.example)}"}'
 
 services:
@@ -84,14 +84,19 @@ services:
     container_name: vpn-code
     environment:
       <<: *env
-      FIREWALL_INPUT_PORTS: "8888"       # Jupyter
+      FIREWALL_INPUT_PORTS: "8888,8010"  # Jupyter, Open Terminal
     volumes:
       - gluetun-code:/gluetun
       - ./gluetun-auth.toml:/gluetun/auth/config.toml:ro
+      # Gluetun lets its tools open connections into their own Docker network, 10.77.10.0/24, which
+      # holds pollux itself (10.77.10.1: llama-swap, the hub, LiteLLM) and every gateway container.
+      # The code runners get no new connection there: this rule, which Gluetun adds after its own,
+      # drops them. Answers to Open WebUI's requests are not new, so they still go back.
+      - ./gluetun-code-rules.txt:/iptables/post-rules.txt:ro
     networks:
       default:
         ipv4_address: 10.77.10.55
-        aliases: [jupyter]
+        aliases: [jupyter, open-terminal]
 
   # Open WebUI looks up each page's name before Playwright reads it (to refuse addresses at home), so
   # its DNS goes through the page-reading tunnel: its resolver (gateway/resolver.py, Open WebUI's DNS
@@ -113,6 +118,12 @@ services:
       vpn-read: {condition: service_healthy}
 
   jupyter:
+    network_mode: service:vpn-code
+    depends_on:
+      vpn-code: {condition: service_healthy}
+
+  # The other code runner shares the code tunnel (and so its exit address) with jupyter.
+  open-terminal:
     network_mode: service:vpn-code
     depends_on:
       vpn-code: {condition: service_healthy}

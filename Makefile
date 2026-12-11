@@ -60,7 +60,7 @@ vpn-switch:    ## on pollux: the hub's VPN switch, and the tunnels' moves to new
 	sudo ./host/vpn.py install
 
 vpn-apply:     # what the switch runs (host/vpn.py): the tools and Open WebUI's resolver, with or without the VPN
-	$(GATEWAY) up -d --no-build --remove-orphans resolver searxng playwright jupyter
+	$(GATEWAY) up -d --no-build --remove-orphans resolver searxng playwright jupyter open-terminal
 
 webui-models:  ## on pollux: plain names, descriptions and box icons for the models on the chat page
 	python3 gateway/webui-models.py

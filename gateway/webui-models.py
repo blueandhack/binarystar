@@ -18,8 +18,11 @@ read images, sets when each model's long chats are summarised (context compactio
 the hub's lab tools (hub/hub.py, /mcp) to every chat model, and connects the image models on pollux
 (llm/config/pollux.yaml, "Images") to the chat page's image buttons, connects MiniMax H3 (through
 gateway/videos.py) to its video button, adds the blind comparison model (ARENA), and installs the
-"Clear temporary files" button under each reply (gateway/open-webui/clear_button.py; README,
-"Temporary chats"), on for every model the first time and afterwards only kept up to date.
+buttons under each reply (ACTIONS): "Clear temporary files" (gateway/open-webui/clear_button.py;
+README, "Temporary chats") and Response Export's Word, Excel, CSV, PDF and e-mail buttons
+(gateway/open-webui/response_export.py), on for every model the first time and afterwards only kept
+up to date. It also connects the open-terminal container as a machine (TERMINAL) that admins can
+pick in a chat, keeping its key in step with OPEN_TERMINAL_API_KEY on every run.
 
 SETTINGS below is applied once, the first time this runs, and again only after SETTINGS_VERSION
 goes up; a change made later in the admin page stays until then.
@@ -237,7 +240,24 @@ async def main():
     if os.environ.get("CODE_INTERPRETER_JUPYTER_AUTH_TOKEN"):
         for part in ("code_interpreter", "code_execution"):
             settings[f"{part}.jupyter.auth_token"] = os.environ["CODE_INTERPRETER_JUPYTER_AUTH_TOKEN"]
+    # The open-terminal container as a machine: added once, then only its address and key kept up to
+    # date, so a name, access or upload setting changed in the admin page stays.
+    term, terminal_note = req["terminal"], None
+    if os.environ.get("OPEN_TERMINAL_API_KEY"):
+        machines = [dict(c) for c in await Config.get("machines.connections") or []]
+        ours = next((c for c in machines if c.get("id") == term["id"]), None)
+        if ours is None:
+            machines.append({**term, "key": os.environ["OPEN_TERMINAL_API_KEY"]})
+            terminal_note = "connected"
+        elif (ours.get("url"), ours.get("key")) != (term["url"], os.environ["OPEN_TERMINAL_API_KEY"]):
+            ours.update(url=term["url"], key=os.environ["OPEN_TERMINAL_API_KEY"])
+            terminal_note = "address and key updated"
+        settings["machines.connections"] = machines
+    else:
+        terminal_note = "not connected: OPEN_TERMINAL_API_KEY is not set in .env"
     await Config.upsert(settings)
+    if terminal_note:
+        print(f"  {term['name']}: {terminal_note} ({term['url']})")
     print("  order:", ", ".join(settings["ui.model_order_list"]))
     if "ui.default_models" in settings:
         print("  default for new chats:", req["default"])
@@ -253,23 +273,23 @@ async def main():
         print("  image models: connected (" + ", ".join(c["name"] for c in req["image_connections"]) + ")")
     if "videos.connections" in settings:
         print(f"  video model: connected ({req['video_connection']['name']}, {req['video_connection']['url']})")
-    # The "Clear temporary files" button: an Action function. Switched on for every model only when it
-    # is first installed, so turning it off in the admin page (Functions) sticks.
+    # The buttons under each reply (ACTIONS): Action functions. Switched on for every model only when
+    # one is first installed, so turning it off in the admin page (Functions) sticks.
     from open_webui.models.functions import Functions, FunctionForm, FunctionMeta
     from open_webui.utils.plugin import load_function_module_by_id
-    act = req["clear_action"]
-    module, kind, frontmatter, _ = await load_function_module_by_id(act["id"], act["content"])
-    meta = FunctionMeta(description=act["description"], manifest=frontmatter)
-    current = await Functions.get_function_by_id(act["id"])
-    if current is None:
-        await Functions.insert_new_function(owner.id, kind, FunctionForm(id=act["id"], name=act["name"],
-                                            content=act["content"], meta=meta), module=module)
-        await Functions.update_function_by_id(act["id"], {"is_active": True, "is_global": True})
-        print(f"  {act['name']}: button added under every reply")
-    elif current.content != act["content"] or current.name != act["name"]:
-        await Functions.update_function_by_id(act["id"], {"name": act["name"], "content": act["content"],
-                                                          "meta": meta.model_dump()}, module=module)
-        print(f"  {act['name']}: button updated")
+    for act in req["actions"]:
+        module, kind, frontmatter, _ = await load_function_module_by_id(act["id"], act["content"])
+        meta = FunctionMeta(description=act["description"], manifest=frontmatter)
+        current = await Functions.get_function_by_id(act["id"])
+        if current is None:
+            await Functions.insert_new_function(owner.id, kind, FunctionForm(id=act["id"], name=act["name"],
+                                                content=act["content"], meta=meta), module=module)
+            await Functions.update_function_by_id(act["id"], {"is_active": True, "is_global": True})
+            print(f"  {act['name']}: added under every reply")
+        elif current.content != act["content"] or current.name != act["name"]:
+            await Functions.update_function_by_id(act["id"], {"name": act["name"], "content": act["content"],
+                                                              "meta": meta.model_dump()}, module=module)
+            print(f"  {act['name']}: updated")
 
 asyncio.run(main())
 '''
@@ -279,11 +299,26 @@ def icon(box):
     return "data:image/png;base64," + base64.b64encode((ICONS / f"{box}.png").read_bytes()).decode()
 
 
-# gateway/open-webui/clear_button.py, installed as an Action (INSIDE, at the end).
-CLEAR_ACTION = {"id": "binarystar_clear_temporary", "name": "Clear temporary files",
-                "description": "Deletes now the pictures, videos and audio your temporary chats made, and the "
-                               "read-aloud and voice-input caches. Otherwise they go an hour after they were made.",
-                "content": (REPO / "gateway" / "open-webui" / "clear_button.py").read_text()}
+# The buttons under each reply, installed as Actions (INSIDE, at the end), from gateway/open-webui.
+ACTIONS = [
+    {"id": "binarystar_clear_temporary", "name": "Clear temporary files",
+     "description": "Deletes now the pictures, videos and audio your temporary chats made, and the "
+                    "read-aloud and voice-input caches. Otherwise they go an hour after they were made.",
+     "content": (REPO / "gateway" / "open-webui" / "clear_button.py").read_text()},
+    # tovren's Response Export (MIT, from openwebui.com) with a CSV button added. The file is made in
+    # Open WebUI's memory and handed to the browser; nothing is saved.
+    {"id": "response_export", "name": "Response Export",
+     "description": "Word, Excel, CSV, PDF and e-mail buttons under every reply: the reply, or its tables, "
+                    "as a file to download.",
+     "content": (REPO / "gateway" / "open-webui" / "response_export.py").read_text()},
+]
+# The open-terminal container (gateway/compose.yaml) as a machine. With no access grants only admins
+# can pick it, from the cloud button in the chat box. Attachments still go to Open WebUI to be read
+# (chat_uploads "default"), as they do with no machine, instead of onto the terminal's disk. The key
+# is added inside, from the container's OPEN_TERMINAL_API_KEY.
+TERMINAL = {"id": "binarystar-terminal", "name": "Terminal (pollux)", "enabled": True,
+            "url": "http://open-terminal:8010", "path": "/openapi.json", "auth_type": "bearer",
+            "forward_cookies": False, "config": {"chat_uploads": "default"}}
 
 
 def main():
@@ -321,7 +356,7 @@ def main():
                                      "settings": SETTINGS, "settings_version": SETTINGS_VERSION,
                                      "lab_tools": LAB_TOOLS, "image_connections": IMAGE_CONNECTIONS,
                                      "video_connection": VIDEO_CONNECTION,
-                                     "arena": arena, "clear_action": CLEAR_ACTION}).encode(),
+                                     "arena": arena, "actions": ACTIONS, "terminal": TERMINAL}).encode(),
                    check=True)
 
 
