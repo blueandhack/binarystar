@@ -1068,7 +1068,17 @@ ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;ma
 
 /* The header mark plays the start of the intro (assets/logo/animated/intro-on-light.svg): pollux and castor orbit and lock into the Eclipse, once.
    Then the script after it swaps in a still drawing of the last frame, as on the hub (see hub.py). */
-.ix-a{animation-duration:8s;animation-iteration-count:1}.ix-orbit{animation-name:ix-orbit}@keyframes ix-orbit{0%{transform:translate(100px,60px) rotate(-300deg) translate(-100px,-60px);animation-timing-function:cubic-bezier(.3,.15,.25,1)}44%,100%{transform:translate(100px,60px) rotate(0deg) translate(-100px,-60px)}}.ix-pol{animation-name:ix-pol}@keyframes ix-pol{0%{transform:translate(-48px,0);animation-timing-function:cubic-bezier(.6,0,.3,1)}44%,100%{transform:translate(0,0)}}.ix-cas{animation-name:ix-cas}@keyframes ix-cas{0%{transform:translate(48px,0);animation-timing-function:cubic-bezier(.6,0,.3,1)}44%,100%{transform:translate(0,0)}}.ix-ring{stroke-width:6px;animation-name:ix-ring}@keyframes ix-ring{0%,40%{stroke-width:10px}50%,100%{stroke-width:6px}}.ix-hand{opacity:0;animation-name:ix-hand}@keyframes ix-hand{0%,43%{opacity:1;transform:translate(124px,0) scaleX(1) translate(-124px,0);animation-timing-function:cubic-bezier(.5,0,.75,0)}51%{opacity:1;transform:translate(124px,0) scaleX(0) translate(-124px,0)}52%,100%{opacity:0;transform:translate(124px,0) scaleX(0) translate(-124px,0)}}.ix-echo{opacity:0;animation-name:ix-echo}@keyframes ix-echo{0%,44%{opacity:0;transform:translate(122px,60px) scale(1) translate(-122px,-60px)}45%{opacity:.6}58%,100%{opacity:0;transform:translate(122px,60px) scale(1.5) translate(-122px,-60px)}}@media(prefers-reduced-motion:reduce){.ix-a{animation:none}}
+/* The logo's intro: the amber disc (pollux) appears, the blue ring (castor) draws itself around it, then
+   slides right into place, cutting the disc as it goes (a total eclipse becoming the mark). 1.65 s, inside
+   the mark's own box, once per tab (the bar's links don't replay it), and not at all with reduced motion.
+   The cut is a paper-coloured stroke under the ring: the mark always sits on the paper. */
+.bsl{overflow:hidden;flex:none}.bsl .cut{stroke:var(--paper)}
+.bsl .mv{transform-box:fill-box;transform-origin:center;transform:rotate(-90deg);stroke-dasharray:100 100}
+.bsl-play .disc{animation:bsl-in .4s cubic-bezier(.2,0,0,1) .1s backwards}
+.bsl-play .mv{animation:bsl-draw .6s cubic-bezier(.45,0,.15,1) .2s backwards,bsl-slide .8s cubic-bezier(.7,0,.3,1) .85s backwards}
+@keyframes bsl-in{from{opacity:0}}@keyframes bsl-draw{from{stroke-dashoffset:100}}
+@keyframes bsl-slide{from{transform:translateX(-44px) rotate(-90deg)}}
+@media(prefers-reduced-motion:reduce){.bsl *{animation:none!important}}
 
 @media(max-width:1000px){.mast{grid-template-columns:auto 1fr}.mast .where{display:none}}
 @media(max-width:900px){.lrow{grid-template-columns:minmax(0,1fr) 84px 16px;row-gap:8px}.lrow .tags{grid-column:1/2;grid-row:2;justify-content:flex-start}}
@@ -1088,7 +1098,7 @@ ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;ma
 <nav class="bar cap" aria-label="Binary Star pages"><div><a href="/">Status</a><a href="/models/" aria-current="page">Models</a><span class="who">%BOX%</span><a href="/logout">Sign out</a></div></nav>
 <main>
 <header class="mast">
- <h1><svg class="mark" viewBox="26 4 150 112" width="58" height="43" aria-hidden="true" style="overflow:visible"><g class="ix-a ix-all"><g class="ix-a ix-orbit"><g class="ix-a ix-pol"><path fill="#D9821A" fill-rule="evenodd" d="M94.49 17.06A46 46 0 1 0 94.49 102.94A51 51 0 0 1 94.49 17.06ZM108.49 25.56A46 46 0 0 1 108.49 94.44A37 37 0 0 1 108.49 25.56Z"/></g><g class="ix-a ix-cas"><path class="ix-a ix-hand" fill="#2E74C2" d="M110.91 27.86A46 46 0 0 1 110.91 92.14A34 34 0 0 1 110.91 27.86Z"/><circle class="ix-a ix-ring" cx="122" cy="60" r="44" fill="none" stroke="#2E74C2"/></g></g><circle class="ix-a ix-echo" cx="122" cy="60" r="44" fill="none" stroke="#2E74C2" stroke-width="1.5"/></g></svg><script>{const s=document.currentScript.previousElementSibling,f=()=>{s.innerHTML='<path fill="#D9821A" fill-rule="evenodd" d="M94.49 17.06A46 46 0 1 0 94.49 102.94A51 51 0 0 1 94.49 17.06ZM108.49 25.56A46 46 0 0 1 108.49 94.44A37 37 0 0 1 108.49 25.56Z"/><circle cx="122" cy="60" r="44" fill="none" stroke="#2E74C2" stroke-width="6"/>'};matchMedia('(prefers-reduced-motion: reduce)').matches?f():setTimeout(f,5000)}</script>Models</h1>
+ <h1><svg class="bsl mark" viewBox="26 4 150 112" width="58" height="43" aria-hidden="true"><circle class="disc" cx="78" cy="60" r="46" fill="#D9821A"/><circle class="mv cut" cx="122" cy="60" r="44" fill="none" stroke-width="14" pathLength="100"/><circle class="mv" cx="122" cy="60" r="44" fill="none" stroke="#2E74C2" stroke-width="6" pathLength="100"/></svg><script>{const s=document.currentScript.previousElementSibling;try{if(!sessionStorage.getItem('bsl')){sessionStorage.setItem('bsl','1');requestAnimationFrame(()=>s.classList.add('bsl-play'))}}catch(e){}}</script>Models</h1>
  <div class="where cap">Hugging Face → box drive → NAS · GGUF only · one download at a time per box</div>
  <nav><span class="cap" id="updated"></span></nav>
 </header>
