@@ -54,9 +54,18 @@ services:
       - ${NAS_ROOT:-/mnt/nas}:${NAS_ROOT:-/mnt/nas}:ro,rslave
       - ./textfile:/textfile
 
+  # Prometheus without promtool, a command-line tool the server never runs, built with older Go
+  # libraries than the server itself (Trivy, host/updates.py scan).
   prometheus:
     profiles: [monitor]
-    image: prom/prometheus:v3.16.0
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM prom/prometheus:v3.16.0
+        USER root
+        RUN rm /bin/promtool
+        USER nobody
+    image: binarystar/prometheus
     container_name: prometheus
     restart: unless-stopped
     command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.retention.time=90d]

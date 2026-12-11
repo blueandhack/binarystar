@@ -8,8 +8,15 @@
 ARG GRAFANA_VERSION=13.4.0
 FROM grafana/grafana:${GRAFANA_VERSION}
 USER root
-# Alpine's security updates the Grafana image lacks (Trivy, host/updates.py scan): BusyBox and OpenSSL.
-RUN apk upgrade --no-cache busybox busybox-binsh ssl_client libcrypto3 libssl3
+# Every Alpine update the Grafana image lacks (Trivy, host/updates.py scan).
+RUN apk upgrade --no-cache
+# Grafana bundles a backend binary for each of its data sources (Tempo, Loki, InfluxDB, the clouds'
+# and the databases'), each with its own Go libraries and their vulnerabilities. This Grafana reads
+# only Prometheus, so every bundled plugin but Prometheus's and the canvas panel goes; the build
+# stops if Prometheus's is no longer where it was.
+RUN set -e; cd /usr/share/grafana/data/plugins-bundled; \
+    [ -f prometheus/plugin.json ] || { echo "plugins: prometheus is gone from plugins-bundled" >&2; exit 1; }; \
+    for d in */; do case "$d" in prometheus/|canvas/) ;; *) rm -r "$d" ;; esac; done
 COPY brand/ /tmp/brand/
 RUN set -e; cd /usr/share/grafana/public; \
     swap() { src=$1; shift; n=0; \

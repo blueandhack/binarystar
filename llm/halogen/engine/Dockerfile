@@ -1,14 +1,18 @@
 # Halogen's image with the security fixes its own image doesn't have yet (Trivy, host/updates.py
-# scan): Debian's updates for the packages below, and Python packages raised to their fixed
+# scan): every package Debian has an update for, and Python packages raised to their fixed
 # versions, each kept below its next major. pip check stops the build if anything no longer fits.
 # make up builds it as binarystar/halogen, and halogen-ctl starts the models from it.
-# HALOGEN_IMAGE (.env, llm/compose.yaml) picks the Halogen release. Drop a line once Halogen's own
-# image has the fix; README, Engines, has the test to run after a change here.
+# HALOGEN_IMAGE (.env, llm/compose.yaml) picks the Halogen release. Drop a Python line once Halogen's
+# own image has the fix; README, Engines, has the test to run after a change here.
 ARG HALOGEN_IMAGE
 FROM ${HALOGEN_IMAGE}
+# Only packages whose update comes from Debian itself (README, "Updates and vulnerabilities"): a
+# package from another repository keeps the version the image was built with.
 RUN apt-get update \
  && apt-get install -y --only-upgrade --no-install-recommends \
-      openssl libssl3t64 openssl-provider-legacy zlib1g libzstd1 apt libapt-pkg7.0 \
+      $(apt-get -s upgrade | awk '/^Inst / && / \([^ ]+ (Debian|Ubuntu)[-:]/ {print $2}') \
  && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir --root-user-action=ignore "pillow>=13.0.0,<14" "certifi>=2026.10.18" \
+RUN pip install --no-cache-dir --root-user-action=ignore "pip>=26.2.0,<27" \
+ && pip install --no-cache-dir --root-user-action=ignore "pillow>=13.0.0,<14" "certifi>=2026.10.18" \
+      "filelock>=4.3.0,<5" \
  && pip check

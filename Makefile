@@ -52,6 +52,7 @@ webui:         ## Phase 1: Open WebUI talking straight to this box's llama-swap
 	  $(GATEWAY) up -d --no-deps open-webui
 
 gateway:       ## Phase 2, on pollux: LiteLLM + Open WebUI in front of both boxes (restarts LiteLLM if litellm.yaml changed)
+	$(if $(NORDVPN_PRIVATE_KEY),docker compose -f gateway/compose.yaml -f gateway/compose.vpn.yaml --env-file .env build vpn-search)
 	LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16) \
 	VIDEOS_SHA=$$(sha256sum gateway/videos.py | cut -c1-16) $(GATEWAY) up -d --build --remove-orphans
 	-python3 gateway/webui-models.py

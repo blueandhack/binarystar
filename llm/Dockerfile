@@ -27,6 +27,7 @@ COPY --from=sd /opt/sd /opt/sd
 RUN printf '#!/bin/sh\nLD_LIBRARY_PATH=/opt/sd exec /opt/sd/sd-server "$@"\n' > /usr/local/bin/sd-server \
  && chmod 755 /usr/local/bin/sd-server
 RUN python3 -m venv /opt/loom \
+ && /opt/loom/bin/pip install --no-cache-dir "pip>=26.2.0,<27" \
  && /opt/loom/bin/pip install --no-cache-dir "hrx-loom==${LOOM_VERSION}" \
  && ln -s /opt/loom/bin/loom-serve /usr/local/bin/loom-serve
 # Halogen models run in their own containers, started through halogen-ctl (halogen/ctl.py).

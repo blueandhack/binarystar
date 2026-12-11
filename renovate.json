@@ -205,7 +205,7 @@
       "customType": "regex",
       "description": "Base images of Dockerfiles written inline in a compose file (dockerfile_inline)",
       "managerFilePatterns": [
-        "/(^|/)compose\\.yaml$/"
+        "/(^|/)compose(\\.[a-z]+)?\\.yaml$/"
       ],
       "matchStrings": [
         "\\n\\s+FROM (?<depName>[a-z0-9./-]+):(?<currentValue>[\\w.-]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?\\n"
