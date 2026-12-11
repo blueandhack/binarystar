@@ -1367,11 +1367,13 @@ const QUIET={'vpn-search':8e3,'vpn-read':8e3,'vpn-code':8e3,resolver:200},HAL=['
 const TR=(box,c)=>{const v=((B(box).traffic||{})[c])||0;return v>(QUIET[c]??3e3)?v:0};
 const LIVE=n=>B(n).inflight;
 const writing=n=>{const l=LIVE(n),b=B(n);return l?l.some(q=>(b.loaded||[]).includes(q.model)):busy(n)};
-function flows(){const f={},cl=!!B('castor').cluster,o=TR('pollux','open-webui'),l=TR('pollux','litellm'),mx=a=>Math.max(0,...a);
- f.owui=o;f['owui-llm']=o&&l?Math.min(o,l):0;f.apps=l&&(!o||l>3*o)?l:0;f.db=TR('pollux','litellm-db');
- for(const k of TUN.concat(HELP))f[k]=TR('pollux',k);f.tools=mx(TUN.concat(HELP).map(k=>f[k]));
+function flows(){const f={},cl=!!B('castor').cluster,o=TR('pollux','open-webui'),mx=a=>Math.max(0,...a);
  const srv=n=>{const l=LIVE(n);return (l?l.length:busy(n))?Math.max(((B(n).traffic||{}).llm)||0,1):0};
  f.pollux=srv('pollux');f.castor=cl?0:srv('castor');f.cluster=cl&&busy('castor')?1:0;f.models=mx([f.pollux,f.castor,f.cluster]);
+ // a model's open request is open through LiteLLM too, even while it moves no bytes (a long prompt)
+ const l=TR('pollux','litellm')||(f.models?1:0);
+ f.owui=o;f['owui-llm']=o&&l?Math.min(o,l):0;f.apps=l&&(!o||l>3*o)?l:0;f.db=TR('pollux','litellm-db');
+ for(const k of TUN.concat(HELP))f[k]=TR('pollux',k);f.tools=mx(TUN.concat(HELP).map(k=>f[k]));
  for(const n of BOXES){const b=B(n),hal=m=>HAL.includes((b.engines||{})[m]);
   f[n+':start']=(b.starting||[]).some(hal)?1:0;f[n+':eng']=(LIVE(n)||[]).some(q=>hal(q.model))?f[n]||1:0}
  return f}
