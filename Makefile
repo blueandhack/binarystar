@@ -56,7 +56,7 @@ gateway:       ## Phase 2, on pollux: LiteLLM + Open WebUI in front of both boxe
 	VIDEOS_SHA=$$(sha256sum gateway/videos.py | cut -c1-16) $(GATEWAY) up -d --build --remove-orphans
 	-python3 gateway/webui-models.py
 
-vpn-switch:    ## on pollux: let the hub's VPN row turn NordVPN for the chat page's tools on and off (once)
+vpn-switch:    ## on pollux: the hub's VPN switch, and the tunnels' moves to new servers (once; again after UNITS change)
 	sudo ./host/vpn.py install
 
 vpn-apply:     # what the switch runs (host/vpn.py): the tools and Open WebUI, with or without the VPN

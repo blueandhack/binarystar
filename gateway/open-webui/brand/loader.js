@@ -3,9 +3,9 @@
    reading and code go out through NordVPN right now (gateway/compose.vpn.yaml), from the status
    route gateway/open-webui/vpn_status.py adds:
 
-     ■ VPN · ATLANTA, US     on: the tools leave through the tunnel
+     ■ VPN · 3 EXITS · US    on: each tool leaves through its own tunnel (hover: which city each)
      ■ VPN OFF               red: the switch is off, the tools use the home connection
-     ■ VPN DOWN              red: the switch is on but the tunnel isn't up; the tools are stopped
+     ■ VPN DOWN              red: the switch is on but a tunnel isn't up; its tool is stopped
      ■ VPN · SWITCHING ON…   after an admin pressed the button, until the change has taken
 
    An admin also gets a button on the badge: TURN OFF (pressed twice: the first press asks CONFIRM
@@ -18,8 +18,10 @@
   const RED = '#D3241A';
   const TEXT = {
     off: ['VPN OFF', 'The VPN is off: web search, page reading and code use the home connection.'],
-    down: ['VPN DOWN', 'The VPN is on but not connected: web search, page reading and code are stopped until it is.'],
+    down: ['VPN DOWN', 'The VPN is on but not connected'],
   };
+  const TOOL = { search: 'Web search', 'page reading': 'Page reading', code: 'Code' };
+  const place = e => [e.city, e.country === 'United States' ? 'US' : e.country].filter(Boolean).join(', ');
   const KEY = 'bstar-vpn-switching';       // sessionStorage: {want, until}, so a reload keeps it
   const SWITCH_MAX = 5 * 60 * 1000;        // stop saying SWITCHING after this; the state shows as it is
   let el = null, label = null, btn = null, last = null, arm = 0, timer = null;
@@ -68,16 +70,21 @@
       if (el) el.style.display = 'none';
       return;
     }
-    const b = badge(), p = pending(), on = s.state === 'on';
-    const where = [s.city, s.country === 'United States' ? 'US' : s.country].filter(Boolean).join(', ');
+    const b = badge(), p = pending(), on = s.state === 'on', exits = s.exits || [];
+    const lands = [...new Set(exits.map(e => e.country === 'United States' ? 'US' : e.country).filter(Boolean))];
+    const where = exits.map(e => `${TOOL[e.tool] || e.tool}: ${place(e) || 'connected'}`).join('\n');
     if (p) {
       label.textContent = 'VPN · switching ' + p.want + '…';
       b.title = `Turning the VPN ${p.want}. The chat page restarts too: it is back in about half a minute.`;
       b.style.color = 'var(--app-fg,#111110)';
     } else {
-      label.textContent = on ? 'VPN' + (where ? ' · ' + where : '') : TEXT[s.state][0];
-      b.title = on ? `Web search, page reading and code go out through NordVPN${where ? ' (' + where + ')' : ''}.`
-                   : TEXT[s.state][1];
+      label.textContent = on ? `VPN · ${exits.length} exits` + (lands.length === 1 ? ' · ' + lands[0] : '')
+                             : TEXT[s.state][0];
+      b.title = on ? `Each tool goes out through its own NordVPN server, and moves to a new one every 1-3 hours.\n\n${where}`
+              : s.state === 'down' ? `The VPN is on, but ${(s.stopped || []).map(t => (TOOL[t] || t).toLowerCase()).join(', ') || 'a tunnel'} `
+                  + `isn't connected: it is stopped until it is, and nothing goes out the home connection.`
+                  + (where ? `\n\n${where}` : '')
+              : TEXT[s.state][1];
       b.style.color = on ? 'var(--app-fg,#111110)' : RED;
     }
     // the button: admins only, and not while a switch is under way

@@ -40,11 +40,14 @@ TEXTFILE = pathlib.Path("/textfile")       # ops/textfile: what host/updates.py 
 CONTROL = {"qwen-image-edit", "z-image-turbo", "chroma-uncanny", "minimax-h3", "ltx-2.3"}
 IMAGES_EXCLUSIVE = os.environ.get("IMAGES_EXCLUSIVE", "true").lower() == "true"
 # NordVPN for the chat page's tools (gateway/compose.vpn.yaml), on the box whose .env has its key. The
-# switch is one word in a file that host/vpn.py's path unit applies; state and exit address come from
-# Gluetun's control server, which allows only those two reads (gateway/gluetun-auth.toml).
+# switch is one word in a file that host/vpn.py's path unit applies. Each tool has its own tunnel;
+# their state and exit addresses come from their Gluetun control servers, which allow those two reads
+# without a key (gateway/gluetun-auth.toml), and when each last moved from host/vpn.py's rotate log.
 VPN = os.environ.get("VPN") == "yes"
-VPN_API = "http://10.77.10.53:8000"
+VPN_TUNNELS = [("vpn-search", "search", "10.77.10.53"), ("vpn-read", "page reading", "10.77.10.54"),
+               ("vpn-code", "code", "10.77.10.55")]
 VPN_STATE = pathlib.Path("/vpn-state/vpn")
+VPN_ROTATE = pathlib.Path("/vpn-state/rotate/vpn.json")
 PENDING = {}    # model -> when its Load was pressed: "loading" before llama-swap lists it as starting
 
 # What each box runs: (port, path for the link). Status is a plain TCP check of the port.
@@ -493,14 +496,26 @@ def vpn():
     """The VPN switch and what the tunnel does now; None on a box without the VPN."""
     if not VPN:
         return None
-    out = {"want": vpn_want(), "status": None}
     try:
-        out["status"] = get_json(VPN_API + "/v1/vpn/status", 1)["status"]
-        ip = get_json(VPN_API + "/v1/publicip/ip", 1)
-        out.update(ip=ip.get("public_ip"), city=ip.get("city"), country=ip.get("country"))
-    except Exception:
-        pass      # no vpn container: switched off, or still starting
-    return out
+        log = json.loads(VPN_ROTATE.read_text())
+    except (OSError, ValueError):
+        log = {}
+    tunnels = []
+    for name, tool, addr in VPN_TUNNELS:
+        t = {"name": name, "tool": tool, "status": None}
+        try:
+            t["status"] = get_json(f"http://{addr}:8000/v1/vpn/status", 1)["status"]
+            ip = get_json(f"http://{addr}:8000/v1/publicip/ip", 1)
+            t.update(ip=ip.get("public_ip"), city=ip.get("city"), country=ip.get("country"))
+        except Exception:
+            pass      # no tunnel: switched off, or still starting
+        r = log.get("tunnels", {}).get(name) or {}
+        if r.get("ip") and r.get("ip") == t.get("ip"):
+            t.update(since=r.get("since"), due=r.get("due"))
+        tunnels.append(t)
+    up = sum(1 for t in tunnels if t["status"] == "running" and t.get("ip"))
+    return {"want": vpn_want(), "tunnels": tunnels, "up": up, "any": any(t["status"] for t in tunnels),
+            "moves": log.get("moves", [])[-5:]}
 
 
 def vpn_switch(want):
@@ -1018,7 +1033,7 @@ function issues(){const out=[],add=(sev,text)=>out.push({sev,text}),pm=PM();
  for(const e of EP){const s=epState(e);if(s==='down'&&!(e[2]!=='nas'&&!isUp(e[2])))add(e[2]==='nas'?'warn':'crit',`${e[0]}${e[2]==='castor'||e[2]==='pollux'?' on '+e[2]:''} is down`)}
  for(const n of BOXES){const v=B(n).vpn;if(!v||B(n).down||VPNP)continue;   // the chat tools' VPN (vpnRow)
   if(v.want==='off')add('warn','VPN off: web search, page reading and code use the home connection');
-  else if(!(v.status==='running'&&v.ip))add('crit','VPN down: web search, page reading and code are stopped')}
+  else if(v.up<v.tunnels.length)add('crit','VPN down: '+v.tunnels.filter(t=>!(t.status==='running'&&t.ip)).map(t=>t.tool).join(', ')+' stopped')}
  if(!pm.ok)add('warn','Prometheus not answering: live numbers are stale');
  else{for(const t of pm.targets||[])if(!t.up&&t.job!=='cluster')add('warn',`Prometheus can't scrape ${t.instance}`);
   const bt=(pm.backup||{}).ts;if(bt&&ST.time-bt>36*3600)add('warn',`last backup ${ago(ST.time-bt)} ago`)}
@@ -1065,7 +1080,7 @@ const N=[
  {id:'browser',x:16,y:LP+46,w:150,h:56,t:'Browser',s:'chat · hub · grafana',ext:1},
  {id:'apps',x:16,y:LP+126,w:150,h:56,t:'Apps and agents',s:'api · own key each',ext:1},
  {id:'owui',x:236,y:LP+46,w:170,h:56,t:'Open WebUI',s:':3000 · chat page',box:'pollux',port:3000,ep:0,
-  ct:['open-webui','docling','kokoro','jupyter','searxng','playwright','videos','vpn']},
+  ct:['open-webui','docling','kokoro','jupyter','searxng','playwright','videos','vpn-search','vpn-read','vpn-code']},
  {id:'litellm',x:236,y:LP+126,w:170,h:56,t:'LiteLLM',s:':4000 · keys · logs',box:'pollux',port:4000,ep:2,ct:['litellm','litellm-db']},
  {id:'swap-pollux',x:446,y:LP+46,w:170,h:150,t:'llama-swap',s:':8080 · loads on demand',box:'pollux',port:8080,ep:5,swap:'pollux',ct:['llm','halogen-ctl']},
  {id:'hub-pollux',x:236,y:LP+222,w:172,h:52,t:'Hub',s:':80 · status · mcp',box:'pollux',hub:1,ct:['hub']},
@@ -1220,14 +1235,17 @@ const SVC={};   // box -> its Services row shows every container (a click toggle
 function vpnRow(n){const b=B(n),v=b.vpn,none=t=>`<div class="one m mute">${t}</div><div class="x"></div>`;
  if(b.down)return none('—');
  if(!v)return none(n==='pollux'?'not set up · NORDVPN_PRIVATE_KEY in .env':'none · the chat tools run on pollux');
- const live=v.status==='running',done=v.want==='on'?live&&v.ip:!v.status;
+ const done=v.want==='on'?v.up===v.tunnels.length:!v.any;
  if(VPNP&&(VPNP.want===v.want&&done||Date.now()-VPNP.t>180000))VPNP=null;
- const busy=VPNP||!done,where=[v.city,v.country].filter(Boolean).map(esc).join(', ');
+ const busy=VPNP||!done,ago=s=>{const m=Math.max(0,Math.round((Date.now()/1000-s)/60));return m<60?m+' min':Math.floor(m/60)+' h '+m%60+' min'};
+ const cities=v.tunnels.map(t=>t.ip?esc(t.city||'connected'):'<span class="red">down</span>').join(' · ');
+ const tip=v.tunnels.map(t=>`${t.tool}: ${t.ip?`${t.city||''}, ${t.country||''} · ${t.ip}${t.since?' · since '+ago(t.since)+' ago':''}`:'not connected'}`)
+  .concat(v.moves.length?['','last moves:'].concat(v.moves.slice().reverse().map(m=>`${new Date(m.t*1000).toTimeString().slice(0,5)} ${m.tunnel.replace('vpn-','')}: ${m.from} → ${m.to}`)):[]).join('\n');
  const txt=v.want==='off'?(busy?'switching off':`<span class="ink">off</span><span class="mute"> · tools use the home connection</span>`)
-  :done?`<span class="ink">on</span><span class="mute"> · ${where||'connected'} · ${esc(v.ip)}</span>`:busy&&VPNP?'switching on':'<span class="red">on · not connected yet</span>';
+  :done?`<span class="ink">on</span><span class="mute"> · ${cities}</span>`:busy&&VPNP?'switching on':`<span class="red">on · ${v.up} of ${v.tunnels.length} up</span><span class="mute"> · ${cities}</span>`;
  const btn=VPNP?'<button class="act" disabled>Switching</button>'
   :`<button class="act" data-vpn="${v.want==='off'?'on':'off'}" title="Restarts the chat page and its tools: about 30 s">${v.want==='off'?'Turn on':'Turn off'}</button>`;
- return `<div class="one m mute" title="web search, page reading and code go out through NordVPN">${txt}</div><div class="x b">${btn}</div>`}
+ return `<div class="one m mute" title="${esc(tip)}">${txt}</div><div class="x b">${btn}</div>`}
 async function vpnSet(want,el){el.disabled=true;el.textContent='Switching';VPNP={want,t:Date.now()};
  try{const r=await fetch('/api/vpn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({want})});
   if(!r.ok){VPNP=null;el.textContent=((await r.json()).error||'failed').slice(0,10)}}catch(e){VPNP=null;el.textContent='failed'}setTimeout(refresh,1500)}

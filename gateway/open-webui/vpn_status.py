@@ -4,9 +4,10 @@ GET /api/binarystar/vpn, for a signed-in user: whether web search, page reading 
 through NordVPN (gateway/compose.vpn.yaml) right now.
 
   none  this box has no VPN (no NORDVPN_PRIVATE_KEY in .env): the badge stays hidden
-  on    the switch is on and the tunnel is up; with the exit city and country
+  on    the switch is on and all three tunnels are up; "exits" has each one's tool, city and country
   off   the hub's switch is off: the tools use the home connection
-  down  the switch is on but the tunnel isn't up: the tools are stopped, nothing leaves home
+  down  the switch is on but a tunnel isn't up: its tool is stopped, nothing leaves home; "stopped"
+        names those tools, "exits" the ones still up
 
 The answer also says whether this user is an admin, who gets a button on the badge:
 
@@ -16,8 +17,8 @@ switch. host/vpn.py then applies it, which recreates Open WebUI too (its DNS goe
 the chat page is away for half a minute.
 
 The switch is gateway/state/vpn (written by the hub, applied by host/vpn.py), mounted read-only.
-The tunnel's state comes from Gluetun's control server, which allows only these two reads
-(gateway/gluetun-auth.toml). Copied into Open WebUI by patch.py.
+Each tunnel's state comes from its Gluetun control server, which allows only these two reads
+without a key (gateway/gluetun-auth.toml). Copied into Open WebUI by patch.py.
 """
 import json
 import os
@@ -33,13 +34,24 @@ from open_webui.utils.auth import get_admin_user, get_verified_user
 
 router = APIRouter()
 STATE = pathlib.Path("/binarystar-state/vpn")
-GLUETUN = "http://10.77.10.53:8000"
+TUNNELS = [("search", "10.77.10.53"), ("page reading", "10.77.10.54"), ("code", "10.77.10.55")]
 HUB = "http://host.docker.internal"     # this box's hub (hub/hub.py, port 80)
 
 
-def _get(path):
-    with urllib.request.urlopen(GLUETUN + path, timeout=2) as r:
+def _get(addr, path):
+    with urllib.request.urlopen(f"http://{addr}:8000{path}", timeout=2) as r:
         return json.load(r)
+
+
+def _exit(addr):
+    try:
+        if _get(addr, "/v1/vpn/status").get("status") == "running":
+            ip = _get(addr, "/v1/publicip/ip")
+            if ip.get("public_ip"):
+                return {"city": ip.get("city"), "country": ip.get("country")}
+    except Exception:
+        pass
+    return None
 
 
 def _status():
@@ -50,14 +62,10 @@ def _status():
             return {"state": "off"}
     except OSError:
         pass        # no switch file yet: on
-    try:
-        if _get("/v1/vpn/status").get("status") == "running":
-            ip = _get("/v1/publicip/ip")
-            if ip.get("public_ip"):
-                return {"state": "on", "city": ip.get("city"), "country": ip.get("country")}
-    except Exception:
-        pass
-    return {"state": "down"}
+    exits = [(tool, _exit(addr)) for tool, addr in TUNNELS]
+    up = [{"tool": tool, **e} for tool, e in exits if e]
+    stopped = [tool for tool, e in exits if not e]
+    return {"state": "down", "exits": up, "stopped": stopped} if stopped else {"state": "on", "exits": up}
 
 
 def _switch(want):

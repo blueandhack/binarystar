@@ -1,73 +1,119 @@
 # Added to gateway/compose.yaml by make gateway when NORDVPN_PRIVATE_KEY is set in .env and the
 # hub's VPN switch isn't off (gateway/state/vpn, host/vpn.py). The chat page's tools that reach the
-# internet (SearXNG's searches, Playwright's page reads, and the code the jupyter container runs)
-# then leave home through NordVPN instead of the home connection, and so do Open WebUI's DNS
-# lookups. LiteLLM, the models and the rest of Open WebUI stay on the home connection.
+# internet then leave home through NordVPN instead of the home connection, each through its own
+# tunnel on its own NordVPN server, so no site sees the searches and the page reads (or the code's
+# downloads) come from one address:
 #
-# The three run inside the vpn container's network (network_mode), so they have no network of their
-# own: the vpn container answers for them under their old names (the aliases below), and Open WebUI
-# finds them where it always did. Gluetun's firewall is a kill switch: while the tunnel is down
-# they reach nothing, rather than going out the home connection. It also keeps them from the home
-# network and the boxes. README, "VPN for the chat page's tools".
+#   vpn-search  10.77.10.53  SearXNG's searches
+#   vpn-read    10.77.10.54  Playwright's page reads, and Open WebUI's DNS lookups (for those pages)
+#   vpn-code    10.77.10.55  whatever the code the jupyter container runs fetches
+#
+# Every 1-3 hours, at a random time and when its tool is idle, host/vpn.py's rotate timer moves each
+# tunnel to another random server (README, "VPN for the chat page's tools"). LiteLLM, the models and
+# the rest of Open WebUI stay on the home connection.
+#
+# Each tool runs inside its tunnel's network (network_mode), so it has no network of its own: the
+# tunnel answers for it under its old name (the aliases below), and Open WebUI finds it where it
+# always did. Gluetun's firewall is a kill switch: while a tunnel is down its tool reaches nothing,
+# rather than going out the home connection. It also keeps them from the home network and the boxes.
+x-tunnel: &tunnel
+  image: qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
+  restart: unless-stopped
+  cap_add: [NET_ADMIN]
+  devices:
+    - /dev/net/tun:/dev/net/tun
+  # Gluetun's own check, with more time to start: when a server doesn't answer within 6 s it moves
+  # to another, and the first deploy took five tries (about 30 s). The image's 10 s start period
+  # marked it unhealthy before then, and make gateway gave up on the tools.
+  healthcheck:
+    test: ["CMD-SHELL", "/gluetun-entrypoint healthcheck"]
+    interval: 5s
+    timeout: 5s
+    start_period: 90s
+    retries: 3
+
+x-env: &env
+  VPN_SERVICE_PROVIDER: nordvpn
+  VPN_TYPE: wireguard              # NordLynx; the three share the one key (NordVPN allows 10 devices)
+  WIREGUARD_PRIVATE_KEY: ${NORDVPN_PRIVATE_KEY}
+  # Empty: Gluetun picks a NordVPN server anywhere. A country name ("United States", "Japan") keeps
+  # it there; a comma separates several. Each connect (and each rotation) picks one at random.
+  SERVER_COUNTRIES: ${NORDVPN_COUNTRY:-}
+  # NordVPN's server list, fetched again every day and kept in the tunnel's volume. The list built
+  # into the image goes stale: on 2026-12-10, 35 of the 36 servers a start tried were no longer
+  # NordVPN's, and the start took four minutes.
+  UPDATER_PERIOD: 24h
+  UPDATER_VPN_SERVICE_PROVIDERS: nordvpn
+  # The control server (:8000): the two reads in gluetun-auth.toml are open, for the hub and the
+  # chat page's badge; every other route (the rotate timer's reconnect) needs this key, which code
+  # in jupyter can't see.
+  HTTP_CONTROL_SERVER_AUTH_DEFAULT_ROLE: '{"auth":"apikey","apikey":"${VPN_CONTROL_KEY:?set VPN_CONTROL_KEY in .env (see .env.example)}"}'
+
 services:
-  vpn:
-    image: qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
-    container_name: vpn
-    restart: unless-stopped
-    cap_add: [NET_ADMIN]
-    devices:
-      - /dev/net/tun:/dev/net/tun
+  vpn-search:
+    <<: *tunnel
+    container_name: vpn-search
     environment:
-      VPN_SERVICE_PROVIDER: nordvpn
-      VPN_TYPE: wireguard              # NordLynx
-      WIREGUARD_PRIVATE_KEY: ${NORDVPN_PRIVATE_KEY}
-      # Empty: Gluetun picks a NordVPN server anywhere. A country name ("United States", "Japan")
-      # keeps it there; a comma separates several.
-      SERVER_COUNTRIES: ${NORDVPN_COUNTRY:-}
-      # Open WebUI reaches SearXNG (8080), Playwright (3000) and Jupyter (8888) through here.
-      FIREWALL_INPUT_PORTS: "8080,3000,8888"
-      # NordVPN's server list, fetched again every day and kept in the gluetun volume. The list
-      # built into the image goes stale: on 2026-12-10, 35 of the 36 servers a start tried were no
-      # longer NordVPN's, and the start took four minutes.
-      UPDATER_PERIOD: 24h
-      UPDATER_VPN_SERVICE_PROVIDERS: nordvpn
-    # Gluetun's own check, with more time to start: when a server doesn't answer within 6 s it moves
-    # to another, and the first deploy took five tries (about 30 s). The image's 10 s start period
-    # marked it unhealthy before then, and make gateway gave up on the three tools.
-    healthcheck:
-      test: ["CMD-SHELL", "/gluetun-entrypoint healthcheck"]
-      interval: 5s
-      timeout: 5s
-      start_period: 90s
-      retries: 3
+      <<: *env
+      FIREWALL_INPUT_PORTS: "8080"       # Open WebUI reaches SearXNG here
     volumes:
       - gluetun:/gluetun                                     # servers.json, the fresh server list
-      - ./gluetun-auth.toml:/gluetun/auth/config.toml:ro    # its control server: two reads, for the hub
+      - ./gluetun-auth.toml:/gluetun/auth/config.toml:ro
     networks:
       default:
-        ipv4_address: 10.77.10.53     # Open WebUI's DNS server, below; the hub reads it here too
-        aliases: [searxng, playwright, jupyter]
+        ipv4_address: 10.77.10.53
+        aliases: [searxng]
+
+  vpn-read:
+    <<: *tunnel
+    container_name: vpn-read
+    environment:
+      <<: *env
+      FIREWALL_INPUT_PORTS: "3000"       # Playwright
+    volumes:
+      - gluetun-read:/gluetun
+      - ./gluetun-auth.toml:/gluetun/auth/config.toml:ro
+    networks:
+      default:
+        ipv4_address: 10.77.10.54     # Open WebUI's DNS server, below
+        aliases: [playwright]
+
+  vpn-code:
+    <<: *tunnel
+    container_name: vpn-code
+    environment:
+      <<: *env
+      FIREWALL_INPUT_PORTS: "8888"       # Jupyter
+    volumes:
+      - gluetun-code:/gluetun
+      - ./gluetun-auth.toml:/gluetun/auth/config.toml:ro
+    networks:
+      default:
+        ipv4_address: 10.77.10.55
+        aliases: [jupyter]
 
   # Open WebUI looks up each page's name before Playwright reads it (to refuse addresses at home), so
-  # its DNS goes through the tunnel too: Gluetun's resolver. Container names still resolve as before.
-  # While the VPN is down, Open WebUI can't look up any name outside the lab.
+  # its DNS goes through the page-reading tunnel: Gluetun's resolver there. Container names still
+  # resolve as before. While that tunnel is down, Open WebUI can't look up any name outside the lab.
   open-webui:
-    dns: [10.77.10.53]
+    dns: [10.77.10.54]
 
   searxng:
-    network_mode: service:vpn
+    network_mode: service:vpn-search
     depends_on:
-      vpn: {condition: service_healthy}
+      vpn-search: {condition: service_healthy}
 
   playwright:
-    network_mode: service:vpn
+    network_mode: service:vpn-read
     depends_on:
-      vpn: {condition: service_healthy}
+      vpn-read: {condition: service_healthy}
 
   jupyter:
-    network_mode: service:vpn
+    network_mode: service:vpn-code
     depends_on:
-      vpn: {condition: service_healthy}
+      vpn-code: {condition: service_healthy}
 
 volumes:
-  gluetun:
+  gluetun:            # vpn-search's (the name it had when it was the only tunnel)
+  gluetun-read:
+  gluetun-code:
