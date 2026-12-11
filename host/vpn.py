@@ -14,7 +14,7 @@ is set. Switching recreates the three tools and Open WebUI's resolver (gateway/r
 Open WebUI: the chat page stays up, and web search, page reading and code are back in 10-30 s.
 
 The moves. A timer runs `rotate` every 5 minutes. Each tunnel stays on its server for a random 1-3
-hours; then, once its tool has been idle for 30 s (under 64 KiB through the tunnel), it reconnects,
+hours; then, once its tool has been idle for 10 s (under 32 KiB through the tunnel), it reconnects,
 and Gluetun picks another random server in NORDVPN_COUNTRY. A tool that is never idle is moved
 anyway an hour after it was due (a request in flight then fails). The tunnels keep to different
 cities: a move tries up to 5 servers for a city the other two aren't in, and two tunnels that land in
@@ -49,7 +49,9 @@ TUNNELS = {                # container: (address, what goes through it), as in g
     "vpn-code": ("10.77.10.55", "code"),
 }
 STAY = (60 * 60, 3 * 60 * 60)   # how long a tunnel stays on one server, picked at random in this range
-IDLE_FOR, IDLE_BYTES = 30, 64 * 1024
+# Idle: an agent's tool calls leave 10 s gaps while the model thinks, so moves land between them. An idle
+# tunnel carries 0-400 bytes in 10 s, with a ~16 KiB spike when Gluetun checks its own health.
+IDLE_FOR, IDLE_BYTES = 10, 32 * 1024
 OVERDUE = 60 * 60          # move a tunnel this long after it was due even if its tool is busy
 HISTORY = 20               # moves kept in vpn.json
 SPLIT_TRIES = 5            # servers a move tries for a city no other tunnel is in
