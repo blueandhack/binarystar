@@ -6,7 +6,9 @@ Runs as three systemd timers on both boxes (install: sudo ./host/updates.py inst
   check   hourly, bstar-updates.timer. Ubuntu updates waiting (security and other), whether a
           reboot is needed, firmware updates, each running container's image against the newest
           build of its tag upstream (looked up every 6 hours, by digest, without pulling), pins in
-          .env that differ from .env.example, and the versions of the main pieces.
+          .env that differ from .env.example, and the versions of the main pieces. Images compare
+          by this box's platform's manifest (linux/amd64), as Compose does: a rebuild that changed
+          only another platform or an attestation is not an update, and needs no restart.
   scan    weekly, bstar-vulnscan.timer (Sunday night). Trivy reads every running image and counts
           the vulnerabilities that already have a fix, by severity. Full findings per image go to
           /var/lib/bstar-updates/trivy/. It runs at low CPU and disk priority, so models keep their speed.
@@ -146,22 +148,23 @@ def split_ref(ref):
     return registry, repo, tag or ("" if digest else "latest"), digest
 
 
-def registry_digest(ref):
-    """The digest the registry serves for this tag now: a HEAD request, which Docker Hub doesn't count as a pull."""
-    registry, repo, tag, _ = split_ref(ref)
-    if not tag:
-        return None
-    url = f"https://{registry}/v2/{repo}/manifests/{tag}"
-    accept = ", ".join(["application/vnd.oci.image.index.v1+json",
-                        "application/vnd.docker.distribution.manifest.list.v2+json",
-                        "application/vnd.docker.distribution.manifest.v2+json",
-                        "application/vnd.oci.image.manifest.v1+json"])
-    headers = {"Accept": accept, "User-Agent": "binarystar-updates"}
+INDEX_TYPES = ("application/vnd.oci.image.index.v1+json",
+               "application/vnd.docker.distribution.manifest.list.v2+json")
+MANIFEST_TYPES = ("application/vnd.docker.distribution.manifest.v2+json",
+                  "application/vnd.oci.image.manifest.v1+json")
+
+
+def registry_manifest(ref, reference, method):
+    """One request for a manifest of ref's repository: (Docker-Content-Digest, Content-Type, body)."""
+    registry, repo, _, _ = split_ref(ref)
+    url = f"https://{registry}/v2/{repo}/manifests/{reference}"
+    headers = {"Accept": ", ".join(INDEX_TYPES + MANIFEST_TYPES), "User-Agent": "binarystar-updates"}
     for _ in range(2):
-        req = urllib.request.Request(url, method="HEAD", headers=headers)
+        req = urllib.request.Request(url, method=method, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=20) as r:
-                return r.headers.get("Docker-Content-Digest")
+                return (r.headers.get("Docker-Content-Digest"), r.headers.get("Content-Type", "").split(";")[0],
+                        r.read() if method == "GET" else b"")
         except urllib.error.HTTPError as e:
             auth = e.headers.get("WWW-Authenticate", "")
             if e.code != 401 or not auth.startswith("Bearer") or "Authorization" in headers:
@@ -171,7 +174,43 @@ def registry_digest(ref):
             with urllib.request.urlopen(f"{p['realm']}?{q}", timeout=20) as r:
                 tok = json.load(r)
             headers["Authorization"] = "Bearer " + (tok.get("token") or tok.get("access_token"))
+    return None, "", b""
+
+
+def registry_digest(ref):
+    """The digest the registry serves for this tag now: a HEAD request, which Docker Hub doesn't count as a pull."""
+    tag = split_ref(ref)[2]
+    return registry_manifest(ref, tag, "HEAD")[0] if tag else None
+
+
+def registry_platform_digest(ref, digest, platform):
+    """This box's platform's manifest in the image the registry serves as digest: the bits a pull would bring.
+    One GET (Docker Hub counts it as a pull), made only when the tag's digest has changed."""
+    _, kind, body = registry_manifest(ref, digest, "GET")
+    if kind not in INDEX_TYPES:
+        return digest                 # a single-platform image is its own manifest
+    os_, arch = platform.split("/", 1)
+    for m in json.loads(body).get("manifests", []):
+        p = m.get("platform") or {}
+        if p.get("os") == os_ and p.get("architecture") == arch:
+            return m["digest"]
     return None
+
+
+def platform():
+    rc, text, _ = sh("docker", "version", "-f", "{{.Server.Os}}/{{.Server.Arch}}")
+    return text.strip() if rc == 0 and "/" in text else "linux/amd64"
+
+
+def platform_id(image, plat):
+    """The digest of this platform's manifest in a local image, which is what a container runs and what
+    Compose compares to decide on a restart. The image ID is the digest of the whole index: it changes
+    when only another platform or a build attestation does, and the container's bits don't."""
+    rc, text, _ = sh("docker", "image", "inspect", "--platform", plat, "-f", "{{.Id}}", image)
+    if rc == 0 and text.strip():
+        return text.strip()
+    rc, text, _ = sh("docker", "image", "inspect", "-f", "{{.Id}}", image)
+    return text.strip() if rc == 0 else None
 
 
 def running():
@@ -193,7 +232,7 @@ def containers(out):
         cache = json.loads(cache_file.read_text())
     except (OSError, ValueError):
         cache = {}
-    now = time.time()
+    now, plat = time.time(), platform()
     for c in running():
         name, ref, cid_image = c["Name"].lstrip("/"), c["Config"]["Image"], c["Image"]
         img = image_info(ref)
@@ -201,8 +240,10 @@ def containers(out):
         version = "" if LOCAL_ONLY.match(ref) else labels.get("org.opencontainers.image.version", "")
         out.add("bstar_container_image_info", 1, {"container": name, "image": ref, "version": version},
                 "Each running container, its image and the version the image says it is")
+        local = platform_id(ref, plat) if img else None
         if img:
-            out.add("bstar_container_restart_needed", int(img["Id"] != cid_image), {"container": name, "image": ref},
+            runs = local if cid_image == img["Id"] else platform_id(cid_image, plat)
+            out.add("bstar_container_restart_needed", int(local != runs), {"container": name, "image": ref},
                     "1 when a newer image for this tag is already on the box but the container still runs the old one")
         if LOCAL_ONLY.match(ref) or not img:
             continue
@@ -210,17 +251,25 @@ def containers(out):
             continue        # pinned by digest alone (Gufo): no tag to compare; Renovate proposes new builds
         mine = {d.split("@", 1)[1] for d in img.get("RepoDigests", []) if "@" in d}
         hit = cache.get(ref)
-        if not hit or now - hit[0] > UPSTREAM_EVERY:
+        if not isinstance(hit, dict) or now - hit["t"] > UPSTREAM_EVERY:
             try:
-                hit = [now, registry_digest(ref)]
+                hit = {"t": now, "digest": registry_digest(ref)}
             except Exception as e:
-                hit = [now, None, str(e)[:120]]
+                hit = {"t": now, "digest": None, "error": str(e)[:120]}
             cache[ref] = hit
-        if hit[1] is None:
+        if hit["digest"] and hit["digest"] not in mine and "platform" not in hit:
+            # A new index upstream. Often only another platform or an attestation in it changed, and
+            # this box would pull the bits it already runs: compare this platform's manifest.
+            try:
+                hit["platform"] = registry_platform_digest(ref, hit["digest"], plat)
+            except Exception as e:
+                hit.update(digest=None, error=str(e)[:120])
+        if hit["digest"] is None:
             out.add("bstar_image_check_failed", 1, {"image": ref}, "1 when the registry could not be asked about this image")
             continue
-        out.add("bstar_image_outdated", int(hit[1] not in mine), {"container": name, "image": ref},
-                "1 when the registry has a newer build of this image's tag than the box runs")
+        newer = hit["digest"] not in mine and hit.get("platform") != local
+        out.add("bstar_image_outdated", int(newer), {"container": name, "image": ref},
+                "1 when the registry has a newer build of this image's tag for this box's platform than the box runs")
     STATE.mkdir(parents=True, exist_ok=True)
     cache_file.write_text(json.dumps(cache))
 
