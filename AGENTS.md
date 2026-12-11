@@ -61,7 +61,7 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
   `make monitor` (pollux), `make restart` for a llama-swap config, `make up` after an `llm/`
   image change. LiteLLM reads `gateway/litellm.yaml` only when it starts; `make gateway` restarts
   it when that file has changed and leaves it running when it hasn't.
-- `host/updates.py` and `host/memory.py` run from `~/binarystar` by systemd timers, and
+- `host/updates.py`, `host/memory.py` and `host/cleanup.py` run from `~/binarystar` by systemd timers, and
   `host/vpn.py` by a path unit and a timer on pollux, so a copied file takes effect at its next run; rerun
   `sudo ./host/<script>.py install` only when its `UNITS` change. When a Renovate pull request changes a pin in `.env.example`, set the same value in each
   box's `.env` before rebuilding, or the Grafana row of `.env` pins that differ will list it.

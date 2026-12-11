@@ -18,7 +18,7 @@ HUB_PEER = $(if $(filter castor,$(NODE)),pollux=http://$(POLLUX_LINK_IP):80,cast
 export HUB_PEER
 HUB     = docker compose -f hub/compose.yaml --env-file .env
 
-.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall backup updates memory vpn-switch vpn-apply
+.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall backup updates cleanup memory vpn-switch vpn-apply
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -78,6 +78,10 @@ memory:        ## what each model and container costs in memory: a 15 s timer fo
 updates:       ## check this box for updates and vulnerabilities: hourly and weekly timers (once per box), then what they found
 	sudo ./host/updates.py install
 	@sudo ./host/updates.py status
+
+cleanup:       ## remove images nothing uses or names any more: a weekly timer (once per box), then what it would remove now
+	sudo ./host/cleanup.py install
+	@./host/cleanup.py
 
 key:           ## make a per-app gateway key: make key APP=zed
 	@test -n "$(APP)" || (echo "usage: make key APP=<name>" && exit 1)
