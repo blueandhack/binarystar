@@ -162,11 +162,14 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  #message-input-container [aria-label^="Selected model"],#message-input-container [aria-label^="Selected model"] *{font-size:14px}
  #message-input-container [aria-label="Model controls"]{margin-inline-end:0}
  [aria-label="Scroll to bottom"]{min-width:44px;min-height:44px}
- #bstar-vpn{height:36px!important}
+ #bstar-vpn{height:44px!important}
 
  /* Messages: the buttons under each, and the suggested follow-ups */
- .hover-reveal.size-7,[id^=message-] button.size-7{width:40px;height:40px}
- #messages-container button:has(>[class*=line-clamp]),#messages-container button.w-full{min-height:44px}
+ .hover-reveal.size-7,[id^=message-] button.size-7{width:40px;height:44px}
+ #messages-container button:has(>[class*=line-clamp]),#messages-container button.w-full,
+ #messages-container [role=button]{min-height:44px}
+ #messages-container [role=button]{display:flex;align-items:center}
+ [aria-label^="Get information on"]{min-width:44px;min-height:44px}
 
  /* Home: the activity rows */
  div:has(>#activity-heading)+ul a{height:44px!important}
@@ -193,20 +196,30 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  /* Forms: settings tabs, selects and buttons 44 px; text fields in 16 px, so iOS never zooms them;
     toggles half as large again (scaled toward their right edge, where they sit). */
  [role=tab],select,[id^=tab-] button:not([role=switch]),[id^=settings-tabs] button{min-height:44px}
+ [id^=tab-] :is(button:not([role=switch]),a:has(>svg:only-child)){min-width:44px}
+ [id^=tab-] a:has(>svg:only-child){display:inline-flex;align-items:center;justify-content:center;min-height:44px}
+ summary{padding-block:7px}
+ /* Workspace: its section tabs, and each item's name link (a taller hit area, same layout) */
+ a[data-sveltekit-keepfocus][draggable=false]{min-height:44px}
+ a.focus-ring.block.truncate{padding-block:11px;margin-block:-11px}
  [id^=settings-tabs] button{min-width:44px}
- input:is([type=text],[type=search],[type=email],[type=password],[type=url],[type=number],:not([type])),select,textarea{font-size:16px!important}
- input:is([type=text],[type=search],[type=email],[type=password],[type=url],[type=number],:not([type])):not(#chat-input *){min-height:44px}
- input[type=color]{width:36px!important;height:36px!important}
- [role=switch]{transform:scale(1.5);transform-origin:100% 50%;margin-inline-start:14px}
+ input:is([type=text],[type=search],[type=email],[type=password],[type=url],[type=number],[type=date],[type=time],[type=datetime-local],:not([type])),select,textarea{font-size:16px!important}
+ input:is([type=text],[type=search],[type=email],[type=password],[type=url],[type=number],[type=date],[type=time],[type=datetime-local],:not([type])):not(#chat-input *){min-height:44px}
+ input[type=color]{width:44px!important;height:44px!important}
+ [role=switch]{transform:scale(1.5);transform-origin:100% 50%;margin-inline-start:14px;position:relative}
+ /* a toggle's tap area reaches past what it draws: 27 px shown, 51 px to the finger */
+ [role=switch]::after{content:"";position:absolute;inset:-8px -6px}
 }
 
 /* Phones: an app's layout. */
 @media (pointer:coarse) and (max-width:767px){
  /* Menus become bottom sheets: full width, from the bottom edge, over a dimmed page (touch.js adds
-    the scrim, closes a sheet on a tap outside it or a swipe down, and moves it with the finger). */
+    the scrim, closes a sheet on a tap outside it or a swipe down, and moves it with the finger).
+    The bottom padding keeps the last row out of the edge where a phone takes taps for itself
+    (Safari's collapsed toolbar, the home indicator, Android's gesture bar). */
  :is(body>[data-dropdown],body>div:has(>* #model-selector-list)){
   position:fixed!important;inset:auto 0 0 0!important;width:auto!important;max-width:none!important;
-  transform:none!important;max-height:85dvh!important;padding:0 0 env(safe-area-inset-bottom)!important;
+  transform:none!important;max-height:85dvh!important;padding:0 0 max(24px,calc(env(safe-area-inset-bottom) + 12px))!important;
   background:var(--app-bg)!important;border:0!important;border-top:1px solid var(--bstar-ink)!important;
   animation:bstar-sheet .26s cubic-bezier(.2,.8,.2,1)}
  :is(body>[data-dropdown],body>div:has(>* #model-selector-list))::before{content:"";display:block;flex:none;
@@ -214,6 +227,14 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  :is(body>div:has(>* #model-selector-list)>*,body>[data-dropdown] .app-dropdown-menu){width:auto!important;
   max-width:none!important;max-height:none!important;border:0!important;background:none!important}
  #model-selector-list{max-height:62dvh!important}
+ /* a reply's buttons (15 with the export ones) wrap instead of hiding past the right edge: the
+    newest reply's (.visible), and an older one's while it is tapped */
+ #messages-container .buttons.overflow-x-auto:is(:has(button.visible),.group:hover *){flex-wrap:wrap;overflow:visible}
+ /* A settings row whose controls don't fit beside its name puts them on the next line, at the
+    right; a connection row always does, so its address keeps the width */
+ .group\/setting-row{flex-wrap:wrap;row-gap:0}
+ .group\/setting-row>:last-child:not(:first-child){margin-inline-start:auto}
+ .group\/setting-row:has(>img)>.w-full{flex-basis:calc(100% - 2.5rem);min-width:0}
  #bstar-scrim{position:fixed;inset:0;z-index:9998;background:rgba(17,17,16,.42);animation:bstar-fade .2s}
  body:has(>#bstar-scrim) #bstar-vpn{display:none!important}
 

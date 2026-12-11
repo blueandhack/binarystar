@@ -141,7 +141,16 @@
       scrim = document.createElement('div');
       scrim.id = 'bstar-scrim';
       scrim.setAttribute('aria-hidden', 'true');
-      scrim.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const s = open(); if (s.length) shut(s[s.length - 1]); });
+      // Only a press that began on the scrim closes the sheet: a tap that swaps a sheet's page (a
+      // submenu) shrinks it, and that tap's click then lands on the scrim.
+      let pressed = false;
+      scrim.addEventListener('pointerdown', () => { pressed = true; });
+      scrim.addEventListener('click', e => {
+        e.preventDefault(); e.stopPropagation();
+        if (!pressed) return;
+        pressed = false;
+        const s = open(); if (s.length) shut(s[s.length - 1]);
+      });
       document.body.appendChild(scrim);
     } else if (!any && scrim) {
       scrim.remove();
@@ -161,19 +170,20 @@
       const o = getComputedStyle(s).overflowY;
       if ((o === 'auto' || o === 'scroll') && s.scrollHeight > s.clientHeight + 1 && s.scrollTop > 0) return;
     }
-    drag = { sheet, y0: e.touches[0].clientY, t0: Date.now(), dy: 0, on: false };
+    drag = { sheet, x0: e.touches[0].clientX, y0: e.touches[0].clientY, t0: Date.now(), dy: 0, on: false };
   }, { passive: true });
   document.addEventListener('touchmove', e => {
     if (!drag) return;
     const dy = e.touches[0].clientY - drag.y0;
     if (!drag.on) {
-      if (dy < -4) { drag = null; return; }      // scrolling the sheet's list up
-      if (dy < 8) return;
+      const dx = Math.abs(e.touches[0].clientX - drag.x0);
+      if (dy < -4 || dx > 12) { drag = null; return; }   // scrolling the list up, or sideways
+      if (dy < 14 || dy < dx * 2) return;                // a shaky tap is still a tap
       drag.on = true;
       drag.sheet.style.transition = 'none';
     }
     if (e.cancelable) e.preventDefault();
-    drag.dy = Math.max(0, dy - 8);
+    drag.dy = Math.max(0, dy - 14);
     drag.sheet.style.translate = `0 ${drag.dy}px`;
   }, { passive: false });
   function letGo() {
