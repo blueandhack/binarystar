@@ -898,11 +898,20 @@ html{-webkit-font-smoothing:antialiased;scrollbar-gutter:stable;background:var(-
 body{margin:0;background:var(--paper);color:var(--ink2);font:14.5px/1.55 var(--grot);font-variant-numeric:tabular-nums}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.55;
  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .07 0 0 0 0 .07 0 0 0 0 .06 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
-main{position:relative;max-width:1160px;margin:0 auto;padding:30px 36px 80px}
+/* The page's width, the same as the hub's (hub/hub.py), so the bar and the columns line up on both:
+   1320 px; 1760 px on a large screen, where the sections go in two columns; 2200 px on a very wide one. */
+:root{--page:1320px}@media(min-width:1800px){:root{--page:1760px}}@media(min-width:2400px){:root{--page:2200px}}
+main{position:relative;max-width:var(--page);margin:0 auto;padding:30px 36px 80px}
+/* The sections in order (01-05) in one column; on a large screen two columns: getting models
+   (Download, Library) on the left, and the Guide, Downloads and drives on the right. */
+.flow{display:flex;flex-direction:column}.flow>.ca,.flow>.cb{display:contents}
+#s-dl{order:1}#guide{order:2}#s-lib{order:3}#s-jobs{order:4}#s-boxes{order:5}
+@media(min-width:1800px){.flow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 56px;align-items:start}
+ .flow>.ca,.flow>.cb{display:block;min-width:0}}
 /* The bar shared with the hub (hub/hub.py), which serves this page at /models/. Full width, its
    links at the same place on both pages (the hub's column is wider). */
 .bar{position:relative;z-index:2;border-bottom:1px solid var(--hair)}
-.bar>div{display:flex;align-items:stretch;gap:24px;height:40px;max-width:1320px;margin:0 auto;padding:0 36px}
+.bar>div{display:flex;align-items:stretch;gap:24px;height:40px;max-width:var(--page);margin:0 auto;padding:0 36px}
 .bar a{display:flex;align-items:center;color:var(--mute);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
 .bar a:hover{color:var(--ink)}.bar a[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
 .bar .who{margin-left:auto;display:flex;align-items:center;gap:7px;color:var(--mute)}.bar .who::before{content:"";width:7px;height:7px;background:var(--%BOX%)}
@@ -961,7 +970,7 @@ input[type=checkbox]:checked::before{content:"";width:8px;height:8px;background:
 .opt:hover{background:rgba(17,17,16,.035)}.opt.sel{background:var(--paper2);box-shadow:inset 3px 0 0 var(--ink)}
 .opt input{appearance:none;width:12px;height:12px;border:1px solid var(--ink);border-radius:50%;margin:0 0 0 6px;display:grid;place-content:center}
 .opt input:checked::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ink)}
-.name{font:12.5px var(--mono);color:var(--ink);word-break:break-all}
+.name{font:12.5px var(--mono);color:var(--ink);overflow-wrap:anywhere}
 .sub{color:var(--mute);font-size:12.5px}
 .size{font:13px var(--mono);color:var(--ink);text-align:right}
 .tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
@@ -1085,7 +1094,8 @@ ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;ma
 </header>
 <p class="lede">Every model on the NAS and on both boxes, with its model card. Paste a Hugging Face link to get a new one: the page lists every GGUF version with its size and whether it fits, then downloads the one you pick. The guide says which model to use for what, what makes a model worth downloading, and how to connect a coding agent.</p>
 
-<section class="sec"><div class="sh"><span class="no">01</span><h2>Download</h2><span class="note cap">paste a repo link, pick a version</span></div>
+<div class="flow"><div class="ca">
+<section class="sec" id="s-dl"><div class="sh"><span class="no">01</span><h2>Download</h2><span class="note cap">paste a repo link, pick a version</span></div>
 <div class="card">
  <div class="row"><input type="text" id="url" placeholder="https://huggingface.co/unsloth/Qwen3-Coder-Next-GGUF" autofocus spellcheck="false">
  <button id="checkBtn" onclick="doCheck()">Check</button></div>
@@ -1093,6 +1103,11 @@ ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;ma
  <label class="chk"><input type="checkbox" id="pushNas" checked> Copy to the NAS when done</label></div>
  <div id="result"></div>
 </div></section>
+
+<section class="sec" id="s-lib"><div class="sh"><span class="no">03</span><h2>Library</h2><span class="note cap">click a model for its card and versions</span></div>
+<div class="card"><div class="libhead"><input type="text" id="q" placeholder="Filter by name, maker or architecture" spellcheck="false">
+ <span class="meta" id="libsum"></span></div><div id="libnote"></div><div class="lib" id="lib"><div class="empty">Reading the NAS and both boxes</div></div></div></section>
+</div><div class="cb">
 
 <section class="sec" id="guide"><div class="sh"><span class="no">02</span><h2>Guide</h2><span class="note cap">what to use · what to get · how to connect</span></div>
 <div class="card"><div class="gtabs" id="gTabs"><button class="on" data-t="g-use" onclick="gTab('g-use')">Which model to use</button><button data-t="g-new" onclick="gTab('g-new')">Downloading a new one</button><button data-t="g-agent" onclick="gTab('g-agent')">Connect an agent</button></div>
@@ -1138,15 +1153,14 @@ ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;ma
 </div>
 </div></section>
 
-<section class="sec"><div class="sh"><span class="no">03</span><h2>Library</h2><span class="note cap">click a model for its card and versions</span></div>
-<div class="card"><div class="libhead"><input type="text" id="q" placeholder="Filter by name, maker or architecture" spellcheck="false">
- <span class="meta" id="libsum"></span></div><div id="libnote"></div><div class="lib" id="lib"><div class="empty">Reading the NAS and both boxes</div></div></div></section>
 
-<section class="sec"><div class="sh"><span class="no">04</span><h2>Downloads</h2><span class="note cap">they keep going if you close this page</span></div>
+
+<section class="sec" id="s-jobs"><div class="sh"><span class="no">04</span><h2>Downloads</h2><span class="note cap">they keep going if you close this page</span></div>
 <div class="card" id="jobs"><div class="empty">Loading</div></div></section>
 
-<section class="sec"><div class="sh"><span class="no">05</span><h2>Boxes</h2><span class="note cap">model drives</span></div>
+<section class="sec" id="s-boxes"><div class="sh"><span class="no">05</span><h2>Boxes</h2><span class="note cap">model drives</span></div>
 <div class="boxes" id="boxes"></div></section>
+</div></div>
 
 <p class="foot">Models run from each box's own drive; the NAS keeps a copy of each so it is downloaded from the internet once.
 Model cards come from Hugging Face and are kept for a week. Each box downloads or copies one model at a time over a single connection, so the home network stays usable. Files resume after a dropped

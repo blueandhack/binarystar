@@ -1067,11 +1067,15 @@ html:not(.drawn) main{visibility:hidden}
 body{margin:0;background:var(--paper);color:var(--ink2);font:14px/1.45 var(--grot);font-variant-numeric:tabular-nums}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.55;
  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .07 0 0 0 0 .07 0 0 0 0 .06 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
-main{position:relative;max-width:1320px;margin:0 auto;padding:30px 36px 80px}
+/* The page's width, shared with the Models page (models/fetcher.py) so the bar and the columns line up
+   on both: 1320 px; 1760 px on a large screen, where sections pair up side by side; 2200 px on a very
+   wide one. */
+:root{--page:1320px}@media(min-width:1800px){:root{--page:1760px}}@media(min-width:2400px){:root{--page:2200px}}
+main{position:relative;max-width:var(--page);margin:0 auto;padding:30px 36px 80px}
 /* The bar shared with the Models page (models/fetcher.py): which page, which box, sign out. Full
    width, its links at the same place on both pages (their columns differ). */
 .bar{position:relative;z-index:2;border-bottom:1px solid var(--hair)}
-.bar>div{display:flex;align-items:stretch;gap:24px;height:40px;max-width:1320px;margin:0 auto;padding:0 36px}
+.bar>div{display:flex;align-items:stretch;gap:24px;height:40px;max-width:var(--page);margin:0 auto;padding:0 36px}
 .bar a{display:flex;align-items:center;color:var(--mute);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
 .bar a:hover{color:var(--ink)}.bar a[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
 .bar .who{margin-left:auto;display:flex;align-items:center;gap:7px;color:var(--mute)}.bar .who::before{content:"";width:7px;height:7px;background:var(--%BOX%)}
@@ -1275,18 +1279,36 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
    nothing animated is left to lose. */
 .ix-a{animation-duration:8s;animation-iteration-count:1}.ix-orbit{animation-name:ix-orbit}@keyframes ix-orbit{0%{transform:translate(100px,60px) rotate(-300deg) translate(-100px,-60px);animation-timing-function:cubic-bezier(.3,.15,.25,1)}44%,100%{transform:translate(100px,60px) rotate(0deg) translate(-100px,-60px)}}.ix-pol{animation-name:ix-pol}@keyframes ix-pol{0%{transform:translate(-48px,0);animation-timing-function:cubic-bezier(.6,0,.3,1)}44%,100%{transform:translate(0,0)}}.ix-cas{animation-name:ix-cas}@keyframes ix-cas{0%{transform:translate(48px,0);animation-timing-function:cubic-bezier(.6,0,.3,1)}44%,100%{transform:translate(0,0)}}.ix-ring{stroke-width:6px;animation-name:ix-ring}@keyframes ix-ring{0%,40%{stroke-width:10px}50%,100%{stroke-width:6px}}.ix-hand{opacity:0;animation-name:ix-hand}@keyframes ix-hand{0%,43%{opacity:1;transform:translate(124px,0) scaleX(1) translate(-124px,0);animation-timing-function:cubic-bezier(.5,0,.75,0)}51%{opacity:1;transform:translate(124px,0) scaleX(0) translate(-124px,0)}52%,100%{opacity:0;transform:translate(124px,0) scaleX(0) translate(-124px,0)}}.ix-echo{opacity:0;animation-name:ix-echo}@keyframes ix-echo{0%,44%{opacity:0;transform:translate(122px,60px) scale(1) translate(-122px,-60px)}45%{opacity:.6}58%,100%{opacity:0;transform:translate(122px,60px) scale(1.5) translate(-122px,-60px)}}@media(prefers-reduced-motion:reduce){.ix-a{animation:none}}
 
+/* Below 1180 px each container is three lines instead of a table row:
+     ■ name  project ............ state  health
+       image  tag
+       uptime · restarts · cpu · ram ........ updates */
 @media(max-width:1180px){.tbl.ctrs{overflow-x:visible}.ctrs .tr,.ctrs .grp{min-width:0}.ctrs .tr.th{display:none}
- .ctrs .tr:not(.th):not(.grp){height:auto;grid-template-columns:10px auto auto minmax(0,1fr);gap:4px 14px;padding:12px 0}
- .ctrs .tr>.sq{grid-area:1/1;align-self:start;margin-top:5px}.ctrs .tr>:nth-child(2){grid-area:1/2/2/5}.ctrs .tr>:nth-child(3){grid-area:2/2/3/5}
- .ctrs .tr>:nth-child(4){grid-area:3/2}.ctrs .tr>:nth-child(5){grid-area:3/3}.ctrs .tr>:nth-child(6){grid-area:3/4}
- .ctrs .tr>:nth-child(7){grid-area:4/2}.ctrs .tr>:nth-child(8){grid-area:4/3}.ctrs .tr>:nth-child(9){grid-area:5/2/6/5}
- .ctrs .l{display:inline}.ctrs .l2{margin-left:8px}.ctrs .tr>:nth-child(4) .l2{margin-left:4px}.ctrs .tr>.r{text-align:left}
- .ctrs .tr>:nth-child(5)::before{content:"· ";color:var(--faint)}
+ .ctrs .tr:not(.th):not(.grp){display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 0;height:auto;padding:10px 0 11px}
+ .ctrs .tr>*{order:3;flex:none}
+ .ctrs .tr>.sq{order:0;align-self:flex-start;margin:5px 14px 0 0}
+ .ctrs .tr>:nth-child(2){order:0;flex:1 1 0}
+ .ctrs .tr>:nth-child(4){order:1;margin-left:14px;text-align:right}
+ .ctrs .tr>:nth-child(3){order:2;flex:0 0 100%;padding-left:24px}
+ .ctrs .tr>:nth-child(5){padding-left:24px}
+ .ctrs .l{display:inline}.ctrs .l2{margin-left:8px}
+ .ctrs .tr>.r{text-align:left}.ctrs .tr>.z{display:none}   /* no restarts: left out, so the line fits a phone */
+ .ctrs .tr>:nth-child(n+6):not(.flags)::before{content:"·";color:var(--faint);margin:0 7px}
  .ctrs .tr>:nth-child(6)::after{content:" restarts"}.ctrs .tr>:nth-child(7)::after{content:" cpu"}.ctrs .tr>:nth-child(8)::after{content:" ram"}
  .ctrs .tr>:nth-child(6)::after,.ctrs .tr>:nth-child(7)::after,.ctrs .tr>:nth-child(8)::after{color:var(--mute)}
- .ctrs .tr .flags{max-height:none}}
+ .ctrs .tr .flags{margin-left:auto;padding-left:14px;max-height:none;justify-content:flex-end}}
+/* Large screens: the diagram and the two boxes side by side, the boxes one above the other; the
+   containers in two halves. */
+@media(min-width:1800px){.ctrs.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 48px;align-items:start;overflow-x:visible}
+ .ctrs.two .tr,.ctrs.two .grp{min-width:0}
+ .ctrs.two .tr{grid-template-columns:10px minmax(0,1.25fr) minmax(0,1.6fr) 66px 78px 50px 46px 62px minmax(0,1.1fr);gap:12px}
+ .pair{display:grid;grid-template-columns:minmax(0,1fr) 604px;gap:0 48px;align-items:start}
+ .pair>*{min-width:0}.pair .boxes{grid-template-columns:1fr;row-gap:30px}
+ .pair .bxh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:34px 28px;column-gap:12px;height:auto;padding:10px 0 8px}
+ .pair .bxh .id{display:contents}.pair .bxh .role{grid-area:2/1/3/4;align-self:start;white-space:normal;line-height:13px;max-height:26px}}
 @media(max-width:1180px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.cell:nth-child(3n+1){padding-left:0}.mast{grid-template-columns:auto 1fr;row-gap:12px}.spec{grid-column:1/-1;grid-row:2;padding-bottom:0}}
-@media(max-width:980px){.boxes,.cols{grid-template-columns:1fr}.cols{row-gap:46px}.call{grid-template-columns:1fr;height:auto}.ci{border-right:0;border-bottom:1px solid var(--hair);height:150px}.tabs,pre.code{margin-left:0}
+@media(max-width:980px){.bxh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:34px 28px;column-gap:12px;height:auto;padding:10px 0 8px} .bxh .id{display:contents}.bxh .role{grid-area:2/1/3/4;align-self:start;white-space:normal;line-height:13px;max-height:26px}
+ .boxes,.cols{grid-template-columns:1fr}.cols{row-gap:46px}.call{grid-template-columns:1fr;height:auto}.ci{border-right:0;border-bottom:1px solid var(--hair);height:150px}.tabs,pre.code{margin-left:0}
  .dgw svg{min-width:0;max-width:440px}
  .sh{grid-template-columns:40px minmax(0,1fr);grid-template-rows:24px auto;row-gap:6px;height:auto}
  .sh .note{grid-column:1/-1;justify-self:start;white-space:normal;line-height:13px}
@@ -1310,8 +1332,6 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
  .attn .flag{flex:0 1 auto;align-items:flex-start}.attn .flag::before{margin-top:2px}
  #mmeta{height:26px}
  .cell{height:156px}.cell .num{margin-top:8px}.cell .sub{height:30px;line-height:15px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
- .bxh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:34px 28px;column-gap:12px;height:auto;padding:10px 0 8px}
- .bxh .id{display:contents}.bxh .role{grid-area:2/1/3/4;align-self:start;white-space:normal;line-height:13px;max-height:26px}
  .kv{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:26px 36px;gap:2px 12px;height:78px;align-content:center}
  .kv>.k{grid-area:1/1}.kv>.x{grid-area:1/2;justify-self:end}.kv>:nth-child(2){grid-area:2/1/3/3;align-self:start}
  .kv .x svg{width:96px;height:22px}.kv .one{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:17px;max-height:34px}
@@ -1337,11 +1357,13 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
 <section class="sec"><div class="sh"><span class="no">01</span><h2>Readouts</h2><span class="note cap" id="clock"></span></div>
  <div class="strip" id="kpis"></div></section>
 
+<div class="pair">
 <section class="sec"><div class="sh"><span class="no">02</span><h2>How it connects</h2><span class="note cap">every container, by network · a line moves while traffic crosses it</span></div>
  <div class="dgw" id="diagram"></div></section>
 
 <section class="sec"><div class="sh"><span class="no">03</span><h2>Boxes</h2><span class="note cap">the GPU may use 114 GiB of each box's 128 GB</span></div>
  <div class="boxes" id="boxes"></div></section>
+</div>
 
 <section class="sec"><div class="sh"><span class="no">04</span><h2>Containers</h2><span class="note cap" id="cmeta"></span></div>
  <div class="tbl ctrs" id="ctrs"></div></section>
@@ -1499,6 +1521,7 @@ function drawKpis(){const pm=PM();
 // w, h) and a narrow one (nx: below 980 px, one 400-wide column), and keeps its id in both, so
 // drawDiagram updates either drawing.
 const NARROW=matchMedia('(max-width:980px)');
+const WIDE=matchMedia('(min-width:1800px)');     // a large screen: the containers in two halves
 const LP=84,LC=740,NP=100,NC=1600;   // the top of pollux's and castor's lane: wide, narrow
 const N=[
  {id:'browser',x:16,y:LP+66,w:150,h:56,nx:[22,0,170,56],t:'Browser',s:'chat · hub · grafana',ext:1},
@@ -1835,7 +1858,7 @@ function ctBad(c){if(c.state==='restarting')return ['crit','is restarting'];if(c
  if(c.state==='exited'&&![0,137,143].includes(c.exit))return ['warn',`exited with code ${c.exit}`];return null}
 // The table keeps the tallest height it has had in this browser, per layout, so a container that
 // comes and goes (Halogen's engine, cluster mode) never moves what is below it.
-let CTH={};try{CTH=JSON.parse(localStorage.getItem('bstar-ctr-h')||'{}')}catch(e){}
+let CTH={};try{CTH=JSON.parse(localStorage.getItem('bstar-ctr-h2')||'{}')}catch(e){}
 function drawContainers(){const groups=[];let all=0,run=0;
  for(const n of BOXES){const ct=CT(n),vu=PB(n).vuln||{};if(!ct)continue;
   const rows=Object.entries(ct).map(([k,c])=>({k,c,v:vu[c.image]||{}})).sort((a,b)=>a.c.project.localeCompare(b.c.project)||a.k.localeCompare(b.k));
@@ -1844,9 +1867,9 @@ function drawContainers(){const groups=[];let all=0,run=0;
  // an image reference: registry host (tooltip only), repository, then tag and the version it says it is
  const img=c=>{const ref=c.image.replace(/@sha256:[0-9a-f]+$/,''),m=ref.match(/^(?:([^/]+[.:][^/]*)\/)?([^:]+)(?::(.+))?$/)||[],tag=m[3]||'',
    ver=c.version&&!tag.includes(c.version)?c.version:'';return [m[2]||ref,[tag,ver].filter(Boolean).join(' · ')]};
- put('ctrs',`<div class="tr th cap"><span></span><span>Container</span><span>Image</span><span>State</span><span>Uptime</span><span class="r">Restarts</span><span class="r">CPU</span><span class="r">RAM</span><span>Updates</span></div>`+
-  (groups.length?groups.map(({n,rows,r})=>`<div class="grp">${mark(n,'',15)}<b>${n}</b><span class="cap mute">${cnt(rows.length,'container')} · ${r} running</span></div>`+
-   rows.map(({k,c,v})=>{const on=c.state==='running',bad=ctBad(c),[repo,tag]=img(c);
+ const head=`<div class="tr th cap"><span></span><span>Container</span><span>Image</span><span>State</span><span>Uptime</span><span class="r">Restarts</span><span class="r">CPU</span><span class="r">RAM</span><span>Updates</span></div>`,
+  grp=({n,rows,r},more)=>`<div class="grp">${mark(n,'',15)}<b>${n}</b><span class="cap mute">${more?'continued':`${cnt(rows.length,'container')} · ${r} running`}</span></div>`,
+  row=({k,c,v})=>{const on=c.state==='running',bad=ctBad(c),[repo,tag]=img(c);
    const fl=[];if(v.critical)fl.push(['crit',cnt(v.critical,'critical CVE')]);if(v.high)fl.push(['warn',cnt(v.high,'high CVE')]);
    if(c.newer)fl.push(['info','newer image']);if(c.stale)fl.push(['warn','restart to update']);
    const r1=c.restarts_1h>0,ttl=[k,c.image,c.version?'version '+c.version:'','compose project '+(c.project||'none'),'restart policy '+c.policy].filter(Boolean).join(' · ');
@@ -1855,14 +1878,28 @@ function drawContainers(){const groups=[];let all=0,run=0;
     <div class="m"><span class="l">${esc(repo)}</span><span class="l l2">${esc(tag||(repo.startsWith('binarystar/')?'built here':'latest'))}</span></div>
     <div><span class="l state${on?' on':bad?' bad':''}">${on?'running':esc(c.state)+(c.state==='exited'?' '+c.exit:'')}</span>${c.health?`<span class="l l2 state${c.health==='unhealthy'?' bad':''}">${esc(c.health)}</span>`:''}</div>
     <div class="m mute">${on?(c.started?upt(ST.time-c.started):'—'):c.finished?ago(ST.time-c.finished)+' ago':'—'}</div>
-    <div class="r m${r1?' red':''}"${r1?` title="${Math.round(c.restarts_1h)} in the last hour"`:''}>${c.restarts??'—'}</div>
+    <div class="r m${r1?' red':''}${!r1&&!c.restarts?' z':''}"${r1?` title="${Math.round(c.restarts_1h)} in the last hour"`:''}>${c.restarts??'—'}</div>
     <div class="r m">${on&&c.cpu!=null?(c.cpu*100).toFixed(c.cpu<.1?1:0)+'%':'<span class="faint">—</span>'}</div>
     <div class="r m">${on&&c.ram!=null?mib(c.ram):'<span class="faint">—</span>'}</div>
-    <div class="flags cap">${fl.length?fl.map(([s,t])=>`<span class="flag ${s}">${esc(t)}</span>`).join(''):'<span class="mute">current</span>'}</div></div>`}).join('')).join('')
-  :`<div class="tr"><span></span><div class="mute" style="grid-column:2/-1">No container readings: host/memory.py writes them every 15 s (make memory).</div></div>`));
- const el=$('ctrs'),key=matchMedia('(max-width:1180px)').matches?'n':'w',h=[...el.children].reduce((a,c)=>a+c.offsetHeight,0);
- if(h>(CTH[key]||0)){CTH[key]=h;try{localStorage.setItem('bstar-ctr-h',JSON.stringify(CTH))}catch(e){}}
- el.style.minHeight=CTH[key]+'px'}
+    <div class="flags cap">${fl.length?fl.map(([s,t])=>`<span class="flag ${s}">${esc(t)}</span>`).join(''):'<span class="mute">current</span>'}</div></div>`};
+ // One list: each box's heading, then its containers. On a large screen it goes in two halves side by
+ // side, each with the column heads; a box whose list goes on in the second half gets its heading again.
+ const items=groups.flatMap(g=>[{g},...g.rows.map(x=>({g,x}))]);
+ let html;
+ if(!items.length)html=head+`<div class="tr"><span></span><div class="mute" style="grid-column:2/-1">No container readings: host/memory.py writes them every 15 s (make memory).</div></div>`;
+ else if(WIDE.matches&&items.length>8){let cut=Math.ceil((items.length+1)/2);if(!items[cut-1].x)cut--;   // +1: the repeated heading
+  const a=items.slice(0,cut),b=items.slice(cut),one=t=>t.x?row(t.x):grp(t.g);
+  html=`<div class="half">${head}${a.map(one).join('')}</div><div class="half">${head}${b[0].x?grp(b[0].g,1):''}${b.map(one).join('')}</div>`}
+ else html=head+items.map(t=>t.x?row(t.x):grp(t.g)).join('');
+ put('ctrs',html);$('ctrs').classList.toggle('two',html.startsWith('<div class="half">'));
+ // Keep the table's height while a box's readings are missing (host/memory.py late, a box down), so the
+// page below doesn't jump; with both boxes in, the height is the real one, so a removed container
+// leaves no gap. Kept per screen width: rows are taller on a narrow screen.
+ const el=$('ctrs'),key=String(Math.round(innerWidth/40)),hs=[...el.children].map(c=>c.offsetHeight),
+  h=el.classList.contains('two')?Math.max(0,...hs):hs.reduce((a,b)=>a+b,0);
+ const full=groups.length===BOXES.length,keep=full?h:Math.max(h,CTH[key]||0);
+ if(keep!==CTH[key]){CTH[key]=keep;try{localStorage.setItem('bstar-ctr-h2',JSON.stringify(CTH))}catch(e){}}
+ el.style.minHeight=keep+'px'}
 
 // ---- Endpoints -----------------------------------------------------------------------------
 function drawEndpoints(){put('eps',`<div class="tr th cap"><span></span><span>Service</span><span>What</span><span>Box</span><span>Address</span><span>Reachable from</span><span>Login</span><span></span></div>`+
@@ -1932,6 +1969,7 @@ async function refresh(){try{const r=await fetch('/api/status',{cache:'no-store'
 setText('foot','served by '+HOST);
 try{if(ST)SKEW=Date.now()/1000-ST.time;drawDiagramOnce();drawCmds();if(ST)draw()}finally{document.documentElement.classList.add('drawn')}
 if(!ST)refresh();
+WIDE.addEventListener('change',()=>{if(ST)drawContainers()});
 NARROW.addEventListener('change',()=>{drawDiagramOnce();for(const k in SEEN)if(/^d(sw|mem)-/.test(k))delete SEEN[k];if(ST)drawDiagram()});
 setInterval(()=>{if(!document.hidden)refresh()},3000);setInterval(tick,1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
