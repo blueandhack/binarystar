@@ -11,7 +11,6 @@ services:
       BOX: ${NODE}
       PEER: ${HUB_PEER}
       NAS_HOST: ${NAS_HOST:-}          # the NAS card's link and up/down check
-      IMAGES_EXCLUSIVE: ${IMAGES_EXCLUSIVE:-true}   # shown beside the image models' Load buttons
       VPN: ${NORDVPN_PRIVATE_KEY:+yes}  # this box has the chat tools' VPN; yes or empty, never the key
     volumes:
       - ./hub.py:/app/hub.py:ro

@@ -22,9 +22,6 @@ services:
       - seccomp=unconfined
     ulimits:
       memlock: -1
-    environment:
-      # pollux.yaml's groups: whether a chat model and an image model take each other's place.
-      IMAGES_EXCLUSIVE: ${IMAGES_EXCLUSIVE:-true}
     ports:
       - "8080:8080"
     volumes:
@@ -58,7 +55,7 @@ services:
     build:
       context: ./halogen/engine
       args:
-        HALOGEN_IMAGE: ${HALOGEN_IMAGE:-ghcr.io/peonist-ai/halogen-flash-server:0.22.4}
+        HALOGEN_IMAGE: ${HALOGEN_IMAGE:-ghcr.io/peonist-ai/halogen-flash-server:0.23.1}
     image: binarystar/halogen
 
 volumes:

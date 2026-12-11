@@ -38,7 +38,6 @@ TEXTFILE = pathlib.Path("/textfile")       # ops/textfile: what host/updates.py 
 # "Images" and "Video"), which hold up to ~33 GiB while loaded. Nothing else: the page has no login on the home network. A button
 # on the other box's hub is passed on to this box's over the cable.
 CONTROL = {"qwen-image-edit", "z-image-turbo", "chroma-uncanny", "minimax-h3", "ltx-2.3"}
-IMAGES_EXCLUSIVE = os.environ.get("IMAGES_EXCLUSIVE", "true").lower() == "true"
 # NordVPN for the chat page's tools (gateway/compose.vpn.yaml), on the box whose .env has its key. The
 # switch is one word in a file that host/vpn.py's path unit applies. Each tool has its own tunnel;
 # their state and exit addresses come from their Gluetun control servers, which allow those two reads
@@ -100,7 +99,7 @@ def updates():
 
 def local():
     """Facts about this box, also served to the other box's hub."""
-    out = {"box": BOX, "time": int(time.time()), "images_exclusive": IMAGES_EXCLUSIVE}
+    out = {"box": BOX, "time": int(time.time())}
     try:
         running = get_json("http://127.0.0.1:8080/running")["running"]
         out["engines"] = {m["model"]: engine(m.get("cmd") or "") for m in running}
@@ -419,7 +418,7 @@ def status():
         boxes[name] = SNAP["peer"] if fresh else {"box": name, "down": True, "error": SNAP["peer_err"]}
     peer_age = int(time.time() - SNAP["peer_t"]) if SNAP["peer_t"] else None
     return {"self": BOX, "boxes": boxes, "nas": SNAP["nas"], "nas_host": NAS_HOST, "time": int(time.time()),
-            "peer_age": peer_age, "prom": SNAP["prom"], "images_exclusive": IMAGES_EXCLUSIVE}
+            "peer_age": peer_age, "prom": SNAP["prom"]}
 
 
 # The same facts as tools for the chat page (Open WebUI connects to /mcp as an MCP server), so a

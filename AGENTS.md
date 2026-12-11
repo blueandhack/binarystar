@@ -85,11 +85,15 @@ image button) rely on the config, and a value set there overrides the engine's e
   (`curl localhost:8080/upstream/<id>/v1/models`), read its entry in `localhost:8080/v1/models`
   (`context_length`, `capabilities.function_calling`, `architecture.input_modalities`), then
   unload it (`curl -X POST localhost:8080/api/models/unload/<id>`).
-- On castor each model also declares its memory, `capacities.mem` in GiB, which decides what stays
-  loaded together (README, "Sharing castor"). Re-measure it in the same commit as any of the changes
-  above: load the model alone on an idle box, send one request, and take `mem_info_gtt_used`
-  (`/sys/class/drm/card*/device/`) plus, on Halogen, the size of its weight files (not the
-  `*-ngram.hgn` table). `free` undercounts Halogen, whose locked weights look like file cache.
+- Each model also declares its memory, `capacities.mem` in GiB, which decides what stays loaded
+  together (README, "Sharing memory"). Re-measure it in the same commit as any of the changes
+  above: load the model alone on an idle box (on pollux, beside only the always-on models), make it
+  work, and take the rise in `mem_info_gtt_used` (`/sys/class/drm/card*/device/`) plus, on Halogen,
+  the size of its weight files (not the `*-ngram.hgn` table). `free` undercounts Halogen, whose
+  locked weights look like file cache. Image and video models (`sd-server`) load their weights at
+  the first job and need more while working: take the peak during the largest picture or video the
+  chat page asks for. A model without `capacities` counts as 0 and loads beside anything, so only
+  pollux's always-on models go without one.
 - Models not for chat (embedding, reranker) report tool calling from their chat template; they keep
   `disableAuto: true`.
 - A copied config reloads llama-swap at once (`--watch-config`), and the reload unloads every

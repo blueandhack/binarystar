@@ -1,5 +1,6 @@
 # Phase 2, pollux: general chat, embeddings, reranking, the chat page's helper model and images.
-# The embedding, reranking and helper models stay loaded beside whichever chat model is in use.
+# The embedding, reranking and helper models stay loaded beside whichever chat model is in use; which
+# other models stay loaded together is decided by memory: see routing at the end.
 healthCheckTimeout: 600
 logLevel: info
 globalTTL: 3600
@@ -62,6 +63,8 @@ models:
       context: 131072
       in: [text]
       tools: true
+    capacities: {mem: 67}     # GiB (see routing below): 66.0 measured
+    evict_cost: 2
     cmd: |
       ${server}
       -m /models/ggml-org/gpt-oss-120b-GGUF/gpt-oss-120b-MXFP4.gguf
@@ -87,6 +90,8 @@ models:
     # in place of the file's MTP layer. Thinking on, against ${fast-mtp}: code 90 -> 110 tok/s,
     # prose 103 -> 119; whole-file edits unchanged (255 tok/s, exact); same memory (~32 GB at
     # 262k). DFlash2 alone was faster on code but halved edit speed (README, "Speed").
+    capacities: {mem: 33}     # 32.1 measured
+    evict_cost: 3              # the quick chat model: unloaded last
     cmd: |
       ${server}
       -m /models/unsloth/Qwen3.6-35B-A3B-MTP-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
@@ -106,6 +111,8 @@ models:
     # Shard 1 (51 GiB) is the weights; shard 2 is a 27 GiB lookup table that --lazy-mode reads
     # from disk a row at a time (keeping it in memory was no faster). The separate draft head
     # (-md, 3 tokens a step) doubles writing speed: 28 -> 56 tok/s on code, 28 -> 47 on prose.
+    capacities: {mem: 73}     # 72.1 measured; the lookup table (shard 2) is read from disk, not counted
+    evict_cost: 2
     cmd: |
       ${server}
       -m /models/SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF/IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-00001-of-00002.gguf
@@ -160,9 +167,10 @@ models:
       -m /models/ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0.gguf
       -c 65536 --reasoning-budget 0
 
-  # Image models for the chat page (README, "Images"), run by stable-diffusion.cpp. One at a time;
-  # whether loading one unloads pollux's chat model is IMAGES_EXCLUSIVE (the groups below). The edit
-  # model with its text encoder holds ~28 GiB.
+  # Image models for the chat page (README, "Images"), run by stable-diffusion.cpp. sd-server loads
+  # the weights at its first picture, not at start, and needs more while making one than between
+  # pictures, so each size below is the peak while making a 1024x1024 picture. They load in seconds,
+  # so they are the first unloaded to make room.
   qwen-image-edit:
     name: "Images: Qwen-Image-Edit 2511"
     description: "Makes pictures, and edits or combines the ones you give it. Few content filters."
@@ -171,6 +179,8 @@ models:
     # Qwen's 20B image model with lightx2v's 4-step Lightning LoRA merged in, converted to Q8_0 (README,
     # "Images"). Its text encoder, Qwen2.5-VL 7B, also looks at the pictures it is given (--llm_vision).
     # qwen_image_zero_cond_t is required for 2511 edits (sd.cpp's docs).
+    capacities: {mem: 34}     # 33.1 at peak (27.3 between pictures)
+    evict_cost: 1
     cmd: |
       ${sd}
       --diffusion-model /models/lightx2v/Qwen-Image-Edit-2511-Lightning/qwen-image-edit-2511-lightning-4step-Q8_0.gguf
@@ -185,6 +195,8 @@ models:
     description: "Makes pictures from text in seconds. Cannot edit pictures. Few content filters."
     ttl: 900
     checkEndpoint: /v1/models
+    capacities: {mem: 14}     # 13.3 at peak
+    evict_cost: 1
     cmd: |
       ${sd}
       --diffusion-model /models/leejet/Z-Image-Turbo-GGUF/z_image_turbo-Q8_0.gguf
@@ -201,6 +213,8 @@ models:
     description: "Photographic pictures from text, like film photos; about 100 s. Cannot edit or spell. Few content filters."
     ttl: 900
     checkEndpoint: /v1/models
+    capacities: {mem: 22}     # 21.6 at peak
+    evict_cost: 1
     cmd: |
       ${sd}
       --diffusion-model /models/dawncreates/UnCanny-Photorealism-Chroma-GGUF/UnCanny_v1.3-flash-Q8_0.gguf
@@ -218,6 +232,8 @@ models:
     description: "Makes short videos with sound from text, or from a starting picture. About 2.5 min for 5 s."
     ttl: 900
     checkEndpoint: /v1/models
+    capacities: {mem: 46}     # 45.2 at peak, a 10 s video (864x480 for 5 s: 41.7; 33 between videos)
+    evict_cost: 5              # unloading it mid-video loses the video: unloaded last
     cmd: |
       ${sd}
       --diffusion-model /models/VideoRebirthAI/hyperflow-h3-flash/fl2va_gguf/minimax_h3_fl2va_hyperflow_flash_14b-Q8_0.gguf
@@ -237,6 +253,8 @@ models:
     description: "Makes short videos with sound from text, or from a starting picture. About 100 s for 5 s."
     ttl: 900
     checkEndpoint: /v1/models
+    capacities: {mem: 42}     # 41.7 at peak, a 10 s video
+    evict_cost: 5
     cmd: |
       ${sd}
       --diffusion-model /models/unsloth/LTX-2.3-GGUF/distilled-1.1/ltx-2.3-22b-distilled-1.1-Q8_0.gguf
@@ -247,25 +265,25 @@ models:
       --temporal-tiling --sampling-method euler --steps 8 --cfg-scale 1.0
       -W 640 -H 352 --video-frames 121 --fps 24
 
+# Which models share pollux is decided by memory (llama-swap's capacity router; README, "Sharing
+# memory"). Each model declares its size in GiB (capacities.mem); any set whose sizes add up to at most
+# the pool stays loaded together: Qwen3.6 beside a video model (79) or beside two image models (up to
+# 89), gpt-oss-120b beside UnCanny (89) or Z-Image (81). A model that doesn't fit unloads the cheapest
+# set of idle models (lowest summed evict_cost, then the fewest); a request waits rather than unload
+# one that is still answering. A video model looks idle to llama-swap while it works (gateway/videos.py
+# only checks on the job now and then), so it costs the most to unload.
+#
+# Measured 2026-12-11 on pollux, each model alone beside the always-on ones (GPU memory, which here is
+# all a model holds; image and video models at their peak while working). With the always-on models
+# loaded and the chat page's services running, pollux has 103 GiB available; the pool leaves 13 of
+# them for those services to grow (Jupyter and the models' terminal may each take 16). The always-on
+# models declare no size: they are counted in that 103, so they never need room and are never
+# unloaded to make some. llama-swap measures nothing: when a model's engine, files or context
+# change, or a model is added, measure it and set its size in the same commit.
 routing:
   router:
-    use: group
+    use: capacity
     settings:
-      groups:
-        # One chat model at a time, and one image or video model. IMAGES_EXCLUSIVE in .env (default true; the
-        # llm service passes it in) decides whether they also take each other's place: true, loading
-        # either unloads the other (pollux has room for the largest pair, gpt-oss-120b and the edit model,
-        # only just); false, both stay loaded. Either way the always-on group stays: it is persistent.
-        chat:
-          swap: true
-          exclusive: ${env.IMAGES_EXCLUSIVE}
-          members: [gpt-oss-120b, qwen3.6-35b-a3b, qwen3.8-flash-next-uncensored]
-        images:
-          swap: true
-          exclusive: ${env.IMAGES_EXCLUSIVE}
-          members: [qwen-image-edit, z-image-turbo, chroma-uncanny, minimax-h3, ltx-2.3]
-        always-on:
-          persistent: true
-          swap: false
-          exclusive: false
-          members: [qwen3-embedding-0.6b, qwen3-reranker-0.6b, qwen3.5-4b]
+      capacity:
+        pools:
+          mem: 90

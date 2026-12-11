@@ -185,7 +185,7 @@ models:
       ${fast}
 
 # Which models share castor is decided by memory (llama-swap's capacity router; README, "Sharing
-# castor"). Each model declares its size in GiB (capacities.mem). Any set of models whose sizes add
+# memory"). Each model declares its size in GiB (capacities.mem). Any set of models whose sizes add
 # up to at most the pool stays loaded together: Qwen4 beside Qwen3-Coder-Next (109), or two Qwen4s
 # (106). A model that doesn't fit unloads the cheapest set of idle models (lowest summed
 # evict_cost, then the fewest); a request waits rather than unload a model that is still answering.
