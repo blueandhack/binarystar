@@ -1,0 +1,18 @@
+# Findings the weekly scan (host/updates.py scan) leaves out, each because the flagged code isn't
+# there. Each entry matches as narrowly as Trivy allows; when its match stops holding, the finding
+# comes back on its own.
+vulnerabilities:
+  # pip copies pkg_resources out of setuptools 70.3.0 and names setuptools 70.3.0 in its own SBOM
+  # (pip/_vendor/bom.cdx.json), so every image with pip in it shows these, even with the newest pip.
+  # The flaws are in parts of setuptools that pip doesn't copy: PackageIndex's downloads, sdist
+  # building, legacy wheel installs on Windows. Matched by that exact version: a pip vendoring
+  # another one is scanned as usual (so is the rest of its SBOM: urllib3, requests and the others).
+  - id: CVE-2025-47273
+    purls: ["pkg:pypi/setuptools@70.3.0"]
+    statement: pip vendors only pkg_resources from setuptools; PackageIndex isn't in it
+  - id: CVE-2026-59890
+    purls: ["pkg:pypi/setuptools@70.3.0"]
+    statement: pip vendors only pkg_resources from setuptools; sdist building isn't in it
+  - id: GHSA-xmj3-9gf7-h52w
+    purls: ["pkg:pypi/setuptools@70.3.0"]
+    statement: pip vendors only pkg_resources from setuptools; legacy wheel installs on Windows aren't in it

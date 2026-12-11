@@ -345,7 +345,9 @@ def trivy(ref):
     """Vulnerabilities with a fix in one image, deduplicated, or raise."""
     base = ["docker", "run", "--rm", "--cpus", "4", "--cpu-shares", "128",
             "-v", "/var/run/docker.sock:/var/run/docker.sock:ro", "-v", "bstar-trivy-cache:/root/.cache/trivy",
+            "-v", f"{REPO / 'host' / 'trivy-ignore.yaml'}:/trivy-ignore.yaml:ro",
             TRIVY_IMAGE, "image", "--quiet", "--scanners", "vuln", "--ignore-unfixed", "--format", "json",
+            "--ignorefile", "/trivy-ignore.yaml",
             "--timeout", "45m", "--skip-version-check", "--disable-telemetry"]
     rc, text, err = sh(*base, ref, timeout=3600)
     if rc != 0:
