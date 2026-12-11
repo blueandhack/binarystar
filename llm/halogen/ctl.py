@@ -19,11 +19,15 @@ One connection is one model run:
   connection is closed, so llama-swap sees the model process end.
 
 The container shares the llm container's network, so the engine's API answers llama-swap at
-127.0.0.1:<port> and is reachable from outside only through llama-swap.
+127.0.0.1:<port> and is reachable from outside only through llama-swap. Behind that API Halogen runs
+its engine on a second, inner port (HALOGEN_PORT, 8730 in the image); sharing one network, two
+Halogen models loaded at once (castor.yaml's capacity router allows that) would both want 8730, and
+the second would fail with "bind: Address already in use". So each gets <port> + INNER.
 """
 import json, os, re, socket, socketserver, stat, subprocess, sys, threading
 
 SOCK = "/run/halogen/ctl.sock"
+INNER = 10000                     # the engine's inner port is the API port plus this
 IMAGE = os.environ.get("HALOGEN_IMAGE", "binarystar/halogen")   # make up builds it (halogen/engine)
 GUFO_IMAGE = os.environ.get("GUFO_IMAGE", "ghcr.io/gufo-org/toolboxes/gufo-runtime:0.41.0@sha256:d7dd91fb093320dd655deaf8bf8a6c58ae38e383aaf5272c774ccf6a6a0a15c3")
 MODELS_DIR = os.environ["MODELS_DIR"]          # the host path; Docker resolves the mounts
@@ -112,7 +116,7 @@ def run_args(folder, port, model_id, variant=None):
                        "-i", "127.0.0.1", "-p", str(port), "--served-model-name", model_id, *m["args"]]
     if m["tokenizer"]:
         args += ["-v", f"{path}/tokenizer:/tokenizer:ro"]
-    env = {"HALOGEN_API_PORT": str(port), "HALOGEN_MODEL_ID": model_id, **m["env"],
+    env = {"HALOGEN_API_PORT": str(port), "HALOGEN_PORT": str(port + INNER), "HALOGEN_MODEL_ID": model_id, **m["env"],
            **(m.get("variants", {}).get(variant) or {})}
     for k, v in env.items():
         args += ["-e", f"{k}={v}"]
@@ -140,7 +144,7 @@ class Handler(socketserver.StreamRequestHandler):
         except Exception:
             return say("halogen-ctl: bad request\n")
         folder = folder.removeprefix("/models/").strip("/")
-        if folder not in MODELS or not 1024 <= port <= 65535 or not MODEL_ID.match(model_id) \
+        if folder not in MODELS or not 1024 <= port <= 65535 - INNER or not MODEL_ID.match(model_id) \
                 or (variant is not None and variant not in MODELS[folder].get("variants", {})):
             return say(f"halogen-ctl: refusing {folder!r} as {model_id!r} on {port}; known: {', '.join(MODELS)}\n")
         conn.settimeout(None)

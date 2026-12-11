@@ -553,9 +553,14 @@ def serve_it(body):
         return {"id": mid, "already": True}
     size = have_bytes(MODELS, repo, pattern)
     ctx = 32768 if size > 60 * GiB else 65536
+    # Under llama-swap's capacity router (castor.yaml) a model without a size would load beside
+    # anything. Until someone measures it, a new one claims the whole pool: it runs alone.
+    pool = re.search(r"^ +use: capacity\b.*?^ +pools:\s*\n +(\w+): *(\d+)", text, re.M | re.S)
     entry = (f"  {mid}:\n"
              f"    name: \"{repo.split('/')[1]} ({os.path.basename(first)})\"\n"
              f"    # added by the model fetcher; adjust -c (context) to taste\n"
+             + (f"    capacities: {{{pool[1]}: {pool[2]}}}   # all of the box until measured (routing below)\n"
+                if pool else "") +
              f"    cmd: |\n"
              f"      ${{server}}\n"
              f"      -m /models/{repo}/{first}\n"

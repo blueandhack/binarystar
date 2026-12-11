@@ -1162,7 +1162,7 @@ const N=[
  {id:'exp-pollux',x:924,y:LP+552,w:118,h:52,nx:[22,NP+1388,170,52],t:'Exporters',s:':9100 metrics',box:'pollux',ct:['node-exporter','bstar-exporter','bstar-nas-exporter']},
  {id:'backup',x:1046,y:LP+552,w:118,h:52,nx:[208,NP+1388,170,52],t:'Backups',s:'nightly → nas',backup:1},
  // castor
- {id:'swap-castor',x:248,y:LC+66,w:170,h:150,nx:[22,NC+66,356,150],t:'llama-swap',s:':8080 · one at a time',box:'castor',port:8080,ep:4,swap:'castor',ct:['llm']},
+ {id:'swap-castor',x:248,y:LC+66,w:170,h:150,nx:[22,NC+66,356,150],t:'llama-swap',s:':8080 · as memory allows',box:'castor',port:8080,ep:4,swap:'castor',ct:['llm']},
  {id:'ctl-castor',x:470,y:LC+66,w:170,h:52,nx:[22,NC+228,170,66],t:'halogen-ctl',s:'has the docker socket',ns:'docker socket',box:'castor',ct:['halogen-ctl']},
  {id:'eng-castor',x:470,y:LC+130,w:170,h:86,nx:[208,NC+228,170,66],t:'Halogen engine',s:'one container per model',ns:'one per model',box:'castor',engine:1},
  {id:'cluster',x:248,y:LC+272,w:170,h:52,nx:[208,NC+576,170,52],t:'Cluster mode',s:':8081 · when needed',box:'castor',port:8081,ep:6,optional:1,ct:['binarystar-cluster']},

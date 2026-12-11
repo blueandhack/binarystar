@@ -1,4 +1,5 @@
-# Phase 2, castor: coding and agent models, one loaded at a time.
+# Phase 2, castor: coding and agent models. Which ones stay loaded together is decided by
+# memory: see routing at the end.
 healthCheckTimeout: 900
 logLevel: info
 globalTTL: 3600
@@ -49,6 +50,8 @@ models:
       context: 262144
       in: [text]
       tools: true
+    capacities: {mem: 56}     # GiB (see routing below): 54.2 GPU, all of it on llama.cpp
+    evict_cost: 2
     cmd: |
       ${server}
       -m /models/unsloth/Qwen3-Coder-Next-GGUF/Qwen3-Coder-Next-UD-Q4_K_XL.gguf
@@ -80,6 +83,8 @@ models:
     #     -md /models/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF/mtp-Qwen4-35B-A3B-Uncensored-Q8_0.gguf
     #     -c 262144
     #     ${fast-mtp}
+    capacities: {mem: 53}     # 33.9 GPU + 18.4 weights in the file cache
+    evict_cost: 1
     cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-abliterated
     checkEndpoint: /v1/models
     unloadTimeout: 60
@@ -102,6 +107,8 @@ models:
     #     -m /models/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF/Qwen4-35B-A3B-Cyber-Q8_0-00001-of-00002.gguf
     #     -c 262144
     #     ${fast}
+    capacities: {mem: 53}     # 33.9 GPU + 18.4 weights in the file cache
+    evict_cost: 1
     cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-cyber
     checkEndpoint: /v1/models
     unloadTimeout: 60
@@ -123,6 +130,8 @@ models:
     # Loom ran it before (105-111 tok/s on code, 167 on edits), and still can:
     #   cmd: ${loom} --model=/models/loom/Qwen4-35B-A3B-UD-Q4_K_XL-loom --memory_bytes=64gib
     #   useModelName: "loom-fun-Qwen4-35B-A3B-UD-Q4_K_XL-loom"
+    capacities: {mem: 53}     # 33.9 GPU + 18.4 weights in the file cache
+    evict_cost: 3              # the first choice: unloaded last
     cmd: halogen-run ${MODEL_ID} ${PORT} /models/peonist-ai/halogen-qwen4-35b-a3b-ht4
     checkEndpoint: /v1/models
     unloadTimeout: 60
@@ -138,6 +147,7 @@ models:
     # prompt reading, follow-up turns in 0.12 s; about twice qwen3-coder-next on llama.cpp. Holds
     # 89 GiB (weights 62, context pool 14, working memory 12) plus a 48 GiB lookup table read
     # through the file cache, so it needs castor to itself. 256k context.
+    capacities: {mem: 91}     # 27.1 GPU + 63.5 weights in the file cache: nothing else fits beside it
     cmd: halogen-run ${MODEL_ID} ${PORT} /models/peonist-ai/halogen-qwen3.8-flash-next
     checkEndpoint: /v1/models
     unloadTimeout: 60
@@ -152,6 +162,7 @@ models:
     # Flash-Next is natively 262,144; this stretches it by static YaRN (factor 4; ctl.py, "variants"),
     # which rescales every prompt, short ones too, so it is its own entry (README, "Engines"). A
     # 996k-token prompt took 10.5 min to read the first time and was answered at 77 tok/s.
+    capacities: {mem: 101}    # 37.0 GPU (the bigger context pool) + 63.5 weights
     cmd: halogen-run ${MODEL_ID} ${PORT} /models/peonist-ai/halogen-qwen3.8-flash-next 1m
     checkEndpoint: /v1/models
     unloadTimeout: 60
@@ -166,8 +177,33 @@ models:
     # 102GiB of weights. With a 16-bit context cache (8.4GiB) the GPU ran out of memory at
     # startup; the 8-bit cache (4.2GiB) fits, 108GiB of the 114GiB limit. --cache-ram caps the
     # prompt cache in system RAM (default 8GiB), which the weights leave little of.
+    capacities: {mem: 108}    # 106.3 GPU, all of it on llama.cpp: nothing else fits beside it
     cmd: |
       ${server}
       -m /models/unsloth/MiniMax-M2.5-GGUF/Q3_K_M/MiniMax-M2.5-Q3_K_M-00001-of-00004.gguf
       -c 32768 -ctk q8_0 -ctv q8_0 --cache-ram 4096
       ${fast}
+
+# Which models share castor is decided by memory (llama-swap's capacity router; README, "Sharing
+# castor"). Each model declares its size in GiB (capacities.mem). Any set of models whose sizes add
+# up to at most the pool stays loaded together: Qwen4 beside Qwen3-Coder-Next (109), or two Qwen4s
+# (106). A model that doesn't fit unloads the cheapest set of idle models (lowest summed
+# evict_cost, then the fewest); a request waits rather than unload a model that is still answering.
+# Flash-Next and MiniMax need castor to themselves.
+#
+# The sizes were measured 2026-12-11 with each model loaded alone and warmed by one request: its GPU
+# memory (mem_info_gtt_used), plus on Halogen its weight files (checkpoint, vision tower, draft
+# head), which Halogen reads through the file cache rather than holding them in GPU memory, so they
+# count as free memory to Linux but must stay cached. Halogen's lookup table (*-ngram.hgn: 19 GiB
+# for Qwen4, 48 for Flash-Next) is read on demand and not counted; the 12 GiB castor keeps outside
+# the pool (122 available with nothing loaded) caches what of it is used. llama-swap does not
+# measure anything: when a model's engine, checkpoint or context changes, or a model is added,
+# measure it and set its size in the same commit. A model without capacities counts as 0 GiB and
+# would load beside anything.
+routing:
+  router:
+    use: capacity
+    settings:
+      capacity:
+        pools:
+          mem: 110
