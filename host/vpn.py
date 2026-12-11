@@ -16,8 +16,10 @@ Open WebUI: the chat page stays up, and web search, page reading and code are ba
 The moves. A timer runs `rotate` every 5 minutes. Each tunnel stays on its server for a random 1-3
 hours; then, once its tool has been idle for 30 s (under 64 KiB through the tunnel), it reconnects,
 and Gluetun picks another random server in NORDVPN_COUNTRY. A tool that is never idle is moved
-anyway an hour after it was due (a request in flight then fails). Two tunnels that land on the same
-exit address are split up at the next run. Each move is logged (journalctl -u bstar-vpn-rotate) and
+anyway an hour after it was due (a request in flight then fails). The tunnels keep to different
+cities: a move tries up to 5 servers for a city the other two aren't in, and two tunnels that land in
+one city (at a start, or when Gluetun reconnects on its own) are split up at the next run. If no other
+city comes up (a country with few NordVPN cities), it tries again an hour later. Each move is logged (journalctl -u bstar-vpn-rotate) and
 kept in gateway/state/rotate/vpn.json, which the hub shows. The reconnect needs VPN_CONTROL_KEY from
 .env (gateway/gluetun-auth.toml).
 
@@ -50,6 +52,7 @@ STAY = (60 * 60, 3 * 60 * 60)   # how long a tunnel stays on one server, picked 
 IDLE_FOR, IDLE_BYTES = 30, 64 * 1024
 OVERDUE = 60 * 60          # move a tunnel this long after it was due even if its tool is busy
 HISTORY = 20               # moves kept in vpn.json
+SPLIT_TRIES = 5            # servers a move tries for a city no other tunnel is in
 UNITS = {
     "bstar-vpn.service": """[Unit]
 Description=Binary Star: VPN for the chat page's tools on or off (host/vpn.py)
@@ -177,10 +180,16 @@ def tun_bytes(name):
     return None
 
 
+def place(x):
+    """Where an exit is, for keeping the tunnels apart: its city, or its address if it has none."""
+    return x[1] or x[0]
+
+
 def move(name, old, others, key):
-    """Reconnect: Gluetun picks another random server. Up to 3 tries for an exit not already in use."""
+    """Reconnect: Gluetun picks another random server. Up to SPLIT_TRIES tries for a new address in a
+    city not in others."""
     new = None
-    for _ in range(3):
+    for _ in range(SPLIT_TRIES):
         api(name, "/v1/vpn/status", "PUT", {"status": "stopped"}, key)
         time.sleep(2)
         api(name, "/v1/vpn/status", "PUT", {"status": "running"}, key)
@@ -190,7 +199,7 @@ def move(name, old, others, key):
             new = exit_of(name)
             if new and new[0] != old[0]:
                 break
-        if new and new[0] != old[0] and new[0] not in others:
+        if new and new[0] != old[0] and place(new) not in others:
             return new
     return new
 
@@ -218,9 +227,9 @@ def rotate():
         if not t or t.get("ip") != e[0]:   # new, or it moved by itself (Gluetun's health check)
             t = tunnels[n] = {"ip": e[0], "city": e[1], "country": e[2], "since": now,
                               "due": now + random.uniform(*STAY)}
-        same = [m for m, x in exits.items() if x and x[0] == e[0]]
-        if len(same) > 1 and n != same[0]:
-            t["due"] = min(t["due"], now)     # two on one exit: keep the first, move the other
+        same = [m for m, x in exits.items() if x and place(x) == place(e)]
+        if len(same) > 1 and n != same[0] and t.get("crowded_until", 0) <= now:
+            t["due"] = min(t["due"], now)     # two in one city: keep the first, move the other
         if now >= t["due"]:
             due.append(n)
 
@@ -238,7 +247,7 @@ def rotate():
             print("vpn: VPN_CONTROL_KEY is not in .env; can't move the tunnels", flush=True)
             break
         old = exits[n]
-        others = {x[0] for m, x in exits.items() if m != n and x}
+        others = {place(x) for m, x in exits.items() if m != n and x}
         try:
             new = move(n, old, others, key)
         except Exception as e:
@@ -252,6 +261,9 @@ def rotate():
         exits[n] = new
         tunnels[n] = {"ip": new[0], "city": new[1], "country": new[2], "since": time.time(),
                       "due": time.time() + random.uniform(*STAY)}
+        if place(new) in others:
+            tunnels[n]["crowded_until"] = time.time() + STAY[0]
+            print(f"vpn: {n}: no city free of the other tunnels in {SPLIT_TRIES} tries; again in an hour", flush=True)
         moves.append({"t": int(time.time()), "tunnel": n, "from": old[1], "to": new[1],
                       "ip": new[0], "stayed": stayed, "busy": busy})
         print(f"vpn: {n} ({TUNNELS[n][1]}): {old[1]} {old[0]} -> {new[1]} {new[0]}, "
