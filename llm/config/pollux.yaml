@@ -285,6 +285,21 @@ models:
     checkEndpoint: /system_stats
     unloadTimeout: 60
 
+  # The same Qwen-Image 2.1 for explicit pictures from text: the full model (not Turbo, Comfy-Org's
+  # int8) with tawsLoRa's FemaledVaginus-NSFW v1.3b LoRA (Civitai 2986844; models/pull.sh nsfw) at 1.0,
+  # the author's sampler (er_sde, beta) at CFG 2.5 and 50 steps, and the uncensored text encoder above.
+  # Its own ComfyUI container (ctl.py), so it never holds memory beside qwen-image-2.1. The chat page
+  # offers it to admins only and never for edits (gateway/webui-models.py; README, "Images").
+  qwen-image-2.1-nsfw:
+    name: "Images: Qwen-Image 2.1 NSFW"
+    description: "Explicit pictures from text, for admins. Slow: about 4 minutes a picture. Cannot edit."
+    ttl: 900
+    capacities: {mem: 30}     # 29.3 at peak (24.4 between pictures)
+    evict_cost: 1
+    cmd: comfyui-run ${MODEL_ID} ${PORT} /models/comfyui/qwen-image-2.1-nsfw
+    checkEndpoint: /system_stats
+    unloadTimeout: 60
+
   # dawncreates' UnCanny v1.3 Flash: a photorealism fine-tune of Chroma1-HD (Flux-based, 8.9B) with a
   # rank-256 flash LoRA merged in, Q8_0, T5-XXL as text encoder and Flux's decoder (the same file as
   # Z-Image's). The author's 15-17 steps at CFG 1; euler looked as good as the author's heun at half the

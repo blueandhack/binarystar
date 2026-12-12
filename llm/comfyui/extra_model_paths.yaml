@@ -1,6 +1,8 @@
-# halogen-ctl mounts the model's folder (models/pull.sh's layout, Comfy-Org's repository) at /models.
+# halogen-ctl mounts the model's folder (models/pull.sh's layout, Comfy-Org's repository) at /models,
+# and for a model with a LoRA its folder at /loras (llm/halogen/ctl.py).
 binarystar:
   base_path: /models
   diffusion_models: diffusion_models
   text_encoders: text_encoders
   vae: vae
+  loras: /loras

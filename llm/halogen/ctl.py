@@ -90,6 +90,11 @@ MODELS = {
     # Qwen-Image 2.1 Turbo on ComfyUI (pollux's qwen-image-2.1; README, "Images"): Comfy-Org's int8
     # model and the decoder, and AtomicChat's uncensored Qwen3-VL 8B text encoder (models/pull.sh).
     "Comfy-Org/Qwen-Image-2.1": {"engine": "comfyui"},
+    # The same model with tawsLoRa's NSFW LoRA, for pictures from text (pollux's qwen-image-2.1-nsfw):
+    # its own container, so it never holds memory beside the everyday one. "folder" is what is mounted
+    # at /models, "loras" the folder mounted at /loras.
+    "comfyui/qwen-image-2.1-nsfw": {"engine": "comfyui", "folder": "Comfy-Org/Qwen-Image-2.1",
+                                    "loras": "IMOON007/qwen2_1-femaledVaginus-nsfw"},
 }
 MODEL_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 
@@ -116,7 +121,7 @@ def image_of(folder):
 
 def run_args(folder, port, model_id, variant=None):
     m = MODELS[folder]
-    path = os.path.join(MODELS_DIR, folder)
+    path = os.path.join(MODELS_DIR, m.get("folder", folder))
     args = ["run", "-d", "--name", container(folder, model_id), "--label", LABEL,
             "--network", f"container:{LLM}", "--ipc=host",
             "--device", "/dev/kfd", "--device", "/dev/dri",
@@ -129,6 +134,8 @@ def run_args(folder, port, model_id, variant=None):
         # when the model unloads: nothing of a chat's pictures lands on the box's disk.
         for d in ("/work", "/opt/comfyui/user"):
             args += ["--tmpfs", f"{d}:uid=1000,gid=1000,mode=0700"]
+        if m.get("loras"):
+            args += ["-v", f"{os.path.join(MODELS_DIR, m['loras'])}:/loras:ro"]
         return args + ["--security-opt", "seccomp=unconfined", COMFYUI_IMAGE,
                        "--listen", "127.0.0.1", "--port", str(port), "--temp-directory", "/work",
                        "--input-directory", "/work/input", "--output-directory", "/work/output"]

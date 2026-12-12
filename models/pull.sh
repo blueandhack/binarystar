@@ -6,6 +6,7 @@
 #   ./models/pull.sh pollux      # general chat, embeddings, reranking, the chat page's helper and images
 #   ./models/pull.sh images      # only the image models (~80GB)
 #   ./models/pull.sh rapid       # Phr00t's Qwen-Image-Edit Rapid AIO, SFW and NSFW (~57GB down, ~41GB kept)
+#   ./models/pull.sh nsfw        # Qwen-Image 2.1 with an NSFW LoRA, admins only (~8GB, plus images' Qwen-Image 2.1)
 #   ./models/pull.sh video       # MiniMax H3, video with sound (~37GB; see its license, README "Video")
 #   ./models/pull.sh ltx         # LTX-2.3, the second video model, also with sound (~34GB)
 #   ./models/pull.sh cluster     # the two-box models for Phase 3 (~340GB)
@@ -238,6 +239,17 @@ img_q21() {
     --entrypoint python3 binarystar/comfyui /c.py "/m/$unc/$src" "/m/$repo/$stock" "/m/$repo/$enc.part"
   mv "$dir/$repo/$enc.part" "$dir/$repo/$enc" && rm -f "$dir/$repo/$stock" "$dir/$unc/$src"
 }
+# Qwen-Image 2.1 for explicit pictures from text (pollux's qwen-image-2.1-nsfw): the full model, not
+# Turbo, and tawsLoRa's FemaledVaginus-NSFW v1.3b LoRA. Its author publishes it on Civitai (model
+# 2986844), which asks for an account to download it; the copy on Hugging Face is checked against the
+# SHA-256 Civitai lists for it.
+img_nsfw() {
+  local lora=qwen2_1-femaledVaginus-nsfw-v1_3-fine_L22-31.safetensors
+  get Comfy-Org/Qwen-Image-2.1 'diffusion_models/qwen_image_2.1_int8_convrot.safetensors'
+  get IMOON007/qwen2_1-femaledVaginus-nsfw "$lora"
+  echo "4e1b8db3ef339aae3b5d2ef6d9b5c0261329559b6da790481535ebba9de77685  $dir/IMOON007/qwen2_1-femaledVaginus-nsfw/$lora" \
+    | sha256sum -c - || { echo "    $lora is not Civitai's file: deleted" >&2; rm -f "$dir/IMOON007/qwen2_1-femaledVaginus-nsfw/$lora"; exit 1; }
+}
 img_photo() { get dawncreates/UnCanny-Photorealism-Chroma-GGUF 'UnCanny_v1.3-flash-Q8_0.gguf'
               get comfyanonymous/flux_text_encoders 't5xxl_fp16.safetensors'
               get Comfy-Org/z_image_turbo 'split_files/vae/ae.safetensors'; }
@@ -289,6 +301,7 @@ case "${1:-}" in
   pollux)  gpt_oss; halogen_qwen4; flash_unc; embedder; reranker; helper; img_edit; img_fast; img_q21; img_photo ;;
   images)  img_edit; img_fast; img_q21; img_photo ;;
   rapid)   img_rapid ;;
+  nsfw)    img_q21; img_nsfw ;;
   video)   video ;;
   ltx)     ltx ;;
   cluster) reap; qwen397 ;;
@@ -298,6 +311,6 @@ case "${1:-}" in
   loom-qwen4) qwen4_loom ;;
   halogen) halogen_qwen4; halogen_flash ;;
   note)    note_size "$2" "$3"; exit ;;   # record a download's size without fetching it
-  *) sed -n '2,18p' "$0"; exit 1 ;;
+  *) sed -n '2,19p' "$0"; exit 1 ;;
 esac
 df -h "$dir"
