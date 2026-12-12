@@ -94,6 +94,26 @@ a{text-decoration-thickness:1px;text-underline-offset:2px}
 #message-input-container{border:1px solid var(--bstar-ink)!important;background:var(--app-bg)!important}
 #message-input-container:focus-within{outline:1px solid var(--bstar-ink);outline-offset:0}
 
+/* A temporary chat is drawn as a different sheet, so it is never taken for one that is kept: a
+   hatched band under the top bar, the message box dashed with a hatched head and an ink tag on
+   its top edge (the VPN badge docks at the other end on a phone), what you sent behind a dashed
+   bar, and the toggle or Save Chat button filled in ink. Open WebUI marks the mode only by those
+   buttons: before the first message the toggle shows its tick, after it Save Chat appears. */
+:root{--bstar-hatch:repeating-linear-gradient(-45deg,var(--bstar-ink) 0 1.5px,transparent 1.5px 6px)}
+html:has(#save-temporary-chat-button,#temporary-chat-button path[d="M8 12L11 15L16 10"]) [data-main-chat-pane]>nav::after{
+ content:"";position:absolute;left:0;right:0;top:100%;height:6px;background:var(--bstar-hatch);pointer-events:none}
+html:has(#save-temporary-chat-button,#temporary-chat-button path[d="M8 12L11 15L16 10"]) #message-input-container{
+ border-style:dashed!important;outline:0;margin-top:20px}
+html:has(#save-temporary-chat-button,#temporary-chat-button path[d="M8 12L11 15L16 10"]) #message-input-container::after{
+ content:"";position:absolute;left:0;right:0;top:0;height:6px;background:var(--bstar-hatch);pointer-events:none}
+html:has(#save-temporary-chat-button,#temporary-chat-button path[d="M8 12L11 15L16 10"]) #message-input-container::before{
+ content:"Temporary \00b7  not saved";position:absolute;left:-1px;bottom:100%;height:20px;padding:0 8px;display:flex;
+ align-items:center;background:var(--bstar-ink);color:var(--app-bg);white-space:pre;pointer-events:none;
+ font:500 10.5px/1 var(--font-mono);letter-spacing:.09em;text-transform:uppercase}
+html:has(#save-temporary-chat-button,#temporary-chat-button path[d="M8 12L11 15L16 10"]) .user-message .rounded-3xl{border-inline-start-style:dashed}
+html:has(#save-temporary-chat-button,#temporary-chat-button path[d="M8 12L11 15L16 10"]) :is(#temporary-chat-button,#save-temporary-chat-button){
+ background:var(--bstar-ink)!important;color:var(--app-bg)!important}
+
 /* Activity on the home screen: a section head with a 1px ink rule, hairlines between rows. */
 div:has(>#activity-heading){padding-bottom:6px;border-bottom:1px solid var(--bstar-ink);margin-bottom:0}
 #activity-heading,[aria-label="Chat history"] h2,[aria-label="Chat history"] h2 *{color:var(--bstar-ink)!important}
