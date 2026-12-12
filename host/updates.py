@@ -352,9 +352,19 @@ def versions(out):
     rc, t, _ = sh("docker", "exec", "llm", "/opt/loom/bin/python", "-c",
                   "import importlib.metadata as m; print(m.version('hrx-loom'))")
     v["loom"] = t.strip() if rc == 0 else ""
+    # Halogen and Gufo: the version label of the image halogen-ctl really starts, so the row moves when
+    # an engine is rebuilt or pulled, not when a pin is copied. The pin is the fallback (and the only
+    # source for the toolbox, whose label is Fedora's).
+    rc, t, _ = sh("docker", "inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", "halogen-ctl")
+    ctl = dict(line.split("=", 1) for line in t.splitlines() if "=" in line) if rc == 0 else {}
+    for name, ref in (("halogen", ctl.get("HALOGEN_IMAGE", "")), ("gufo", ctl.get("GUFO_IMAGE", ""))):
+        if ref:
+            rc, t, _ = sh("docker", "image", "inspect", "-f", '{{index .Config.Labels "org.opencontainers.image.version"}}', ref)
+            if rc == 0 and t.strip() not in ("", "<no value>"):
+                v[name] = t.strip()
     env = {**env_file(REPO / ".env.example"), **{k: x for k, x in env_file(REPO / ".env").items() if x}}
     for k, name in (("HALOGEN_IMAGE", "halogen"), ("GUFO_IMAGE", "gufo"), ("LLM_IMAGE", "llama.cpp toolbox")):
-        if env.get(k):
+        if env.get(k) and not v.get(name):
             ref, _, digest = env[k].partition("@")
             tag = ref.rsplit(":", 1)[1] if ":" in ref.rsplit("/", 1)[-1] else ""
             v[name] = (tag + (" " if tag and digest else "") + (digest[7:19] if digest else "")) or ref
