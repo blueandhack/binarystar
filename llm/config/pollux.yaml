@@ -266,7 +266,9 @@ models:
       --cfg-scale 1.0 --steps 8
 
   # Qwen-Image 2.1 Turbo (7B) on ComfyUI since 2026-12-12, twice as fast as on sd-server (19 s a picture
-  # against 40): Comfy-Org's int8 model and Qwen3-VL 8B text encoder (int8), Qwen-Image 2.1's decoder.
+  # against 40): Comfy-Org's int8 model, AtomicChat's uncensored Qwen3-VL 8B as its text encoder (bf16,
+  # built from their GGUF by models/qwen3vl_uncensored.py; pictures as with the stock one) and Qwen-Image
+  # 2.1's decoder.
   # halogen-ctl starts ComfyUI in its own container (comfyui-run, llm/halogen/ctl.py), and the chat page
   # sends it the whole workflow with each picture (gateway/comfyui): the Turbo settings, 8 steps at CFG 1
   # with the model's own sigma list. It makes and edits pictures, and combines up to four; the chat
@@ -277,7 +279,7 @@ models:
     name: "Images: Qwen-Image 2.1 Turbo"
     description: "Makes pictures (about 20 s), and edits (about 60 s) or combines the ones you give it. Spells right. Few content filters."
     ttl: 900
-    capacities: {mem: 26}     # 25.1 at peak, combining two pictures (17.2 between pictures)
+    capacities: {mem: 34}     # 33.0 at peak, combining two pictures (24.5 between pictures)
     evict_cost: 1
     cmd: comfyui-run ${MODEL_ID} ${PORT} /models/Comfy-Org/Qwen-Image-2.1
     checkEndpoint: /system_stats

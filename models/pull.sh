@@ -220,10 +220,24 @@ img_fast()  { get leejet/Z-Image-Turbo-GGUF 'z_image_turbo-Q8_0.gguf'
               get Comfy-Org/z_image_turbo 'split_files/vae/ae.safetensors'; }
 # UnCanny Chroma Flash (dawncreates' photorealism fine-tune of Chroma1-HD), with T5-XXL as its text
 # encoder and Flux's decoder (the same file as Z-Image's).
-# Qwen-Image 2.1 Turbo for ComfyUI: Comfy-Org's int8 model and Qwen3-VL 8B text encoder, and the decoder.
-img_q21()   { get Comfy-Org/Qwen-Image-2.1 'diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors'
-              get Comfy-Org/Qwen-Image-2.1 'text_encoders/qwen3vl_8b_int8_convrot.safetensors'
-              get Comfy-Org/Qwen-Image-2.1 'vae/qwen_image_2.1_vae_bf16.safetensors'; }
+# Qwen-Image 2.1 Turbo for ComfyUI: Comfy-Org's int8 model and the decoder, and AtomicChat's uncensored
+# Qwen3-VL 8B as its text encoder. That one is published only as GGUF, so models/qwen3vl_uncensored.py
+# turns it into a bf16 file for ComfyUI, with the stock vision tower from Comfy's int8 encoder (a few
+# minutes, in binarystar/comfyui: needs make up first); the GGUF and Comfy's encoder are deleted after.
+img_q21() {
+  local repo=Comfy-Org/Qwen-Image-2.1 unc=AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF
+  local enc=text_encoders/qwen3vl_8b_atomicchat_uncensored_bf16.safetensors
+  local stock=text_encoders/qwen3vl_8b_int8_convrot.safetensors src=Qwen-Image-2.1-Turbo-Uncensored-Q8_0.gguf
+  get "$repo" 'diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors'
+  get "$repo" 'vae/qwen_image_2.1_vae_bf16.safetensors'
+  if [[ -f "$dir/$repo/$enc" ]]; then echo "    already have $enc"; return; fi
+  get "$repo" "$stock"
+  get "$unc" "$src"
+  echo "==> building $enc"
+  docker run --rm --user "$(id -u):$(id -g)" -v "$dir:/m" -v "$here/models/qwen3vl_uncensored.py:/c.py:ro" \
+    --entrypoint python3 binarystar/comfyui /c.py "/m/$unc/$src" "/m/$repo/$stock" "/m/$repo/$enc.part"
+  mv "$dir/$repo/$enc.part" "$dir/$repo/$enc" && rm -f "$dir/$repo/$stock" "$dir/$unc/$src"
+}
 img_photo() { get dawncreates/UnCanny-Photorealism-Chroma-GGUF 'UnCanny_v1.3-flash-Q8_0.gguf'
               get comfyanonymous/flux_text_encoders 't5xxl_fp16.safetensors'
               get Comfy-Org/z_image_turbo 'split_files/vae/ae.safetensors'; }

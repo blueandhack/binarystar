@@ -88,7 +88,7 @@ MODELS = {
         "args": ["--speculative", "mtp", "-j", "1", "--think", "off"],
     },
     # Qwen-Image 2.1 Turbo on ComfyUI (pollux's qwen-image-2.1; README, "Images"): Comfy-Org's int8
-    # model and Qwen3-VL 8B text encoder, and the decoder.
+    # model and the decoder, and AtomicChat's uncensored Qwen3-VL 8B text encoder (models/pull.sh).
     "Comfy-Org/Qwen-Image-2.1": {"engine": "comfyui"},
 }
 MODEL_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")

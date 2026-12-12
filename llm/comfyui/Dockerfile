@@ -4,7 +4,8 @@
 #
 # PyTorch from AMD's TheRock builds for Strix Halo (gfx1151), which ship ROCm inside the wheels, so the
 # image needs no ROCm of its own. ComfyUI is pinned to a release; its other Python packages are what
-# its requirements.txt resolves to at build time.
+# its requirements.txt resolves to at build time. gguf is for models/qwen3vl_uncensored.py, which
+# models/pull.sh runs in this image.
 FROM python:3.12-slim
 ARG COMFYUI_VERSION=v0.48.0
 ARG TORCH_INDEX=https://rocm.nightlies.amd.com/v2/gfx1151/
@@ -18,6 +19,7 @@ RUN pip install --no-cache-dir --root-user-action=ignore --index-url ${TORCH_IND
 RUN git clone --depth 1 --branch ${COMFYUI_VERSION} https://github.com/Comfy-Org/ComfyUI /opt/comfyui \
  && rm -rf /opt/comfyui/.git \
  && pip install --no-cache-dir --root-user-action=ignore -r /opt/comfyui/requirements.txt \
+ && pip install --no-cache-dir --root-user-action=ignore "gguf==0.19.0" \
  && pip check
 COPY extra_model_paths.yaml /opt/comfyui/extra_model_paths.yaml
 COPY binarystar_nodes /opt/comfyui/custom_nodes/binarystar_nodes
