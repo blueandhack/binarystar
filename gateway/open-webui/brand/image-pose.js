@@ -5,9 +5,10 @@
 
    A chosen pose is for the next picture only: it shows as a tag above the message box (× takes it
    off) and goes with the next message sent while Image is on, as features.image_generation.pose,
-   beside the model pick and the size; then it is cleared. The server then puts the character in
-   the picture given to the image tool, or in the one it has just made, into that pose. Loaded after
-   image-size.js (the image build in gateway/compose.yaml). */
+   beside the model pick and the size, with a note on that message telling the chat model to call the
+   image tool; then it is cleared. The server then puts the character in the picture given to the
+   image tool, or in the one it has just made, into that pose. Loaded after image-size.js (the image
+   build in gateway/compose.yaml). */
 (() => {
   const KEY = 'bstar-image-pose';            // this tab only (sessionStorage): {id, name}
   const TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -23,6 +24,18 @@
   }
   const thumb = id => `/api/binarystar/poses/${encodeURIComponent(id)}.webp`;
 
+  // The chat model can't see the + menu: a note on the last message of this request (not the chat)
+  // says a pose is chosen, so it makes or edits a picture rather than asking what to change.
+  function tell(messages, name) {
+    const last = Array.isArray(messages) && messages[messages.length - 1];
+    if (!last || last.role !== 'user') return;
+    const note = `\n\n(Pose chosen in the + menu: ${name}. Call the image tool now: pass it the picture to ` +
+      'change if there is one, otherwise describe the picture to make. The tool puts the character into ' +
+      'this pose itself, so do not describe the pose.)';
+    if (typeof last.content === 'string') last.content += note;
+    else if (Array.isArray(last.content)) last.content.push({ type: 'text', text: note.trim() });
+  }
+
   // The request: add the pose to the Image feature, once.
   const send = window.fetch;
   window.fetch = function (input, init) {
@@ -34,6 +47,7 @@
         const image = body && body.features && body.features.image_generation;
         if (image) {
           body.features.image_generation = { ...(typeof image === 'object' ? image : {}), pose: pose.id };
+          tell(body.messages, pose.name);
           init = { ...init, body: JSON.stringify(body) };
           choose(null);
         }
