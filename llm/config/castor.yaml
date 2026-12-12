@@ -75,7 +75,7 @@ models:
     #     -md /models/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF/mtp-Qwen4-35B-A3B-Uncensored-Q8_0.gguf
     #     -c 262144
     #     ${fast-mtp}
-    capacities: {mem: 54}     # 35.1 GPU + 18.4 weights in the file cache (Halogen 0.23.1)
+    capacities: {mem: 54}     # 35.1 GPU + 18.4 weights in the file cache (Halogen 0.23.2)
     evict_cost: 1
     cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-abliterated
     checkEndpoint: /v1/models
@@ -99,7 +99,7 @@ models:
     #     -m /models/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF/Qwen4-35B-A3B-Cyber-Q8_0-00001-of-00002.gguf
     #     -c 262144
     #     ${fast}
-    capacities: {mem: 54}     # 35.1 GPU + 18.4 weights in the file cache (Halogen 0.23.1)
+    capacities: {mem: 54}     # 35.1 GPU + 18.4 weights in the file cache (Halogen 0.23.2)
     evict_cost: 1
     cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-cyber
     checkEndpoint: /v1/models
@@ -107,14 +107,14 @@ models:
 
   qwen4-35b-a3b:
     name: "Fastest: Qwen4 35B"
-    description: "The first choice for chat and agents: ~160 tok/s on new text, ~275 when rewriting code, answers start at once, 1M context, reads images."
+    description: "The first choice for chat and agents: ~165 tok/s on new text, ~280 when rewriting code, answers start at once, 1M context, reads images."
     capabilities:
       context: 1048576
       in: [text, image]
       tools: true
     # The official Qwen4 (qwen4-35b above is SC117's uncensored version) on Halogen
-    # (README, "Engines"): with Peonist's draft head v2 (since 2026-12-09) on Halogen 0.23.1 (since
-    # 2026-12-11), ~160 tok/s on code, ~275 on whole-file edits, ~4,000-4,200 tok/s prompt reading, follow-up turns in 0.07 s. 1M context, Qwen4's native length (ctl.py): a 996k-token
+    # (README, "Engines"): with Peonist's draft head v2 (since 2026-12-09) on Halogen 0.23.2 (since
+    # 2026-12-12), ~163 tok/s on code, ~280 on whole-file edits, ~290 in all across four chats at once, ~4,000-4,200 tok/s prompt reading, follow-up turns in 0.07 s. 1M context, Qwen4's native length (ctl.py): a 996k-token
     # prompt took 6.8 min to read the first time and was answered at 93 tok/s. 48 GiB held (weights
     # 18, context pool 25), plus a 19 GiB lookup table read through the file cache. Images on.
     # Halogen runs in its own container, started through halogen-ctl (llm/halogen/ctl.py);
@@ -122,7 +122,7 @@ models:
     # Loom ran it before (105-111 tok/s on code, 167 on edits), and still can:
     #   cmd: ${loom} --model=/models/loom/Qwen4-35B-A3B-UD-Q4_K_XL-loom --memory_bytes=64gib
     #   useModelName: "loom-fun-Qwen4-35B-A3B-UD-Q4_K_XL-loom"
-    capacities: {mem: 54}     # 35.1 GPU + 18.4 weights in the file cache (Halogen 0.23.1)
+    capacities: {mem: 54}     # 35.1 GPU + 18.4 weights in the file cache (Halogen 0.23.2)
     evict_cost: 3              # the first choice: unloaded last
     cmd: halogen-run ${MODEL_ID} ${PORT} /models/peonist-ai/halogen-qwen4-35b-a3b-ht4
     checkEndpoint: /v1/models
