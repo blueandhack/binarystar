@@ -1,4 +1,4 @@
-"""Wire private_chats.py and vpn_status.py into Open WebUI (run by the image build in gateway/compose.yaml).
+"""Wire private_chats.py, vpn_status.py and the picture size menu into Open WebUI (run by the image build in gateway/compose.yaml).
 
 Each change finds its place by an exact piece of Open WebUI's code that must occur once. When a new
 Open WebUI moves one, the build stops here with the file and the text it looked for, and the
@@ -92,4 +92,29 @@ edit("main.py",
      "app.include_router(_binarystar_vpn_router)\n\n\n"
      "@app.get('/health')\n")
 
-print("patch.py: temporary chats (and their machine) and the VPN badge's route patched")
+# The picture size chosen in the chat page's + menu (brand/image-size.js) rides on the Image feature,
+# features.image_generation = {..., 'size': 'WxH'}, beside the model pick. Only these sizes are taken
+# (about a megapixel each, multiples of 64, which every image model here draws); anything else is
+# ignored. It applies to new pictures only: an edit keeps the shape of the picture it starts from.
+edit("utils/images/connections.py",
+     "def get_requested_image_model(metadata: dict | None) -> str | None:\n",
+     "BINARYSTAR_IMAGE_SIZES = {'1024x1024', '1216x832', '832x1216', '1344x768', '768x1344'}\n\n\n"
+     "def get_requested_image_size(metadata: dict | None) -> str | None:\n"
+     "    requested = ((metadata or {}).get('features') or {}).get('image_generation')\n"
+     "    size = requested.get('size') if isinstance(requested, dict) else None\n"
+     "    return size if size in BINARYSTAR_IMAGE_SIZES else None\n\n\n"
+     "def get_requested_image_model(metadata: dict | None) -> str | None:\n")
+edit("tools/builtin.py",
+     "form_data=CreateImageForm(prompt=prompt, size=size, model=model),",
+     "form_data=CreateImageForm(prompt=prompt, size=get_requested_image_size(__metadata__) or size, model=model),")
+edit("tools/builtin.py",
+     "from open_webui.utils.images.connections import get_requested_image_model\n",
+     "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n")
+edit("utils/middleware.py",
+     "form_data=CreateImageForm(prompt=prompt, model=get_requested_image_model(metadata)),",
+     "form_data=CreateImageForm(prompt=prompt, size=get_requested_image_size(metadata), model=get_requested_image_model(metadata)),")
+edit("utils/middleware.py",
+     "from open_webui.utils.images.connections import get_requested_image_model\n",
+     "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n")
+
+print("patch.py: temporary chats (and their machine), the VPN badge's route and the picture size patched")
