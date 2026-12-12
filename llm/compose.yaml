@@ -29,7 +29,7 @@ services:
       - ./config/${LLM_CONFIG}:/config/llama-swap.yaml:ro
       - halogen-ctl:/run/halogen
 
-  # Starts and stops Halogen and Gufo containers for llama-swap (halogen/ctl.py). The only container
+  # Starts and stops Halogen, Gufo and ComfyUI containers for llama-swap (halogen/ctl.py). The only container
   # here with Docker's socket; it takes a model name from its own list and a port, nothing else.
   halogen-ctl:
     build: ./halogen
@@ -39,6 +39,7 @@ services:
     environment:
       MODELS_DIR: ${MODELS_DIR}
       HALOGEN_IMAGE: binarystar/halogen        # halogen-engine below
+      COMFYUI_IMAGE: binarystar/comfyui        # comfyui-engine below
       GUFO_IMAGE: ${GUFO_IMAGE:-ghcr.io/gufo-org/toolboxes/gufo-runtime:0.41.0@sha256:d7dd91fb093320dd655deaf8bf8a6c58ae38e383aaf5272c774ccf6a6a0a15c3}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
@@ -57,6 +58,14 @@ services:
       args:
         HALOGEN_IMAGE: ${HALOGEN_IMAGE:-ghcr.io/peonist-ai/halogen-flash-server:0.23.2}
     image: binarystar/halogen
+
+  # ComfyUI with PyTorch for this GPU (comfyui/Dockerfile), for the image models that run on it
+  # (README, "Images"). Built by make up only on a box whose config has a comfyui-run model, never
+  # started here: halogen-ctl runs the models from it.
+  comfyui-engine:
+    profiles: [build-only]
+    build: ./comfyui
+    image: binarystar/comfyui
 
 volumes:
   halogen-ctl:

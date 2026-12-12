@@ -220,11 +220,9 @@ img_fast()  { get leejet/Z-Image-Turbo-GGUF 'z_image_turbo-Q8_0.gguf'
               get Comfy-Org/z_image_turbo 'split_files/vae/ae.safetensors'; }
 # UnCanny Chroma Flash (dawncreates' photorealism fine-tune of Chroma1-HD), with T5-XXL as its text
 # encoder and Flux's decoder (the same file as Z-Image's).
-# Qwen-Image 2.1 Turbo (AtomicChat's GGUF) with AtomicChat's uncensored Qwen3-VL 8B as its text
-# encoder, its picture reader at F16 (for edits; Q8_0 over-sharpened them), and Qwen-Image 2.1's decoder.
-img_q21()   { get AtomicChat/Qwen-Image-2.1-Turbo-GGUF 'Qwen-Image-2.1-Turbo-Q8_0.gguf'
-              get AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF 'Qwen-Image-2.1-Turbo-Uncensored-Q8_0.gguf'
-              get AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF 'mmproj-Qwen-Image-2.1-Turbo-Uncensored-F16.gguf'
+# Qwen-Image 2.1 Turbo for ComfyUI: Comfy-Org's int8 model and Qwen3-VL 8B text encoder, and the decoder.
+img_q21()   { get Comfy-Org/Qwen-Image-2.1 'diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors'
+              get Comfy-Org/Qwen-Image-2.1 'text_encoders/qwen3vl_8b_int8_convrot.safetensors'
               get Comfy-Org/Qwen-Image-2.1 'vae/qwen_image_2.1_vae_bf16.safetensors'; }
 img_photo() { get dawncreates/UnCanny-Photorealism-Chroma-GGUF 'UnCanny_v1.3-flash-Q8_0.gguf'
               get comfyanonymous/flux_text_encoders 't5xxl_fp16.safetensors'

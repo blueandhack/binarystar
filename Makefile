@@ -26,6 +26,7 @@ help:          ## list targets
 
 up:            ## build and start this box's model server, hub (:80), model fetcher (:8090) and node metrics
 	$(LLM) --profile build-only build halogen-engine
+	@if grep -q "comfyui-run" llm/config/$(LLM_CONFIG); then $(LLM) --profile build-only build comfyui-engine; fi
 	$(LLM) up -d --build
 	$(HUB) up -d
 	$(MODELS) up -d

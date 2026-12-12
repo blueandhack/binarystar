@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""halogen-ctl: starts and stops Halogen and Gufo containers for llama-swap, and nothing else.
+"""halogen-ctl: starts and stops Halogen, Gufo and ComfyUI containers for llama-swap, and nothing else.
 
-Halogen and Gufo (README, "Engines") each ship as their own image with their own runtime, so they
-cannot run inside the llm image the way llama.cpp and Loom do. llama-swap starts each model as a process in
-its own container; for a Halogen or Gufo model that process is halogen-run (run.py), which asks this
+Halogen and Gufo (README, "Engines") each ship as their own image with their own runtime, and ComfyUI
+(README, "Images") needs PyTorch, so they cannot run inside the llm image the way llama.cpp and Loom do. llama-swap starts each model as a process in
+its own container; for a Halogen, Gufo or ComfyUI model that process is halogen-run (run.py; comfyui-run is the same program), which asks this
 service, over a socket file shared by the two containers, to start one model on one port.
 
 Only this container sees Docker's socket. It accepts a model folder from MODELS below, a port
@@ -30,6 +30,7 @@ SOCK = "/run/halogen/ctl.sock"
 INNER = 10000                     # the engine's inner port is the API port plus this
 IMAGE = os.environ.get("HALOGEN_IMAGE", "binarystar/halogen")   # make up builds it (halogen/engine)
 GUFO_IMAGE = os.environ.get("GUFO_IMAGE", "ghcr.io/gufo-org/toolboxes/gufo-runtime:0.41.0@sha256:d7dd91fb093320dd655deaf8bf8a6c58ae38e383aaf5272c774ccf6a6a0a15c3")
+COMFYUI_IMAGE = os.environ.get("COMFYUI_IMAGE", "binarystar/comfyui")   # make up builds it (comfyui/)
 MODELS_DIR = os.environ["MODELS_DIR"]          # the host path; Docker resolves the mounts
 LLM = os.environ.get("LLM_CONTAINER", "llm")
 LABEL = "binarystar.halogen=1"
@@ -37,7 +38,9 @@ LABEL = "binarystar.halogen=1"
 # model folder (under MODELS_DIR, as models/pull.sh fetches it) -> its engine and settings.
 # Halogen: environment, and whether its tokenizer/ is mounted at /tokenizer (the docs ask that for
 # Qwen4, not Flash-Next). Gufo ("engine": "gufo"): the GGUF file in the folder (the first shard)
-# and the rest of the `gufo serve llm` command line.
+# and the rest of the `gufo serve llm` command line. ComfyUI ("engine": "comfyui"): nothing more; the
+# folder is Comfy-Org's repository (comfyui/extra_model_paths.yaml), and the workflow comes with each
+# request (gateway/comfyui).
 MODELS = {
     "peonist-ai/halogen-qwen4-35b-a3b-ht4": {
         "tokenizer": True,
@@ -84,6 +87,9 @@ MODELS = {
         # Thinking off unless the request asks for it (reasoning_effort), so answers start at once.
         "args": ["--speculative", "mtp", "-j", "1", "--think", "off"],
     },
+    # Qwen-Image 2.1 Turbo on ComfyUI (pollux's qwen-image-2.1; README, "Images"): Comfy-Org's int8
+    # model and Qwen3-VL 8B text encoder, and the decoder.
+    "Comfy-Org/Qwen-Image-2.1": {"engine": "comfyui"},
 }
 MODEL_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 
@@ -100,16 +106,32 @@ def docker(*args, **kw):
     return subprocess.run(["docker", *args], capture_output=True, text=True, **kw)
 
 
+def container(folder, model_id):
+    return f"{'comfyui' if MODELS[folder].get('engine') == 'comfyui' else 'halogen'}-{model_id}"
+
+
+def image_of(folder):
+    return {"gufo": GUFO_IMAGE, "comfyui": COMFYUI_IMAGE}.get(MODELS[folder].get("engine"), IMAGE)
+
+
 def run_args(folder, port, model_id, variant=None):
     m = MODELS[folder]
     path = os.path.join(MODELS_DIR, folder)
-    args = ["run", "-d", "--name", f"halogen-{model_id}", "--label", LABEL,
+    args = ["run", "-d", "--name", container(folder, model_id), "--label", LABEL,
             "--network", f"container:{LLM}", "--ipc=host",
             "--device", "/dev/kfd", "--device", "/dev/dri",
             "--ulimit", "memlock=-1:-1", "--oom-score-adj", "1000",
             "-v", f"{path}:/models:ro"]
     for g in gpu_groups():
         args += ["--group-add", g]
+    if m.get("engine") == "comfyui":
+        # What ComfyUI writes (the pictures it is sent and makes, its settings) goes to RAM and is gone
+        # when the model unloads: nothing of a chat's pictures lands on the box's disk.
+        for d in ("/work", "/opt/comfyui/user"):
+            args += ["--tmpfs", f"{d}:uid=1000,gid=1000,mode=0700"]
+        return args + ["--security-opt", "seccomp=unconfined", COMFYUI_IMAGE,
+                       "--listen", "127.0.0.1", "--port", str(port), "--temp-directory", "/work",
+                       "--input-directory", "/work/input", "--output-directory", "/work/output"]
     if m.get("engine") == "gufo":
         return args + ["--security-opt", "seccomp=unconfined", GUFO_IMAGE,
                        "gufo", "serve", "llm", "-m", f"/models/{m['file']}",
@@ -148,13 +170,12 @@ class Handler(socketserver.StreamRequestHandler):
                 or (variant is not None and variant not in MODELS[folder].get("variants", {})):
             return say(f"halogen-ctl: refusing {folder!r} as {model_id!r} on {port}; known: {', '.join(MODELS)}\n")
         conn.settimeout(None)
-        name = f"halogen-{model_id}"
+        name = container(folder, model_id)
         docker("rm", "-f", name)
         started = docker(*run_args(folder, port, model_id, variant))
         if started.returncode:
             return say(f"halogen-ctl: docker run failed: {started.stderr.strip()}\n")
-        image = GUFO_IMAGE if MODELS[folder].get("engine") == "gufo" else IMAGE
-        say(f"halogen-ctl: started {name} ({image}{', ' + variant if variant else ''}) for port {port}\n")
+        say(f"halogen-ctl: started {name} ({image_of(folder)}{', ' + variant if variant else ''}) for port {port}\n")
 
         done = threading.Event()
         logs = subprocess.Popen(["docker", "logs", "-f", name], stdout=subprocess.PIPE,
@@ -192,7 +213,7 @@ def main():
     os.makedirs(os.path.dirname(SOCK), exist_ok=True)
     with Server(SOCK, Handler) as srv:
         os.chmod(SOCK, 0o660)
-        print(f"halogen-ctl: {len(MODELS)} models, images {IMAGE} and {GUFO_IMAGE}, groups {gpu_groups()}, listening on {SOCK}", flush=True)
+        print(f"halogen-ctl: {len(MODELS)} models, images {IMAGE}, {GUFO_IMAGE} and {COMFYUI_IMAGE}, groups {gpu_groups()}, listening on {SOCK}", flush=True)
         srv.serve_forever()
 
 

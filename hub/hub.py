@@ -375,7 +375,7 @@ def engine(cmd):
     """Which engine a llama-swap entry runs, from the first word of its command."""
     word = (cmd.split() or [""])[0].rsplit("/", 1)[-1]
     for prefix, name in (("llama-server", "llama.cpp"), ("sd-server", "sd.cpp"), ("halogen", "Halogen"),
-                         ("gufo", "Gufo"), ("loom", "Loom"), ("whisper", "whisper.cpp")):
+                         ("comfyui", "ComfyUI"), ("gufo", "Gufo"), ("loom", "Loom"), ("whisper", "whisper.cpp")):
         if word.startswith(prefix):
             return name
     return word

@@ -33,7 +33,9 @@ RUN python3 -m venv /opt/loom \
  && /opt/loom/bin/pip install --no-cache-dir "pip>=26.2.0,<27" \
  && /opt/loom/bin/pip install --no-cache-dir "hrx-loom==${LOOM_VERSION}" \
  && ln -s /opt/loom/bin/loom-serve /usr/local/bin/loom-serve
-# Halogen models run in their own containers, started through halogen-ctl (halogen/ctl.py).
+# Halogen, Gufo and ComfyUI models run in their own containers, started through halogen-ctl
+# (halogen/ctl.py). comfyui-run is the same program, named so the hub can tell the engines apart.
 COPY halogen/run.py /usr/local/bin/halogen-run
+RUN ln -s halogen-run /usr/local/bin/comfyui-run
 EXPOSE 8080
 ENTRYPOINT ["llama-swap", "--listen", "0.0.0.0:8080", "--config", "/config/llama-swap.yaml", "--watch-config"]

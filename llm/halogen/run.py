@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""halogen-run MODEL_ID PORT FOLDER [VARIANT]: llama-swap's command for a Halogen or Gufo model (see ctl.py).
+"""halogen-run MODEL_ID PORT FOLDER [VARIANT]: llama-swap's command for a Halogen, Gufo or ComfyUI model
+(see ctl.py; comfyui-run is this program under another name).
 
 Asks halogen-ctl to start the model in FOLDER (/models/<org>/<repo>, one ctl.py knows) with its
 API on PORT, answering to MODEL_ID, with VARIANT's settings if given (one of

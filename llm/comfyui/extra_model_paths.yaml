@@ -1,0 +1,6 @@
+# halogen-ctl mounts the model's folder (models/pull.sh's layout, Comfy-Org's repository) at /models.
+binarystar:
+  base_path: /models
+  diffusion_models: diffusion_models
+  text_encoders: text_encoders
+  vae: vae

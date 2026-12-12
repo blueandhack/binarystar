@@ -57,12 +57,20 @@ LAB_TOOLS = {"type": "mcp", "url": "http://host.docker.internal/mcp", "path": ""
                         "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]},
              "info": {"id": "binarystar", "name": "Binary Star lab",
                       "description": "What each box has loaded, GPU memory, disk, services and every model."}}
-# The image models on pollux (stable-diffusion.cpp under llama-swap, README "Images"). They are left out
+# The image models on pollux (stable-diffusion.cpp, or ComfyUI, under llama-swap, README "Images"). They are left out
 # of the chat model list and connected as image models instead, one connection each, so each has its own
 # capabilities: Qwen-Image 2.1 Turbo, Qwen-Image-Edit and Phr00t's two Rapid AIO merges of it make and
 # edit pictures, Z-Image Turbo and UnCanny Chroma only make them. Written with SETTINGS (replacing connections with the same ids). sd-server answers only requests
 # addressed to localhost (a guard against DNS rebinding) and llama-swap passes the Host header on, so
 # they send Host: localhost.
+#
+# Qwen-Image 2.1 Turbo runs on ComfyUI (llm/config/pollux.yaml), reached through llama-swap's
+# /upstream/qwen-image-2.1, which loads it as for any request. Open WebUI sends it the workflow in
+# gateway/comfyui with each picture: the prompt, size and a new seed go into the nodes COMFYUI_NODES names,
+# and an edit's pictures (up to four) into its BinaryStarOptionalImage nodes (llm/comfyui/binarystar_nodes).
+COMFYUI = REPO / "gateway" / "comfyui"
+COMFYUI_NODES = [{"type": "prompt", "key": "prompt", "node_ids": ["5"]},
+                 {"type": "seed", "key": "noise_seed", "node_ids": ["8"]}]
 IMAGE_MODELS = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "chroma-uncanny", "minimax-h3", "ltx-2.3"}    # the last two make video
 IMAGE_CONNECTIONS = [
     {"id": "binarystar-qwen-image", "name": "Qwen-Image-Edit (pollux)", "type": "openai",
@@ -89,10 +97,13 @@ IMAGE_CONNECTIONS = [
                 "headers": {"Host": "localhost"},
                 "capabilities": {"image_generation": True, "image_edit": False},
                 "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
-    {"id": "binarystar-qwen-image-21", "name": "Qwen-Image 2.1 Turbo (pollux)", "type": "openai",
-     "url": "http://host.docker.internal:8080/v1", "key": "",
+    {"id": "binarystar-qwen-image-21", "name": "Qwen-Image 2.1 Turbo (pollux)", "type": "comfyui",
+     "url": "http://host.docker.internal:8080/upstream/qwen-image-2.1", "key": "",
      "config": {"enable": True, "model_ids": ["qwen-image-2.1"], "auth_type": "none", "size": "1024x1024",
-                "headers": {"Host": "localhost"},
+                "workflow": (COMFYUI / "qwen-image-2.1.json").read_text(),
+                "nodes": COMFYUI_NODES + [{"type": "width", "node_ids": ["6"]}, {"type": "height", "node_ids": ["6"]}],
+                "edit_workflow": (COMFYUI / "qwen-image-2.1-edit.json").read_text(),
+                "edit_nodes": COMFYUI_NODES + [{"type": "image", "key": "image", "node_ids": ["20", "21", "22", "23"]}],
                 "capabilities": {"image_generation": True, "image_edit": True},
                 "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
     {"id": "binarystar-chroma", "name": "UnCanny Chroma Flash (pollux)", "type": "openai",
@@ -120,7 +131,7 @@ ARENA = {"id": "arena", "box": "cluster", "name": "Compare: blind pick",
          "description": "Answers with a random chat model and hides which one until you rate it. Pick it twice "
                         "side by side to compare two. Loading a model can add 10-60 s.",
          "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "gpt-oss-120b"]}
-SETTINGS_VERSION = 14
+SETTINGS_VERSION = 15
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button

@@ -265,26 +265,23 @@ models:
       --vae /models/Comfy-Org/z_image_turbo/split_files/vae/ae.safetensors
       --cfg-scale 1.0 --steps 8
 
-  # Qwen-Image 2.1 Turbo (7B, Q8_0, AtomicChat's GGUF) with AtomicChat's uncensored Qwen3-VL 8B as its
-  # text encoder (refusal direction removed; on pictures it changed nothing they or we could see, the
-  # stock pipeline has no filter) and Qwen-Image 2.1's decoder. The author's Turbo settings: 8 steps at
-  # CFG 1 with its own sigma list (sd.cpp's qwen-image-2.1-turbo preset). It makes and edits pictures, and
-  # is the chat page's default for edits (README, "Images"). Edits need Qwen3-VL's picture reader at F16:
-  # with the Q8_0 one they came out over-sharpened and over-saturated.
+  # Qwen-Image 2.1 Turbo (7B) on ComfyUI since 2026-12-12, twice as fast as on sd-server (19 s a picture
+  # against 40): Comfy-Org's int8 model and Qwen3-VL 8B text encoder (int8), Qwen-Image 2.1's decoder.
+  # halogen-ctl starts ComfyUI in its own container (comfyui-run, llm/halogen/ctl.py), and the chat page
+  # sends it the whole workflow with each picture (gateway/comfyui): the Turbo settings, 8 steps at CFG 1
+  # with the model's own sigma list. It makes and edits pictures, and combines up to four; the chat
+  # page's default for both (README, "Images"). Edits are no faster than on sd-server: Qwen3-VL takes
+  # about 32 s to read each picture. Only ComfyUI's API, under /upstream/qwen-image-2.1/: not an OpenAI
+  # image endpoint.
   qwen-image-2.1:
     name: "Images: Qwen-Image 2.1 Turbo"
-    description: "Makes pictures (about 40 s), and edits or combines the ones you give it (about 60 s). Spells right. Few content filters."
+    description: "Makes pictures (about 20 s), and edits (about 60 s) or combines the ones you give it. Spells right. Few content filters."
     ttl: 900
-    checkEndpoint: /v1/models
-    capacities: {mem: 25}     # 23.9 at peak, an edit (22.6 a new picture, 14.3 between pictures)
+    capacities: {mem: 26}     # 25.1 at peak, combining two pictures (17.2 between pictures)
     evict_cost: 1
-    cmd: |
-      ${sd}
-      --diffusion-model /models/AtomicChat/Qwen-Image-2.1-Turbo-GGUF/Qwen-Image-2.1-Turbo-Q8_0.gguf
-      --llm /models/AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF/Qwen-Image-2.1-Turbo-Uncensored-Q8_0.gguf
-      --llm_vision /models/AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF/mmproj-Qwen-Image-2.1-Turbo-Uncensored-F16.gguf
-      --vae /models/Comfy-Org/Qwen-Image-2.1/vae/qwen_image_2.1_vae_bf16.safetensors
-      --sampling-method euler --cfg-scale 1.0 --steps 8 --sigmas qwen-image-2.1-turbo
+    cmd: comfyui-run ${MODEL_ID} ${PORT} /models/Comfy-Org/Qwen-Image-2.1
+    checkEndpoint: /system_stats
+    unloadTimeout: 60
 
   # dawncreates' UnCanny v1.3 Flash: a photorealism fine-tune of Chroma1-HD (Flux-based, 8.9B) with a
   # rank-256 flash LoRA merged in, Q8_0, T5-XXL as text encoder and Flux's decoder (the same file as
