@@ -50,6 +50,9 @@ models:
       context: 262144
       in: [text]
       tools: true
+    # No MTP layer (Qwen published Coder-Next without one). DFlash and EAGLE-3 draft models tried
+    # on 2026-12-11 sped up one kind of output, slowed prose by ~40% and took 5-9 GiB more, so it
+    # keeps ${fast} alone (README, "Speed").
     capacities: {mem: 56}     # GiB (see routing below): 54.2 GPU, all of it on llama.cpp
     evict_cost: 2
     cmd: |

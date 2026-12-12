@@ -437,6 +437,17 @@ gpt-oss and MiniMax think before answering, so their output rarely repeats the p
 
 MiniMax M2.7, the successor of M2.5 with the same design and size, was tried on castor on 2026-12-11 (unsloth's UD-Q3_K_XL, 95 GiB, 64k context with the same 8-bit cache) and not kept. With the method of the Engines tables and the quality test of Uncensored models (reasoning effort medium, 4,000 tokens per MMLU-Pro answer, 6,000 per HumanEval task), M2.5 → M2.7: code 32 → 25 tok/s, prose 33 → 36, whole-file edits 88 → 60 (both exact), prompt reading 502 → 470 tok/s, follow-up in a 24k-token chat 0.79 → 0.78 s, MMLU-Pro 74 → 66 of 120, HumanEval 54 → 47 of 60. M2.7 thinks longer (2,100 tokens per MMLU-Pro answer against 1,800) and ran out of room on 45 answers against M2.5's 21; its one gain is twice the context in the same memory.
 
+Qwen3-Coder-Next has no MTP layer: Qwen's general Qwen3-Next has one, but Qwen published Coder-Next without it. Separate draft models made for it were tried on castor on 2026-12-11, each beside `${fast}`, with the method of the Engines tables (code 2,500 / 700 tokens, prose, edit; median of 3). Their guesses were accepted only about 20% of the time for DFlash (z-lab's draft, in AtomicChat's and Anbeeld's GGUF conversions, which the latter made for a llama.cpp fork) and 40% for EAGLE-3 (jdluzen's GGUF, whose card says mainline llama.cpp did not run it yet), so none was kept:
+
+| Setup | Code, 2,500 / 700 tokens | Prose | Edit (exact) | Memory |
+|---|---|---|---|---|
+| `${fast}` (kept) | 47 / 67 tok/s | **62** | 185 | **54 GiB** |
+| + DFlash, 7 tokens a step | **62** / 55 | 35 | 187 | 63 |
+| + DFlash, 15 tokens a step | 41 / 37 | 22 | 179 | 63 |
+| + EAGLE-3, 4 tokens a step | 40 / **103** | 36 | 177 | 59 |
+
+Scored the same day as `qwen4-35b-a3b` (thinking off; Uncensored models has the method), Coder-Next → Qwen4: HumanEval 56 → 54 of 60, MMLU-Pro direct 64 → 60, worked 84 → 99 of 120. On the same bench Qwen4 on Halogen is faster at everything: code 159 tok/s, prose 103, whole-file edits 274, prompt reading ~4,050, follow-up 0.07 s, in the same memory.
+
 With the model's own guessing layer, measured on 2026-12-06 (400 tokens out, thinking off; "edit" = return 12,000 characters of `fetcher.py` with one function renamed; prompt = an 8,700-token read):
 
 | Model | Setup | Code | Prose | Edit | Prompt reading |
