@@ -103,7 +103,9 @@ def apt(out):
         return
     sec, other = [], []
     for line in text.splitlines():
-        m = re.match(r"^Inst (\S+) .*\(\S+ (.*)\)$", line)
+        # "Inst pkg [old] (new Ubuntu:26.04/resolute-security [amd64])", and for a package others
+        # depend on, a trailing " [dependents ...]" (or " []") that must not hide it
+        m = re.match(r"^Inst (\S+) .*\(\S+ ([^()]*)\)(?: \[[^\]]*\])?$", line)
         if m:
             (sec if "-security" in m.group(2) else other).append(m.group(1))
     out.add("bstar_apt_upgradable", len(sec), {"kind": "security"}, "Ubuntu packages with an update waiting")
