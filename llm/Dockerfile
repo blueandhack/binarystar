@@ -12,11 +12,14 @@ RUN apk add --no-cache curl tar \
 
 # stable-diffusion.cpp's sd-server, for the image models (README, "Images"): the upstream Vulkan
 # build, pinned to a release and its SHA-256. It runs on the same RADV driver as llama.cpp.
+# Upstream builds it on Ubuntu 24.04 since master-1217 (26.04 before); the image here is newer than
+# both, so either runs. A new SD_CPP_VERSION needs that release's SHA-256 (README, "Images").
 FROM alpine:3 AS sd
 ARG SD_CPP_VERSION=master-1231-d813f43
-ARG SD_CPP_SHA256=c5057a9f063061a54ca602fa96234f96e0012e439e65041499a8654ac434fb26
+ARG SD_CPP_UBUNTU=24.04
+ARG SD_CPP_SHA256=293cd57321da3c84fe0e41cae289a72c21a32ab3eb530942a089c0de0ae26cbc
 RUN apk add --no-cache curl unzip \
- && curl -fsSL -o /sd.zip "https://github.com/leejet/stable-diffusion.cpp/releases/download/${SD_CPP_VERSION}/sd-master-${SD_CPP_VERSION##*-}-bin-Linux-Ubuntu-26.04-x86_64-vulkan.zip" \
+ && curl -fsSL -o /sd.zip "https://github.com/leejet/stable-diffusion.cpp/releases/download/${SD_CPP_VERSION}/sd-master-${SD_CPP_VERSION##*-}-bin-Linux-Ubuntu-${SD_CPP_UBUNTU}-x86_64-vulkan.zip" \
  && echo "${SD_CPP_SHA256}  /sd.zip" | sha256sum -c - \
  && unzip -q /sd.zip -d /opt/sd && chmod 755 /opt/sd/sd-server /opt/sd/sd-cli
 
