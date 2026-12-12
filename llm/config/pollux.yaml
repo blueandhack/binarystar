@@ -215,6 +215,42 @@ models:
       --model-args qwen_image_zero_cond_t=true
       --sampling-method euler --flow-shift 3 --cfg-scale 1.0 --steps 4
 
+  # Phr00t's Qwen-Image-Edit Rapid AIO v23: the same 2511 model with both Lightning LoRAs (8-step 0.75,
+  # 4-step 0.25) and photo-realism LoRAs merged in, one merge SFW and one NSFW. Published as ComfyUI
+  # all-in-one FP8 checkpoints; their text encoder is stock Qwen2.5-VL 7B, so only the diffusion model is
+  # taken out and converted to Q8_0 (models/pull.sh rapid) and the encoder and decoder are the ones
+  # above. The author's sampler (euler_a, beta scheduler, CFG 1) at 4 steps: 8 looked a little crisper
+  # for 1.7x the time. Flow shift is sd.cpp's default (3); zero_cond_t is read from the file.
+  qwen-rapid-sfw:
+    name: "Images: Qwen Rapid AIO (SFW)"
+    description: "Phr00t's merge of Qwen-Image-Edit: makes and edits pictures, more photographic. Few content filters."
+    ttl: 900
+    checkEndpoint: /v1/models
+    capacities: {mem: 34}     # 32.9 at peak, an edit (31.2 a new picture, 26.5 between pictures)
+    evict_cost: 1
+    cmd: |
+      ${sd}
+      --diffusion-model /models/Phr00t/Qwen-Image-Edit-Rapid-AIO/v23/qwen-rapid-aio-sfw-v23-Q8_0.gguf
+      --llm /models/mradermacher/Qwen2.5-VL-7B-Instruct-GGUF/Qwen2.5-VL-7B-Instruct.Q8_0.gguf
+      --llm_vision /models/mradermacher/Qwen2.5-VL-7B-Instruct-GGUF/Qwen2.5-VL-7B-Instruct.mmproj-Q8_0.gguf
+      --vae /models/Comfy-Org/Qwen-Image_ComfyUI/split_files/vae/qwen_image_vae.safetensors
+      --sampling-method euler_a --scheduler beta --cfg-scale 1.0 --steps 4
+
+  qwen-rapid-nsfw:
+    name: "Images: Qwen Rapid AIO (NSFW)"
+    description: "The NSFW merge of Phr00t's Qwen-Image-Edit: makes and edits pictures, adult content included. No content filter."
+    ttl: 900
+    checkEndpoint: /v1/models
+    capacities: {mem: 34}     # 32.9 at peak, an edit (31.3 a new picture, 26.5 between pictures)
+    evict_cost: 1
+    cmd: |
+      ${sd}
+      --diffusion-model /models/Phr00t/Qwen-Image-Edit-Rapid-AIO/v23/qwen-rapid-aio-nsfw-v23-Q8_0.gguf
+      --llm /models/mradermacher/Qwen2.5-VL-7B-Instruct-GGUF/Qwen2.5-VL-7B-Instruct.Q8_0.gguf
+      --llm_vision /models/mradermacher/Qwen2.5-VL-7B-Instruct-GGUF/Qwen2.5-VL-7B-Instruct.mmproj-Q8_0.gguf
+      --vae /models/Comfy-Org/Qwen-Image_ComfyUI/split_files/vae/qwen_image_vae.safetensors
+      --sampling-method euler_a --scheduler beta --cfg-scale 1.0 --steps 4
+
   z-image-turbo:
     name: "Images: Z-Image Turbo"
     description: "Makes pictures from text in seconds. Cannot edit pictures. Few content filters."

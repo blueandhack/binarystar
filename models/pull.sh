@@ -5,6 +5,7 @@
 #   ./models/pull.sh castor      # coding and agent models
 #   ./models/pull.sh pollux      # general chat, embeddings, reranking, the chat page's helper and images
 #   ./models/pull.sh images      # only the image models (~62GB)
+#   ./models/pull.sh rapid       # Phr00t's Qwen-Image-Edit Rapid AIO, SFW and NSFW (~57GB down, ~41GB kept)
 #   ./models/pull.sh video       # MiniMax H3, video with sound (~37GB; see its license, README "Video")
 #   ./models/pull.sh ltx         # LTX-2.3, the second video model, also with sound (~34GB)
 #   ./models/pull.sh cluster     # the two-box models for Phase 3 (~340GB)
@@ -163,9 +164,56 @@ img_edit()  {
       -M convert -m "/w/$fp8" -o "/w/$gguf.part" --type q8_0 >/dev/null
     mv "$dir/$repo/$gguf.part" "$dir/$repo/$gguf" && rm -f "$dir/$repo/$fp8"
   fi
+  qwen_image_parts
+}
+qwen_image_parts() {   # Qwen-Image's text encoder (with its picture reader) and decoder
   get mradermacher/Qwen2.5-VL-7B-Instruct-GGUF 'Qwen2.5-VL-7B-Instruct.Q8_0.gguf'
   get mradermacher/Qwen2.5-VL-7B-Instruct-GGUF 'Qwen2.5-VL-7B-Instruct.mmproj-Q8_0.gguf'
   get Comfy-Org/Qwen-Image_ComfyUI 'split_files/vae/qwen_image_vae.safetensors'
+}
+# Phr00t's Qwen-Image-Edit Rapid AIO v23: Qwen-Image-Edit 2511 with both Lightning LoRAs and others
+# merged in, as ComfyUI all-in-one FP8 checkpoints, one SFW and one NSFW (28 GB each). Their text
+# encoder is stock Qwen2.5-VL 7B rounded to FP8 (the same in both), so only the diffusion model is
+# taken out of each and converted to Q8_0 (keeping ComfyUI's zero_cond_t marker, which sd-cli reads);
+# the encoder and decoder are Qwen-Image-Edit's own, at Q8_0 rather than FP8.
+img_rapid() {
+  local repo=Phr00t/Qwen-Image-Edit-Rapid-AIO v src gguf
+  for v in sfw nsfw; do
+    src="v23/Qwen-Rapid-AIO-${v^^}-v23.safetensors"
+    gguf="v23/qwen-rapid-aio-$v-v23-Q8_0.gguf"
+    if [[ -f "$dir/$repo/$gguf" ]]; then echo "    already have $gguf"; continue; fi
+    get "$repo" "$src"
+    echo "==> taking the diffusion model out of $src"
+    python3 -I - "$dir/$repo/$src" "$dir/$repo/v23/unet-$v.safetensors" <<'PY'
+import json, struct, sys
+src, out = sys.argv[1:3]
+with open(src, "rb") as f:
+    n = struct.unpack("<Q", f.read(8))[0]
+    head = json.loads(f.read(n))
+    names = sorted((k for k in head if k.startswith("model.diffusion_model.")),
+                   key=lambda k: head[k]["data_offsets"][0])
+    index, pos = {}, 0
+    for k in names:
+        a, b = head[k]["data_offsets"]
+        index[k] = dict(head[k], data_offsets=[pos, pos + b - a])
+        pos += b - a
+    new = json.dumps(index).encode()
+    new += b" " * (-len(new) % 8)
+    with open(out, "wb") as o:
+        o.write(struct.pack("<Q", len(new)) + new)
+        for k in names:
+            a, b = head[k]["data_offsets"]
+            f.seek(8 + n + a)
+            while b > a:
+                buf = f.read(min(b - a, 1 << 26)); o.write(buf); a += len(buf)
+PY
+    echo "==> converting to $gguf"
+    docker run --rm --user "$(id -u):$(id -g)" -e LD_LIBRARY_PATH=/opt/sd -v "$dir/$repo/v23:/w" \
+      --entrypoint /opt/sd/sd-cli "binarystar/llm:${NODE:?set NODE in .env}" \
+      -M convert -m "/w/unet-$v.safetensors" -o "/w/$(basename "$gguf").part" --type q8_0 >/dev/null
+    mv "$dir/$repo/$gguf.part" "$dir/$repo/$gguf" && rm -f "$dir/$repo/$src" "$dir/$repo/v23/unet-$v.safetensors"
+  done
+  qwen_image_parts
 }
 img_fast()  { get leejet/Z-Image-Turbo-GGUF 'z_image_turbo-Q8_0.gguf'
               get unsloth/Qwen3-4B-Instruct-2507-GGUF 'Qwen3-4B-Instruct-2507-Q8_0.gguf'
@@ -222,6 +270,7 @@ case "${1:-}" in
   castor)  coder; qwen4; halogen_qwen4; minimax ;;
   pollux)  gpt_oss; halogen_qwen4; flash_unc; embedder; reranker; helper; img_edit; img_fast; img_photo ;;
   images)  img_edit; img_fast; img_photo ;;
+  rapid)   img_rapid ;;
   video)   video ;;
   ltx)     ltx ;;
   cluster) reap; qwen397 ;;
@@ -231,6 +280,6 @@ case "${1:-}" in
   loom-qwen4) qwen4_loom ;;
   halogen) halogen_qwen4; halogen_flash ;;
   note)    note_size "$2" "$3"; exit ;;   # record a download's size without fetching it
-  *) sed -n '2,17p' "$0"; exit 1 ;;
+  *) sed -n '2,18p' "$0"; exit 1 ;;
 esac
 df -h "$dir"

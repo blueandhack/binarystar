@@ -48,7 +48,7 @@ NETDEV = TEXTFILE / "bstar_memory.prom"     # host/memory.py: each container's v
 # The models the page's Load and Unload buttons may switch: pollux's image and video models (README,
 # "Images" and "Video"), which hold up to ~33 GiB while loaded. Nothing else, even signed in. A button
 # on the other box's hub is passed on to this box's over the cable.
-CONTROL = {"qwen-image-edit", "z-image-turbo", "chroma-uncanny", "minimax-h3", "ltx-2.3"}
+CONTROL = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "chroma-uncanny", "minimax-h3", "ltx-2.3"}
 # NordVPN for the chat page's tools (gateway/compose.vpn.yaml), on the box whose .env has its key. The
 # switch is one word in a file that host/vpn.py's path unit applies. Each tool has its own tunnel;
 # their state and exit addresses come from their Gluetun control servers, which allow those two reads
@@ -1811,10 +1811,10 @@ function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),dow
 // ---- Models --------------------------------------------------------------------------------
 const CLUSTER={id:'cluster',ctx:65536,name:'Cluster: one huge model on both boxes',desc:'Answers only while cluster mode is on: Qwen3.5 397B or MiniMax REAP 139B across both boxes.'};
 // Same order as the chat menu (gateway/webui-models.py, ORDER): the usual first choice first.
-const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','qwen3.8-flash-next-1m','qwen4-35b-a3b-pollux','gpt-oss-120b','qwen4-35b','qwen4-35b-pollux','qwen3.8-flash-next-uncensored','qwen4-35b-cyber','minimax-m2.5','cluster','qwen-image-edit','z-image-turbo','chroma-uncanny','minimax-h3','ltx-2.3','qwen3-embedding-0.6b','qwen3-reranker-0.6b','qwen3.5-4b'];
+const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','qwen3.8-flash-next-1m','qwen4-35b-a3b-pollux','gpt-oss-120b','qwen4-35b','qwen4-35b-pollux','qwen3.8-flash-next-uncensored','qwen4-35b-cyber','minimax-m2.5','cluster','qwen-image-edit','qwen-rapid-sfw','qwen-rapid-nsfw','z-image-turbo','chroma-uncanny','minimax-h3','ltx-2.3','qwen3-embedding-0.6b','qwen3-reranker-0.6b','qwen3.5-4b'];
 const rank=id=>{const i=ORDER.indexOf(id);return i<0?ORDER.length:i};
 // Load and Unload buttons for the image and video models (CONTROL in hub.py).
-const CONTROL=['qwen-image-edit','z-image-turbo','chroma-uncanny','minimax-h3','ltx-2.3'];
+const CONTROL=['qwen-image-edit','qwen-rapid-sfw','qwen-rapid-nsfw','z-image-turbo','chroma-uncanny','minimax-h3','ltx-2.3'];
 const kind=id=>/embedding/.test(id)?'embed':/rerank/.test(id)?'rerank':/image|chroma/.test(id)?'image':/minimax-h3|ltx/.test(id)?'video':'chat';
 let SEL=null,TAB='curl';
 // Each box's model list as last seen, so a box that stops answering keeps its rows (marked unreachable)
