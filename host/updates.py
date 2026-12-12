@@ -367,7 +367,7 @@ def versions(out):
         if env.get(k) and not v.get(name):
             ref, _, digest = env[k].partition("@")
             tag = ref.rsplit(":", 1)[1] if ":" in ref.rsplit("/", 1)[-1] else ""
-            v[name] = (tag + (" " if tag and digest else "") + (digest[7:19] if digest else "")) or ref
+            v[name] = tag or (digest[7:19] if digest else "") or ref     # as a label would read: no digest beside a tag
     for comp, ver in v.items():
         if ver:
             out.add("bstar_version_info", 1, {"component": comp, "version": ver}, "Versions of the main pieces on this box")
