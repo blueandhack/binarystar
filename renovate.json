@@ -103,7 +103,7 @@
       ],
       "dependencyDashboardApproval": true,
       "prBodyNotes": [
-        "Before merging: put the new zip's SHA-256 in `SD_CPP_SHA256` (llm/Dockerfile). `curl -fsSL <release zip url> | sha256sum`"
+        "Before merging: put the new zip's SHA-256 in `SD_CPP_SHA256` (llm/Dockerfile), and check that the release has a Linux Vulkan zip for the Ubuntu in `SD_CPP_UBUNTU` (upstream moved from 26.04 to 24.04 at master-1217). `curl -fsSL <release zip url> | sha256sum`"
       ]
     }
   ],
