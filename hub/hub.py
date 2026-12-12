@@ -281,7 +281,7 @@ def local():
         out["downloads"] = [{"model": j["repo"], "have": j["have"], "total": j["total"], "status": j["status"],
                              "rate": j.get("rate", 0), "eta": j.get("eta")}
                             for j in get_json("http://127.0.0.1:8090/api/jobs", 3)
-                            if j["status"] not in ("done", "failed", "cancelled")]
+                            if j["status"] not in ("done", "failed", "cancelled", "deleted")]
     except Exception:
         out["downloads"] = []
     out["updates"] = updates()
