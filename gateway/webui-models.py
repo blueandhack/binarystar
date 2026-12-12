@@ -60,10 +60,10 @@ LAB_TOOLS = {"type": "mcp", "url": "http://host.docker.internal/mcp", "path": ""
 # The image models on pollux (stable-diffusion.cpp under llama-swap, README "Images"). They are left out
 # of the chat model list and connected as image models instead, one connection each, so each has its own
 # capabilities: Qwen-Image-Edit and Phr00t's two Rapid AIO merges of it make and edit pictures, Z-Image
-# Turbo and UnCanny Chroma only make them. Written with SETTINGS (replacing connections with the same ids). sd-server answers only requests
+# Turbo, Qwen-Image 2.1 Turbo and UnCanny Chroma only make them. Written with SETTINGS (replacing connections with the same ids). sd-server answers only requests
 # addressed to localhost (a guard against DNS rebinding) and llama-swap passes the Host header on, so
 # they send Host: localhost.
-IMAGE_MODELS = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "chroma-uncanny", "minimax-h3", "ltx-2.3"}    # the last two make video
+IMAGE_MODELS = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "chroma-uncanny", "minimax-h3", "ltx-2.3"}    # the last two make video
 IMAGE_CONNECTIONS = [
     {"id": "binarystar-qwen-image", "name": "Qwen-Image-Edit (pollux)", "type": "openai",
      "url": "http://host.docker.internal:8080/v1", "key": "",
@@ -86,6 +86,12 @@ IMAGE_CONNECTIONS = [
     {"id": "binarystar-z-image", "name": "Z-Image Turbo (pollux)", "type": "openai",
      "url": "http://host.docker.internal:8080/v1", "key": "",
      "config": {"enable": True, "model_ids": ["z-image-turbo"], "auth_type": "none", "size": "1024x1024",
+                "headers": {"Host": "localhost"},
+                "capabilities": {"image_generation": True, "image_edit": False},
+                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
+    {"id": "binarystar-qwen-image-21", "name": "Qwen-Image 2.1 Turbo (pollux)", "type": "openai",
+     "url": "http://host.docker.internal:8080/v1", "key": "",
+     "config": {"enable": True, "model_ids": ["qwen-image-2.1"], "auth_type": "none", "size": "1024x1024",
                 "headers": {"Host": "localhost"},
                 "capabilities": {"image_generation": True, "image_edit": False},
                 "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
@@ -114,7 +120,7 @@ ARENA = {"id": "arena", "box": "cluster", "name": "Compare: blind pick",
          "description": "Answers with a random chat model and hides which one until you rate it. Pick it twice "
                         "side by side to compare two. Loading a model can add 10-60 s.",
          "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "gpt-oss-120b"]}
-SETTINGS_VERSION = 11
+SETTINGS_VERSION = 12
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button

@@ -4,7 +4,7 @@
 #   ./models/pull.sh phase1      # the three starter models (~140GB)
 #   ./models/pull.sh castor      # coding and agent models
 #   ./models/pull.sh pollux      # general chat, embeddings, reranking, the chat page's helper and images
-#   ./models/pull.sh images      # only the image models (~62GB)
+#   ./models/pull.sh images      # only the image models (~79GB)
 #   ./models/pull.sh rapid       # Phr00t's Qwen-Image-Edit Rapid AIO, SFW and NSFW (~57GB down, ~41GB kept)
 #   ./models/pull.sh video       # MiniMax H3, video with sound (~37GB; see its license, README "Video")
 #   ./models/pull.sh ltx         # LTX-2.3, the second video model, also with sound (~34GB)
@@ -220,6 +220,11 @@ img_fast()  { get leejet/Z-Image-Turbo-GGUF 'z_image_turbo-Q8_0.gguf'
               get Comfy-Org/z_image_turbo 'split_files/vae/ae.safetensors'; }
 # UnCanny Chroma Flash (dawncreates' photorealism fine-tune of Chroma1-HD), with T5-XXL as its text
 # encoder and Flux's decoder (the same file as Z-Image's).
+# Qwen-Image 2.1 Turbo (AtomicChat's GGUF) with AtomicChat's uncensored Qwen3-VL 8B as its text
+# encoder, and Qwen-Image 2.1's decoder.
+img_q21()   { get AtomicChat/Qwen-Image-2.1-Turbo-GGUF 'Qwen-Image-2.1-Turbo-Q8_0.gguf'
+              get AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF 'Qwen-Image-2.1-Turbo-Uncensored-Q8_0.gguf'
+              get Comfy-Org/Qwen-Image-2.1 'vae/qwen_image_2.1_vae_bf16.safetensors'; }
 img_photo() { get dawncreates/UnCanny-Photorealism-Chroma-GGUF 'UnCanny_v1.3-flash-Q8_0.gguf'
               get comfyanonymous/flux_text_encoders 't5xxl_fp16.safetensors'
               get Comfy-Org/z_image_turbo 'split_files/vae/ae.safetensors'; }
@@ -268,8 +273,8 @@ case "${1:-}" in
   phase1)  gpt_oss; coder; fast ;;
   fast)    fast ;;
   castor)  coder; qwen4; halogen_qwen4; minimax ;;
-  pollux)  gpt_oss; halogen_qwen4; flash_unc; embedder; reranker; helper; img_edit; img_fast; img_photo ;;
-  images)  img_edit; img_fast; img_photo ;;
+  pollux)  gpt_oss; halogen_qwen4; flash_unc; embedder; reranker; helper; img_edit; img_fast; img_q21; img_photo ;;
+  images)  img_edit; img_fast; img_q21; img_photo ;;
   rapid)   img_rapid ;;
   video)   video ;;
   ltx)     ltx ;;

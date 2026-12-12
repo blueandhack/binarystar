@@ -265,6 +265,26 @@ models:
       --vae /models/Comfy-Org/z_image_turbo/split_files/vae/ae.safetensors
       --cfg-scale 1.0 --steps 8
 
+  # Qwen-Image 2.1 Turbo (7B, Q8_0, AtomicChat's GGUF) with AtomicChat's uncensored Qwen3-VL 8B as its
+  # text encoder (refusal direction removed; on pictures it changed nothing they or we could see, the
+  # stock pipeline has no filter) and Qwen-Image 2.1's decoder. The author's Turbo settings: 8 steps at
+  # CFG 1 with its own sigma list. It can edit, but its edits came out over-sharpened, so it only makes
+  # pictures (README, "Images").
+  qwen-image-2.1:
+    name: "Images: Qwen-Image 2.1 Turbo"
+    description: "Photographic pictures from text in about 40 s, with lettering that comes out right. Cannot edit. Few content filters."
+    ttl: 900
+    checkEndpoint: /v1/models
+    capacities: {mem: 23}     # 22.6 at peak (14.3 between pictures)
+    evict_cost: 1
+    cmd: |
+      ${sd}
+      --diffusion-model /models/AtomicChat/Qwen-Image-2.1-Turbo-GGUF/Qwen-Image-2.1-Turbo-Q8_0.gguf
+      --llm /models/AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF/Qwen-Image-2.1-Turbo-Uncensored-Q8_0.gguf
+      --vae /models/Comfy-Org/Qwen-Image-2.1/vae/qwen_image_2.1_vae_bf16.safetensors
+      --sampling-method euler --cfg-scale 1.0 --steps 8
+      --sigmas 1.0,0.978453,0.95418,0.926626,0.89508,0.845148,0.704534,0.414568,0.0
+
   # dawncreates' UnCanny v1.3 Flash: a photorealism fine-tune of Chroma1-HD (Flux-based, 8.9B) with a
   # rank-256 flash LoRA merged in, Q8_0, T5-XXL as text encoder and Flux's decoder (the same file as
   # Z-Image's). The author's 15-17 steps at CFG 1; euler looked as good as the author's heun at half the
@@ -329,8 +349,8 @@ models:
 # Which models share pollux is decided by memory (llama-swap's capacity router; README, "Sharing
 # memory"). Each model declares its size in GiB (capacities.mem); any set whose sizes add up to at most
 # the pool stays loaded together: Qwen4 beside any one image model (up to 88) or beside Z-Image and
-# UnCanny (90), but not beside a video model (96-100); gpt-oss-120b beside UnCanny (89) or Z-Image
-# (81). A model that doesn't fit unloads the cheapest
+# UnCanny (90), but not beside a video model (96-100); gpt-oss-120b beside UnCanny (89), Z-Image (81)
+# or Qwen-Image 2.1 (90). A model that doesn't fit unloads the cheapest
 # set of idle models (lowest summed evict_cost, then the fewest); a request waits rather than unload
 # one that is still answering. A video model looks idle to llama-swap while it works (gateway/videos.py
 # only checks on the job now and then), so it costs the most to unload.
