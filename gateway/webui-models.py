@@ -69,6 +69,8 @@ LAB_TOOLS = {"type": "mcp", "url": "http://host.docker.internal/mcp", "path": ""
 # gateway/comfyui with each picture: the prompt, size and a new seed go into the nodes COMFYUI_NODES names,
 # and an edit's pictures (up to four) into its BinaryStarOptionalImage nodes (llm/comfyui/binarystar_nodes).
 COMFYUI = REPO / "gateway" / "comfyui"
+# Each node names its input: Open WebUI's ComfyUI client otherwise writes to "text" (its default
+# key), which for the width and height left every picture at the workflow's 1024x1024.
 COMFYUI_NODES = [{"type": "prompt", "key": "prompt", "node_ids": ["5"]},
                  {"type": "seed", "key": "noise_seed", "node_ids": ["8"]}]
 IMAGE_MODELS = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "qwen-image-2.1-nsfw", "chroma-uncanny", "minimax-h3", "ltx-2.3"}    # the last two make video
@@ -102,7 +104,8 @@ IMAGE_CONNECTIONS = [
      "url": "http://host.docker.internal:8080/upstream/qwen-image-2.1", "key": "",
      "config": {"enable": True, "model_ids": ["qwen-image-2.1"], "auth_type": "none", "size": "1024x1024",
                 "workflow": (COMFYUI / "qwen-image-2.1.json").read_text(),
-                "nodes": COMFYUI_NODES + [{"type": "width", "node_ids": ["6"]}, {"type": "height", "node_ids": ["6"]}],
+                "nodes": COMFYUI_NODES + [{"type": "width", "key": "width", "node_ids": ["6"]},
+                          {"type": "height", "key": "height", "node_ids": ["6"]}],
                 "edit_workflow": (COMFYUI / "qwen-image-2.1-edit.json").read_text(),
                 "edit_nodes": COMFYUI_NODES + [{"type": "image", "key": "image", "node_ids": ["20", "21", "22", "23"]}],
                 "capabilities": {"image_generation": True, "image_edit": True},
@@ -115,7 +118,8 @@ IMAGE_CONNECTIONS = [
                 "workflow": (COMFYUI / "qwen-image-2.1-nsfw.json").read_text(),
                 "nodes": [{"type": "prompt", "key": "prompt", "node_ids": ["5"]},
                           {"type": "seed", "key": "seed", "node_ids": ["8"]},
-                          {"type": "width", "node_ids": ["6"]}, {"type": "height", "node_ids": ["6"]}],
+                          {"type": "width", "key": "width", "node_ids": ["6"]},
+                          {"type": "height", "key": "height", "node_ids": ["6"]}],
                 "capabilities": {"image_generation": True, "image_edit": False},
                 "access_grants": []}},
     {"id": "binarystar-chroma", "name": "UnCanny Chroma Flash (pollux)", "type": "openai",
@@ -143,7 +147,7 @@ ARENA = {"id": "arena", "box": "cluster", "name": "Compare: blind pick",
          "description": "Answers with a random chat model and hides which one until you rate it. Pick it twice "
                         "side by side to compare two. Loading a model can add 10-60 s.",
          "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "gpt-oss-120b"]}
-SETTINGS_VERSION = 18
+SETTINGS_VERSION = 19
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button
