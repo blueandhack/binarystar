@@ -435,6 +435,8 @@ Measured on 2026-12-05 (400 tokens out, temperature 0; "edit" = return 9,000 cha
 
 gpt-oss and MiniMax think before answering, so their output rarely repeats the prompt word for word and the guesses don't land. Both are already near the bandwidth limit.
 
+MiniMax M2.7, the successor of M2.5 with the same design and size, was tried on castor on 2026-12-11 (unsloth's UD-Q3_K_XL, 95 GiB, 64k context with the same 8-bit cache) and not kept. With the method of the Engines tables and the quality test of Uncensored models (reasoning effort medium, 4,000 tokens per MMLU-Pro answer, 6,000 per HumanEval task), M2.5 → M2.7: code 32 → 25 tok/s, prose 33 → 36, whole-file edits 88 → 60 (both exact), prompt reading 502 → 470 tok/s, follow-up in a 24k-token chat 0.79 → 0.78 s, MMLU-Pro 74 → 66 of 120, HumanEval 54 → 47 of 60. M2.7 thinks longer (2,100 tokens per MMLU-Pro answer against 1,800) and ran out of room on 45 answers against M2.5's 21; its one gain is twice the context in the same memory.
+
 With the model's own guessing layer, measured on 2026-12-06 (400 tokens out, thinking off; "edit" = return 12,000 characters of `fetcher.py` with one function renamed; prompt = an 8,700-token read):
 
 | Model | Setup | Code | Prose | Edit | Prompt reading |

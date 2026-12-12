@@ -177,29 +177,14 @@ models:
     # 102GiB of weights. With a 16-bit context cache (8.4GiB) the GPU ran out of memory at
     # startup; the 8-bit cache (4.2GiB) fits, 108GiB of the 114GiB limit. --cache-ram caps the
     # prompt cache in system RAM (default 8GiB), which the weights leave little of.
+    # MiniMax M2.7 (unsloth UD-Q3_K_XL, 95GiB, 64k context) was tried in its place on 2026-12-11 and
+    # lost on nearly every count: code 25 tok/s (M2.5 32), edits 60 (88), MMLU-Pro 66/120 (74),
+    # HumanEval 47/60 (54); it thinks longer and ran out of room more often (README, "Speed").
     capacities: {mem: 108}    # 106.3 GPU, all of it on llama.cpp: nothing else fits beside it
     cmd: |
       ${server}
       -m /models/unsloth/MiniMax-M2.5-GGUF/Q3_K_M/MiniMax-M2.5-Q3_K_M-00001-of-00004.gguf
       -c 32768 -ctk q8_0 -ctv q8_0 --cache-ram 4096
-      ${fast}
-
-  # On trial since 2026-12-11, against minimax-m2.5: MiniMax M2.7, the same design and size (228B,
-  # minimax-m2), at unsloth's UD-Q3_K_XL (95 GiB of weights, 7 less than M2.5's Q3_K_M), which
-  # leaves room for twice the context with the same 8-bit cache. Not in the gateway or the chat page
-  # until it has been compared; then one of the two goes.
-  minimax-m2.7:
-    name: "Agent: MiniMax M2.7 230B (trial)"
-    description: "On trial against MiniMax M2.5: the newer MiniMax, same size, thinks before answering. 64k context."
-    capabilities:
-      context: 65536
-      in: [text]
-      tools: true
-    capacities: {mem: 108}    # to be measured; like M2.5, nothing else fits beside it
-    cmd: |
-      ${server}
-      -m /models/unsloth/MiniMax-M2.7-GGUF/UD-Q3_K_XL/MiniMax-M2.7-UD-Q3_K_XL-00001-of-00004.gguf
-      -c 65536 -ctk q8_0 -ctv q8_0 --cache-ram 4096
       ${fast}
 
 # Which models share castor is decided by memory (llama-swap's capacity router; README, "Sharing
