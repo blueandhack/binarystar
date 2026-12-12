@@ -55,7 +55,7 @@ services:
     build:
       context: ./halogen/engine
       args:
-        HALOGEN_IMAGE: ${HALOGEN_IMAGE:-ghcr.io/peonist-ai/halogen-flash-server:0.23.1}
+        HALOGEN_IMAGE: ${HALOGEN_IMAGE:-ghcr.io/peonist-ai/halogen-flash-server:0.23.2}
     image: binarystar/halogen
 
 volumes:
