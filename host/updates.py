@@ -28,7 +28,8 @@ Runs as three systemd timers on both boxes (install: sudo ./host/updates.py inst
 All three write node_exporter textfiles in ops/textfile (bstar_updates.prom, bstar_vulns.prom, bstar_models.prom).
 Prometheus scrapes them, Grafana charts them (the "Updates" row) and emails its alerts, and the
 hub shows a one-line summary on each box's card. Nothing here installs or changes anything:
-Ubuntu's unattended-upgrades still installs security updates every day.
+Ubuntu's unattended-upgrades installs Ubuntu's updates every day, and host/autoupdate.py installs
+Docker's and Tailscale's at night.
 
   sudo ./host/updates.py install     # the timers; a first check now, a first scan in the background
   sudo ./host/updates.py check       # once, now

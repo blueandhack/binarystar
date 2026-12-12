@@ -101,9 +101,28 @@ groups:
               expr: >-
                 label_replace((time() - max by (instance) (bstar_updates_last_run_seconds)) / 3600 > 3, "check", "hourly update check", "", "")
                 or label_replace((time() - max by (instance) (bstar_vulnscan_last_run_seconds)) / 86400 > 9, "check", "weekly vulnerability scan", "", "")
+                or label_replace((time() - max by (instance) (bstar_autoupdate_last_run_seconds)) / 86400 > 2, "check", "nightly Docker and Tailscale update", "", "")
           - refId: B
             datasourceUid: __expr__
             model: {refId: B, type: threshold, expression: A, conditions: [{evaluator: {type: gt, params: [0]}}]}
         annotations:
           summary: 'The {{ .Labels.check }} on {{ .Labels.instance }} has not run on time, so the alerts above cannot see that box.'
-          description: 'On the box: systemctl list-timers "bstar-*", journalctl -u bstar-updates -u bstar-vulnscan.'
+          description: 'On the box: systemctl list-timers "bstar-*", journalctl -u bstar-updates -u bstar-vulnscan -u bstar-autoupdate.'
+
+      - uid: bstar-autoupdate-stopped
+        title: Automatic updates stopped
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: OK
+        data:
+          - refId: A
+            relativeTimeRange: {from: 900, to: 0}
+            datasourceUid: prometheus
+            model: {refId: A, instant: true, expr: 'max by (instance, reason) (bstar_autoupdate_held)'}
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: threshold, expression: A, conditions: [{evaluator: {type: gt, params: [0]}}]}
+        annotations:
+          summary: '{{ .Labels.instance }}: a Docker or Tailscale update left something broken ({{ .Labels.reason }}), so automatic updates stopped there (on castor, pollux waits too).'
+          description: 'On the box: journalctl -u bstar-autoupdate, ./host/autoupdate.py. Once it works again: sudo ./host/autoupdate.py release.'
