@@ -6,9 +6,11 @@ Runs as three systemd timers on both boxes (install: sudo ./host/updates.py inst
   check   hourly, bstar-updates.timer. Ubuntu updates waiting (security and other), whether a
           reboot is needed, firmware updates, each running container's image against the newest
           build of its tag upstream (looked up every 6 hours, by digest, without pulling), pins in
-          .env that differ from .env.example, and the versions of the main pieces. Images compare
-          by this box's platform's manifest (linux/amd64), as Compose does: a rebuild that changed
-          only another platform or an attestation is not an update, and needs no restart.
+          .env that differ from .env.example, the versions of the main pieces, and the version of
+          the service in each container (PROBES: asked of the service, not read from its image).
+          Images compare by this box's platform's manifest (linux/amd64), as Compose does: a
+          rebuild that changed only another platform or an attestation is not an update, and needs
+          no restart.
   scan    weekly, bstar-vulnscan.timer (Sunday night). Trivy reads every running image and counts
           the vulnerabilities that already have a fix, by severity. Full findings per image go to
           /var/lib/bstar-updates/trivy/. It runs at low CPU and disk priority, so models keep their speed.
@@ -60,6 +62,27 @@ TRIVY_IMAGE = "aquasec/trivy:0.77.0"
 UPSTREAM_EVERY = 6 * 3600          # registry lookups per image: Docker Hub limits anonymous use
 SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
 LOCAL_ONLY = re.compile(r"^binarystar/")   # built on the box (make up / monitor / gateway)
+# How to learn the version of the service in a container. An image's version label often names
+# what it was built from instead (ubuntu 26.04, fedora 44) or a branch ("main"), and the images
+# built here carry their base's labels, so each service is asked itself: a command run in its
+# container, its answer read with a pattern. "label" trusts the image's own label (Gluetun's comes
+# from the tag it is built from). A container not listed here gives its label only if its image
+# comes from a registry; the hub, the exporters and the other parts written here have no version.
+PY_VERSION = "import importlib.metadata as m, sys; print(m.version(sys.argv[1]))"
+PROBES = {
+    "open-webui": (["python3", "-c", "import json; print(json.load(open('/app/package.json'))['version'])"], r"(\S+)"),
+    "litellm": (["python3", "-c", PY_VERSION, "litellm"], r"(\S+)"),
+    "litellm-db": (["postgres", "--version"], r"PostgreSQL\) (\S+)"),
+    "prometheus": (["prometheus", "--version"], r"version (\S+)"),
+    "grafana": (["grafana", "--version"], r"version (\S+)"),
+    "node-exporter": (["node_exporter", "--version"], r"version (\S+)"),
+    "jupyter": (["jupyter", "lab", "--version"], r"(\S+)"),
+    "open-terminal": (["python3", "-c", PY_VERSION, "open-terminal"], r"(\S+)"),
+    "docling": (["python3", "-c", PY_VERSION, "docling-serve"], r"(\S+)"),
+    "kokoro": (["cat", "/app/VERSION"], r"(\S+)"),
+    "playwright": (["node", "-p", "require('/opt/playwright/node_modules/playwright/package.json').version"], r"(\S+)"),
+    "vpn-search": "label", "vpn-read": "label", "vpn-code": "label",
+}
 
 
 def sh(*cmd, timeout=120):
@@ -231,6 +254,17 @@ def image_info(ref):
     return json.loads(text)[0] if rc == 0 else None
 
 
+def service_version(name, ref, labels):
+    probe = PROBES.get(name)
+    if probe == "label" or (probe is None and not LOCAL_ONLY.match(ref)):
+        return labels.get("org.opencontainers.image.version", "")
+    if probe is None:
+        return ""
+    rc, text, _ = sh("docker", "exec", name, *probe[0], timeout=30)
+    m = re.search(probe[1], text) if rc == 0 else None
+    return m.group(1) if m else ""
+
+
 def containers(out):
     cache_file = STATE / "upstream.json"
     try:
@@ -242,9 +276,8 @@ def containers(out):
         name, ref, cid_image = c["Name"].lstrip("/"), c["Config"]["Image"], c["Image"]
         img = image_info(ref)
         labels = (img or {}).get("Config", {}).get("Labels") or {}
-        version = "" if LOCAL_ONLY.match(ref) else labels.get("org.opencontainers.image.version", "")
-        out.add("bstar_container_image_info", 1, {"container": name, "image": ref, "version": version},
-                "Each running container, its image and the version the image says it is")
+        out.add("bstar_container_image_info", 1, {"container": name, "image": ref, "version": service_version(name, ref, labels)},
+                "Each running container, its image and the version of the service in it (PROBES)")
         local = platform_id(ref, plat) if img else None
         if img:
             runs = local if cid_image == img["Id"] else platform_id(cid_image, plat)

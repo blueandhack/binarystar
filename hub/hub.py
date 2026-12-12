@@ -1181,6 +1181,10 @@ a{color:inherit}
 .dg .mspd{font-family:var(--mono);font-size:11.5px;fill:var(--mute)}.dg .mspd.wr{fill:var(--ink);font-weight:700}
 .dg .mgb{font-family:var(--mono);font-size:11.5px;fill:var(--ink)}.dg .mid.oth{fill:var(--mute)}
 .dg .n .ram{font-family:var(--mono);font-size:10px;letter-spacing:.03em;fill:var(--mute)}
+/* a service's version, a revision mark on its box's top edge (and on a tool's, in the tunnel rows),
+   on a paper patch that stops the lines it crosses */
+.dg .ver,.dg .tool .ver{font-family:var(--mono);font-size:9px;letter-spacing:.04em;fill:var(--ink2)}
+.dg .verbg,.dg .tool .verbg{fill:var(--paper);stroke:none}
 .dg .mk.pollux{fill:var(--pollux)}.dg .mk.castor{fill:var(--castor)}
 .dg .rule{stroke:var(--ink);stroke-width:1}.dg .hair{stroke:var(--hair)}
 .dg .lg text{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;fill:var(--mute)}
@@ -1580,6 +1584,14 @@ const NETS=[
  ['docker network · llm',[232,LC+42,938,188],[10,NC+42,380,496]],
  ['host network',[232,LC+248,614,88],[10,NC+552,380,152]]];
 const TUN=['vpn-search','vpn-read','vpn-code'],HELP=['docling','kokoro','videos','resolver'];
+// A box's version: what host/updates.py learns each hour from the service itself (README, "Versions"),
+// written short: no "v" before a dotted number, SearXNG's date without its commit.
+const VER=s=>String(s||'').replace(/^1\.1\.1-dev /,'').replace(/^v(?=\d+\.)/,'').replace(/^(\d{4}\.\d+\.\d+)-\w+$/,'$1');
+const verOf=n=>{const p=PB(n.box),vs=p.versions||{},ct=p.ct||{};
+ if(n.swap)return VER(vs['llama-swap']);if(n.engine)return VER(vs.halogen);if(n.id==='cluster')return VER(vs['llama.cpp']);
+ return VER(((n.ct&&ct[n.ct[0]])||{}).version)};   // its own container's: a tunnel's tools have theirs
+function setVer(id,t){const el=$(id),bg=$(id+'-bg');if(!el||el.textContent===t)return;el.textContent=t;if(!bg)return;
+ const b=t?el.getBBox():{x:0,y:0,width:0,height:0};bg.setAttribute('x',b.x-3);bg.setAttribute('y',b.y);bg.setAttribute('width',b.width&&b.width+6);bg.setAttribute('height',b.height)}
 const E=[ // [id, wide path, narrow path (none: wide only), kind, what moves it (flows below)]
  ['browser-owui',`M166 ${LP+94}H246`,`M107 56V${NP+64}`,'req','owui'],
  ['apps-litellm',`M166 ${LP+174}H246`,`M293 56V${NP+64}`,'req','apps'],
@@ -1622,13 +1634,13 @@ function nodeState(n){if(n.ext)return 'ext';
 function nodeUrl(n){if(n.ep!=null)return epUrl(EP[n.ep]);if(n.hub)return `http://${host(n.box)}/`;return ''}
 function drawDiagramOnce(){const nar=NARROW.matches;
  const node=n0=>{const n=pos(n0),u=nodeUrl(n),R=n.x+n.w;let tools='';
-  if(n.tools){let r=R-30;tools=n.tools.slice().reverse().map(k=>{const w=Math.round(k.length*6.7+24);r-=w;const g=`<g class="tool" id="tool-${k}"><rect x="${r+.5}" y="${n.y+10.5}" width="${w}" height="29"/><text x="${r+w/2}" y="${n.y+29}" text-anchor="middle">${k}</text></g>`;r-=8;return g}).join('')}
+  if(n.tools){let r=R-30;tools=n.tools.slice().reverse().map(k=>{const w=Math.round(k.length*6.7+24);r-=w;const g=`<g class="tool" id="tool-${k}"><rect x="${r+.5}" y="${n.y+10.5}" width="${w}" height="29"/><text x="${r+w/2}" y="${n.y+29}" text-anchor="middle">${k}</text><rect class="verbg" id="ver-tool-${k}-bg" width="0" height="0"/><text class="ver" id="ver-tool-${k}" x="${r+w-5}" y="${n.y+14}" text-anchor="end"></text></g>`;r-=8;return g}).join('')}
   const inner=`<g class="n" id="n-${n.id}" data-st="${nodeState(n)}"><title id="tt-${n.id}">${esc(n.t)}${u?' · '+esc(u):''}</title>
   <rect class="box" x="${n.x+.5}" y="${n.y+.5}" width="${n.w}" height="${n.h}"/><rect class="st" x="${R-16}" y="${n.y+12}" width="7" height="7"/>
   <text class="t" x="${n.x+14}" y="${n.y+23}">${esc(n.t)}</text><text class="s" id="s-${n.id}" x="${n.x+14}" y="${n.y+40}">${esc(n.s||'')}</text>${tools}
   ${n.engine?`<text class="lv" id="lv-${n.id}" x="${n.x+14}" y="${n.y+58}"></text>`:''}
   ${n.ct&&n.w>=150&&!n.tools?`<text class="ram" id="ram-${n.id}" x="${R-24}" y="${n.y+23}" text-anchor="end"></text>`:''}
-  ${n.swap?`<g id="dsw-${n.swap}"></g>`:''}</g>`;return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${inner}</a>`:inner};
+  ${n.swap?`<g id="dsw-${n.swap}"></g>`:''}${n.ct||n.swap||n.engine||n.id==='cluster'?`<rect class="verbg" id="ver-${n.id}-bg" width="0" height="0"/><text class="ver" id="ver-${n.id}" x="${R-8}" y="${n.y+3.5}" text-anchor="end"></text>`:''}</g>`;return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${inner}</a>`:inner};
  const mem=box=>{const m=memBox(box);return `<g><rect x="${m.X+.5}" y="${m.Y+.5}" width="${m.W}" height="${m.two?40+m.max*36:150}" fill="var(--paper)" stroke="var(--ink)"/><g id="dmem-${box}"></g></g>`};
  const nets=NETS.map(([l,w,nw])=>{const [x,y,ww,h]=nar?nw:w;return `<rect class="net" x="${x+.5}" y="${y+.5}" width="${ww}" height="${h}"/><text class="netl halo" x="${x+12}" y="${y+13}">${l}</text>`}).join('');
  const out=(X,Y,W,lines,step)=>`<rect x="${X+.5}" y="${Y+.5}" width="${W}" height="${100+(lines.length-1)*step+(step>15?14:22)}" fill="var(--paper)" stroke="var(--ink)"/>
@@ -1698,7 +1710,9 @@ function drawDiagram(){
  for(const n of N){const el=$('n-'+n.id),s=nodeState(n);if(el&&el.getAttribute('data-st')!==s)el.setAttribute('data-st',s);
   if(n.tunnel){const t=v&&v.tunnels.find(t=>t.name===n.id),city=t&&t.ip?t.city||'connected':'';
    setText('s-'+n.id,!v?'no vpn set up':v.want==='off'?(nar?'off':`${n.tunnel} · off: home line`):city?(nar?city:`${n.tunnel} · ${city}`):(nar?'down':`${n.tunnel} · down: tool offline`));
-   for(const k of n.tools){const g=$('tool-'+k),st=isUp(n.box)&&ctUp(n.box,k)?'up':'down';if(g&&g.getAttribute('data-st')!==st)g.setAttribute('data-st',st)}}
+   for(const k of n.tools){const g=$('tool-'+k),st=isUp(n.box)&&ctUp(n.box,k)?'up':'down';if(g&&g.getAttribute('data-st')!==st)g.setAttribute('data-st',st);
+    setVer('ver-tool-'+k,VER(((PB(n.box).ct||{})[k]||{}).version))}}
+  if(n.ct||n.swap||n.engine||n.id==='cluster')setVer('ver-'+n.id,verOf(n));
   if(n.engine){const e=ENG(n.box);setText('lv-'+n.id,e.length?e[0].slice(0,20)+(e.length>1?` +${e.length-1}`:''):'none running')}
   if(!n.ct)continue;const c=MEM(n.box).c,have=n.ct.filter(k=>c[k]!=null),u=nodeUrl(n);
   setText('ram-'+n.id,have.length?mib(have.reduce((a,k)=>a+c[k],0)):'');
