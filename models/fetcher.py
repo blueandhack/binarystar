@@ -266,10 +266,10 @@ def save_job(j):
 
 def progress(j, base=None):
     """Bytes on disk for a job, partial files included (same rule as ops/bstar-exporter.py)."""
-    return scan(j, base)[0]
+    return job_files(j, base)[0]
 
 
-def scan(j, base=None):
+def job_files(j, base=None):
     """(bytes on disk for a job, partial files included; when the newest of those files was last
     written, 0 with none)."""
     root = (base or MODELS) / j["repo"]
@@ -310,7 +310,7 @@ def job_view(j):
     elif j.get("status") == "copying to NAS":
         have = off_thread(("progress", j["repo"], j["pattern"]), lambda: progress(j, NAS), 0)
     else:
-        have, newest = scan(j)
+        have, newest = job_files(j)
     total = j.get("total") or 0
     status = j.get("status")
     note = j.get("note", "")
