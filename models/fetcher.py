@@ -1130,6 +1130,7 @@ ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;ma
   <tr><td>Chat while castor is busy</td><td><code>qwen4-35b-a3b-pollux</code></td><td>pollux</td><td>The same Qwen4 on pollux: ~160 tok/s, 1M context, reads images. A good second agent model.</td></tr>
   <tr><td>Step-by-step reasoning</td><td><code>gpt-oss-120b</code></td><td>pollux</td><td>Thinks before answering. ~50 tok/s, 128k context.</td></tr>
   <tr><td>No refusals, fast</td><td><code>qwen4-35b</code></td><td>castor</td><td>Qwen4 with the refusals removed, as fast as the original. 1M context, reads images.</td></tr>
+  <tr><td>No refusals, while castor is busy</td><td><code>qwen4-35b-pollux</code></td><td>pollux</td><td>The same uncensored Qwen4 on pollux. It and <code>qwen4-35b-a3b-pollux</code> don't fit together, so one unloads the other.</td></tr>
   <tr><td>No refusals, harder questions</td><td><code>qwen3.8-flash-next-uncensored</code></td><td>pollux</td><td>Smarter, but slow to read long prompts (~550 tok/s). Keep prompts short.</td></tr>
   <tr><td>Authorized security work</td><td><code>qwen4-35b-cyber</code></td><td>castor</td><td>Qwen4 tuned for red-teaming, exploits and threat intel, with fewer refusals there. ~150 tok/s, 1M context, reads images.</td></tr>
   <tr><td>Search and RAG</td><td><code>qwen3-embedding-0.6b</code></td><td>pollux</td><td>Embeddings only (<code>/v1/embeddings</code>). Always loaded.</td></tr>
@@ -1358,6 +1359,7 @@ const GM=[
  {id:'qwen4-35b-a3b-pollux',name:'Qwen4 35B (pollux)',ctx:1048576,out:32768,think:1,img:1},
  {id:'gpt-oss-120b',name:'gpt-oss 120B',ctx:131072,out:32768,think:1},
  {id:'qwen4-35b',name:'Qwen4 35B uncensored',ctx:1048576,out:32768,think:1,img:1},
+ {id:'qwen4-35b-pollux',name:'Qwen4 35B uncensored (pollux)',ctx:1048576,out:32768,think:1,img:1},
  {id:'qwen3.8-flash-next-uncensored',name:'Qwen3.8 Flash-Next uncensored',ctx:262144,out:32768,think:1},
  {id:'qwen4-35b-cyber',name:'Qwen4 35B Cyber',ctx:1048576,out:32768,think:1,img:1},
  {id:'minimax-m2.5',name:'MiniMax M2.5 230B',ctx:32768,out:8192,think:1}];

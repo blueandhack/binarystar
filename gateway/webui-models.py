@@ -40,7 +40,7 @@ HIDDEN = {"qwen3-embedding-0.6b", "qwen3-reranker-0.6b", "qwen3.5-4b"}
 # The chat menu's order: the usual first choice first. The hub lists models in the same order (hub/hub.py, ORDER),
 # with the image models (IMAGE_MODELS) before the hidden ones.
 ORDER = ["qwen4-35b-a3b", "qwen3.8-flash-next", "qwen3.8-flash-next-1m", "qwen3-coder-next", "qwen4-35b-a3b-pollux", "gpt-oss-120b",
-         "qwen4-35b", "qwen3.8-flash-next-uncensored", "qwen4-35b-cyber", "minimax-m2.5", "cluster", "arena", "qwen3-embedding-0.6b", "qwen3-reranker-0.6b",
+         "qwen4-35b", "qwen4-35b-pollux", "qwen3.8-flash-next-uncensored", "qwen4-35b-cyber", "minimax-m2.5", "cluster", "arena", "qwen3-embedding-0.6b", "qwen3-reranker-0.6b",
          "qwen3.5-4b"]
 DEFAULT = "qwen4-35b-a3b"      # for new chats, unless a default was already chosen in the admin page
 WEB_SEARCH = {"web.search.enable": True, "web.search.engine": "searxng",

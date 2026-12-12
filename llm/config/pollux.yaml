@@ -98,6 +98,24 @@ models:
     checkEndpoint: /v1/models
     unloadTimeout: 60
 
+  qwen4-35b-pollux:
+    name: "Uncensored: Qwen4 35B on pollux"
+    description: "The same uncensored Qwen4 as castor's, free while castor is busy. ~150 tok/s, answers start at once, 1M context, reads images."
+    capabilities:
+      context: 1048576
+      in: [text, image]
+      tools: true
+    # castor's qwen4-35b on pollux since 2026-12-11: the same Halogen checkpoint (copied from
+    # castor's /srv/models/local; built there, README "Uncensored models") and ctl.py settings, so
+    # thinking is off unless the request sends "enable_thinking": true. Checked on pollux the same
+    # day: 150 tok/s on code, tool calls, images, and no refusal on a grey-zone request. Two Qwen4s
+    # (108) don't fit in the pool, so it and the quick chat model unload each other; it goes first.
+    capacities: {mem: 54}     # 35.1 GPU + 18.4 weights in the file cache, measured on pollux
+    evict_cost: 1
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-abliterated
+    checkEndpoint: /v1/models
+    unloadTimeout: 60
+
   qwen3.8-flash-next-uncensored:
     name: "Uncensored: Qwen3.8 Flash-Next"
     description: "The smartest model without refusals (abliterated Flash-Next). ~55 tok/s, but slow to read long prompts (~550 tok/s). 256k context."

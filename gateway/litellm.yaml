@@ -23,6 +23,8 @@ model_list:
     litellm_params: { model: openai/gpt-oss-120b, api_base: "http://pollux:8080/v1", api_key: none }
   - model_name: qwen4-35b-a3b-pollux
     litellm_params: { model: openai/qwen4-35b-a3b-pollux, api_base: "http://pollux:8080/v1", api_key: none }
+  - model_name: qwen4-35b-pollux
+    litellm_params: { model: openai/qwen4-35b-pollux, api_base: "http://pollux:8080/v1", api_key: none }
   - model_name: qwen3.8-flash-next-uncensored
     litellm_params: { model: openai/qwen3.8-flash-next-uncensored, api_base: "http://pollux:8080/v1", api_key: none }
   - model_name: qwen3-embedding-0.6b
