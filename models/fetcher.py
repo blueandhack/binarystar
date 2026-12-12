@@ -46,6 +46,7 @@ GiB = 2**30
 ONE_BOX = 104 * GiB      # weights that fit one box's 114 GiB GPU limit with room for context
 CLUSTER = 200 * GiB      # both boxes together over llama.cpp RPC; the limit cluster/serve.sh enforces
 JOBS = MODELS / ".downloads"
+PULL_STALL = 600         # a pull.sh download none of whose files changed for this long has stopped
 HF = "https://huggingface.co"
 
 lock = threading.Lock()
@@ -265,8 +266,14 @@ def save_job(j):
 
 def progress(j, base=None):
     """Bytes on disk for a job, partial files included (same rule as ops/bstar-exporter.py)."""
+    return scan(j, base)[0]
+
+
+def scan(j, base=None):
+    """(bytes on disk for a job, partial files included; when the newest of those files was last
+    written, 0 with none)."""
     root = (base or MODELS) / j["repo"]
-    have = 0
+    have, newest = 0, 0.0
     if root.is_dir():
         pat, pat_dir = j["pattern"], os.path.dirname(j["pattern"])
         for dirpath, _dirs, files in os.walk(root):
@@ -274,37 +281,49 @@ def progress(j, base=None):
                 full = os.path.join(dirpath, f)
                 rel = os.path.relpath(full, root)
                 try:
-                    size = os.lstat(full).st_size
+                    st = os.lstat(full)
                 except OSError:
                     continue
                 if rel.startswith(".cache/huggingface/download/") and rel.endswith(".incomplete"):
                     inner = os.path.dirname(rel[len(".cache/huggingface/download/"):])
-                    if fnmatch.fnmatch(inner, pat_dir) or inner == pat_dir:
-                        have += size
+                    counts = fnmatch.fnmatch(inner, pat_dir) or inner == pat_dir
                 elif rel.endswith(".part") and fnmatch.fnmatch(rel[:-5], pat):
-                    have += size
-                elif not rel.startswith(".") and fnmatch.fnmatch(rel, pat):
-                    have += size
+                    counts = True
+                else:
+                    counts = not rel.startswith(".") and fnmatch.fnmatch(rel, pat)
+                if counts:
+                    have += st.st_size
+                    newest = max(newest, st.st_mtime)
         if j.get("parts"):
             joined = root / PARTS.sub(".gguf", j["files"][0]) if j.get("files") else None
             if joined and joined.exists():
-                have = max(have, joined.stat().st_size)
-    return have
+                st = joined.stat()
+                have, newest = max(have, st.st_size), max(newest, st.st_mtime)
+    return have, newest
 
 
 def job_view(j):
     jid = job_id(j["repo"], j["pattern"])
+    newest = 0.0
     if str(j.get("status", "")).startswith("copying") and jid in COPIED:
         have = COPIED[jid]               # counted by the copy itself: no file checks on the NAS
     elif j.get("status") == "copying to NAS":
         have = off_thread(("progress", j["repo"], j["pattern"]), lambda: progress(j, NAS), 0)
     else:
-        have = progress(j)
+        have, newest = scan(j)
     total = j.get("total") or 0
     status = j.get("status")
-    if not status:  # started by pull.sh: infer from the files
-        status = "done" if total and have >= total * 0.999 else "downloading (pull.sh)"
     note = j.get("note", "")
+    if not status:  # started by pull.sh: infer from the files
+        if total and have >= total * 0.999:
+            status = "done"
+        elif time.time() - max(newest, j.get("started") or 0) > PULL_STALL:
+            # pull.sh records how each download ends, but a run killed outright, or a folder deleted
+            # by hand, records nothing: with none of its files written for a while, no pull.sh is
+            # on it. (The hub and host/autoupdate.py count a download as running until it ends.)
+            status, note = "failed", f"pull.sh stopped: none of its files changed for {PULL_STALL // 60} minutes"
+        else:
+            status = "downloading (pull.sh)"
     if status == "done" and total and have < total * 0.999:
         # Finished, then deleted from this box (the job's note outlives the files): say so rather
         # than show a done job at 0% with a Serve button for files that aren't there.
