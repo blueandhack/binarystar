@@ -279,7 +279,7 @@ models:
     name: "Images: Qwen-Image 2.1 Turbo"
     description: "Makes pictures (about 20 s), and edits (about 60 s) or combines the ones you give it. Spells right. Few content filters."
     ttl: 900
-    capacities: {mem: 34}     # 33.0 at peak, combining two pictures (24.5 between pictures)
+    capacities: {mem: 34}     # 33.0 at peak, combining two pictures or moving one into a pose (24.5 between)
     evict_cost: 1
     cmd: comfyui-run ${MODEL_ID} ${PORT} /models/Comfy-Org/Qwen-Image-2.1
     checkEndpoint: /system_stats

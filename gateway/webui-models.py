@@ -110,6 +110,18 @@ IMAGE_CONNECTIONS = [
                 "edit_nodes": COMFYUI_NODES + [{"type": "image", "key": "image", "node_ids": ["20", "21", "22", "23"]}],
                 "capabilities": {"image_generation": True, "image_edit": True},
                 "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
+    # The Pose picker's transfer (models/poses/README.md): the same qwen-image-2.1 and container, with the
+    # VNCCS Pose Studio LoRA and a fixed prompt; picture 1 is the chosen pose's mannequin, picture 2 the
+    # character. Never in the Image menu: patch.py hides it there and switches an edit to it only when a
+    # pose is chosen. The everyday model, so for everyone.
+    {"id": "binarystar-qwen-image-21-pose", "name": "Qwen-Image 2.1 pose (pollux)", "type": "comfyui",
+     "url": "http://host.docker.internal:8080/upstream/qwen-image-2.1", "key": "",
+     "config": {"enable": True, "model_ids": ["qwen-image-2.1"], "auth_type": "none",
+                "edit_workflow": (COMFYUI / "qwen-image-2.1-pose.json").read_text(),
+                "edit_nodes": [{"type": "seed", "key": "noise_seed", "node_ids": ["8"]},
+                               {"type": "image", "key": "image", "node_ids": ["20", "21"]}],
+                "capabilities": {"image_generation": False, "image_edit": True},
+                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
     # Qwen-Image 2.1 with tawsLoRa's NSFW LoRA (qwen-image-2.1-nsfw), for pictures from text only: no edit
     # workflow, so it never edits a picture someone uploads. No access grants: admins only.
     {"id": "binarystar-qwen-image-21-nsfw", "name": "Qwen-Image 2.1 NSFW (pollux, admins)", "type": "comfyui",
@@ -147,7 +159,7 @@ ARENA = {"id": "arena", "box": "cluster", "name": "Compare: blind pick",
          "description": "Answers with a random chat model and hides which one until you rate it. Pick it twice "
                         "side by side to compare two. Loading a model can add 10-60 s.",
          "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "gpt-oss-120b"]}
-SETTINGS_VERSION = 19
+SETTINGS_VERSION = 20
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button

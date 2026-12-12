@@ -7,6 +7,7 @@
 #   ./models/pull.sh images      # only the image models (~80GB)
 #   ./models/pull.sh rapid       # Phr00t's Qwen-Image-Edit Rapid AIO, SFW and NSFW (~57GB down, ~41GB kept)
 #   ./models/pull.sh nsfw        # Qwen-Image 2.1 with an NSFW LoRA, admins only (~8GB, plus images' Qwen-Image 2.1)
+#   ./models/pull.sh poses       # draw the chat page's Pose picker again (models/poses; needs make gateway)
 #   ./models/pull.sh video       # MiniMax H3, video with sound (~37GB; see its license, README "Video")
 #   ./models/pull.sh ltx         # LTX-2.3, the second video model, also with sound (~34GB)
 #   ./models/pull.sh cluster     # the two-box models for Phase 3 (~340GB)
@@ -231,6 +232,8 @@ img_q21() {
   local stock=text_encoders/qwen3vl_8b_int8_convrot.safetensors src=Qwen-Image-2.1-Turbo-Uncensored-Q8_0.gguf
   get "$repo" 'diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors'
   get "$repo" 'vae/qwen_image_2.1_vae_bf16.safetensors'
+  # MIUProject's VNCCS Pose Studio LoRA, for the chat page's Pose picker (img_poses below)
+  get MIUProject/VNCCS_PoseStudio_QI2.1 VNCCS_QI2_PoseStudioV1.1.safetensors
   if [[ -f "$dir/$repo/$enc" ]]; then echo "    already have $enc"; return; fi
   get "$repo" "$stock"
   get "$unc" "$src"
@@ -250,6 +253,34 @@ img_nsfw() {
   echo "4e1b8db3ef339aae3b5d2ef6d9b5c0261329559b6da790481535ebba9de77685  $dir/IMOON007/qwen2_1-femaledVaginus-nsfw/$lora" \
     | sha256sum -c - || { echo "    $lora is not Civitai's file: deleted" >&2; rm -f "$dir/IMOON007/qwen2_1-femaledVaginus-nsfw/$lora"; exit 1; }
 }
+# The chat page's Pose picker (models/poses/README.md): the poses in models/poses/poses.json, each
+# drawn as a grey mannequin by VNCCS Pose Studio's renderer in headless Chromium (the gateway's
+# Playwright image, so run make gateway first), into $dir/binarystar/poses. Drawn again every time.
+img_poses() {
+  local vnccs=decc6bc24953840fe2e9f6074d20a60741b9fd8a out="$dir/binarystar/poses" tmp repo rev
+  docker image inspect binarystar/playwright >/dev/null 2>&1 \
+    || { echo "    poses: needs the binarystar/playwright image: run make gateway first" >&2; return 1; }
+  # Each step checks itself: set -e does not hold in a function run as "img_poses || true".
+  tmp="$(mktemp -d)" || return 1
+  echo "==> VNCCS Pose Studio's renderer (ComfyUI_VNCCS_Utils ${vnccs:0:7})"
+  curl -fsSL "https://codeload.github.com/AHEKOT/ComfyUI_VNCCS_Utils/tar.gz/$vnccs" \
+    | tar -xz -C "$tmp" --strip-components=1 --wildcards '*/web/*' || { rm -rf "$tmp"; return 1; }
+  while read -r repo rev; do
+    echo "==> $repo poses (${rev:0:7})"
+    hf download "$repo" --revision "$rev" --include 'poses/*' --local-dir "$tmp/lib/$repo" >/dev/null \
+      || { rm -rf "$tmp"; return 1; }
+  done < <(python3 -c 'import json,sys; [print(r, v) for r, v in json.load(open(sys.argv[1]))["sources"].items()]' \
+             "$here/models/poses/poses.json")
+  rm -rf "$out.part" && mkdir -p "$out.part" || { rm -rf "$tmp"; return 1; }
+  if docker run --rm --network none --user "$(id -u):$(id -g)" -v "$tmp:/w:ro" -v "$here/models/poses:/r:ro" \
+       -v "$out.part:/out" binarystar/playwright node /r/render.cjs /w/web /w/lib /r/poses.json /out; then
+    rm -rf "$out" && mv "$out.part" "$out"
+  else
+    echo "    poses: drawing failed; kept the poses there were" >&2; rm -rf "$out.part"; false
+  fi
+  local ok=$?; rm -rf "$tmp"; return $ok
+}
+
 img_photo() { get dawncreates/UnCanny-Photorealism-Chroma-GGUF 'UnCanny_v1.3-flash-Q8_0.gguf'
               get comfyanonymous/flux_text_encoders 't5xxl_fp16.safetensors'
               get Comfy-Org/z_image_turbo 'split_files/vae/ae.safetensors'; }
@@ -299,9 +330,10 @@ case "${1:-}" in
   fast)    fast ;;
   castor)  coder; qwen4; halogen_qwen4; minimax ;;
   pollux)  gpt_oss; halogen_qwen4; flash_unc; embedder; reranker; helper; img_edit; img_fast; img_q21; img_photo ;;
-  images)  img_edit; img_fast; img_q21; img_photo ;;
+  images)  img_edit; img_fast; img_q21; img_photo; img_poses || true ;;
   rapid)   img_rapid ;;
   nsfw)    img_q21; img_nsfw ;;
+  poses)   img_poses ;;
   video)   video ;;
   ltx)     ltx ;;
   cluster) reap; qwen397 ;;
@@ -311,6 +343,6 @@ case "${1:-}" in
   loom-qwen4) qwen4_loom ;;
   halogen) halogen_qwen4; halogen_flash ;;
   note)    note_size "$2" "$3"; exit ;;   # record a download's size without fetching it
-  *) sed -n '2,19p' "$0"; exit 1 ;;
+  *) sed -n '2,20p' "$0"; exit 1 ;;
 esac
 df -h "$dir"

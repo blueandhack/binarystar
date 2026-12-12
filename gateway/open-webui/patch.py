@@ -1,4 +1,4 @@
-"""Wire private_chats.py, vpn_status.py and the picture size menu into Open WebUI (run by the image build in gateway/compose.yaml).
+"""Wire private_chats.py, vpn_status.py, poses.py and the picture size menu into Open WebUI (run by the image build in gateway/compose.yaml).
 
 Each change finds its place by an exact piece of Open WebUI's code that must occur once. When a new
 Open WebUI moves one, the build stops here with the file and the text it looked for, and the
@@ -117,4 +117,51 @@ edit("utils/middleware.py",
      "from open_webui.utils.images.connections import get_requested_image_model\n",
      "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n")
 
-print("patch.py: temporary chats (and their machine), the VPN badge's route and the picture size patched")
+# The Pose picker (poses.py; its + menu row is brand/image-pose.js): its routes, beside the VPN's.
+shutil.copy(HERE / "poses.py", APP / "utils" / "binarystar_poses.py")
+edit("main.py",
+     "app.include_router(_binarystar_vpn_router)\n",
+     "app.include_router(_binarystar_vpn_router)\n"
+     "from open_webui.utils.binarystar_poses import router as _binarystar_poses_router\n\n"
+     "app.include_router(_binarystar_poses_router)\n")
+# A chosen pose turns the image tool's picture into one in that pose: the picture given to it, or the
+# one it has just made. The transfer runs as the image tool's own edit, so its access check applies.
+edit("tools/builtin.py",
+     "        model = get_requested_image_model(__metadata__)\n        metadata = (\n",
+     "        model = get_requested_image_model(__metadata__)\n"
+     "        pose = requested_pose(__metadata__)\n        metadata = (\n")
+edit("tools/builtin.py",
+     "                form_data=EditImageForm(prompt=prompt, image=resolved_images, size=size, model=model),\n",
+     "                form_data=pose_form(pose, resolved_images[0]) if pose\n"
+     "                else EditImageForm(prompt=prompt, image=resolved_images, size=size, model=model),\n")
+edit("tools/builtin.py",
+     "                form_data=CreateImageForm(prompt=prompt, size=get_requested_image_size(__metadata__) or size, model=model),\n"
+     "                metadata=metadata,\n                user=user,\n            )\n",
+     "                form_data=CreateImageForm(prompt=prompt, size=get_requested_image_size(__metadata__) or size, model=model),\n"
+     "                metadata=metadata,\n                user=user,\n            )\n"
+     "            if pose and images:\n"
+     "                images = await image_edits(\n"
+     "                    request=__request__, form_data=pose_form(pose, images[0]['url']), metadata=metadata, user=user\n"
+     "                )\n")
+edit("tools/builtin.py",
+     "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n",
+     "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n"
+     "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n")
+# The chat's older image path (models without tool calling) applies a pose to edits only.
+edit("utils/middleware.py",
+     "form_data=EditImageForm(prompt=prompt, image=input_images, model=get_requested_image_model(metadata)),",
+     "form_data=pose_form(requested_pose(metadata), input_images[0]) if requested_pose(metadata)\n"
+     "                else EditImageForm(prompt=prompt, image=input_images, model=get_requested_image_model(metadata)),")
+edit("utils/middleware.py",
+     "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n",
+     "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n"
+     "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n")
+# The transfer is no model to pick: kept out of the Image menu, and the admin's list says what it is.
+edit("routers/images.py",
+     "        for model in await get_image_models(request, user)\n    ]",
+     "        for model in await get_image_models(request, user)\n        if not is_pose_connection(model)\n    ]")
+edit("routers/images.py",
+     "\n@router.get('/models')\n",
+     "\nfrom open_webui.utils.binarystar_poses import is_pose_connection\n\n\n@router.get('/models')\n")
+
+print("patch.py: temporary chats (and their machine), the VPN badge's route, the picture size and poses patched")

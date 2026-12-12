@@ -1,0 +1,252 @@
+/* Binary Star on the chat page: the Pose picker (models/poses/README.md). The message box's + menu
+   gets a Pose row under Image (and its Size row). It opens a sheet of grey mannequins, grouped
+   Standing, Action, Sitting, Kneeling, Crouching and Lying, with a search; the poses and their small
+   pictures come from /api/binarystar/poses (gateway/open-webui/poses.py).
+
+   A chosen pose is for the next picture only: it shows as a tag above the message box (× takes it
+   off) and goes with the next message sent while Image is on, as features.image_generation.pose,
+   beside the model pick and the size; then it is cleared. The server then puts the character in
+   the picture given to the image tool, or in the one it has just made, into that pose. Loaded after
+   image-size.js (the image build in gateway/compose.yaml). */
+(() => {
+  const KEY = 'bstar-image-pose';            // this tab only (sessionStorage): {id, name}
+  const TOUCH = matchMedia('(pointer: coarse)').matches;
+  let index = null;                          // {groups, poses}, fetched when first needed
+
+  const chosen = () => {
+    try { return JSON.parse(sessionStorage.getItem(KEY)) || null; } catch (e) { return null; }
+  };
+  function choose(pose) {
+    if (pose) sessionStorage.setItem(KEY, JSON.stringify({ id: pose.id, name: pose.name }));
+    else sessionStorage.removeItem(KEY);
+    refresh();
+  }
+  const thumb = id => `/api/binarystar/poses/${encodeURIComponent(id)}.webp`;
+
+  // The request: add the pose to the Image feature, once.
+  const send = window.fetch;
+  window.fetch = function (input, init) {
+    try {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : '';
+      const pose = chosen();
+      if (pose && init && typeof init.body === 'string' && /\/api\/(v1\/)?chat\/completions(\?|$)/.test(url)) {
+        const body = JSON.parse(init.body);
+        const image = body && body.features && body.features.image_generation;
+        if (image) {
+          body.features.image_generation = { ...(typeof image === 'object' ? image : {}), pose: pose.id };
+          init = { ...init, body: JSON.stringify(body) };
+          choose(null);
+        }
+      }
+    } catch (e) {
+      // not JSON, or not ours: send it as it was
+    }
+    return send.call(this, input, init);
+  };
+
+  const css = document.createElement('style');
+  css.textContent = `
+#bstar-pose-sheet{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
+ background:color-mix(in oklab,var(--app-fg,#111) 28%,transparent)}
+#bstar-pose-sheet>section{display:flex;flex-direction:column;width:min(920px,100vw - 24px);height:min(760px,100dvh - 24px);
+ background:var(--app-bg,#F2F1EC);color:var(--app-fg,#111);border:1px solid var(--app-fg,#111)}
+#bstar-pose-sheet header{display:flex;align-items:baseline;gap:12px;padding:14px 16px 10px;border-bottom:1px solid var(--app-fg,#111)}
+#bstar-pose-sheet h2{margin:0;font-size:18px;font-weight:600;letter-spacing:-.01em}
+#bstar-pose-sheet .bp-note{flex:1;font-size:12.5px;color:var(--bstar-mute,#777)}
+#bstar-pose-sheet .bp-tag{font:500 10.5px/1 var(--font-mono,monospace);letter-spacing:.09em;text-transform:uppercase}
+#bstar-pose-sheet .bp-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--bstar-hair,#ccc)}
+#bstar-pose-sheet .bp-bar button,#bstar-pose-sheet header button{border:1px solid var(--bstar-hair,#ccc);background:transparent;
+ color:inherit;padding:0 9px;height:${TOUCH ? 36 : 26}px;cursor:pointer}
+#bstar-pose-sheet .bp-bar button[aria-pressed=true]{background:var(--app-fg,#111);color:var(--app-bg,#fff);border-color:var(--app-fg,#111)}
+#bstar-pose-sheet input{flex:1 1 160px;min-width:120px;height:${TOUCH ? 36 : 26}px;padding:0 9px;border:1px solid var(--bstar-hair,#ccc);
+ background:transparent;color:inherit;font:inherit;font-size:${TOUCH ? 16 : 13}px;outline-offset:-1px}
+#bstar-pose-sheet .bp-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(${TOUCH ? 104 : 116}px,1fr));
+ align-content:start;gap:1px;background:var(--bstar-hair,#ccc);border-bottom:1px solid var(--bstar-hair,#ccc)}
+#bstar-pose-sheet .bp-grid button{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:6px 6px 8px;border:0;
+ background:var(--app-bg,#fff);color:inherit;cursor:pointer;text-align:left}
+#bstar-pose-sheet .bp-grid button:hover,#bstar-pose-sheet .bp-grid button:focus-visible{outline:1px solid var(--app-fg,#111);outline-offset:-1px}
+#bstar-pose-sheet .bp-grid button[aria-pressed=true]{outline:2px solid var(--app-fg,#111);outline-offset:-2px}
+#bstar-pose-sheet .bp-grid img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;display:block}
+#bstar-pose-sheet .bp-grid span{font-size:12px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.5em}
+#bstar-pose-sheet .bp-empty{grid-column:1/-1;padding:40px 16px;background:var(--app-bg,#fff);color:var(--bstar-mute,#777);font-size:13px}
+#bstar-pose-sheet footer{display:flex;justify-content:space-between;align-items:center;padding:8px 16px;color:var(--bstar-mute,#777)}
+#bstar-pose-tag{display:flex;align-items:center;gap:8px;margin:8px 12px 0;padding:4px 4px 4px 6px;width:max-content;max-width:calc(100% - 24px);
+ border:1px solid var(--app-fg,#111);color:var(--app-fg,#111)}
+#bstar-pose-tag img{width:28px;height:28px;object-fit:contain;background:#fff}
+#bstar-pose-tag b{font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bstar-pose-tag button{border:0;background:transparent;color:inherit;cursor:pointer;width:${TOUCH ? 36 : 24}px;height:${TOUCH ? 36 : 24}px;font-size:16px;line-height:1}
+`;
+  document.head.append(css);
+
+  async function load() {
+    if (index && index.poses.length) return index;
+    const r = await send.call(window, '/api/binarystar/poses', { credentials: 'same-origin' });
+    index = r.ok ? await r.json() : { groups: [], poses: [] };
+    return index;
+  }
+
+  // The sheet of poses.
+  function openSheet() {
+    if (document.getElementById('bstar-pose-sheet')) return;
+    const back = document.activeElement;
+    const sheet = document.createElement('div');
+    sheet.id = 'bstar-pose-sheet';
+    sheet.innerHTML =
+      '<section role="dialog" aria-modal="true" aria-labelledby="bstar-pose-title">' +
+      '<header><h2 id="bstar-pose-title">Pose</h2><span class="bp-note">Puts the character in your picture, ' +
+      'or in the new one, into this pose. For the next picture only.</span>' +
+      '<button type="button" data-close aria-label="Close">Close</button></header>' +
+      '<div class="bp-bar" role="toolbar" aria-label="Groups"></div>' +
+      '<div class="bp-grid" role="list"></div>' +
+      '<footer><span class="bp-tag" data-count></span><button type="button" data-none class="bp-tag" ' +
+      'style="border:0;background:none;color:inherit;cursor:pointer;padding:6px 0">No pose</button></footer></section>';
+    document.body.append(sheet);
+    const bar = sheet.querySelector('.bp-bar'), grid = sheet.querySelector('.bp-grid');
+    const count = sheet.querySelector('[data-count]');
+    let group = 'All', query = '';
+
+    const close = () => {
+      sheet.remove();
+      document.removeEventListener('keydown', onKey, true);
+      if (back && back.isConnected) back.focus();
+    };
+    const onKey = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    sheet.addEventListener('pointerdown', e => { if (e.target === sheet) close(); });
+    sheet.querySelector('[data-close]').onclick = close;
+    sheet.querySelector('[data-none]').onclick = () => { choose(null); close(); };
+
+    function draw() {
+      const q = query.trim().toLowerCase();
+      const now = chosen();
+      const list = index.poses.filter(p => (group === 'All' || p.group === group) && (!q || p.name.toLowerCase().includes(q)));
+      grid.replaceChildren(...list.map(p => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('role', 'listitem');
+        b.setAttribute('aria-pressed', !!now && now.id === p.id);
+        b.title = `${p.name} (${p.group})`;
+        b.innerHTML = `<img loading="lazy" decoding="async" alt="" width="192" height="192"><span></span>`;
+        b.firstChild.src = thumb(p.id);
+        b.lastChild.textContent = p.name;
+        b.onclick = () => { choose(p); close(); };
+        return b;
+      }));
+      if (!list.length) {
+        const e = document.createElement('div');
+        e.className = 'bp-empty';
+        e.textContent = index.poses.length ? 'No pose by that name.' : 'No poses on this box yet (models/pull.sh poses).';
+        grid.append(e);
+      }
+      count.textContent = `${list.length} of ${index.poses.length}`;
+      for (const b of bar.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.group === group);
+    }
+
+    load().then(() => {
+      for (const g of ['All', ...index.groups]) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.group = g;
+        b.className = 'bp-tag';
+        b.textContent = g;
+        b.onclick = () => { group = g; draw(); };
+        bar.append(b);
+      }
+      const search = document.createElement('input');
+      search.type = 'search';
+      search.placeholder = 'Search poses';
+      search.setAttribute('aria-label', 'Search poses');
+      search.oninput = () => { query = search.value; draw(); };
+      bar.append(search);
+      draw();
+      if (!TOUCH) search.focus();
+    });
+  }
+
+  // The + menu's row, under Image's Size row (or Image itself).
+  function build(like) {
+    const row = document.createElement('div');
+    row.id = 'bstar-image-pose';
+    row.className = like.className;
+    row.setAttribute('role', 'menuitem');
+    row.tabIndex = -1;
+    row.innerHTML =
+      '<div class="flex flex-1 gap-2 items-center truncate">' +
+      '<div class="shrink-0" style="display:flex"><svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true" ' +
+      'fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><circle cx="7" cy="2.4" r="1.6"/>' +
+      '<path d="M7 4.6v4.2M7 8.8 4.4 13M7 8.8l2.6 4.2M2.6 5.2 7 6.2l4.4-1"/></svg></div>' +
+      '<div class="truncate">Pose <span data-bstar-name class="ms-0.5 text-xs text-base-500"></span></div></div>';
+    const open = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      // close the + menu the way it closes itself, then open the sheet over the page
+      (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      requestAnimationFrame(openSheet);
+    };
+    row.addEventListener('click', open);
+    row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') open(e); });
+    paint(row);
+    return row;
+  }
+
+  function paint(row) {
+    const c = chosen();
+    row.querySelector('[data-bstar-name]').textContent = c ? c.name : 'None';
+  }
+
+  // The tag above the message box while a pose waits for the next picture.
+  function tag() {
+    const box = document.getElementById('message-input-container');
+    const c = chosen();
+    let t = document.getElementById('bstar-pose-tag');
+    if (!box || !c) { if (t) t.remove(); return; }
+    if (!t || t.parentElement !== box || t.dataset.id !== c.id) {
+      if (t) t.remove();
+      t = document.createElement('div');
+      t.id = 'bstar-pose-tag';
+      t.dataset.id = c.id;
+      t.innerHTML = '<img alt=""><span class="bp-tag" style="font:500 10.5px/1 var(--font-mono,monospace);' +
+        'letter-spacing:.09em;text-transform:uppercase">Pose</span><b></b><button type="button">×</button>';
+      t.querySelector('img').src = thumb(c.id);
+      t.querySelector('b').textContent = c.name;
+      t.querySelector('button').setAttribute('aria-label', `Take off the pose ${c.name}`);
+      t.querySelector('button').onclick = () => choose(null);
+      t.querySelector('b').onclick = openSheet;
+      t.querySelector('b').style.cursor = 'pointer';
+      box.prepend(t);
+    }
+  }
+
+  function place() {
+    const pick = [...document.querySelectorAll('button[role="menuitem"][aria-label]')]
+      .find(b => /image/i.test(b.getAttribute('aria-label')));
+    const imageRow = pick && pick.closest('[role="presentation"]');
+    const item = imageRow && imageRow.parentElement;
+    const ours = document.getElementById('bstar-image-pose');
+    if (!item) { if (ours) ours.remove(); }
+    else {
+      const size = document.getElementById('bstar-image-size');
+      const after = size && size.previousElementSibling === item ? size : item;
+      if (!ours || ours.previousElementSibling !== after) {
+        if (ours) ours.remove();
+        after.after(build(imageRow));
+      }
+    }
+    tag();
+  }
+
+  function refresh() {
+    const row = document.getElementById('bstar-image-pose');
+    if (row) paint(row);
+    tag();
+  }
+
+  let queued = false;
+  new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; place(); });
+  }).observe(document.documentElement, { childList: true, subtree: true });
+})();

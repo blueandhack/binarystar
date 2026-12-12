@@ -1,0 +1,56 @@
+# Poses for the chat page
+
+The chat page's **+** → **Pose** row (README, "Images") moves the character in a picture into a pose
+chosen from a sheet of grey mannequins. This folder makes those mannequins.
+
+| File | What it is |
+|---|---|
+| `poses.json` | The 194 poses offered: an id, a name, a group, and the file it comes from |
+| `render.html` | Poses VNCCS Pose Studio's body and captures it as its ComfyUI node does for Qwen-Image 2.1 |
+| `render.cjs` | Runs `render.html` in headless Chromium for every pose in `poses.json` |
+
+`./models/pull.sh poses` (also run by `pull.sh images`) downloads, at pinned versions:
+
+- **VNCCS Pose Studio's renderer**, the `web/` folder of AHEKOT/ComfyUI_VNCCS_Utils (MIT). It carries
+  the MakeHuman body (CC0) and the three.js code that poses and draws it.
+- **The pose files** from two VNCCS pose libraries on Hugging Face, both MIT:
+  MIUProject/VNCCS_PoseLibrary_Main and Totemistyk/Ballet_PoseStudio.
+
+It then draws every pose in a container of the gateway's Playwright image (`binarystar/playwright`,
+so run `make gateway` first) with no network. The output goes to `$MODELS_DIR/binarystar/poses`:
+`<id>.png` (1024x1024, what the transfer is given), `<id>.webp` (192x192, for the sheet) and
+`index.json`. A full run takes about half a minute; it replaces the folder only when it succeeds.
+Open WebUI reads that folder read-only (`gateway/compose.yaml`), so new poses show without a restart.
+
+## How the pictures are drawn
+
+As the Pose Studio node captures for Qwen-Image 2.1, in its official workflow: the body at its middle
+settings (age 25, every slider at 0.5, no genitals), grey (the "dummy" skin), on white, with its two
+lights (a directional light and an ambient light), framed to fit with an 8% margin. The libraries'
+preview pictures are not used.
+
+## What was left out
+
+The two libraries hold 252 poses. Each was looked at as a mannequin, and 58 are left out of
+`poses.json`: poses that are sexual in a character (legs spread to the viewer, presenting from behind,
+bent over, hands behind the head while kneeling or squatting), and near copies. Their names say little
+about them, so each was judged from its picture, not its name. The groups were also given by looking
+at each pose.
+
+Two other public libraries (General_Poses_PoseStudio, MySuperPoseRepo) have no licence and are not
+used.
+
+## The transfer
+
+Qwen-Image 2.1 Turbo with MIUProject/VNCCS_PoseStudio_QI2.1's V1.1 LoRA at 1.0, the uncensored text
+encoder, 8 steps (`gateway/comfyui/qwen-image-2.1-pose.json`). Picture 1 is the mannequin, picture 2
+the character, and the prompt is fixed: "replace the pose of <image 2> with the pose of <image 1>.
+keep the character of <image 2>; keep the exact outfit of <image 2> unchanged and do not remove any
+clothing". The LoRA runs only in the everyday model, never with the NSFW one. Its Hugging Face page
+lists no licence; `pull.sh images` downloads it to the box, and nothing here redistributes it.
+
+Tested 2026-12-12 on an anthropomorphic red panda in a hoodie, jeans and sneakers: a fighting stance and
+sitting back on one hand came out right, with the outfit kept. Kneeling upright seen from the front
+came out as standing with bent knees, with both V1.1 and V3, on the full model at 25 steps and on
+Turbo at 8; the grey and the skin-coloured body made no difference. Turbo gave the same poses as the
+full model in about 100 s against 170.

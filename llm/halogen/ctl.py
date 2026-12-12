@@ -88,8 +88,9 @@ MODELS = {
         "args": ["--speculative", "mtp", "-j", "1", "--think", "off"],
     },
     # Qwen-Image 2.1 Turbo on ComfyUI (pollux's qwen-image-2.1; README, "Images"): Comfy-Org's int8
-    # model and the decoder, and AtomicChat's uncensored Qwen3-VL 8B text encoder (models/pull.sh).
-    "Comfy-Org/Qwen-Image-2.1": {"engine": "comfyui"},
+    # model and the decoder, and AtomicChat's uncensored Qwen3-VL 8B text encoder (models/pull.sh), with
+    # the VNCCS Pose Studio LoRA at /loras for the chat page's Pose picker (models/poses/README.md).
+    "Comfy-Org/Qwen-Image-2.1": {"engine": "comfyui", "loras": "MIUProject/VNCCS_PoseStudio_QI2.1"},
     # The same model with tawsLoRa's NSFW LoRA, for pictures from text (pollux's qwen-image-2.1-nsfw):
     # its own container, so it never holds memory beside the everyday one. "folder" is what is mounted
     # at /models, "loras" the folder mounted at /loras.
