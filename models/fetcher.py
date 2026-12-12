@@ -595,6 +595,12 @@ def info():
 HIDDEN_FILE = re.compile(r"(^\.|\.part$|\.incomplete$|\.joining$)")
 CARDS = MODELS / ".library"        # model cards fetched from Hugging Face, one JSON file per model
 CARD_DAYS = 7
+# Models built on the boxes (local/, never downloaded) and the Hugging Face repo each was published
+# to, so the library shows that repo's card. A local folder not listed here has no card.
+PUBLISHED = {
+    "local/halogen-qwen4-35b-a3b-abliterated": "blueandhack/Qwen4-35B-A3B-abliterated-hgn",
+    "local/halogen-qwen4-35b-a3b-cyber": "blueandhack/Qwen4-35B-A3B-Cyber-Halogen",
+}
 
 
 def model_folders(base):
@@ -676,7 +682,8 @@ def library(with_nas):
 
 def card(repo):
     """What the library shows about a model: Hugging Face's facts and README. Loom packages are
-    looked up under the loom-fun repo they came from, plus the settings in their model.json."""
+    looked up under the loom-fun repo they came from, plus the settings in their model.json; models
+    built here (local/) under the repo they were published to, if any (PUBLISHED)."""
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
         raise ValueError("Not a model folder.")
     f = CARDS / (repo.replace("/", "__") + ".json")
@@ -687,7 +694,7 @@ def card(repo):
     except (OSError, ValueError):
         pass
     lj = loom_json(MODELS, repo) or off_thread(("loom_json", repo), lambda: loom_json(NAS, repo), None, wait=4)
-    hf_repo, loom = repo, None
+    hf_repo, loom = (PUBLISHED.get(repo) if repo.startswith("local/") else repo), None
     if not lj and repo.startswith("loom/"):
         raise ValueError(f"{BOX} has no copy of this Loom package to read, and neither has the NAS.")
     if lj:
@@ -701,7 +708,7 @@ def card(repo):
                 or ((lj.get("origins") or {}).get("checkpoint") or {}).get("repository"),
                 "presets": list(lj.get("presets") or {}), "context": ex.get("context_capacity"),
                 "max_tokens": ex.get("max_tokens"), "draft_depth": ex.get("draft_depth")}
-    c = {"repo": repo, "hf_repo": hf_repo, "loom": loom, "fetched": int(time.time())}
+    c = {"repo": repo, "hf_repo": hf_repo, "loom": loom, "local": repo.startswith("local/"), "fetched": int(time.time())}
     if hf_repo:
         try:
             info = hf_json(f"/api/models/{hf_repo}")
@@ -1120,7 +1127,7 @@ ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;ma
 <section class="sec" id="guide"><div class="sh"><span class="no">02</span><h2>Guide</h2><span class="note cap">what to use · what to get · how to connect</span></div>
 <div class="card"><div class="gtabs" id="gTabs"><button class="on" data-t="g-use" onclick="gTab('g-use')">Which model to use</button><button data-t="g-new" onclick="gTab('g-new')">Downloading a new one</button><button data-t="g-agent" onclick="gTab('g-agent')">Connect an agent</button></div>
 <div class="gpane" id="g-use">
- <p class="gintro">Every model below is already served. Apps reach them all through the gateway with one key; the model id picks which one answers. Each box runs one chat model at a time, so asking for another unloads the current one (the next request waits while it loads, 10–60 s). If several people share a box, agree on one.</p>
+ <p class="gintro">Every model below is already served. Apps reach them all through the gateway with one key; the model id picks which one answers. Each box keeps as many models loaded as fit in its memory: two Qwen4s, or a Qwen4 beside Qwen3-Coder-Next, stay loaded together on castor, while Flash-Next and MiniMax take it alone. Asking for a model that doesn't fit unloads an idle one, and the request waits while it loads (10–60 s).</p>
  <table class="gt">
   <tr><th>For</th><th>Model id</th><th>Box</th><th>Why</th></tr>
   <tr><td>Agents, coding, everyday chat</td><td><code>qwen4-35b-a3b</code></td><td>castor</td><td>The first choice. ~160 tok/s, answers start at once, 1M context, reads images, reliable tool calls.</td></tr>
@@ -1129,10 +1136,10 @@ ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;ma
   <tr><td>Agents that rewrite whole files</td><td><code>qwen3-coder-next</code></td><td>castor</td><td>Copies unchanged code back at ~340 tok/s, but writes new code at ~50. Prefer agents that send small edits instead.</td></tr>
   <tr><td>Chat while castor is busy</td><td><code>qwen4-35b-a3b-pollux</code></td><td>pollux</td><td>The same Qwen4 on pollux: ~160 tok/s, 1M context, reads images. A good second agent model.</td></tr>
   <tr><td>Step-by-step reasoning</td><td><code>gpt-oss-120b</code></td><td>pollux</td><td>Thinks before answering. ~50 tok/s, 128k context.</td></tr>
-  <tr><td>No refusals, fast</td><td><code>qwen4-35b</code></td><td>castor</td><td>Qwen4 with the refusals removed, as fast as the original. 1M context, reads images.</td></tr>
+  <tr><td>No refusals, fast</td><td><code>qwen4-35b</code></td><td>castor</td><td>Qwen4 with the refusals removed, as fast as the original. 1M context, reads images. Built here; published as <a href="https://huggingface.co/blueandhack/Qwen4-35B-A3B-abliterated-hgn" target="_blank" rel="noopener">Qwen4-35B-A3B-abliterated-hgn</a>.</td></tr>
   <tr><td>No refusals, while castor is busy</td><td><code>qwen4-35b-pollux</code></td><td>pollux</td><td>The same uncensored Qwen4 on pollux. It and <code>qwen4-35b-a3b-pollux</code> don't fit together, so one unloads the other.</td></tr>
   <tr><td>No refusals, harder questions</td><td><code>qwen3.8-flash-next-uncensored</code></td><td>pollux</td><td>Smarter, but slow to read long prompts (~550 tok/s). Keep prompts short.</td></tr>
-  <tr><td>Authorized security work</td><td><code>qwen4-35b-cyber</code></td><td>castor</td><td>Qwen4 tuned for red-teaming, exploits and threat intel, with fewer refusals there. ~150 tok/s, 1M context, reads images.</td></tr>
+  <tr><td>Authorized security work</td><td><code>qwen4-35b-cyber</code></td><td>castor</td><td>Qwen4 tuned for red-teaming, exploits and threat intel, with fewer refusals there. ~150 tok/s, 1M context, reads images. Built here; published as <a href="https://huggingface.co/blueandhack/Qwen4-35B-A3B-Cyber-Halogen" target="_blank" rel="noopener">Qwen4-35B-A3B-Cyber-Halogen</a>.</td></tr>
   <tr><td>Search and RAG</td><td><code>qwen3-embedding-0.6b</code></td><td>pollux</td><td>Embeddings only (<code>/v1/embeddings</code>). Always loaded.</td></tr>
  </table>
  <p class="gnote">Most models think briefly before answering (<code>qwen4-35b</code> does not unless the request sends <code>"enable_thinking": true</code>). Sending <code>"reasoning_effort": "none"</code> turns thinking off on every model here, which is fastest for routine edits; <code>"high"</code> asks for more. Speeds are for one request at a time; the hub's Models section shows what is loaded right now.</p>
@@ -1308,7 +1315,7 @@ function detail(e){const c=CARD[e.repo],vs=Object.values(e.v),[org,name]=e.repo.
  h+=`<div class="dhead"><h3>${esc(c&&c.loom&&c.loom.name||name)}</h3>${hf}</div>`;
  if(!c)h+='<div class="msg wait">Loading the model card</div>';
  else if(c.error)h+=`<div class="msg err">${esc(c.error)}</div>`;
- else{const L=c.loom,f=[['Made by',org==='loom'?'loom-fun (Loom package)':org],['Architecture',c.architecture],['Parameters',fmtP(c.params)],
+ else{const L=c.loom,f=[['Made by',org==='loom'?'loom-fun (Loom package)':c.local?'Built on these boxes'+(c.hf_repo?', published as '+c.hf_repo:''):org],['Architecture',c.architecture],['Parameters',fmtP(c.params)],
    ['Context',fmtC(L&&L.context||c.context)+(L&&L.context?' (package)':c.context?' (trained)':'')],['License',c.license],['Task',c.pipeline],
    ['Base model',(L&&L.base?[L.base]:c.base_model||[]).map(b=>`<a href="https://huggingface.co/${esc(b)}" target="_blank" rel="noopener">${esc(b)}</a>`).join('<br>'),1],
    ['Updated',fmtD(c.updated)],['Downloads',c.downloads!=null?Number(c.downloads).toLocaleString():c.dl_checked?'not tracked by Hugging Face':''],['Likes',c.likes!=null?String(c.likes):''],
@@ -1323,7 +1330,7 @@ function detail(e){const c=CARD[e.repo],vs=Object.values(e.v),[org,name]=e.repo.
   BOXES.forEach(x=>{if(full(v,x)&&!v.package&&!v.mmproj&&!e.served[x]&&v.bytes<=104*2**30)b.push(btn('Serve on '+x,[x,'serve',e.repo,v.pattern]))});
   const fit=v.mmproj?'vision add-on':!big?'':v.bytes<=200*2**30?'cluster mode':'too big to run';
   return `<tr><td><div class="name">${esc(v.label)}</div>${fit?`<div class="sub">${fit}</div>`:''}</td><td class="num">${gb(v.bytes)}</td><td>${tg}</td><td><div class="acts">${b.join('')}</div></td></tr>`}).join('')+'</table>';
- if(c&&!c.error)h+=c.readme?`<div class="readme">${md(c.readme)}</div>`:'<div class="sub" style="margin-top:18px">This model has no model card.</div>';
+ if(c&&!c.error)h+=c.readme?`<div class="readme">${md(c.readme)}</div>`:`<div class="sub" style="margin-top:18px">${c.local&&!c.hf_repo?'Built on these boxes and not published, so it has no model card.':'This model has no model card.'}</div>`;
  return h}
 // A small Markdown reader for model cards: headings, paragraphs, lists, quotes, code and tables.
 // Raw HTML is dropped and images are left out, so a card can't load anything into the page.
