@@ -13,7 +13,7 @@ RUN apk add --no-cache curl tar \
 # stable-diffusion.cpp's sd-server, for the image models (README, "Images"): the upstream Vulkan
 # build, pinned to a release and its SHA-256. It runs on the same RADV driver as llama.cpp.
 FROM alpine:3 AS sd
-ARG SD_CPP_VERSION=master-1206-baf0da0
+ARG SD_CPP_VERSION=master-1231-d813f43
 ARG SD_CPP_SHA256=c5057a9f063061a54ca602fa96234f96e0012e439e65041499a8654ac434fb26
 RUN apk add --no-cache curl unzip \
  && curl -fsSL -o /sd.zip "https://github.com/leejet/stable-diffusion.cpp/releases/download/${SD_CPP_VERSION}/sd-master-${SD_CPP_VERSION##*-}-bin-Linux-Ubuntu-26.04-x86_64-vulkan.zip" \
