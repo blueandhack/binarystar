@@ -120,7 +120,7 @@ ARENA = {"id": "arena", "box": "cluster", "name": "Compare: blind pick",
          "description": "Answers with a random chat model and hides which one until you rate it. Pick it twice "
                         "side by side to compare two. Loading a model can add 10-60 s.",
          "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "gpt-oss-120b"]}
-SETTINGS_VERSION = 13
+SETTINGS_VERSION = 14
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button
@@ -181,11 +181,11 @@ SETTINGS = {
     "web.loader.engine": "playwright",
     "web.loader.playwright_ws_url": "ws://playwright:3000",
     "web.loader.playwright_timeout": 20000,
-    # Images (IMAGE_CONNECTIONS): the image button in a chat makes pictures with Z-Image Turbo (seconds)
-    # unless another model is picked; pictures you attach are edited with Qwen-Image 2.1 Turbo.
+    # Images (IMAGE_CONNECTIONS): the image button in a chat makes pictures with Qwen-Image 2.1 Turbo
+    # unless another model is picked, and pictures you attach are edited with it too, so one model stays loaded.
     "image_generation.enable": True,
     "images.edit.enable": True,
-    "image_generation.default_model": "binarystar-z-image:z-image-turbo",
+    "image_generation.default_model": "binarystar-qwen-image-21:qwen-image-2.1",
     "images.edit.default_model": "binarystar-qwen-image-21:qwen-image-2.1",
     # Video (VIDEO_CONNECTION): + -> Video in a chat. Users other than admins also need the Video
     # permission (Admin -> Users -> Groups), off by default: one video takes pollux for minutes.
