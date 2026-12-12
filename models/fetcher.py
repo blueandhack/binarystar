@@ -596,11 +596,16 @@ HIDDEN_FILE = re.compile(r"(^\.|\.part$|\.incomplete$|\.joining$)")
 CARDS = MODELS / ".library"        # model cards fetched from Hugging Face, one JSON file per model
 CARD_DAYS = 7
 # Models built on the boxes (local/, never downloaded) and the Hugging Face repo each was published
-# to, so the library shows that repo's card. A local folder not listed here has no card.
-PUBLISHED = {
-    "local/halogen-qwen4-35b-a3b-abliterated": "blueandhack/Qwen4-35B-A3B-abliterated-hgn",
-    "local/halogen-qwen4-35b-a3b-cyber": "blueandhack/Qwen4-35B-A3B-Cyber-Halogen",
-}
+# to (models/published.json, which host/updates.py reads too), so the library shows that repo's
+# card. A local folder not listed there has no card.
+PUBLISHED_FILE = pathlib.Path(__file__).with_name("published.json")
+
+
+def published():
+    try:
+        return json.loads(PUBLISHED_FILE.read_text())
+    except (OSError, ValueError):
+        return {}
 
 
 def model_folders(base):
@@ -683,7 +688,7 @@ def library(with_nas):
 def card(repo):
     """What the library shows about a model: Hugging Face's facts and README. Loom packages are
     looked up under the loom-fun repo they came from, plus the settings in their model.json; models
-    built here (local/) under the repo they were published to, if any (PUBLISHED)."""
+    built here (local/) under the repo they were published to, if any (models/published.json)."""
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
         raise ValueError("Not a model folder.")
     f = CARDS / (repo.replace("/", "__") + ".json")
@@ -694,7 +699,7 @@ def card(repo):
     except (OSError, ValueError):
         pass
     lj = loom_json(MODELS, repo) or off_thread(("loom_json", repo), lambda: loom_json(NAS, repo), None, wait=4)
-    hf_repo, loom = (PUBLISHED.get(repo) if repo.startswith("local/") else repo), None
+    hf_repo, loom = (published().get(repo) if repo.startswith("local/") else repo), None
     if not lj and repo.startswith("loom/"):
         raise ValueError(f"{BOX} has no copy of this Loom package to read, and neither has the NAS.")
     if lj:

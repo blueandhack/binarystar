@@ -18,6 +18,8 @@ Runs as three systemd timers on both boxes (install: sudo ./host/updates.py inst
           copy was written, "differs" when upstream did not (the copy is not what was downloaded).
           A file upstream doesn't have is "removed" if the repo changed after the copy was
           written, and "foreign" if it didn't (it never was there: it came from another repo).
+          A model built on the boxes (local/) is checked against the repo it was published to
+          (models/published.json), and shows as "local" if it wasn't published.
           Only weights, configs and tokenizers decide a model's status; a README, licence or
           picture that changed is listed as "docs" and nothing more. It also follows base_model links to the
           original model and records when that last changed. Hashes are cached by size and
@@ -468,15 +470,26 @@ def base_of(repo, token, infos):
         ((cur, None) if cur != repo else (None, None))
 
 
-def check_model(repo, folder, token, cache, hashed, infos):
-    """One model folder against its Hugging Face repo, file by file."""
+def published():
+    """Models built on the boxes (local/) and the Hugging Face repo each was published to."""
+    try:
+        return json.loads((REPO / "models" / "published.json").read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def check_model(repo, folder, token, cache, hashed, infos, pub=None):
+    """One model folder against its Hugging Face repo, file by file. A folder under local/ (built
+    on the boxes) is checked against the repo it was published to, or not at all if it wasn't."""
     files = [p for p in folder.rglob("*") if p.is_file() and not any(part.startswith(".") for part in p.relative_to(folder).parts)
              and not p.name.endswith(PARTIAL)]
     r = {"model": repo, "status": "current", "changed": [], "files": len(files),
          "downloaded": int(max((p.stat().st_mtime for p in files), default=0)) or None}
     if repo.startswith("local/"):
-        r["status"] = "local"
-        return r
+        if not (pub or {}).get(repo):
+            r["status"] = "local"
+            return r
+        repo = r["published"] = pub[repo]
     try:
         info = infos[repo] = hf(f"/api/models/{repo}", token=token)[0]
         tree, nxt = hf(f"/api/models/{repo}/tree/main?recursive=true", token=token)
@@ -543,16 +556,17 @@ def models():
         cache = json.loads(cache_file.read_text())
     except (OSError, ValueError):
         cache = {}
-    token, infos, report = hf_token(), {}, []
+    token, infos, report, pub = hf_token(), {}, [], published()
     for org in sorted(p for p in base.iterdir() if p.is_dir() and not p.name.startswith(".")):
         for folder in sorted(p for p in org.iterdir() if p.is_dir() and not p.name.startswith(".")):
             repo = f"{org.name}/{folder.name}"
             try:
-                r = check_model(repo, folder, token, cache, hashed, infos)
+                r = check_model(repo, folder, token, cache, hashed, infos, pub)
             except Exception as e:
                 r = {"model": repo, "status": "error", "error": str(e)[:200], "changed": []}
             report.append(r)
-            print(f"models: {repo}: {r['status']}" + (f" ({len(r['changed'])} files)" if r["changed"] else ""))
+            print(f"models: {repo}" + (f" (published as {r['published']})" if r.get("published") else "")
+                  + f": {r['status']}" + (f" ({len(r['changed'])} files)" if r["changed"] else ""))
             lab = {"model": repo}
             out.add("bstar_model_upstream_status", 1, {**lab, "status": r["status"]},
                     "This box's copy against Hugging Face: updated (newer files upstream), removed (a file is gone "
@@ -597,7 +611,8 @@ def status():
         return
     print(f"models, {(time.time() - m['checked']) / 3600:.1f} h old:")
     for r in m["models"]:
-        print(f"  {r['model']}: {r['status']}" + (f" ({r['error']})" if r.get("error") else "")
+        print(f"  {r['model']}" + (f" (published as {r['published']})" if r.get("published") else "")
+              + f": {r['status']}" + (f" ({r['error']})" if r.get("error") else "")
               + (f", from {r['base']}" if r.get("base") else ""))
         for c in r.get("changed", []):
             print(f"    {c['kind']}: {c['path']}" + (f" ({c['local']} -> {c['upstream']} bytes)" if c.get("upstream") and c["why"] == "size" else ""))
