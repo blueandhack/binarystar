@@ -85,12 +85,13 @@ IMAGE_CONNECTIONS = [
                 "headers": {"Host": "localhost"},
                 "capabilities": {"image_generation": True, "image_edit": True},
                 "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
-    {"id": "binarystar-qwen-rapid-nsfw", "name": "Qwen Rapid AIO NSFW (pollux)", "type": "openai",
+    # Phr00t's NSFW merge edits uploaded pictures with adult-content LoRAs: admins only (no access grants).
+    {"id": "binarystar-qwen-rapid-nsfw", "name": "Qwen Rapid AIO NSFW (pollux, admins)", "type": "openai",
      "url": "http://host.docker.internal:8080/v1", "key": "",
      "config": {"enable": True, "model_ids": ["qwen-rapid-nsfw"], "auth_type": "none", "size": "1024x1024",
                 "headers": {"Host": "localhost"},
                 "capabilities": {"image_generation": True, "image_edit": True},
-                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
+                "access_grants": []}},
     {"id": "binarystar-z-image", "name": "Z-Image Turbo (pollux)", "type": "openai",
      "url": "http://host.docker.internal:8080/v1", "key": "",
      "config": {"enable": True, "model_ids": ["z-image-turbo"], "auth_type": "none", "size": "1024x1024",
@@ -142,7 +143,7 @@ ARENA = {"id": "arena", "box": "cluster", "name": "Compare: blind pick",
          "description": "Answers with a random chat model and hides which one until you rate it. Pick it twice "
                         "side by side to compare two. Loading a model can add 10-60 s.",
          "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "gpt-oss-120b"]}
-SETTINGS_VERSION = 17
+SETTINGS_VERSION = 18
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button
