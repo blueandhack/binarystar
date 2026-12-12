@@ -1366,7 +1366,7 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
 <main>
 <header class="mast">
  <div class="word"><svg class="bsl" viewBox="26 4 150 112" width="58" height="43" aria-hidden="true"><mask id="bsl-cut" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112"><rect x="26" y="4" width="150" height="112" fill="#fff"/><path class="mv" d="M122 16a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z" fill="none" stroke="#000" stroke-width="14" pathLength="100"/></mask><g mask="url(#bsl-cut)"><circle class="disc" cx="78" cy="60" r="46" fill="#D9821A"/></g><path class="mv" d="M122 16a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z" fill="none" stroke="#2E74C2" stroke-width="6" pathLength="100"/></svg><script>{const s=document.currentScript.previousElementSibling;try{if(!sessionStorage.getItem('bsl')){sessionStorage.setItem('bsl','1');requestAnimationFrame(()=>s.classList.add('bsl-play'))}}catch(e){}}</script><h1>Binary Star</h1></div>
- <div class="spec cap"><b>castor + pollux</b> · two Ryzen AI Max+ 395 boxes · 2 × 128 GB unified memory · one API</div>
+ <div class="spec cap"><b>pollux + castor</b> · two Ryzen AI Max+ 395 boxes · 2 × 128 GB unified memory · one API</div>
  <div class="verdict" id="verdict"><span class="v" id="verdict-t">All clear</span><span class="t cap" id="age">checking</span></div>
 </header>
 <div class="attn cap" id="attn"></div>
@@ -1407,7 +1407,7 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
 let ST=/*STATUS*/null;
 const $=id=>document.getElementById(id);
 const HOST=location.hostname;
-const BOXES=['castor','pollux'];
+const BOXES=['pollux','castor'];   // pollux first, as in the diagram: the box people start at
 const ROLE={castor:'coding and agent models · cluster-mode head',pollux:'chat · embeddings · images · video · gateway · monitoring'};
 // Reach each box by the same kind of name this page was opened with: pollux.local, pollux (Tailscale), ...
 function host(box){const m=HOST.match(/^(castor|pollux)(.*)$/);return m?box+m[2]:box+'.local'}
@@ -1452,8 +1452,8 @@ const EP=[
  ['Gateway API','OpenAI- and Anthropic-compatible; one key per app (make key APP=name)','pollux',4000,'/v1','key',{nolink:1}],
  ['Gateway admin','LiteLLM: keys, spend and request logs','pollux',4000,'/ui','login'],
  ['Grafana','Dashboards over 90 days, email alerts','pollux',3001,'/d/binarystar','login'],
- ['llama-swap','castor\'s model server; its page shows what is loaded and the logs','castor',8080,'/ui','none'],
- ['llama-swap','pollux\'s model server','pollux',8080,'/ui','none'],
+ ['llama-swap','pollux\'s model server; its page shows what is loaded and the logs','pollux',8080,'/ui','none'],
+ ['llama-swap','castor\'s model server','castor',8080,'/ui','none'],
  ['Cluster mode','One huge model across both boxes, while switched on','castor',8081,'/','none',{optional:1}],
  ['Models page','The library on the NAS and both boxes; paste a Hugging Face link to download','pollux',8090,'/models/','login',{via:1}],
  ['Models page','The same page, served by castor\'s hub','castor',8090,'/models/','login',{via:1}],
@@ -1525,7 +1525,7 @@ function drawKpis(){const pm=PM();
    cap(pm.ok?`${tg.filter(t=>t.up).length}/${tg.length} scrape targets up`:'prometheus not answering')],
   ['Writing now',`<div class="num">${tps(gen)}<small>tok/s</small></div>`,`${t24s} tokens in 24 h`,spark(BOXES.map(n=>[n,SER('gen')[n]]),200,30)],
   ['Requests',`<div class="num">${infl}<small>running</small></div>`,`${qd} queued`,cap(BOXES.map(n=>`${n} ${PB(n).inflight||0}`).join(' · '))],
-  ['GPU memory',`<div class="num">${tot?Math.round(used/GiB):'—'}<small>/ ${tot?Math.round(tot/GiB):'—'} GiB</small></div>`,tot?gib(tot-used)+' free':'—',`<div style="display:grid;gap:4px;align-content:end;height:30px">${duo('castor')}${duo('pollux')}</div>`],
+  ['GPU memory',`<div class="num">${tot?Math.round(used/GiB):'—'}<small>/ ${tot?Math.round(tot/GiB):'—'} GiB</small></div>`,tot?gib(tot-used)+' free':'—',`<div style="display:grid;gap:4px;align-content:end;height:30px">${duo('pollux')}${duo('castor')}</div>`],
   ['GPU power',`<div class="num">${Math.round(W)}<small>W</small></div>`,BOXES.map(n=>`${n} ${PB(n).gpu_temp!=null?Math.round(PB(n).gpu_temp)+' °C':'—'}`).join(' · '),spark(BOXES.map(n=>[n,SER('watts')[n]]),200,30)],
   ['Last backup',`<div class="num${old?' red':''}">${ba?`${ba[0]}<small>${ba[1]} ago</small>`:'—'}</div>`,bk.ts?`${gb(bk.bytes)} to the NAS`:'none recorded yet',cap('nightly · keeps 14')]];
  put('kpis',cells.map(([k,v,s,viz])=>`<div class="cell"><div class="cap ink">${k}</div>${v}<div class="sub m">${s}</div><div class="viz">${viz}</div></div>`).join(''))}
@@ -1557,7 +1557,7 @@ const N=[
  {id:'videos',x:684,y:LP+256,w:99,h:48,nx:[22,NP+428,170,48],t:'Videos',s:'makes video',box:'pollux',ct:['videos']},
  {id:'resolver',x:791,y:LP+256,w:99,h:48,nx:[208,NP+428,170,48],t:'Resolver',s:'dns → tunnel',box:'pollux',ct:['resolver']},
  // pollux: the model server
- {id:'swap-pollux',x:248,y:LP+350,w:170,h:150,nx:[22,NP+722,356,150],t:'llama-swap',s:':8080 · loads on demand',box:'pollux',port:8080,ep:5,swap:'pollux',ct:['llm']},
+ {id:'swap-pollux',x:248,y:LP+350,w:170,h:150,nx:[22,NP+722,356,150],t:'llama-swap',s:':8080 · loads on demand',box:'pollux',port:8080,ep:4,swap:'pollux',ct:['llm']},
  {id:'ctl-pollux',x:470,y:LP+350,w:170,h:52,nx:[22,NP+884,170,66],t:'halogen-ctl',s:'has the docker socket',ns:'docker socket',box:'pollux',ct:['halogen-ctl']},
  {id:'eng-pollux',x:470,y:LP+414,w:170,h:86,nx:[208,NP+884,170,66],t:'Halogen engine',s:'one container per model',ns:'one per model',box:'pollux',engine:1},
  // pollux: monitoring, and the host network
@@ -1568,7 +1568,7 @@ const N=[
  {id:'exp-pollux',x:924,y:LP+552,w:118,h:52,nx:[22,NP+1388,170,52],t:'Exporters',s:':9100 metrics',box:'pollux',ct:['node-exporter','bstar-exporter','bstar-nas-exporter']},
  {id:'backup',x:1046,y:LP+552,w:118,h:52,nx:[208,NP+1388,170,52],t:'Backups',s:'nightly → nas',backup:1},
  // castor
- {id:'swap-castor',x:248,y:LC+66,w:170,h:150,nx:[22,NC+66,356,150],t:'llama-swap',s:':8080 · as memory allows',box:'castor',port:8080,ep:4,swap:'castor',ct:['llm']},
+ {id:'swap-castor',x:248,y:LC+66,w:170,h:150,nx:[22,NC+66,356,150],t:'llama-swap',s:':8080 · as memory allows',box:'castor',port:8080,ep:5,swap:'castor',ct:['llm']},
  {id:'ctl-castor',x:470,y:LC+66,w:170,h:52,nx:[22,NC+228,170,66],t:'halogen-ctl',s:'has the docker socket',ns:'docker socket',box:'castor',ct:['halogen-ctl']},
  {id:'eng-castor',x:470,y:LC+130,w:170,h:86,nx:[208,NC+228,170,66],t:'Halogen engine',s:'one container per model',ns:'one per model',box:'castor',engine:1},
  {id:'cluster',x:248,y:LC+272,w:170,h:52,nx:[208,NC+576,170,52],t:'Cluster mode',s:':8081 · when needed',box:'castor',port:8081,ep:6,optional:1,ct:['binarystar-cluster']},
@@ -1952,10 +1952,10 @@ function drawUpkeep(){const bk=PM().backup||{};
   ['Last check · scan',(n,u)=>!u?'—':`${u.checked?ago(ST.time-u.checked):'—'} · ${u.scanned?ago(ST.time-u.scanned):'—'} ago`],
   ['Exporter',(n,u,p)=>p.exporter_age==null?'—':p.exporter_age>300?`<span class="bad">silent ${ago(p.exporter_age)}</span>`:'<span class="good">reporting</span>']];
  setText('hymeta',bk.ts?`backup ${ago(ST.time-bk.ts)} ago · ${gb(bk.bytes)}`:'');
- put('hygiene',`<div class="tr th cap"><span></span><span>${mark('castor','ph',11)}castor</span><span>${mark('pollux','ph',11)}pollux</span></div>`+rows.map(([k,f])=>`<div class="tr"><div>${k}</div>${BOXES.map(n=>`<div class="m ink">${mark(n,'ph',11)}${cell(n,f)}</div>`).join('')}</div>`).join(''));
+ put('hygiene',`<div class="tr th cap"><span></span>${BOXES.map(n=>`<span>${mark(n,'ph',11)}${n}</span>`).join('')}</div>`+rows.map(([k,f])=>`<div class="tr"><div>${k}</div>${BOXES.map(n=>`<div class="m ink">${mark(n,'ph',11)}${cell(n,f)}</div>`).join('')}</div>`).join(''));
  const pref=['ubuntu','kernel','docker','tailscale','llama-swap','llama.cpp','llama.cpp toolbox','halogen','gufo','loom','stable-diffusion.cpp'];
  const vs=BOXES.map(n=>PB(n).versions||{}),keys=[...new Set(vs.flatMap(v=>Object.keys(v)))].sort((a,b)=>{const i=pref.indexOf(a),j=pref.indexOf(b);return (i<0?99:i)-(j<0?99:j)||a.localeCompare(b)});
- put('versions',`<div class="tr th cap"><span>Component</span><span>${mark('castor','ph',11)}castor</span><span>${mark('pollux','ph',11)}pollux</span></div>`+(keys.length?keys.map(k=>{const a=vs[0][k],b=vs[1][k],d=a&&b&&a!==b;
+ put('versions',`<div class="tr th cap"><span>Component</span>${BOXES.map(n=>`<span>${mark(n,'ph',11)}${n}</span>`).join('')}</div>`+(keys.length?keys.map(k=>{const a=vs[0][k],b=vs[1][k],d=a&&b&&a!==b;
   return `<div class="tr"><div>${esc(k)}</div>${[a,b].map((v,i)=>`<div class="m ${d?'diff':'ink'}" title="${esc(v||'')}">${mark(BOXES[i],'ph',11)}${esc(v||'—')}</div>`).join('')}</div>`}).join(''):'<div class="tr"><div>Prometheus not answering</div><div></div><div></div></div>'))}
 
 const CMDS=[["./host/status.py","Everything at a glance: boxes, downloads, NAS copies, jobs. Add --watch to refresh.","Mac"],
