@@ -43,23 +43,12 @@ macros:
 # know no context for a model that isn't in memory. Change both together. in and tools likewise:
 # what the engine reported for each model when it was loaded on 2026-12-10.
 models:
-  qwen3-coder-next:
-    name: "Coding: Qwen3-Coder-Next 80B"
-    description: "Coding model. Fastest here at rewriting whole files (~340 tok/s); ~50 tok/s on new text. 256k context."
-    capabilities:
-      context: 262144
-      in: [text]
-      tools: true
-    # No MTP layer (Qwen published Coder-Next without one). DFlash and EAGLE-3 draft models tried
-    # on 2026-12-11 sped up one kind of output, slowed prose by ~40% and took 5-9 GiB more, so it
-    # keeps ${fast} alone (README, "Speed").
-    capacities: {mem: 56}     # GiB (see routing below): 54.2 GPU, all of it on llama.cpp
-    evict_cost: 2
-    cmd: |
-      ${server}
-      -m /models/unsloth/Qwen3-Coder-Next-GGUF/Qwen3-Coder-Next-UD-Q4_K_XL.gguf
-      -c 262144
-      ${fast}
+  # Qwen3-Coder-Next 80B-A3B (unsloth UD-Q4_K_XL on llama.cpp, ${fast}) served here until 2026-12-11.
+  # Retired: Qwen4 on Halogen matched it on HumanEval (54 against 56 of 60), beat it on MMLU-Pro
+  # worked (99 against 84) and was 2-3x faster at everything in the same memory (README, "Speed").
+  # It has no MTP layer, and the DFlash and EAGLE-3 drafts made for it didn't help. To bring it back,
+  # copy it from the NAS (models/nas.sh pull unsloth/Qwen3-Coder-Next-GGUF) and restore the entry
+  # (git show 4ecdfe2:llm/config/castor.yaml): context 262144, mem 56, evict_cost 2.
 
   qwen4-35b:
     name: "Uncensored: Qwen4 35B"
@@ -147,7 +136,7 @@ models:
       in: [text]
       tools: true
     # Halogen only (README, "Engines"): 101 tok/s on code, 144 on whole-file edits, ~2,250 tok/s
-    # prompt reading, follow-up turns in 0.12 s; about twice qwen3-coder-next on llama.cpp. Holds
+    # prompt reading, follow-up turns in 0.12 s; about twice Qwen3-Coder-Next on llama.cpp. Holds
     # 89 GiB (weights 62, context pool 14, working memory 12) plus a 48 GiB lookup table read
     # through the file cache, so it needs castor to itself. 256k context.
     capacities: {mem: 91}     # 27.1 GPU + 63.5 weights in the file cache: nothing else fits beside it
@@ -192,8 +181,7 @@ models:
 
 # Which models share castor is decided by memory (llama-swap's capacity router; README, "Sharing
 # memory"). Each model declares its size in GiB (capacities.mem). Any set of models whose sizes add
-# up to at most the pool stays loaded together: Qwen4 beside Qwen3-Coder-Next (110), or two Qwen4s
-# (108). A model that doesn't fit unloads the cheapest set of idle models (lowest summed
+# up to at most the pool stays loaded together: two Qwen4s (108). A model that doesn't fit unloads the cheapest set of idle models (lowest summed
 # evict_cost, then the fewest); a request waits rather than unload a model that is still answering.
 # Flash-Next and MiniMax need castor to themselves.
 #

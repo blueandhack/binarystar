@@ -2,7 +2,7 @@
 """Repeatable speed check: run your own prompts against each model and record
 prompt-processing and generation speed.
 
-    python3 bench/bench.py --base http://castor:8080/v1 --model qwen3-coder-next
+    python3 bench/bench.py --base http://castor:8080/v1 --model qwen4-35b-a3b
     python3 bench/bench.py --base http://pollux:8080/v1 --model gpt-oss-120b --runs 5
 
 Point --base at a box's llama-swap (:8080), not the gateway: llama-server's

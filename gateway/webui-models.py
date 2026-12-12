@@ -39,7 +39,7 @@ EXTRA = [{"id": "cluster", "box": "cluster", "name": "Cluster: one huge model on
 HIDDEN = {"qwen3-embedding-0.6b", "qwen3-reranker-0.6b", "qwen3.5-4b"}
 # The chat menu's order: the usual first choice first. The hub lists models in the same order (hub/hub.py, ORDER),
 # with the image models (IMAGE_MODELS) before the hidden ones.
-ORDER = ["qwen4-35b-a3b", "qwen3.8-flash-next", "qwen3.8-flash-next-1m", "qwen3-coder-next", "qwen4-35b-a3b-pollux", "gpt-oss-120b",
+ORDER = ["qwen4-35b-a3b", "qwen3.8-flash-next", "qwen3.8-flash-next-1m", "qwen4-35b-a3b-pollux", "gpt-oss-120b",
          "qwen4-35b", "qwen4-35b-pollux", "qwen3.8-flash-next-uncensored", "qwen4-35b-cyber", "minimax-m2.5", "cluster", "arena", "qwen3-embedding-0.6b", "qwen3-reranker-0.6b",
          "qwen3.5-4b"]
 DEFAULT = "qwen4-35b-a3b"      # for new chats, unless a default was already chosen in the admin page
@@ -101,7 +101,7 @@ VIDEO_CONNECTION = {"id": "binarystar-video", "name": "Video (pollux)", "type": 
 ARENA = {"id": "arena", "box": "cluster", "name": "Compare: blind pick",
          "description": "Answers with a random chat model and hides which one until you rate it. Pick it twice "
                         "side by side to compare two. Loading a model can add 10-60 s.",
-         "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "qwen3-coder-next", "gpt-oss-120b"]}
+         "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "gpt-oss-120b"]}
 SETTINGS_VERSION = 10
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
