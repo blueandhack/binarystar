@@ -92,7 +92,7 @@ models:
     #     -c 262144
     #     ${fast-dflash}
     # with mem 33, context 262144 and in [text].
-    capacities: {mem: 54}     # 35.1 GPU + 18.4 weights in the file cache (Halogen 0.23.1)
+    capacities: {mem: 54}     # 35.1 GPU + 18.4 weights in the file cache (Halogen 0.23.2)
     evict_cost: 3              # the quick chat model: unloaded last
     cmd: halogen-run ${MODEL_ID} ${PORT} /models/peonist-ai/halogen-qwen4-35b-a3b-ht4
     checkEndpoint: /v1/models
