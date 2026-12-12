@@ -114,6 +114,51 @@ html:has(#save-temporary-chat-button,#temporary-chat-button path[d="M8 12L11 15L
 html:has(#save-temporary-chat-button,#temporary-chat-button path[d="M8 12L11 15L16 10"]) :is(#temporary-chat-button,#save-temporary-chat-button){
  background:var(--bstar-ink)!important;color:var(--app-bg)!important}
 
+/* The chat's Status menu (the gauge in the top bar: context use, the chat's id and to-dos, and its
+   sub-agents and timers) set like a panel of the hub: micro-label heads over ink rules, the context
+   meter as the hub's ticked bar in ink tones, figures in the mono, and the buttons as the hub's
+   ruled tags. Open WebUI gives the menu no id, so these rules hold while the Status button is open. */
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu{
+ --bstar-tag:500 10.5px/1 var(--font-mono);padding:10px 12px 12px;color:var(--bstar-ink)}
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu>div:first-child,
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu .border-t,
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu [aria-expanded]{
+ font:var(--bstar-tag)!important;letter-spacing:.09em;text-transform:uppercase;color:var(--bstar-ink)!important}
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu>div:first-child{
+ padding-bottom:6px;margin-bottom:8px;border-bottom:1px solid var(--bstar-ink)}
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu .border-t{
+ border-top:0!important;border-bottom:1px solid var(--bstar-ink);margin-top:12px!important;padding:0 0 6px!important;margin-bottom:2px!important}
+/* the context meter: an ink frame with quarter ticks, its parts in three ink tones,
+   the conversation (third, and nearly all of it) in full ink */
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu .h-1.overflow-hidden{
+ height:9px;margin-top:6px;border:1px solid var(--bstar-ink);background:
+ repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),var(--bstar-hair) calc(25% - 1px) 25%)!important}
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu .h-1.overflow-hidden>.flex{gap:1px}
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu :is(.h-1.overflow-hidden>.flex>div,.mt-1\.5:not(.h-1)>div>span:first-child){
+ background:color-mix(in oklab,var(--app-fg) 30%,var(--app-bg))!important}
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu :is(.h-1.overflow-hidden>.flex>div:nth-child(2),.mt-1\.5:not(.h-1)>div:nth-child(2)>span:first-child){
+ background:var(--bstar-mute)!important}
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu :is(.h-1.overflow-hidden>.flex>div:nth-child(3),.mt-1\.5:not(.h-1)>div:nth-child(3)>span:first-child){
+ background:var(--bstar-ink)!important}
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu :is(.h-1.overflow-hidden>.flex>div:nth-child(n+4),.mt-1\.5:not(.h-1)>div:nth-child(n+4)>span:first-child){
+ background:var(--bstar-hatch)!important}
+/* figures in the mono; rows split by hairlines */
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu :is(.font-mono,.items-baseline>.shrink-0,.tabular-nums){
+ font:400 11px/1.2 var(--font-mono)!important;letter-spacing:.02em;color:var(--bstar-mute)!important}
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu :is(.mt-1\.5:not(.h-1)>div,ul>li)+:is(div,li){border-top:1px solid var(--bstar-hair)}
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu :is(.mt-1\.5:not(.h-1)>div,ul>li){min-height:26px}
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu .space-y-0\.5>div:not(:first-child){
+ min-height:26px;margin:0;border-top:1px solid var(--bstar-hair)}
+/* Compact, Stop and Cancel as the hub's ruled tags; a sub-agent waiting for you as a blinking ink square */
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu :is([role=menuitem].text-\[0\.625rem\]:not(.font-mono),li>button:last-child:not(:first-child)){
+ display:inline-flex;align-items:center;height:20px;padding:0 8px;border:1px solid var(--bstar-ink);color:var(--bstar-ink)!important;
+ font:var(--bstar-tag)!important;letter-spacing:.09em;text-transform:uppercase;background:none}
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu :is([role=menuitem].text-\[0\.625rem\]:not(.font-mono),li>button:last-child:not(:first-child)):hover{
+ background:var(--bstar-ink);color:var(--app-bg)!important}
+html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu .bg-yellow-500{
+ width:7px;height:7px;background:var(--bstar-ink)!important;animation:bstar-busy .8s linear infinite}
+@media (prefers-reduced-motion:reduce){html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu .bg-yellow-500{animation:none}}
+
 /* Activity on the home screen: a section head with a 1px ink rule, hairlines between rows. */
 div:has(>#activity-heading){padding-bottom:6px;border-bottom:1px solid var(--bstar-ink);margin-bottom:0}
 #activity-heading,[aria-label="Chat history"] h2,[aria-label="Chat history"] h2 *{color:var(--bstar-ink)!important}
