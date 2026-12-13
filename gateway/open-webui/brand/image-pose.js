@@ -3,70 +3,38 @@
    Standing, Action, Sitting, Kneeling, Crouching and Lying, with a search; the poses and their small
    pictures come from /api/binarystar/poses (gateway/open-webui/poses.py).
 
-   A chosen pose is for the next picture only: it shows as a tag above the message box (× takes it
-   off) and goes with the next message sent while Image is on, as features.image_generation.pose,
-   beside the model pick and the size, with a note on that message telling the chat model to call the
-   image tool; then it is cleared. The server then puts the character in the picture given to the
-   image tool, or in the one it has just made, into that pose. Loaded after image-size.js (the image
-   build in gateway/compose.yaml).
+   A chosen pose goes into the message as a chip where the cursor is (image-chips.js), with a tag above
+   the message box that can be dragged into the text to move the chip there (× takes it off). The
+   message sent while Image is on carries it as features.image_generation.pose, and the chat shows the
+   chip in the history. The server then puts the character in the picture given to the image tool, or
+   in the one it has just made, into that pose. One pose a message: choosing another replaces it.
+   Loaded after image-chips.js and image-size.js (the image build in gateway/compose.yaml).
 
    NSFW: for admins the sheet has an NSFW switch, off in every new tab (sessionStorage bstar-nsfw,
    shared with the References sheet). On, it adds the poses poses.json calls NSFW; they make new
    pictures only, and turning it off takes such a pose off the next picture. */
 (() => {
-  const KEY = 'bstar-image-pose';            // this tab only (sessionStorage): {id, name, nsfw}
+  const chips = window.bstarChips;
   const NSFW = 'bstar-nsfw';                 // this tab only: "1" while an admin has NSFW on
   const TOUCH = matchMedia('(pointer: coarse)').matches;
   const indexes = {};                        // {groups, poses, nsfw} without and with NSFW, fetched when needed
   let index = null;
 
+  // The pose chip in the message box: {id, name, nsfw, chip}.
   const chosen = () => {
-    try { return JSON.parse(sessionStorage.getItem(KEY)) || null; } catch (e) { return null; }
+    const c = chips && chips.poses()[0];
+    if (!c) return null;
+    const i = chips.info(c.id);
+    return { id: i.pose, name: chips.nameOf(c.label), ...(i.x ? { nsfw: true } : {}), chip: c.id };
   };
   function choose(pose) {
-    if (pose) sessionStorage.setItem(KEY, JSON.stringify({ id: pose.id, name: pose.name, ...(pose.nsfw ? { nsfw: true } : {}) }));
-    else sessionStorage.removeItem(KEY);
+    if (!chips) return;
+    chips.remove(c => c.id.startsWith('pose:'));
+    if (pose) chips.insert(`pose:${pose.id}${pose.nsfw ? '!' : ''}`, `Pose · ${pose.name}`);
     refresh();
   }
   const thumb = id => `/api/binarystar/poses/${encodeURIComponent(id)}.webp`;
 
-  // The chat model can't see the + menu: a note on the last message of this request (not the chat)
-  // says a pose is chosen, so it makes or edits a picture rather than asking what to change.
-  function tell(messages, pose) {
-    const last = Array.isArray(messages) && messages[messages.length - 1];
-    if (!last || last.role !== 'user') return;
-    const note = pose.nsfw
-      ? `\n\n(Pose chosen in the + menu: ${pose.name}, an NSFW pose, which only makes a new picture. Call the ` +
-        'image tool now without any picture: describe the new picture to make. The tool puts the character ' +
-        'into this pose itself, so do not describe the pose.)'
-      : `\n\n(Pose chosen in the + menu: ${pose.name}. Call the image tool now: pass it the picture to ` +
-        'change if there is one, otherwise describe the picture to make. The tool puts the character into ' +
-        'this pose itself, so do not describe the pose.)';
-    if (typeof last.content === 'string') last.content += note;
-    else if (Array.isArray(last.content)) last.content.push({ type: 'text', text: note.trim() });
-  }
-
-  // The request: add the pose to the Image feature, once.
-  const send = window.fetch;
-  window.fetch = function (input, init) {
-    try {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : '';
-      const pose = chosen();
-      if (pose && init && typeof init.body === 'string' && /\/api\/(v1\/)?chat\/completions(\?|$)/.test(url)) {
-        const body = JSON.parse(init.body);
-        const image = body && body.features && body.features.image_generation;
-        if (image) {
-          body.features.image_generation = { ...(typeof image === 'object' ? image : {}), pose: pose.id };
-          tell(body.messages, pose);
-          init = { ...init, body: JSON.stringify(body) };
-          choose(null);
-        }
-      }
-    } catch (e) {
-      // not JSON, or not ours: send it as it was
-    }
-    return send.call(this, input, init);
-  };
 
   const css = document.createElement('style');
   css.textContent = `
@@ -112,7 +80,7 @@
     return index;
   }
   async function fetchIndex(query) {
-    const r = await send.call(window, `/api/binarystar/poses${query}`, { credentials: 'same-origin' });
+    const r = await fetch(`/api/binarystar/poses${query}`, { credentials: 'same-origin' });
     return r.ok ? await r.json() : { groups: [], poses: [] };
   }
 
@@ -264,6 +232,8 @@
       t.querySelector('button').onclick = () => choose(null);
       t.querySelector('b').onclick = openSheet;
       t.querySelector('b').style.cursor = 'pointer';
+      t.title = 'Drag into the message to place the pose there';
+      chips.dragSource(t, c.chip, `Pose · ${c.name}`);
       box.prepend(t);
     }
   }
@@ -292,6 +262,7 @@
     tag();
   }
 
+  if (chips) chips.onChange(refresh);
   let queued = false;
   new MutationObserver(() => {
     if (queued) return;

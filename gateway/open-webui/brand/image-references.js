@@ -2,22 +2,25 @@
    + menu gets a References row under Image (and its Size and Pose rows). It opens a sheet of PoseWear's
    catalogs: outfits, anime outfits, historical dress, portraits, hair & eyes, expressions, scenes,
    lighting, props, furniture and poses, each with its categories and a search. Picking one shows it larger,
-   with its views and description; "Use in next picture" adds it (at most 3: the edit takes four
-   pictures, one is yours). The chosen ones show as tags above the message box (× takes one off).
+   with its views and description; "Put in message" puts it into the message as a chip where the cursor
+   was (image-chips.js; at most 3: the edit takes four pictures, one is yours), so a message reads
+   "the fox in [pose] wearing [outfit]". Each also shows as a tag above the message box: drag it into
+   the text to move its chip there, × takes it off. The chat shows the chips in the history too.
 
-   They go with the next message sent while Image is on, as features.image_generation.references,
-   beside the model pick, the size and the pose, with a note on that message telling the chat model
-   what each one is; then they are cleared. The server adds their full pictures after the pictures the
-   image tool is given (gateway/open-webui/references.py), so "dress the fox in this outfit" is one
-   edit. Loaded after image-pose.js (the image build in gateway/compose.yaml).
+   The message sent while Image is on carries them as features.image_generation.references, beside
+   the model pick, the size and the pose, with a note telling the chat model what each one is. The
+   server adds their full pictures after the pictures the image tool is given
+   (gateway/open-webui/references.py), so "dress the fox in this outfit" is one edit; a pose reference
+   with others is applied in a second edit. Loaded after image-chips.js and image-pose.js (the image
+   build in gateway/compose.yaml).
 
    NSFW: for admins the sheet has an NSFW switch, off in every new tab (sessionStorage bstar-nsfw,
    shared with the Pose sheet). On, it adds the outfits and poses the build calls NSFW; they make new
    pictures only (the server refuses them on a picture given to the image tool), and turning it off
    takes them off the next picture. */
 (() => {
-  const KEY = 'bstar-references';          // this tab only: the references for the next picture
-  const MAX = 3;
+  const chips = window.bstarChips;          // the references are chips in the message (image-chips.js)
+  const MAX = chips ? chips.MAX_REFS : 3;
   const TOUCH = matchMedia('(pointer: coarse)').matches;
   const API = '/api/binarystar/references';
   const send = window.fetch;
@@ -26,52 +29,15 @@
   const lists = {};
   const nsfwOn = () => canNsfw && sessionStorage.getItem(NSFW) === '1';
 
-  const pending = () => {
-    try { return JSON.parse(sessionStorage.getItem(KEY)) || []; } catch (e) { return []; }
-  };
-  const setPending = list => {
-    if (list.length) sessionStorage.setItem(KEY, JSON.stringify(list));
-    else sessionStorage.removeItem(KEY);
-    tags();
-  };
+  // The reference chips in the message box: {c, id, v, kind, n, x, chip}.
+  const pending = () => (chips ? chips.refs() : []).map(ch => {
+    const i = chips.info(ch.id);
+    return { c: i.c, id: i.item, v: i.v, kind: chips.kindOf(ch.label), n: chips.nameOf(ch.label),
+             ...(i.x ? { x: 1 } : {}), chip: ch.id, label: ch.label };
+  });
+  const takeOff = test => { if (chips) chips.remove(ch => ch.id.startsWith('ref:') && test(chips.info(ch.id), ch)); tags(); };
   const thumb = rel => `${API}/files/${rel.split('/').map(encodeURIComponent).join('/')}`;
 
-  // The note on the next message: the chat model can't see the + menu or the references.
-  function tell(messages, refs) {
-    const last = Array.isArray(messages) && messages[messages.length - 1];
-    if (!last || last.role !== 'user') return;
-    const lines = refs.map((r, k) => `- reference ${k + 1}: ${r.kind}, ${r.d.slice(0, 300)}`).join('\n');
-    const note = `\n\n(References chosen in the + menu, which the image tool adds by itself after the pictures ` +
-      `you pass it:\n${lines}\nCall the image tool now. Pass it the picture to change if there is one: then ` +
-      'it is picture 1 and the references are pictures 2, 3 and 4. With no picture to change, the references ' +
-      'are pictures 1, 2 and 3. In the prompt, say what to take from each picture by its number, for example ' +
-      '"dress the character from picture 1 in the outfit from picture 2". The references are only sources: ' +
-      'do not draw the people in them.' + (refs.some(r => r.x) ? ' Some are NSFW, which only make a new picture: ' +
-      'do not pass the image tool any picture, describe the new one instead.' : '') + ')';
-    if (typeof last.content === 'string') last.content += note;
-    else if (Array.isArray(last.content)) last.content.push({ type: 'text', text: note.trim() });
-  }
-
-  window.fetch = function (input, init) {
-    try {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : '';
-      const refs = pending();
-      if (refs.length && init && typeof init.body === 'string' && /\/api\/(v1\/)?chat\/completions(\?|$)/.test(url)) {
-        const body = JSON.parse(init.body);
-        const image = body && body.features && body.features.image_generation;
-        if (image && Array.isArray(body.messages)) {
-          body.features.image_generation = { ...(typeof image === 'object' ? image : {}),
-                                             references: refs.map(r => ({ c: r.c, id: r.id, v: r.v })) };
-          tell(body.messages, refs);
-          init = { ...init, body: JSON.stringify(body) };
-          setPending([]);
-        }
-      }
-    } catch (e) {
-      // not JSON, or not ours: send it as it was
-    }
-    return send.call(this, input, init);
-  };
 
   const css = document.createElement('style');
   css.textContent = `
@@ -144,7 +110,7 @@
     const refs = pending();
     let t = document.getElementById('bstar-ref-tags');
     if (!box || !refs.length) { if (t) t.remove(); return; }
-    const key = refs.map(r => `${r.c}/${r.id}/${r.v}`).join(',');
+    const key = refs.map(r => r.chip).join(',');
     if (t && t.parentElement === box && t.dataset.key === key) return;
     if (t) t.remove();
     t = document.createElement('div');
@@ -154,12 +120,13 @@
       const d = document.createElement('div');
       d.innerHTML = '<img alt=""><span style="font:500 10.5px/1 var(--font-mono,monospace);letter-spacing:.09em;' +
         'text-transform:uppercase"></span><b></b><button type="button">×</button>';
-      d.querySelector('img').src = thumb(r.t);
+      d.querySelector('img').src = chips.thumb(r.chip);
       d.querySelector('span').textContent = r.kind;
       d.querySelector('b').textContent = r.n;
-      d.querySelector('b').title = r.d;
+      d.title = 'Drag into the message to place it there';
       d.querySelector('button').setAttribute('aria-label', `Take off the reference ${r.n}`);
-      d.querySelector('button').onclick = () => setPending(pending().filter((_, j) => j !== k));
+      d.querySelector('button').onclick = () => takeOff((i, ch) => ch.id === r.chip);
+      chips.dragSource(d, r.chip, r.label);
       t.append(d);
     });
     const pose = document.getElementById('bstar-pose-tag');
@@ -204,7 +171,7 @@
 
     const attachedText = () => {
       const n = pending().length;
-      q('[data-attached]').textContent = n ? `${n} of ${MAX} chosen for the next picture` : '';
+      q('[data-attached]').textContent = n ? `${n} of ${MAX} in your message` : '';
     };
 
     function show(entry) {
@@ -213,7 +180,7 @@
       aside.hidden = false;
       // The button before the description, which can be long: it stays in sight without scrolling.
       aside.innerHTML = '<img alt=""><h3></h3><div class="br-views"></div>' +
-        '<button type="button" data-attach>Use in next picture</button><p data-status></p><p data-desc></p>';
+        '<button type="button" data-attach>Put in message</button><p data-status></p><p data-desc></p>';
       const img = aside.querySelector('img'), views = aside.querySelector('.br-views');
       const status = aside.querySelector('[data-status]'), attach = aside.querySelector('[data-attach]');
       aside.querySelector('h3').textContent = entry.n;
@@ -236,13 +203,17 @@
       attach.onclick = () => {
         const list = pending();
         if (list.some(r => r.c === coll.id && r.id === entry.id && r.v === view)) {
-          status.textContent = 'Already chosen.'; return;
+          status.textContent = 'Already in the message.'; return;
         }
         if (list.length >= MAX) { status.textContent = `${MAX} at most: take one off above the message box first.`; return; }
-        setPending([...list, { c: coll.id, id: entry.id, v: view, kind: coll.kind, n: entry.n, t: entry.a[view].t,
-                               d: `${entry.n}. ${entry.d}`.trim(), ...(entry.x ? { x: 1 } : {}) }]);
-        status.textContent = entry.x ? 'Chosen for your next picture: a new one, as NSFW never changes a picture ' +
-          'you give. Turn on Image, then describe it.' : 'Chosen for your next picture. Turn on Image, then say what to do with it.';
+        const kind = coll.kind.charAt(0).toUpperCase() + coll.kind.slice(1);
+        if (!chips || !chips.insert(`ref:${coll.id}/${entry.id}/${view}${entry.x ? '!' : ''}`, `${kind} · ${entry.n}`)) {
+          status.textContent = 'Open a chat first: the reference goes into its message box.'; return;
+        }
+        tags();
+        status.textContent = entry.x ? 'Put in your message: it makes a new picture, as NSFW never changes a picture ' +
+          'you give. Turn on Image, then describe it.' : 'Put in your message where the cursor was: drag its tag above ' +
+          'the message box to move it. Turn on Image, then say what to do with it.';
         attachedText();
       };
     }
@@ -325,7 +296,7 @@
     q('[data-nsfw]').onclick = () => {
       if (nsfwOn()) {
         sessionStorage.removeItem(NSFW);
-        setPending(pending().filter(r => !r.x));   // off: nothing NSFW goes with the next picture
+        takeOff(i => i.x);                         // off: nothing NSFW goes with the next picture
       } else sessionStorage.setItem(NSFW, '1');
       colls(coll);
     };
@@ -387,6 +358,7 @@
     }
   }
 
+  if (chips) chips.onChange(tags);
   let queued = false;
   new MutationObserver(() => {
     if (queued) return;

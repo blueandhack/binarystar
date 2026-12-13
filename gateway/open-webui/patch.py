@@ -258,6 +258,30 @@ edit("tools/builtin.py",
 edit("tools/builtin.py",
      "from open_webui.utils.binarystar_references import adult_refusal\n",
      "from open_webui.utils.binarystar_references import adult_refusal, given_images\n")
+# A pose reference that came with other references is applied in a second edit (references._split),
+# before a Pose picker mannequin, on the new picture or the edited one alike.
+edit("tools/builtin.py",
+     "            if pose and refs and images:\n",
+     "            if refs and images and reference_pose_form(images[0]['url'], refs):\n"
+     "                images = await image_edits(\n"
+     "                    request=__request__, form_data=reference_pose_form(images[0]['url'], refs),\n"
+     "                    metadata=metadata, user=user,\n"
+     "                )\n"
+     "            if pose and refs and images:\n")
+edit("tools/builtin.py",
+     "from open_webui.utils.binarystar_references import adult_refusal, given_images\n",
+     "from open_webui.utils.binarystar_references import adult_refusal, given_images, reference_pose_form\n")
+edit("utils/middleware.py",
+     "            if refs and requested_pose(metadata) and images:\n",
+     "            if refs and images and reference_pose_form(images[0]['url'], refs):\n"
+     "                images = await image_edits(\n"
+     "                    request=request, form_data=reference_pose_form(images[0]['url'], refs),\n"
+     "                    metadata=image_metadata, user=user,\n"
+     "                )\n"
+     "            if refs and requested_pose(metadata) and images:\n")
+edit("utils/middleware.py",
+     "from open_webui.utils.binarystar_references import adult_refusal\n",
+     "from open_webui.utils.binarystar_references import adult_refusal, reference_pose_form\n")
 # A temporary chat's follow-ups, title and tags come from what was said (private_chats.task_messages).
 edit("utils/middleware.py",
      "        message = get_last_user_message_item(form_data.get('messages', []))\n"

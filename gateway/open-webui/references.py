@@ -216,19 +216,41 @@ def _data_url(path: str) -> str:
         return f"data:{kind};base64," + base64.b64encode(f.read()).decode()
 
 
+class Refs(list):
+    """The references' full pictures (data URLs), with each one's kind ("outfit", "pose", ...)."""
+    kinds: list = []
+
+
 async def reference_images(metadata: dict | None) -> list:
     """The full pictures of the references this message asks for, as data URLs (those it can get)."""
-    out = []
+    kinds = {c.get("id"): c.get("kind") for c in _collections()}
+    out, out_kinds = Refs(), []
     for r in _requested(metadata):
         try:
             path = await run_in_threadpool(_picture_path, str(r.get("c", "")), str(r.get("id", "")), r.get("v", 0))
             out.append(await run_in_threadpool(_data_url, path))
+            out_kinds.append(kinds.get(str(r.get("c", ""))) or "")
         except HTTPException:
             continue
+    out.kinds = out_kinds
     return out
 
 
+def _split(refs) -> tuple:
+    """(the references for the first edit, the pose reference for a second one or None). A pose reference
+    with other references is applied on its own after them, like the Pose picker's mannequin: in one edit
+    with an outfit it lost the arms and the turn of the head."""
+    kinds = list(getattr(refs, "kinds", []) or [])
+    pairs = list(zip(refs, kinds + [""] * (len(refs) - len(kinds))))
+    others = [u for u, k in pairs if k != "pose"]
+    poses = [u for u, k in pairs if k == "pose"]
+    return (others, poses[0]) if others and poses else (list(refs), None)
+
+
 NOTES = ("\n\n(References chosen in the + menu", "\n\n(Pose chosen in the + menu")
+# A reference or pose placed in the message (brand/image-references.js) is a chip, saved in the message
+# as <@ref:<collection>/<id>/<view>|<label>> or <@pose:<id>|<label>>.
+CHIP = re.compile(r"<@(?:ref|pose):[^|>]*(?:\|([^>]*))?>")
 
 
 def strip_notes(prompt: str) -> str:
@@ -238,7 +260,7 @@ def strip_notes(prompt: str) -> str:
         return prompt
     for note in NOTES:
         prompt = prompt.split(note, 1)[0]
-    return prompt
+    return CHIP.sub(lambda m: (m.group(1) or "").strip(), prompt)
 
 
 def strip_message_notes(messages) -> None:
@@ -257,11 +279,30 @@ def strip_message_notes(messages) -> None:
         return
 
 
+STYLE = ("\nKeep the art style of picture 1 (its line work, shading and colours) and draw everything taken "
+         "from the other pictures in that same style, not as a photo pasted on.")
+POSE_STEP = ("Put the character from picture 1 into the exact pose of the figure in picture 2: its body, arms, "
+             "hands, legs, the turn of its head and the viewing angle. Keep the character of picture 1 unchanged: "
+             "its face, its outfit, its art style and the background. Picture 2 is only a pose guide: do not copy "
+             "its drawing style, its body or its lines.")
+
+
 def reference_form(prompt: str, images: list, refs: list):
-    """The edit with the references after the pictures given (four pictures at most), on the everyday model."""
+    """The edit with the references after the pictures given (four pictures at most), on the everyday model.
+    With a picture given, the prompt asks for the references in its art style (outfits are photos)."""
     from open_webui.routers.images import EditImageForm
 
-    return EditImageForm(prompt=prompt, image=images[: 4 - len(refs)] + refs, model=EVERYDAY)
+    first, _ = _split(refs)
+    given = images[: 4 - len(first)]
+    return EditImageForm(prompt=(prompt or "") + (STYLE if given else ""), image=given + first, model=EVERYDAY)
+
+
+def reference_pose_form(image: str, refs: list):
+    """The second edit, when a pose reference came with other references: the result into that pose."""
+    from open_webui.routers.images import EditImageForm
+
+    _, pose = _split(refs)
+    return EditImageForm(prompt=POSE_STEP, image=[image, pose], model=EVERYDAY) if pose else None
 
 
 @router.get("/api/binarystar/references")
@@ -279,6 +320,18 @@ async def reference_list(collection: str, nsfw: int = 0, user=Depends(get_verifi
     # the full pictures' addresses stay on the server
     return {"items": [{**e, "a": [{"l": a.get("l", ""), "t": a["t"]} for a in e["a"]]}
                       for e in items if with_nsfw or not e.get("x")]}
+
+
+@router.get("/api/binarystar/references/thumb/{collection}/{item}/{view}")
+async def reference_thumb(collection: str, item: str, view: int, user=Depends(get_verified_user)):
+    """A reference's thumbnail by its id, for the chips in the message box and the chat (brand/image-references.js)."""
+    entry = await run_in_threadpool(_entry, collection, item)
+    if not entry or (entry.get("x") and not _is_admin(user)) or not 0 <= view < len(entry.get("a") or []):
+        raise HTTPException(status_code=404)
+    path = os.path.realpath(os.path.join(FOLDER, entry["a"][view]["t"]))
+    if not path.startswith(os.path.realpath(FOLDER) + os.sep) or not os.path.isfile(path):
+        raise HTTPException(status_code=404)
+    return FileResponse(path, headers={"Cache-Control": "private, max-age=604800"})
 
 
 @router.get("/api/binarystar/references/files/{collection}/{kind}/{file}")

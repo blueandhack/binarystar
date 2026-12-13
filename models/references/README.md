@@ -2,9 +2,11 @@
 
 The chat page's **+** → **References** row (README, "Images") opens a sheet of reference pictures:
 outfits, anime outfits, historical dress, portraits, hair & eyes, expressions, scenes, lighting,
-props, furniture and poses. Up to three chosen ones go with the next picture: the image tool adds their full pictures after the
-one it is given, so "dress the fox in this outfit" or "put the cat in this living room" is one
-combine edit on Qwen-Image 2.1 (never on the NSFW models, whatever the Image menu says).
+props, furniture and poses. Up to three go into the message as chips, so it reads "the fox in [pose]
+wearing [outfit]", and the chat shows them in its history. The image tool adds their full pictures
+after the one it is given, so "dress the fox in this outfit" or "put the cat in this living room" is
+one combine edit on Qwen-Image 2.1 (never on the NSFW models, whatever the Image menu says); a pose
+chosen with other references follows in a second edit.
 
 | File | What it is |
 |---|---|
