@@ -1870,7 +1870,7 @@ function nowTps(n){const b=B(n),lv=b.live,o=OPEN(n);
  return ms.length?ms.reduce((a,m)=>a+m.tps,0):o.some(q=>!lv[q.model])?PB(n).gen_tps||0:0}
 const liveOf=(n,id)=>(B(n).live||{})[id];
 // Tokens written so far by the replies being written now: one model's, or a box's (null: no live count).
-const fmtN=v=>Math.round(v).toLocaleString('en-US');
+const fmtN=v=>v>=1e5?Math.round(v/1e3)+'k':Math.round(v).toLocaleString('en-US');   // 99,999 at most: fits the row
 const writtenBox=n=>{const lv=B(n).live;return lv?Object.values(lv).reduce((a,m)=>a+(m.written||0),0):null};
 const writing=n=>{const l=LIVE(n),b=B(n);return l?l.some(q=>(b.loaded||[]).includes(q.model)):busy(n)};
 function flows(){const f={},cl=!!B('castor').cluster,o=TR('pollux','open-webui'),mx=a=>Math.max(0,...a);
