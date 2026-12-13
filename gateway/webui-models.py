@@ -159,7 +159,7 @@ ARENA = {"id": "arena", "box": "cluster", "name": "Compare: blind pick",
          "description": "Answers with a random chat model and hides which one until you rate it. Pick it twice "
                         "side by side to compare two. Loading a model can add 10-60 s.",
          "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "gpt-oss-120b"]}
-SETTINGS_VERSION = 21
+SETTINGS_VERSION = 22
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button
@@ -231,12 +231,16 @@ SETTINGS = {
     "video_generation.enable": True,
     "video_generation.default_model": "binarystar-video:minimax-h3",
     # Tool approvals: each chat has a picker (Full, Ask, Auto), and new chats start on Auto. In Auto the
-    # chat model marks each tool call that needs you (by Open WebUI's policy: destructive or hard to
-    # undo, outward-facing, security, secrets, unclear scope), and the chat page waits for Allow or
-    # Deny before running it; ordinary work runs. Ask stops at every call, Full at none.
+    # approval judge (gateway/approvals.py, the approvals container) answers for each tool call whether
+    # it needs you, by the policy in gateway/approvals-policy.txt, and the chat page waits for Allow or
+    # Deny when it does; ordinary work runs. Ask stops at every call, Full at none. The judge's key
+    # (Open WebUI's own LiteLLM key) and the policy are set again on every run.
     "chat.tool_permissions.enable": True,
     "chat.tool_permissions.auto.enable": True,
-    "chat.tool_permissions.auto.engine": "",      # the chat model decides, not an outside service
+    "chat.tool_permissions.auto.engine": "decisions",
+    "chat.tool_permissions.auto.decisions.api_base_url": "http://approvals:8000/v1",
+    "chat.tool_permissions.auto.decisions.model": "qwen3.5-4b",
+    "chat.tool_permissions.auto.decisions.threshold": 0.5,
 }
 
 # Runs inside the open-webui container, reading the list from stdin.
@@ -302,6 +306,12 @@ async def main():
                              ("rag.external_reranker_url", "rag.external_reranker_api_key")):
         if (settings.get(url_key) or await Config.get(url_key) or "").startswith("http://litellm:4000/"):
             settings[key_key] = os.environ.get("OPENAI_API_KEY", "")
+    # The approval judge: Open WebUI sends it its own LiteLLM key, which it passes on to LiteLLM, and
+    # the policy it judges by (gateway/approvals-policy.txt).
+    if (settings.get("chat.tool_permissions.auto.decisions.api_base_url")
+            or await Config.get("chat.tool_permissions.auto.decisions.api_base_url") or "").startswith("http://approvals:"):
+        settings["chat.tool_permissions.auto.decisions.api_key"] = os.environ.get("OPENAI_API_KEY", "")
+        settings["chat.tool_permissions.auto.prompt"] = req["approval_policy"]
     if os.environ.get("CODE_INTERPRETER_JUPYTER_AUTH_TOKEN"):
         for part in ("code_interpreter", "code_execution"):
             settings[f"{part}.jupyter.auth_token"] = os.environ["CODE_INTERPRETER_JUPYTER_AUTH_TOKEN"]
@@ -421,7 +431,8 @@ def main():
                                      "settings": SETTINGS, "settings_version": SETTINGS_VERSION,
                                      "lab_tools": LAB_TOOLS, "image_connections": IMAGE_CONNECTIONS,
                                      "video_connection": VIDEO_CONNECTION,
-                                     "arena": arena, "actions": ACTIONS, "terminal": TERMINAL}).encode(),
+                                     "arena": arena, "actions": ACTIONS, "terminal": TERMINAL,
+                                     "approval_policy": (REPO / "gateway" / "approvals-policy.txt").read_text()}).encode(),
                    check=True)
 
 

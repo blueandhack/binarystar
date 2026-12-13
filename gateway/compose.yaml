@@ -206,6 +206,24 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
+  # The approval judge (gateway/approvals.py): Open WebUI's Decisions API for tool approvals on Auto,
+  # answered by qwen3.5-4b through LiteLLM, with the policy in gateway/approvals-policy.txt. No
+  # published port: only Open WebUI reaches it, as http://approvals:8000/v1, and it needs Open WebUI's
+  # LiteLLM key, which it passes on. Any error or slow answer makes the chat page ask. make gateway
+  # puts the script's hash here, so a changed script recreates it.
+  approvals:
+    image: python:3.15-alpine
+    container_name: approvals
+    restart: unless-stopped
+    command: ["python3", "-u", "/app/approvals.py"]
+    labels:
+      binarystar.config-sha: ${APPROVALS_SHA:-}
+    environment:
+      LITELLM_URL: http://litellm:4000/v1
+    volumes:
+      - ./approvals.py:/app/approvals.py:ro
+    mem_limit: 64m
+
   # Web search for Open WebUI. No published port: only Open WebUI reaches it, by its compose name.
   searxng:
     image: searxng/searxng:latest
