@@ -41,7 +41,7 @@ only to an admin who turns on its NSFW switch (off in every new tab), and they o
 The image tool refuses an NSFW pose, before it does anything, when it is given a picture (an upload
 or an earlier picture), and the server refuses it, and its mannequin, to anyone who is not an admin.
 
-The groups of the first 194 were given by looking at each pose; those of the 59 come from their names.
+The groups of the first 194 were given by looking at each pose; those of the 59 come from their names (the unnamed `1.json`, named "Reclining on elbow" here, by looking at it).
 
 The atlas of posed characters PoseWear also links (POSE & CHARACTER Atlas) is not mannequins, so it
 is in the References sheet as its Poses collection (models/references), not here.

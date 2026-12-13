@@ -238,7 +238,7 @@
   {"id": "confident-standing-pose-3", "name": "Confident Standing Pose 3", "group": "Standing", "repo": "MIUProject/VNCCS_PoseLibrary_Main", "file": "poses/Standing/Confident Standing Pose 3.json", "nsfw": true},
   {"id": "hands-behind-head-standing-3", "name": "Hands Behind Head Standing 3", "group": "Standing", "repo": "MIUProject/VNCCS_PoseLibrary_Main", "file": "poses/Standing/Hands Behind Head Standing 3.json", "nsfw": true},
   {"id": "neutral-standing-pose-4", "name": "Neutral Standing Pose 4", "group": "Standing", "repo": "MIUProject/VNCCS_PoseLibrary_Main", "file": "poses/Standing/Neutral Standing Pose 4.json", "nsfw": true},
-  {"id": "untitled-pose-1", "name": "Untitled pose 1", "group": "Standing", "repo": "Totemistyk/Ballet_PoseStudio", "file": "poses/Uncategorized/1.json", "nsfw": true},
+  {"id": "reclining-on-elbow", "name": "Reclining on elbow", "group": "Lying", "repo": "Totemistyk/Ballet_PoseStudio", "file": "poses/Uncategorized/1.json", "nsfw": true},
   {"id": "bent-over-toe-touch-profile", "name": "Bent over toe touch profile", "group": "Action", "repo": "Totemistyk/Ballet_PoseStudio", "file": "poses/Uncategorized/Bent over toe touch profile.json", "nsfw": true},
   {"id": "crawling-rear", "name": "Crawling rear", "group": "Kneeling", "repo": "Totemistyk/Ballet_PoseStudio", "file": "poses/Uncategorized/Crawling rear.json", "nsfw": true},
   {"id": "fetal-rear", "name": "Fetal rear", "group": "Lying", "repo": "Totemistyk/Ballet_PoseStudio", "file": "poses/Uncategorized/Fetal rear.json", "nsfw": true},
