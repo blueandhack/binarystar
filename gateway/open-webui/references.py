@@ -244,7 +244,9 @@ def _split(refs) -> tuple:
     pairs = list(zip(refs, kinds + [""] * (len(refs) - len(kinds))))
     others = [u for u, k in pairs if k != "pose"]
     poses = [u for u, k in pairs if k == "pose"]
-    return (others, poses[0]) if others and poses else (list(refs), None)
+    # Off for now: a plain edit with the atlas line drawing as picture 2 copied the mannequin's body
+    # (tested 2026-12-12); the pose LoRA (poses.py) is the next thing to try for this step.
+    return (list(refs), None)
 
 
 NOTES = ("\n\n(References chosen in the + menu", "\n\n(Pose chosen in the + menu")

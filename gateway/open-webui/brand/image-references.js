@@ -157,6 +157,8 @@
     const close = () => {
       sheet.remove();
       document.removeEventListener('keydown', onKey, true);
+      // back to the message, where the chip went, so typing goes on there (not into the + button)
+      if (window.bstarChips && window.bstarChips.focus()) return;
       if (back && back.isConnected) back.focus();
     };
     const onKey = e => {

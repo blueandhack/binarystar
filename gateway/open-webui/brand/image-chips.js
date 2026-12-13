@@ -183,7 +183,7 @@
     }
     const others = refs.filter(r => r.kind !== 'pose');
     const poseRefs = refs.filter(r => r.kind === 'pose');
-    const apart = others.length && poseRefs.length;        // the pose reference goes in a second step
+    const apart = false && others.length && poseRefs.length;   // a second pose step: off (references.py _split)
     const numbered = apart ? others : refs;
     const mannequin = poses[0];
 
@@ -259,5 +259,6 @@
     poses: () => list().filter(c => c.id.startsWith('pose:')),
     onChange: fn => listeners.add(fn),
     hasEditor: () => !!editor(),
+    focus: () => { const ed = editor(); if (ed) ed.commands.focus(); return !!ed; },
   };
 })();
