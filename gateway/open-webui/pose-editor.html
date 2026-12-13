@@ -49,6 +49,7 @@ footer b{font-weight:500;color:var(--fg)}
  <button type="button" data-undo title="Undo (Ctrl+Z)">Undo</button>
  <button type="button" data-redo title="Redo (Ctrl+Shift+Z)">Redo</button>
  <button type="button" data-reset title="Back to the pose you started from">Reset</button>
+ <button type="button" data-fit title="Frame the whole body">Fit view</button>
  <span class="grow"></span>
  <button type="button" class="primary" data-use disabled>Use this pose</button>
 </div>
@@ -148,12 +149,31 @@ function paintButtons() {
   $("[data-redo]").disabled = typeof viewer.redo !== "function";
 }
 
+// Frame the posed body (the viewer centres its camera only when the body loads, not on a new pose).
+function fit() {
+  const mesh = viewer?.skinnedMesh, orbit = viewer?.orbit, THREE = viewer?.THREE;
+  if (!mesh || !orbit || !THREE) return;
+  mesh.updateMatrixWorld(true);
+  viewer.skeleton?.update();
+  mesh.computeBoundingBox();
+  const box = mesh.boundingBox.clone().applyMatrix4(mesh.matrixWorld);
+  const center = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+  if (!(size.length() > 0.1)) return;
+  const dir = viewer.camera.position.clone().sub(orbit.target).normalize();
+  if (dir.lengthSq() < 0.001) dir.set(0, 0, 1);
+  orbit.target.copy(center);
+  viewer.camera.position.copy(center).add(dir.multiplyScalar(size.length() * 1.5));
+  orbit.update();
+  viewer.requestRender?.();
+}
+
 async function startFrom(id) {
-  if (!id) { viewer.resetPose(); start = null; return; }
+  if (!id) { viewer.resetPose(); start = null; fit(); return; }
   const r = await fetch(`/api/binarystar/poses/${encodeURIComponent(id)}.json`, { credentials: "same-origin" });
   if (!r.ok) throw new Error(`pose ${id}: ${r.status}`);
   start = poseOf(await r.json());
   viewer.setPose(start, true);
+  fit();
 }
 
 // The poses there are, to start from (with NSFW ones when the chat page has them on).
@@ -202,7 +222,8 @@ const small = (png, size) => new Promise((resolve, reject) => {
 $("[data-cancel]").onclick = () => post({ type: "bstar-pose-cancel" });
 $("[data-undo]").onclick = () => viewer?.undo();
 $("[data-redo]").onclick = () => viewer?.redo();
-$("[data-reset]").onclick = () => { if (!viewer) return; if (start) viewer.setPose(start, true); else viewer.resetPose(); };
+$("[data-reset]").onclick = () => { if (!viewer) return; if (start) viewer.setPose(start, true); else viewer.resetPose(); fit(); };
+$("[data-fit]").onclick = () => fit();
 $("#from").onchange = e => startFrom(e.target.value).catch(err => { status.hidden = false; status.textContent = String(err.message || err); });
 $("[data-use]").onclick = async () => {
   const use = $("[data-use]");
