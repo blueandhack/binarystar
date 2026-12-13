@@ -1559,7 +1559,7 @@ const N=[
  // pollux: the model server
  {id:'swap-pollux',x:248,y:LP+350,w:170,h:150,nx:[22,NP+722,356,150],t:'llama-swap',s:':8080 · loads on demand',box:'pollux',port:8080,ep:4,swap:'pollux',ct:['llm']},
  {id:'ctl-pollux',x:470,y:LP+350,w:170,h:52,nx:[22,NP+884,170,66],t:'halogen-ctl',s:'has the docker socket',ns:'docker socket',box:'pollux',ct:['halogen-ctl']},
- {id:'eng-pollux',x:470,y:LP+414,w:170,h:86,nx:[208,NP+884,170,66],t:'Halogen engine',s:'one container per model',ns:'one per model',box:'pollux',engine:1},
+ {id:'eng-pollux',x:470,y:LP+414,w:170,h:86,nx:[208,NP+884,170,66],t:'Halogen · ComfyUI',s:'one container per model',ns:'one per model',box:'pollux',engine:1},
  // pollux: monitoring, and the host network
  {id:'prom',x:248,y:LP+552,w:170,h:52,nx:[22,NP+1232,170,52],t:'Prometheus',s:':9090 · scrapes both',box:'pollux',port:9090,ep:9,ct:['prometheus']},
  {id:'graf',x:470,y:LP+552,w:170,h:52,nx:[208,NP+1232,170,52],t:'Grafana',s:':3001 · email alerts',box:'pollux',port:3001,ep:3,ct:['grafana']},
@@ -1621,7 +1621,8 @@ const OUT=[['Search, page reading and code','each leave by their own tunnel,','i
 const pos=n=>{if(!NARROW.matches)return n;const [x,y,w,h]=n.nx;return {...n,x,y,w,h,t:n.nt||n.t,s:n.ns||n.s}};
 // The In memory panel beside (wide) or under (narrow) each llama-swap: x, y, width, and the most rows it lists.
 const memBox=box=>{const sw=pos(N.find(n=>n.swap===box));return NARROW.matches?{X:22,Y:sw.y+240,W:356,max:5,two:1}:{X:656,Y:sw.y,W:514,max:5}};
-const ENG=box=>Object.entries(CT(box)||{}).filter(([k,c])=>/^halogen-/.test(k)&&!/^halogen-(ctl|quant)/.test(k)&&c.state==='running').map(([k])=>k.slice(8));
+// The model containers halogen-ctl started: halogen-<model> (Halogen, Gufo) and comfyui-<model> (ComfyUI).
+const ENG=box=>Object.entries(CT(box)||{}).filter(([k,c])=>/^(halogen|comfyui)-/.test(k)&&!/^halogen-(ctl|quant)/.test(k)&&c.state==='running').map(([k])=>k.replace(/^(halogen|comfyui)-/,''));
 function ctUp(box,k){const c=CT(box);if(!c)return true;const x=c[k];return !!x&&x.state==='running'&&x.health!=='unhealthy'}
 function nodeState(n){if(n.ext)return 'ext';
  if(n.backup){const t=(PM().backup||{}).ts;return !t?'off':ST.time-t<36*3600?'up':'down'}
@@ -1690,7 +1691,7 @@ function busy(n){const p=PB(n);return (p.inflight||0)>0||(p.gen_tps||0)>.5}
 // are busy at once, apps light only when LiteLLM moves clearly more than Open WebUI does. Cluster
 // mode bypasses llama-swap, so its line follows Prometheus. A hub too old to send these falls back
 // to Prometheus' requests and tokens for the model lines.
-const QUIET={'vpn-search':8e3,'vpn-read':8e3,'vpn-code':8e3,resolver:200},HAL=['Halogen','Gufo'];
+const QUIET={'vpn-search':8e3,'vpn-read':8e3,'vpn-code':8e3,resolver:200},HAL=['Halogen','Gufo','ComfyUI'];   // the engines halogen-ctl starts
 const TR=(box,c)=>{const v=((B(box).traffic||{})[c])||0;return v>(QUIET[c]??3e3)?v:0};
 const LIVE=n=>B(n).inflight;
 const writing=n=>{const l=LIVE(n),b=B(n);return l?l.some(q=>(b.loaded||[]).includes(q.model)):busy(n)};

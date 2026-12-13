@@ -17,7 +17,7 @@ Speed is limited by memory bandwidth (about 215 GB/s measured), so the lab runs 
 | --- | --- | --- |
 | `host/` | Phase 0 setup: kernel GPU-memory limits, device access, Docker, Tailscale, private link, and the login welcome (`motd.py`) | both |
 | `llm/` | Model server: kyuz0's Strix Halo llama.cpp image plus llama-swap and Loom, on `:8080` | both |
-| `llm/halogen/` | `halogen-ctl`, which starts Halogen and Gufo containers for llama-swap (README, Engines) | both |
+| `llm/halogen/` | `halogen-ctl`, which starts Halogen, Gufo and ComfyUI containers for llama-swap (README, Engines) | both |
 | `llm/config/` | Which models each box serves: `phase1.yaml`, `castor.yaml`, `pollux.yaml` | both |
 | `models/pull.sh` | Downloads the model files the configs expect | both |
 | `hub/hub.py` | The hub on port 80: every service, its address and status; serves the Models page at `/models/`, behind one password per box (`make password`) | both |
