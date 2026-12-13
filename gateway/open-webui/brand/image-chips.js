@@ -60,20 +60,29 @@
     if (!ed) return false;
     const pos = typeof at === 'number' ? at : ed.state.selection.from;
     const before = pos > 1 ? ed.state.doc.textBetween(pos - 1, pos, ' ', ' ') : ' ';
+    const after = ed.state.doc.textBetween(pos, Math.min(pos + 1, ed.state.doc.content.size), ' ', ' ');
     const content = [...(/\s/.test(before) || !before ? [] : [{ type: 'text', text: ' ' }]),
-                     node(id, label), { type: 'text', text: ' ' }];
+                     node(id, label), ...(/^\s/.test(after) ? [] : [{ type: 'text', text: ' ' }])];
     ed.chain().focus().insertContentAt(pos, content).run();
     return true;
   }
   // Removes the chips the test picks (last first, so the positions stay right).
   function remove(test) {
     const ed = editor();
-    if (!ed) return;
+    if (!ed) return null;
     const gone = list().filter(test).reverse();
-    if (!gone.length) return;
+    if (!gone.length) return null;
     let tr = ed.state.tr;
-    for (const c of gone) tr = tr.delete(c.pos, c.pos + c.size);
+    const doc = ed.state.doc;
+    const ch = (a, b) => (a < 1 || b > doc.content.size ? '' : doc.textBetween(a, b, '\n', '\n'));
+    for (const c of gone) {
+      // with the space after it, when a space or the line's start is before it
+      const end = c.pos + c.size;
+      const space = ch(end, end + 1) === ' ' && /^(\s|)$/.test(ch(c.pos - 1, c.pos));
+      tr = tr.delete(c.pos, space ? end + 1 : end);
+    }
     ed.view.dispatch(tr);
+    return tr.mapping;
   }
 
   // Drag a tag above the message box into the text: the chip moves (or goes) there.
@@ -109,9 +118,8 @@
     try { data = JSON.parse(e.dataTransfer.getData(DRAG)); } catch (err) { return; }
     const at = ed && ed.view.posAtCoords({ left: e.clientX, top: e.clientY });
     if (!ed || !at) return;
-    let pos = at.pos;
-    for (const c of list()) if (c.id === data.id && c.pos < pos) pos -= c.size;
-    remove(c => c.id === data.id);
+    const moved = remove(c => c.id === data.id);
+    const pos = moved ? moved.map(at.pos) : at.pos;
     insert(data.id, data.label, Math.min(pos, ed.state.doc.content.size));
   }, true);
 
