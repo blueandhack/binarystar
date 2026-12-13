@@ -180,7 +180,7 @@ edit("tools/builtin.py",
      "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n"
      "from open_webui.utils.binarystar_references import reference_form, reference_images\n")
 
-# The chat's older image path (models without tool calling) applies a pose to edits only.
+# The chat's older image path (chats set to legacy function calling) applies a pose to edits only.
 edit("utils/middleware.py",
      "form_data=EditImageForm(prompt=prompt, image=input_images, model=get_requested_image_model(metadata)),",
      "form_data=pose_form(requested_pose(metadata), input_images[0]) if requested_pose(metadata)\n"
@@ -189,6 +189,32 @@ edit("utils/middleware.py",
      "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n",
      "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n"
      "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n")
+# There it also takes the references, after the pictures in the chat (or alone), then the pose; the
+# message is the prompt, so the + menu's notes for the chat model come off it.
+edit("utils/middleware.py",
+     "\n    prompt = user_message\n",
+     "\n    prompt = strip_notes(user_message)\n")
+edit("utils/middleware.py",
+     "    editing = len(input_images) > 0 and await Config.get('images.edit.enable')\n",
+     "    refs = await reference_images(metadata)\n"
+     "    editing = (len(input_images) > 0 or bool(refs)) and await Config.get('images.edit.enable')\n")
+edit("utils/middleware.py",
+     "                form_data=pose_form(requested_pose(metadata), input_images[0]) if requested_pose(metadata)\n"
+     "                else EditImageForm(prompt=prompt, image=input_images, model=get_requested_image_model(metadata)),\n"
+     "                metadata=image_metadata,\n                user=user,\n            )\n",
+     "                form_data=reference_form(prompt, input_images, refs) if refs\n"
+     "                else pose_form(requested_pose(metadata), input_images[0]) if requested_pose(metadata)\n"
+     "                else EditImageForm(prompt=prompt, image=input_images, model=get_requested_image_model(metadata)),\n"
+     "                metadata=image_metadata,\n                user=user,\n            )\n"
+     "            if refs and requested_pose(metadata) and images:\n"
+     "                images = await image_edits(\n"
+     "                    request=request, form_data=pose_form(requested_pose(metadata), images[0]['url']),\n"
+     "                    metadata=image_metadata, user=user,\n"
+     "                )\n")
+edit("utils/middleware.py",
+     "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n",
+     "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n"
+     "from open_webui.utils.binarystar_references import reference_form, reference_images, strip_notes\n")
 # The transfer is no model to pick: kept out of the Image menu, and the admin's list says what it is.
 edit("routers/images.py",
      "        for model in await get_image_models(request, user)\n    ]",

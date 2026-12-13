@@ -144,6 +144,19 @@ async def reference_images(metadata: dict | None) -> list:
     return out
 
 
+NOTES = ("\n\n(References chosen in the + menu", "\n\n(Pose chosen in the + menu")
+
+
+def strip_notes(prompt: str) -> str:
+    """The message without the notes the + menu adds for the chat model (brand/image-*.js). The older
+    image path, for chats set to legacy function calling, sends the message itself as the prompt."""
+    if not isinstance(prompt, str):
+        return prompt
+    for note in NOTES:
+        prompt = prompt.split(note, 1)[0]
+    return prompt
+
+
 def reference_form(prompt: str, images: list, refs: list):
     """The edit with the references after the pictures given (four pictures at most), on the everyday model."""
     from open_webui.routers.images import EditImageForm

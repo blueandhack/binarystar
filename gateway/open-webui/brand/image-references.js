@@ -197,12 +197,13 @@
       chosen = entry;
       let view = 0;
       aside.hidden = false;
-      aside.innerHTML = '<img alt=""><h3></h3><div class="br-views"></div><p></p>' +
-        '<button type="button" data-attach>Use in next picture</button><p data-status></p>';
+      // The button before the description, which can be long: it stays in sight without scrolling.
+      aside.innerHTML = '<img alt=""><h3></h3><div class="br-views"></div>' +
+        '<button type="button" data-attach>Use in next picture</button><p data-status></p><p data-desc></p>';
       const img = aside.querySelector('img'), views = aside.querySelector('.br-views');
       const status = aside.querySelector('[data-status]'), attach = aside.querySelector('[data-attach]');
       aside.querySelector('h3').textContent = entry.n;
-      aside.querySelectorAll('p')[0].textContent = entry.d;
+      aside.querySelector('[data-desc]').textContent = entry.d;
       const paintView = () => {
         img.src = thumb(entry.a[view].t);
         for (const b of views.children) b.setAttribute('aria-pressed', Number(b.dataset.v) === view);
@@ -260,7 +261,7 @@
     }
 
     async function pick(c) {
-      coll = c; cat = 'All'; chosen = null; aside.hidden = true;
+      coll = c; cat = 'All'; chosen = null; query = ''; aside.hidden = true;   // a search is for one collection
       for (const b of collsRow.children) b.setAttribute('aria-pressed', b.dataset.coll === c.id);
       grid.replaceChildren();
       try {
