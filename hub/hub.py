@@ -1733,7 +1733,9 @@ function drawDiagram(){
    <text class="d1 ${st[0]}" x="${x}" y="${y+78}">${st[1]}</text>
    <text class="d2" x="${x}" y="${y+100}">${tps(p.gen_tps)} tok/s out</text>
    <text class="d2" x="${x}" y="${y+118}">${LIVE(box)?LIVE(box).filter(q=>!q.done).length:p.inflight||0} running · ${p.queued||0} queued</text>
-   <text class="d2" x="${x}" y="${y+138}" style="fill:var(--mute)">${esc(engines.join(' · ')||'no engine running')}</text>`);
+   <text class="d2" id="dse-${box}" x="${x}" y="${y+138}" style="fill:var(--mute)">${esc(engines.join(' · ')||'no engine running')}</text>`);
+  // as many engines as fit inside the box, then how many more
+  const el=$('dse-'+box);if(el)for(let k=engines.length-1;k>0&&el.getComputedTextLength()>sw.w-28;k--)el.textContent=engines.slice(0,k).join(' · ')+` +${engines.length-k}`;
   const g=gpu(box);
   let rows=(b.loaded||[]).map(id=>({id,on:1})).concat((b.starting||[]).filter(id=>!(b.loaded||[]).includes(id)).map(id=>({id,ld:1})));
   if(box==='castor'&&b.cluster)rows.unshift({id:'cluster',on:1,eng:'llama.cpp RPC'});
