@@ -263,8 +263,9 @@ services:
   # Port 8010, not its usual 8000: with the VPN it runs in vpn-code's network, where Gluetun's control
   # server has 8000. No published port, no host folders, no Docker socket, and capped like jupyter;
   # inside, the model has passwordless sudo. Its files stay in the open-terminal volume until deleted.
-  # Its browser is on: a Chromium (with its sandbox) that the model drives and you watch in the side
-  # panel, going out the same way as the terminal. The virtual desktop and the coding-agent CLIs are off.
+  # Its browser and virtual desktop are on: a Chromium (with its sandbox) and an XFCE desktop that the
+  # model drives by screenshots and clicks and you watch in the side panel, going out the same way as
+  # the terminal. The coding-agent CLIs are off.
   open-terminal:
     build:
       context: .
@@ -289,7 +290,7 @@ services:
     command: ["run", "--port", "8010"]
     environment:
       OPEN_TERMINAL_API_KEY: ${OPEN_TERMINAL_API_KEY:-}
-      OPEN_TERMINAL_ENABLE_DESKTOP: "false"
+      OPEN_TERMINAL_ENABLE_DESKTOP: "true"
       OPEN_TERMINAL_ENABLE_BROWSER: "true"
       OPEN_TERMINAL_ENABLE_AGENTS: "false"
     mem_limit: 16g
