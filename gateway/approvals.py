@@ -10,8 +10,8 @@ makes Open WebUI ask, so a failure here never lets a call through.
 
 Three tiers, so ordinary work stays quick:
 - READS (searching, reading files, notes, chats, the page) are answered 0 at once, without a model.
-- ALWAYS_ASK (making tools, skills or automations, changing models, sending messages, typing into
-  the user's own terminal) are answered 1 at once.
+- ALWAYS_ASK (saving memories, notes, tasks or calendar events, making tools, skills or automations,
+  changing models, sending messages, typing into the user's own terminal) are answered 1 at once.
 - Everything else goes to JUDGE_MODEL through LiteLLM: it is asked yes or no, and the answer is its
   probability of "yes" from the first token's log-probabilities.
 
@@ -44,8 +44,11 @@ READS = {
     # The lab's MCP tools (hub/hub.py)
     "lab_status", "list_models",
 }
-# Changes that outlast the chat or reach other people: always the user's call.
+# Changes that outlast the chat or reach other people: always the user's call. Memories, notes, tasks
+# and calendar events are here too: the model scored a memory the user asked for (0.58) and one they
+# didn't (0.51) alike, so one click on Allow beats a coin flip.
 ALWAYS_ASK = {
+    "update_memory", "manage_note", "manage_task", "manage_calendar_event",
     "send_message", "create_tool", "create_skill", "update_skill_files", "manage_model",
     "manage_automation", "send_user_terminal_input",
 }
