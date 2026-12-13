@@ -242,6 +242,21 @@ edit("utils/middleware.py",
      "from open_webui.utils.binarystar_references import reference_form, reference_images, strip_message_notes, strip_notes\n",
      "from open_webui.utils.binarystar_references import reference_form, reference_images, strip_message_notes, strip_notes\n"
      "from open_webui.utils.binarystar_references import adult_refusal\n")
+# A picture uploaded with the message reaches the chat model only as its pixels, with no address to
+# pass, so the model calls the image tool without it and a new picture is drawn instead of an edit.
+# The tool takes the message's uploads when it is given no picture (references.given_images); they
+# then count as given pictures for the NSFW rule above.
+edit("tools/builtin.py",
+     "        refusal = adult_refusal(__metadata__, user, bool(image_urls))\n",
+     "        image_urls = given_images(image_urls, __metadata__)\n"
+     "        refusal = adult_refusal(__metadata__, user, bool(image_urls))\n")
+edit("tools/builtin.py",
+     "    :param image_urls: Source image URLs or absolute file paths to modify or use as composition inputs (optional)\n",
+     "    :param image_urls: Source image URLs or absolute file paths to modify or use as composition inputs (optional;\n"
+     "        a picture the user attached to this message is used when none is given)\n")
+edit("tools/builtin.py",
+     "from open_webui.utils.binarystar_references import adult_refusal\n",
+     "from open_webui.utils.binarystar_references import adult_refusal, given_images\n")
 # A temporary chat's follow-ups, title and tags come from what was said (private_chats.task_messages).
 edit("utils/middleware.py",
      "        message = get_last_user_message_item(form_data.get('messages', []))\n"

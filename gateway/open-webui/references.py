@@ -125,6 +125,28 @@ def _entry(collection: str, item: str) -> dict | None:
         return None
 
 
+def _is_picture(f) -> bool:
+    if not isinstance(f, dict) or not f.get("url"):
+        return False
+    kind = str(f.get("content_type") or (f.get("meta") or {}).get("content_type") or "")
+    return f.get("type") == "image" or (kind.startswith("image/") and kind != "image/svg+xml")
+
+
+def uploaded_images(metadata: dict | None) -> list:
+    """The pictures attached to this message (its uploads), as the image tool takes them."""
+    message = (metadata or {}).get("user_message") or {}
+    files = message.get("files") if isinstance(message, dict) and message.get("files") else (metadata or {}).get("files")
+    return [f["url"] for f in files or [] if _is_picture(f)][:4]
+
+
+def given_images(image_urls, metadata: dict | None) -> list | None:
+    """The pictures for the image tool: those the chat model passed, without names that are not a URL or
+    a path (it sometimes passes an upload's file name), or else the message's uploads, which the chat
+    model sees but has no address for."""
+    kept = [u for u in image_urls or [] if isinstance(u, str) and u.startswith(("http://", "https://", "data:", "/"))]
+    return kept or uploaded_images(metadata) or None
+
+
 def adult_refusal(metadata: dict | None, user, has_picture: bool) -> str | None:
     """Why this message's NSFW references or pose can't be used, or None when they can (or there are none)."""
     from open_webui.utils.binarystar_poses import is_nsfw_pose, requested_pose
