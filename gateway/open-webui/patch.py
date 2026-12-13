@@ -190,10 +190,11 @@ edit("utils/middleware.py",
      "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n"
      "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n")
 # There it also takes the references, after the pictures in the chat (or alone), then the pose; the
-# message is the prompt, so the + menu's notes for the chat model come off it.
+# message is the prompt, so the + menu's notes for the chat model come off it, and off the message
+# the chat model gets, which answers after the picture is made.
 edit("utils/middleware.py",
      "\n    prompt = user_message\n",
-     "\n    prompt = strip_notes(user_message)\n")
+     "\n    prompt = strip_notes(user_message)\n    strip_message_notes(form_data.get('messages'))\n")
 edit("utils/middleware.py",
      "    editing = len(input_images) > 0 and await Config.get('images.edit.enable')\n",
      "    refs = await reference_images(metadata)\n"
@@ -214,7 +215,7 @@ edit("utils/middleware.py",
 edit("utils/middleware.py",
      "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n",
      "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n"
-     "from open_webui.utils.binarystar_references import reference_form, reference_images, strip_notes\n")
+     "from open_webui.utils.binarystar_references import reference_form, reference_images, strip_message_notes, strip_notes\n")
 # The transfer is no model to pick: kept out of the Image menu, and the admin's list says what it is.
 edit("routers/images.py",
      "        for model in await get_image_models(request, user)\n    ]",

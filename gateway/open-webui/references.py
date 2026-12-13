@@ -157,6 +157,22 @@ def strip_notes(prompt: str) -> str:
     return prompt
 
 
+def strip_message_notes(messages) -> None:
+    """Take the notes off the last user message too: on the older path the picture is made before the
+    chat model answers, and a note telling it to call the image tool would only confuse it."""
+    for message in reversed(messages if isinstance(messages, list) else []):
+        if not isinstance(message, dict) or message.get("role") != "user":
+            continue
+        content = message.get("content")
+        if isinstance(content, str):
+            message["content"] = strip_notes(content)
+        elif isinstance(content, list):
+            for part in content:
+                if isinstance(part, dict) and part.get("type") == "text":
+                    part["text"] = strip_notes(part.get("text"))
+        return
+
+
 def reference_form(prompt: str, images: list, refs: list):
     """The edit with the references after the pictures given (four pictures at most), on the everyday model."""
     from open_webui.routers.images import EditImageForm
