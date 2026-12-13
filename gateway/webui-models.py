@@ -159,7 +159,7 @@ ARENA = {"id": "arena", "box": "cluster", "name": "Compare: blind pick",
          "description": "Answers with a random chat model and hides which one until you rate it. Pick it twice "
                         "side by side to compare two. Loading a model can add 10-60 s.",
          "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "gpt-oss-120b"]}
-SETTINGS_VERSION = 20
+SETTINGS_VERSION = 21
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button
@@ -230,6 +230,13 @@ SETTINGS = {
     # permission (Admin -> Users -> Groups), off by default: one video takes pollux for minutes.
     "video_generation.enable": True,
     "video_generation.default_model": "binarystar-video:minimax-h3",
+    # Tool approvals: each chat has a picker (Full, Ask, Auto), and new chats start on Auto. In Auto the
+    # chat model marks each tool call that needs you (by Open WebUI's policy: destructive or hard to
+    # undo, outward-facing, security, secrets, unclear scope), and the chat page waits for Allow or
+    # Deny before running it; ordinary work runs. Ask stops at every call, Full at none.
+    "chat.tool_permissions.enable": True,
+    "chat.tool_permissions.auto.enable": True,
+    "chat.tool_permissions.auto.engine": "",      # the chat model decides, not an outside service
 }
 
 # Runs inside the open-webui container, reading the list from stdin.
