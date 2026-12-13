@@ -1211,7 +1211,7 @@ a{color:inherit}
 .dg a:hover rect.box{stroke-width:2}
 .dg .e{fill:none;stroke:var(--ink);stroke-width:1;marker-end:url(#arw)}
 .dg .e.scrape{stroke:var(--mute);stroke-dasharray:1 3;marker-end:url(#arwm)}
-.dg .e.on{stroke-width:2.5;stroke-dasharray:6 4;animation:flow .7s linear infinite}
+.dg .e.on{stroke-width:2.5;stroke-dasharray:6 4;animation:flow .7s linear infinite;marker-end:url(#arwo)}
 @keyframes flow{to{stroke-dashoffset:-10}}
 @media(prefers-reduced-motion:reduce){.dg .e.on{animation:none}}
 .dg .wire{stroke:var(--ink);stroke-width:1}
@@ -1480,6 +1480,10 @@ const pct=(a,b)=>a!=null&&b?Math.max(0,Math.min(100,100*a/b)):0;
 // Only touch the DOM when the markup really changed: keeps hover, focus and running animations.
 const SEEN={};function put(id,html){if(SEEN[id]===html)return;SEEN[id]=html;const el=$(id);if(el)el.innerHTML=html}
 function setText(id,t){const el=$(id);if(el&&el.textContent!==t)el.textContent=t}
+// An SVG text of name+tail no wider than w: the name cut short with "…" if need be. Measured once per
+// name, so an unchanged name never touches the drawing again.
+const FIT={};function fitText(id,name,tail,w){const el=$(id),k=name+tail+'|'+w;if(!el||FIT[id]===k)return;FIT[id]=k;
+ el.textContent=name+tail;for(let n=name.length-1;n>0&&el.getComputedTextLength()>w;n--)el.textContent=name.slice(0,n)+'…'+tail}
 const meter=(p,cls)=>`<div class="meter ${cls||''}${p>92?' hot':''}"><i style="width:${p.toFixed(1)}%"></i></div>`;
 
 // Node marks (assets/logo/*-small-mono.svg): pollux is the disc split by the ring, castor the ring holding the sliver.
@@ -1685,7 +1689,7 @@ function nodeState(n){if(n.ext)return 'ext';
  if(n.port)return portUp(n.box,n.port)?'up':n.optional?'off':'down';
  return n.ct.every(k=>ctUp(n.box,k))?'up':'down'}
 function nodeUrl(n){if(n.ep!=null)return epUrl(EP[n.ep]);if(n.hub)return `http://${host(n.box)}/`;return ''}
-function drawDiagramOnce(){const nar=NARROW.matches;
+function drawDiagramOnce(){const nar=NARROW.matches;for(const k in FIT)delete FIT[k];   // its texts are new
  const node=n0=>{const n=pos(n0),u=nodeUrl(n),R=n.x+n.w;let tools='';
   if(n.tools){let r=R-30;tools=n.tools.slice().reverse().map(k=>{const w=Math.round(k.length*6.7+24);r-=w;const g=`<g class="tool" id="tool-${k}"><rect x="${r+.5}" y="${n.y+10.5}" width="${w}" height="29"/><text x="${r+w/2}" y="${n.y+29}" text-anchor="middle">${k}</text><rect class="verbg" id="ver-tool-${k}-bg" width="0" height="0"/><text class="ver" id="ver-tool-${k}" x="${r+w-5}" y="${n.y+14}" text-anchor="end"></text></g>`;r-=8;return g}).join('')}
   const inner=`<g class="n" id="n-${n.id}" data-st="${nodeState(n)}"><title id="tt-${n.id}">${esc(n.t)}${u?' · '+esc(u):''}</title>
@@ -1702,8 +1706,10 @@ function drawDiagramOnce(){const nar=NARROW.matches;
   ${lines.map((l,i)=>`<text class="meng" x="${X+16}" y="${Y+100+i*step}">${esc(l)}</text>`).join('')}`;
  const edges=E.filter(e=>nar?e[2]:1).sort((a,b)=>/over/.test(a[3])-/over/.test(b[3]))
   .map(([id,w,nw,k])=>(/over/.test(k)?`<path class="eu" d="${nar?nw:w}"/>`:'')+`<path class="e ${k}" id="e-${id}" d="${nar?nw:w}"/>`).join('');
- const defs=`<defs><marker id="arw" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--ink)"/></marker>
-  <marker id="arwm" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--mute)"/></marker>
+ const defs=`<defs><marker id="arw" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--ink)"/></marker>
+  <marker id="arwm" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--mute)"/></marker>
+  <!-- a busy line's head: the same size whatever the line's width (userSpaceOnUse), and its tip 2.5 past the line's end, so the 2.5-wide line ends inside it -->
+  <marker id="arwo" viewBox="0 0 8 8" refX="5.5" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--ink)"/></marker>
   <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--paper)"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--hair)" stroke-width="2"/></pattern></defs>`;
  const legend=[['<path class="e req" d="M0 4H34"/>','request'],['<path class="e scrape" d="M0 4H34"/>','metrics scrape'],['<path class="e on" d="M0 4H34" style="animation:none"/>','traffic now'],
   ['<rect class="net" x="0.5" y="-3.5" width="34" height="14"/>','docker network'],
@@ -1766,7 +1772,7 @@ function drawDiagram(){
    for(const k of n.tools){const g=$('tool-'+k),st=isUp(n.box)&&ctUp(n.box,k)?'up':'down';if(g&&g.getAttribute('data-st')!==st)g.setAttribute('data-st',st);
     setVer('ver-tool-'+k,VER(((PB(n.box).ct||{})[k]||{}).version))}}
   if(n.ct||n.swap||n.engine||n.id==='cluster')setVer('ver-'+n.id,verOf(n));
-  if(n.engine){const e=ENG(n.box);setText('lv-'+n.id,e.length?e[0].slice(0,20)+(e.length>1?` +${e.length-1}`:''):'none running')}
+  if(n.engine){const e=ENG(n.box);fitText('lv-'+n.id,e[0]||'none running',e.length>1?` +${e.length-1}`:'',pos(n).w-28)}
   if(!n.ct)continue;const c=MEM(n.box).c,have=n.ct.filter(k=>c[k]!=null),u=nodeUrl(n);
   setText('ram-'+n.id,have.length?mib(have.reduce((a,k)=>a+c[k],0)):'');
   setText('tt-'+n.id,n.t+(u?' · '+u:'')+(have.length?'\nRAM: '+have.sort((a,b)=>c[b]-c[a]).map(k=>k+' '+mib(c[k])).join(', '):''))}
