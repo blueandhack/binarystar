@@ -1,0 +1,171 @@
+"""The chat page's References sheet (models/references/README.md), on the server side. Copied into
+Open WebUI as utils/binarystar_references.py by patch.py, which also registers its routes. For a
+signed-in user:
+
+GET /api/binarystar/references                    the collections: id, name, kind, count, categories
+GET /api/binarystar/references/list/<collection>  its entries: id, name (n), category (c),
+                                                  description (d), search text (s) and views (a)
+GET /api/binarystar/references/files/<collection>/t/<file>   a thumbnail
+
+The references chosen in the sheet (brand/image-references.js, at most 3) ride on the Image feature of
+the next message, features.image_generation.references = [{"c": collection, "id": entry, "v": view}],
+beside the model pick, the size and the pose. The image tool (patched by patch.py) then adds their full
+pictures after the pictures it is given, or uses them alone for a new picture, and runs the edit on
+the everyday Qwen-Image 2.1, whatever is picked in the Image menu (reference_form).
+
+models/pull.sh references writes the collections and thumbnails to $MODELS_DIR/binarystar/references,
+mounted read-only at /binarystar-models. Full pictures are fetched the first time one is used,
+only from the catalogs' two image hosts and without following redirects, and kept in Open
+WebUI's data volume (cache/binarystar-references).
+"""
+import base64
+import json
+import mimetypes
+import os
+import re
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
+
+from open_webui.utils.auth import get_verified_user
+
+router = APIRouter()
+FOLDER = "/binarystar-models/references"
+CACHE = "/app/backend/data/cache/binarystar-references"
+HOSTS = {"pwimg.0vo.pro", "charadb-2fi.pages.dev"}
+NAME = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+FILE = re.compile(r"^[A-Za-z0-9_-]{1,100}\.(webp|jpg|jpeg|png)$")
+TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
+MAX_BYTES = 20 * 1024 * 1024
+MAX_REFERENCES = 3
+EVERYDAY = "binarystar-qwen-image-21:qwen-image-2.1"   # gateway/webui-models.py
+_lists: dict = {}
+
+
+def _read(name: str):
+    path = os.path.join(FOLDER, name)
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _collections() -> list:
+    try:
+        return list(_read("index.json").get("collections") or [])
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def _items(collection: str) -> list:
+    """A collection's entries, read again only when its file changes."""
+    if not NAME.match(collection) or collection not in {c.get("id") for c in _collections()}:
+        raise HTTPException(status_code=404)
+    path = os.path.join(FOLDER, collection + ".json")
+    try:
+        stamp = os.stat(path).st_mtime_ns
+    except OSError:
+        raise HTTPException(status_code=404)
+    if _lists.get(collection, (None,))[0] != stamp:
+        _lists[collection] = (stamp, _read(collection + ".json").get("items") or [])
+    return _lists[collection][1]
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+_opener = urllib.request.build_opener(_NoRedirect)
+
+
+def _fetch(src: str, dest_stem: str) -> str:
+    parts = urllib.parse.urlsplit(src)
+    if parts.scheme != "https" or parts.hostname not in HOSTS:
+        raise HTTPException(status_code=404)
+    req = urllib.request.Request(src, headers={"User-Agent": "binarystar-references"})
+    try:
+        with _opener.open(req, timeout=30) as r:
+            kind = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if kind not in TYPES:
+                raise HTTPException(status_code=502, detail="not a picture")
+            data = r.read(MAX_BYTES + 1)
+    except (urllib.error.URLError, OSError):
+        raise HTTPException(status_code=502, detail="the picture's host did not answer")
+    if len(data) > MAX_BYTES:
+        raise HTTPException(status_code=502, detail="picture too large")
+    os.makedirs(os.path.dirname(dest_stem), exist_ok=True)
+    dest = dest_stem + TYPES[kind]
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(dest_stem))
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+    os.replace(tmp, dest)
+    return dest
+
+
+def _picture_path(collection: str, item: str, view: int) -> str:
+    """A reference's full picture on disk: from the cache, or fetched once from its host."""
+    if not NAME.match(item) or not isinstance(view, int) or not 0 <= view < 16:
+        raise HTTPException(status_code=404)
+    entry = next((e for e in _items(collection) if e.get("id") == item), None)
+    if not entry or view >= len(entry.get("a") or []):
+        raise HTTPException(status_code=404)
+    stem = os.path.join(CACHE, collection, f"{item}_{view}")
+    path = next((stem + ext for ext in set(TYPES.values()) if os.path.isfile(stem + ext)), None)
+    return path or _fetch(entry["a"][view].get("o") or "", stem)
+
+
+def _requested(metadata: dict | None) -> list:
+    requested = ((metadata or {}).get("features") or {}).get("image_generation")
+    refs = requested.get("references") if isinstance(requested, dict) else None
+    if not isinstance(refs, list):
+        return []
+    return [r for r in refs if isinstance(r, dict)][:MAX_REFERENCES]
+
+
+def _data_url(path: str) -> str:
+    kind = mimetypes.guess_type(path)[0] or "image/png"
+    with open(path, "rb") as f:
+        return f"data:{kind};base64," + base64.b64encode(f.read()).decode()
+
+
+async def reference_images(metadata: dict | None) -> list:
+    """The full pictures of the references this message asks for, as data URLs (those it can get)."""
+    out = []
+    for r in _requested(metadata):
+        try:
+            path = await run_in_threadpool(_picture_path, str(r.get("c", "")), str(r.get("id", "")), r.get("v", 0))
+            out.append(await run_in_threadpool(_data_url, path))
+        except HTTPException:
+            continue
+    return out
+
+
+def reference_form(prompt: str, images: list, refs: list):
+    """The edit with the references after the pictures given (four pictures at most), on the everyday model."""
+    from open_webui.routers.images import EditImageForm
+
+    return EditImageForm(prompt=prompt, image=images[: 4 - len(refs)] + refs, model=EVERYDAY)
+
+
+@router.get("/api/binarystar/references")
+async def references(user=Depends(get_verified_user)):
+    return {"collections": _collections()}
+
+
+@router.get("/api/binarystar/references/list/{collection}")
+async def reference_list(collection: str, user=Depends(get_verified_user)):
+    items = await run_in_threadpool(_items, collection)
+    # the full pictures' addresses stay on the server
+    return {"items": [{**e, "a": [{"l": a.get("l", ""), "t": a["t"]} for a in e["a"]]} for e in items]}
+
+
+@router.get("/api/binarystar/references/files/{collection}/t/{file}")
+async def reference_thumbnail(collection: str, file: str, user=Depends(get_verified_user)):
+    path = os.path.join(FOLDER, collection, "t", file)
+    if not NAME.match(collection) or not FILE.match(file) or not os.path.isfile(path):
+        raise HTTPException(status_code=404)
+    return FileResponse(path, headers={"Cache-Control": "private, max-age=604800"})

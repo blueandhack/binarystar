@@ -1,0 +1,31 @@
+{
+ "_": "The chat page's References sheet (models/references/README.md): which PoseWear collections it offers, from the catalogs Arekejoker/qwen21-nsfw-pose-skill keeps of them at the commit named here, and what is left out.",
+ "catalogs": "https://raw.githubusercontent.com/Arekejoker/qwen21-nsfw-pose-skill/c01e92c24d4a555cc6a4999baad2dcbbcf02f54f/reference_library/catalog/",
+ "asset_host": "https://pwimg.0vo.pro/",
+ "hosts": ["pwimg.0vo.pro", "charadb-2fi.pages.dev"],
+ "collections": [
+  {"id": "outfits", "name": "Outfits", "kind": "outfit", "file": "costume.json", "category": "catEn"},
+  {"id": "anime", "name": "Anime outfits", "kind": "outfit", "file": "anime.json", "category": "catEn"},
+  {"id": "dress", "name": "Historical dress", "kind": "outfit", "file": "dynasties.json", "category": "lineEn"},
+  {"id": "portraits", "name": "Portraits", "kind": "face", "file": "portrait.json", "category": "sec"},
+  {"id": "hair", "name": "Hair & eyes", "kind": "hair", "file": "hair.json", "category": "cat"},
+  {"id": "expressions", "name": "Expressions", "kind": "expression", "file": "expression.json", "category": "lineEn"},
+  {"id": "scenes", "name": "Scenes", "kind": "scene", "file": "scene.json", "category": "cat"},
+  {"id": "lighting", "name": "Lighting", "kind": "lighting", "file": "light.json", "category": "cat"},
+  {"id": "props", "name": "Props", "kind": "prop", "file": "prop.json", "category": "cat"},
+  {"id": "furniture", "name": "Furniture", "kind": "furniture", "file": "furniture.json", "category": "cat"}
+ ],
+ "words": {
+  "正脸": "Front", "生活照": "Candid",
+  "短发": "Short", "中长发": "Medium", "半长发": "Shoulder-length", "长发": "Long",
+  "发型": "Hairstyles", "发色": "Hair colour", "发饰": "Hair accessories", "刘海": "Bangs", "瞳色": "Eye colour", "瞳型": "Eye shape",
+  "自然": "Nature", "城市": "City", "室内": "Indoors", "影棚": "Studio", "历史奇幻": "History & fantasy",
+  "时段": "Time of day", "空间": "Spaces", "艺术": "Artistic", "人像光位": "Portrait lighting", "特效": "Effects",
+  "乐器": "Instruments", "手持日用": "Everyday items", "民族器物": "Traditional objects",
+  "坐具": "Seating", "桌案": "Tables", "中式": "Chinese style", "影棚结构": "Studio sets"
+ },
+ "exclude_categories": ["lingerie", "sexy", "swimsuit", "swimwear"],
+ "exclude_ids": {
+  "anime": ["charadb-O011", "charadb-O013", "charadb-O070", "charadb-O160", "charadb-O164", "charadb-O170", "charadb-O171", "charadb-O188", "charadb-O189", "charadb-O240", "charadb-O241", "charadb-O248", "charadb-O249", "charadb-O300", "charadb-O304", "charadb-O313", "charadb-O314", "charadb-O315", "charadb-O316", "charadb-O328", "charadb-O336", "charadb-O337", "charadb-O419", "charadb-O428", "charadb-O435", "charadb-O436", "charadb-O437", "charadb-O442", "charadb-O475", "charadb-O481", "charadb-O490", "charadb-O491", "charadb-O493"]
+ }
+}

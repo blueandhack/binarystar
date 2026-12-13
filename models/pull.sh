@@ -8,6 +8,7 @@
 #   ./models/pull.sh rapid       # Phr00t's Qwen-Image-Edit Rapid AIO, SFW and NSFW (~57GB down, ~41GB kept)
 #   ./models/pull.sh nsfw        # Qwen-Image 2.1 with an NSFW LoRA, admins only (~8GB, plus images' Qwen-Image 2.1)
 #   ./models/pull.sh poses       # draw the chat page's Pose picker again (models/poses; needs make gateway)
+#   ./models/pull.sh references  # the chat page's References sheet again (models/references)
 #   ./models/pull.sh video       # MiniMax H3, video with sound (~37GB; see its license, README "Video")
 #   ./models/pull.sh ltx         # LTX-2.3, the second video model, also with sound (~34GB)
 #   ./models/pull.sh cluster     # the two-box models for Phase 3 (~340GB)
@@ -281,6 +282,14 @@ img_poses() {
   local ok=$?; rm -rf "$tmp"; return $ok
 }
 
+# The chat page's References sheet (models/references/README.md): PoseWear's catalogs at a pinned
+# commit, less what references.json leaves out, and their thumbnails (~80 MB, about 2 minutes), into
+# $dir/binarystar/references. Full pictures are fetched by Open WebUI when someone attaches one.
+img_references() {
+  echo "==> References (PoseWear's catalogs and thumbnails)"
+  python3 -I "$here/models/references/build.py" "$here/models/references/references.json" "$dir/binarystar/references"
+}
+
 img_photo() { get dawncreates/UnCanny-Photorealism-Chroma-GGUF 'UnCanny_v1.3-flash-Q8_0.gguf'
               get comfyanonymous/flux_text_encoders 't5xxl_fp16.safetensors'
               get Comfy-Org/z_image_turbo 'split_files/vae/ae.safetensors'; }
@@ -330,10 +339,11 @@ case "${1:-}" in
   fast)    fast ;;
   castor)  coder; qwen4; halogen_qwen4; minimax ;;
   pollux)  gpt_oss; halogen_qwen4; flash_unc; embedder; reranker; helper; img_edit; img_fast; img_q21; img_photo ;;
-  images)  img_edit; img_fast; img_q21; img_photo; img_poses || true ;;
+  images)  img_edit; img_fast; img_q21; img_photo; img_poses || true; img_references || true ;;
   rapid)   img_rapid ;;
   nsfw)    img_q21; img_nsfw ;;
   poses)   img_poses ;;
+  references) img_references ;;
   video)   video ;;
   ltx)     ltx ;;
   cluster) reap; qwen397 ;;
@@ -343,6 +353,6 @@ case "${1:-}" in
   loom-qwen4) qwen4_loom ;;
   halogen) halogen_qwen4; halogen_flash ;;
   note)    note_size "$2" "$3"; exit ;;   # record a download's size without fetching it
-  *) sed -n '2,20p' "$0"; exit 1 ;;
+  *) sed -n '2,21p' "$0"; exit 1 ;;
 esac
 df -h "$dir"

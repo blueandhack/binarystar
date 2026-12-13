@@ -1,4 +1,4 @@
-"""Wire private_chats.py, vpn_status.py, poses.py and the picture size menu into Open WebUI (run by the image build in gateway/compose.yaml).
+"""Wire private_chats.py, vpn_status.py, poses.py, references.py and the picture size menu into Open WebUI (run by the image build in gateway/compose.yaml).
 
 Each change finds its place by an exact piece of Open WebUI's code that must occur once. When a new
 Open WebUI moves one, the build stops here with the file and the text it looked for, and the
@@ -124,6 +124,13 @@ edit("main.py",
      "app.include_router(_binarystar_vpn_router)\n"
      "from open_webui.utils.binarystar_poses import router as _binarystar_poses_router\n\n"
      "app.include_router(_binarystar_poses_router)\n")
+# The References sheet (references.py; its + menu row is brand/image-references.js): its routes too.
+shutil.copy(HERE / "references.py", APP / "utils" / "binarystar_references.py")
+edit("main.py",
+     "app.include_router(_binarystar_poses_router)\n",
+     "app.include_router(_binarystar_poses_router)\n"
+     "from open_webui.utils.binarystar_references import router as _binarystar_references_router\n\n"
+     "app.include_router(_binarystar_references_router)\n")
 # A chosen pose turns the image tool's picture into one in that pose: the picture given to it, or the
 # one it has just made. The transfer runs as the image tool's own edit, so its access check applies.
 edit("tools/builtin.py",
@@ -147,6 +154,32 @@ edit("tools/builtin.py",
      "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n",
      "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n"
      "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n")
+# References chosen in the sheet (references.py) go after the pictures the image tool is given, or
+# alone for a new picture, in one edit on the everyday model; a pose chosen too is applied after it.
+edit("tools/builtin.py",
+     "        pose = requested_pose(__metadata__)\n",
+     "        pose = requested_pose(__metadata__)\n"
+     "        refs = await reference_images(__metadata__)\n")
+edit("tools/builtin.py",
+     "        if image_urls:\n            resolved_images = []\n            for url in image_urls:\n",
+     "        if image_urls or refs:\n            resolved_images = []\n            for url in image_urls or []:\n")
+edit("tools/builtin.py",
+     "                form_data=pose_form(pose, resolved_images[0]) if pose\n",
+     "                form_data=reference_form(prompt, resolved_images, refs) if refs\n"
+     "                else pose_form(pose, resolved_images[0]) if pose\n")
+edit("tools/builtin.py",
+     "                metadata=metadata,\n                user=user,\n            )\n        else:\n",
+     "                metadata=metadata,\n                user=user,\n            )\n"
+     "            if pose and refs and images:\n"
+     "                images = await image_edits(\n"
+     "                    request=__request__, form_data=pose_form(pose, images[0]['url']), metadata=metadata, user=user\n"
+     "                )\n"
+     "        else:\n")
+edit("tools/builtin.py",
+     "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n",
+     "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n"
+     "from open_webui.utils.binarystar_references import reference_form, reference_images\n")
+
 # The chat's older image path (models without tool calling) applies a pose to edits only.
 edit("utils/middleware.py",
      "form_data=EditImageForm(prompt=prompt, image=input_images, model=get_requested_image_model(metadata)),",
@@ -164,4 +197,4 @@ edit("routers/images.py",
      "\n@router.get('/models')\n",
      "\nfrom open_webui.utils.binarystar_poses import is_pose_connection\n\n\n@router.get('/models')\n")
 
-print("patch.py: temporary chats (and their machine), the VPN badge's route, the picture size and poses patched")
+print("patch.py: temporary chats (and their machine), the VPN badge's route, the picture size, poses and references patched")
