@@ -243,9 +243,10 @@ edit("utils/middleware.py",
      "from open_webui.utils.binarystar_references import reference_form, reference_images, strip_message_notes, strip_notes\n"
      "from open_webui.utils.binarystar_references import adult_refusal\n")
 # A picture uploaded with the message reaches the chat model only as its pixels, with no address to
-# pass, so the model calls the image tool without it and a new picture is drawn instead of an edit.
-# The tool takes the message's uploads when it is given no picture (references.given_images); they
-# then count as given pictures for the NSFW rule above.
+# pass, so the model calls the image tool without it, or with a made-up address (a file name, an
+# invented https:// address), and a new picture is drawn instead of an edit, or the call fails. The tool
+# drops addresses that cannot be real and takes the message's uploads instead (references.given_images);
+# they then count as given pictures for the NSFW rule above.
 edit("tools/builtin.py",
      "        refusal = adult_refusal(__metadata__, user, bool(image_urls))\n",
      "        image_urls = given_images(image_urls, __metadata__)\n"
@@ -253,7 +254,7 @@ edit("tools/builtin.py",
 edit("tools/builtin.py",
      "    :param image_urls: Source image URLs or absolute file paths to modify or use as composition inputs (optional)\n",
      "    :param image_urls: Source image URLs or absolute file paths to modify or use as composition inputs (optional;\n"
-     "        a picture the user attached to this message is used when none is given)\n")
+     "        leave it out for a picture the user attached to this message, which is then used; never invent an address)\n")
 edit("tools/builtin.py",
      "from open_webui.utils.binarystar_references import adult_refusal\n",
      "from open_webui.utils.binarystar_references import adult_refusal, given_images\n")

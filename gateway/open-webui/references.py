@@ -139,12 +139,37 @@ def uploaded_images(metadata: dict | None) -> list:
     return [f["url"] for f in files or [] if _is_picture(f)][:4]
 
 
+def _message_text(metadata: dict | None) -> str:
+    content = ((metadata or {}).get("user_message") or {}).get("content") or ""
+    if isinstance(content, list):
+        content = " ".join(p.get("text", "") for p in content if isinstance(p, dict))
+    return content if isinstance(content, str) else ""
+
+
+def _real_picture(url, metadata: dict | None):
+    """url if it can be a real picture, in the form the image tool takes, else None. The chat model
+    sees an upload but has no address for it, and sometimes makes one up (a file name, or an invented
+    https:// address): only the chat's own files, data URLs, a web address the user wrote in the
+    message, and a path on a terminal the chat uses can be real."""
+    if not isinstance(url, str):
+        return None
+    if url.startswith("data:image/") or url.startswith("/api/v1/files/"):
+        return url
+    if url.startswith(("http://", "https://")):
+        path = urllib.parse.urlsplit(url).path
+        if path.startswith("/api/v1/files/"):
+            return path            # this chat page's own file, by its full address
+        return url if url in _message_text(metadata) else None
+    if url.startswith("/"):
+        return url if (metadata or {}).get("machine_id") else None
+    return None
+
+
 def given_images(image_urls, metadata: dict | None) -> list | None:
-    """The pictures for the image tool: those the chat model passed, without names that are not a URL or
-    a path (it sometimes passes an upload's file name), or else the message's uploads, which the chat
-    model sees but has no address for."""
-    kept = [u for u in image_urls or [] if isinstance(u, str) and u.startswith(("http://", "https://", "data:", "/"))]
-    return kept or uploaded_images(metadata) or None
+    """The pictures for the image tool: those the chat model passed that can be real (_real_picture),
+    or else the message's uploads. With neither, what it passed is kept, so the tool's error tells it."""
+    kept = [u for u in (_real_picture(x, metadata) for x in image_urls or []) if u]
+    return kept or uploaded_images(metadata) or (list(image_urls) if image_urls else None)
 
 
 def adult_refusal(metadata: dict | None, user, has_picture: bool) -> str | None:
