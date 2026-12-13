@@ -58,9 +58,11 @@
   function insert(id, label, at) {
     const ed = editor();
     if (!ed) return false;
-    const content = [node(id, label), { type: 'text', text: ' ' }];
-    if (typeof at === 'number') ed.chain().focus().insertContentAt(at, content).run();
-    else ed.chain().focus().insertContent(content).run();
+    const pos = typeof at === 'number' ? at : ed.state.selection.from;
+    const before = pos > 1 ? ed.state.doc.textBetween(pos - 1, pos, ' ', ' ') : ' ';
+    const content = [...(/\s/.test(before) || !before ? [] : [{ type: 'text', text: ' ' }]),
+                     node(id, label), { type: 'text', text: ' ' }];
+    ed.chain().focus().insertContentAt(pos, content).run();
     return true;
   }
   // Removes the chips the test picks (last first, so the positions stay right).
@@ -83,6 +85,16 @@
       e.dataTransfer.effectAllowed = 'move';
     });
   }
+  // A chip already in the text drags the same way (ProseMirror would not move it).
+  document.addEventListener('dragstart', e => {
+    const el = e.target instanceof Element && e.target.closest('#chat-input .mention[data-id^="ref:"],#chat-input .mention[data-id^="pose:"]');
+    if (!el) return;
+    e.stopPropagation();
+    const { id, label } = parts(el.getAttribute('data-id'));
+    e.dataTransfer.setData(DRAG, JSON.stringify({ id, label: label || el.getAttribute('data-label') }));
+    e.dataTransfer.setData('text/plain', clean(label));
+    e.dataTransfer.effectAllowed = 'move';
+  }, true);
   const ours = e => e.dataTransfer && [...e.dataTransfer.types].includes(DRAG);
   const inBox = e => e.target instanceof Element && e.target.closest('#chat-input');
   document.addEventListener('dragover', e => {
@@ -106,10 +118,11 @@
   // How the chips look, in the message box and in the chat: a picture and the label, not "@...".
   const css = document.createElement('style');
   css.textContent = `
-.mention[data-id^="ref:"],.mention[data-id^="pose:"]{display:inline-flex;align-items:center;vertical-align:-7px;height:26px;
+.mention[data-id^="ref:"],.mention[data-id^="pose:"]{display:inline-flex;align-items:center;vertical-align:middle;height:24px;
  margin:0 2px;padding:0 8px 0 30px;font-size:0;line-height:1;border:1px solid currentColor;border-radius:2px;
  background:#fff no-repeat 3px center/20px 20px;background-color:color-mix(in oklab,currentColor 7%,transparent);
  white-space:nowrap;cursor:default}
+#chat-input .mention[data-id^="ref:"],#chat-input .mention[data-id^="pose:"]{cursor:grab}
 .mention[data-id^="ref:"]::after,.mention[data-id^="pose:"]::after{content:attr(data-label);font-size:13px;font-weight:500;
  max-width:min(300px,60vw);overflow:hidden;text-overflow:ellipsis}
 [data-link-preview-trigger]:has(>.mention[data-id^="ref:"]),[data-link-preview-trigger]:has(>.mention[data-id^="pose:"]){pointer-events:none}
@@ -120,6 +133,7 @@
   const pictured = new Set();
   function paint() {
     for (const el of document.querySelectorAll('.mention[data-id^="ref:"],.mention[data-id^="pose:"]')) {
+      if (el.closest('#chat-input') && el.getAttribute('draggable') !== 'true') el.setAttribute('draggable', 'true');
       const { id } = parts(el.getAttribute('data-id'));
       if (pictured.has(id)) continue;
       pictured.add(id);
