@@ -281,9 +281,7 @@ def local():
     out["chat_https"] = SNAP["chat_https"]
     out["vpn"] = vpn()
     out["traffic"] = traffic()
-    now = time.time()
-    out["inflight"] = [{"model": q["model"], "path": q["path"], "age": int(now - q["t"]), "done": "end" in q}
-                       for q in list(INFLIGHT.values()) if now - q["t"] < 3600 and now - q.get("end", now) <= LINGER]
+    out["inflight"] = open_requests()
     try:
         out["downloads"] = [{"model": j["repo"], "have": j["have"], "total": j["total"], "status": j["status"],
                              "rate": j.get("rate", 0), "eta": j.get("eta")}
@@ -377,6 +375,88 @@ def collect_inflight():
             pass
         INFLIGHT.clear()        # llama-swap restarted or reloaded its config: nothing is open
         time.sleep(3)
+
+
+# The writing speed now, not Prometheus' minute-long average (which also moves only when a reply
+# ends: the engines add a reply's tokens to their totals as it finishes). While llama-swap has a
+# request open on a loaded model, this reads that model's /slots once a second: llama.cpp and Halogen
+# count each slot's tokens as they are written (llama.cpp under next_token, Halogen at the top). A
+# slot counted with no token yet is reading its prompt. Image and video models have no /slots.
+SLOTS_ENGINES = ("llama.cpp", "Halogen", "Gufo")
+LIVE_TOK = {}       # model -> {"tps": tokens a second over the last ~3 s, "written": tokens so far, "reading": slots}
+LIVE_SEEN = {}      # (model, slot) -> (task, tokens) at the last read
+LIVE_RATE = {}      # model -> [(time, tokens counted since it was first read)], the last ~3 s
+NO_SLOTS = {}       # model -> when its /slots last failed: not asked again for a minute
+
+
+def slots(model):
+    """(slot, task, tokens written, reading its prompt) for each slot of model that is working."""
+    out = []
+    for s in get_json(f"http://127.0.0.1:8080/upstream/{urllib.parse.quote(model, safe='')}/slots", 2) or []:
+        if not isinstance(s, dict) or not s.get("is_processing"):
+            continue
+        nt = s.get("next_token")
+        nt = (nt[0] if isinstance(nt, list) and nt else nt) if nt else {}
+        n = int(s.get("n_decoded", (nt or {}).get("n_decoded", 0)) or 0)
+        out.append((s.get("id"), s.get("id_task"), n, n == 0))
+    return out
+
+
+def collect_live():
+    while True:
+        t0 = time.time()
+        try:
+            snap = SNAP["local"] or {}
+            ready, engines = set(snap.get("loaded") or []), snap.get("engines") or {}
+            busy = {q["model"] for q in list(INFLIGHT.values()) if "end" not in q and q.get("model")}
+            for m in list(LIVE_TOK):
+                if m not in busy:
+                    LIVE_TOK.pop(m, None)
+                    LIVE_RATE.pop(m, None)
+            for k in [k for k in LIVE_SEEN if k[0] not in busy]:
+                LIVE_SEEN.pop(k, None)
+            for m in busy & ready:
+                if engines.get(m) not in SLOTS_ENGINES or t0 - NO_SLOTS.get(m, 0) < 60:
+                    continue
+                try:
+                    working = slots(m)
+                except Exception:
+                    NO_SLOTS[m] = time.time()
+                    LIVE_TOK.pop(m, None)
+                    continue
+                now, new = time.time(), 0
+                for sid, task, n, _ in working:
+                    last = LIVE_SEEN.get((m, sid))
+                    if last and last[0] == task and n >= last[1]:
+                        new += n - last[1]
+                    elif last:           # a new reply on this slot since the last read: all of it is new
+                        new += n
+                    LIVE_SEEN[(m, sid)] = (task, n)
+                for k in [k for k in LIVE_SEEN if k[0] == m and k[1] not in {w[0] for w in working}]:
+                    LIVE_SEEN.pop(k, None)
+                rate = LIVE_RATE.setdefault(m, [])
+                rate.append((now, (rate[-1][1] if rate else 0) + new))
+                while len(rate) > 2 and now - rate[1][0] >= 3:
+                    rate.pop(0)
+                span = rate[-1][0] - rate[0][0]
+                LIVE_TOK[m] = {"tps": round((rate[-1][1] - rate[0][1]) / span, 1) if span >= 0.8 else None,
+                               "written": sum(w[2] for w in working), "reading": sum(w[3] for w in working),
+                               "slots": len(working)}
+        except Exception as e:
+            print("hub: live tokens:", e, flush=True)
+        time.sleep(max(0.2, 1 - (time.time() - t0)))
+
+
+def open_requests():
+    """llama-swap's open requests now (and those finished in the last LINGER seconds)."""
+    now = time.time()
+    return [{"model": q["model"], "path": q["path"], "age": int(now - q["t"]), "done": "end" in q}
+            for q in list(INFLIGHT.values()) if now - q["t"] < 3600 and now - q.get("end", now) <= LINGER]
+
+
+def local_now():
+    """The last snapshot of this box, with what changes by the second read now: open requests, live tokens."""
+    return {**(SNAP["local"] or local()), "inflight": open_requests(), "live": dict(LIVE_TOK), "live_t": time.time()}
 
 
 def engine(cmd):
@@ -639,11 +719,13 @@ def collect_peer():
             SNAP["peer"], SNAP["peer_t"] = get_json(url.rstrip("/") + "/api/local", 6), time.time()
         except Exception as e:
             SNAP["peer_err"] = str(e)
-        time.sleep(3)
+        p = SNAP["peer"] or {}
+        # every second while the other box is answering, so its live tokens are as fresh as this box's
+        time.sleep(1 if p.get("live") or any(not q.get("done") for q in p.get("inflight") or []) else 3)
 
 
 def status():
-    boxes = {BOX: SNAP["local"] or local()}
+    boxes = {BOX: local_now()}
     if "=" in PEER:
         name = PEER.split("=", 1)[0]
         fresh = SNAP["peer"] and time.time() - SNAP["peer_t"] < 20
@@ -1041,7 +1123,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path == "/logout":
                 return self.redirect("/login", cookie="")
             if path == "/api/local" and self.source() in ("self", "peer"):
-                return self.send(200, json.dumps(SNAP["local"] or local()), "application/json")
+                return self.send(200, json.dumps(local_now()), "application/json")
             if path == "/mcp":     # no server-sent event stream: every answer comes back on its POST
                 return self.send(405, "use POST", "text/plain")
             if not self.signed_in():
@@ -1049,7 +1131,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path in ("/", "/index.html"):
                 return self.send_page()
             if path == "/api/local":
-                return self.send(200, json.dumps(SNAP["local"] or local()), "application/json")
+                return self.send(200, json.dumps(local_now()), "application/json")
             if path == "/api/status":
                 return self.send(200, json.dumps(status()), "application/json")
             if path == "/models":
@@ -1594,7 +1676,7 @@ const SER=k=>((PM().series||{})[k])||{};
 // ---- Readouts ------------------------------------------------------------------------------
 function drawKpis(){const pm=PM();
  const eps=EP.filter(e=>e[2]!=='ext'&&!(e[6]||{}).optional&&!(e[2]==='nas'&&ST.nas==null)),upN=eps.filter(e=>epState(e)==='up').length;
- const sum=k=>BOXES.reduce((a,n)=>a+(PB(n)[k]||0),0),gen=sum('gen_tps'),t24=sum('tok24h'),infl=sum('inflight'),qd=sum('queued'),W=sum('gpu_watts'),bk=pm.backup||{};
+ const sum=k=>BOXES.reduce((a,n)=>a+(PB(n)[k]||0),0),gen=BOXES.reduce((a,n)=>a+nowTps(n),0),t24=sum('tok24h'),nopen=n=>OPEN(n)?OPEN(n).length:PB(n).inflight||0,infl=BOXES.reduce((a,n)=>a+nopen(n),0),qd=sum('queued'),W=sum('gpu_watts'),bk=pm.backup||{};
  const t24s=t24>=1e6?(t24/1e6).toFixed(2)+'M':t24>=1e3?(t24/1e3).toFixed(1)+'k':Math.round(t24)+'';
  const tg=pm.targets||[],cap=t=>`<div class="cap mute" style="height:30px;display:flex;align-items:flex-end">${t}</div>`;
  const duo=n=>{const g=gpu(n),p=pct(g.used,g.total);return `<div class="duo cap"><span>${n}</span>${meter(p,'thin')}<span class="r">${g.used!=null?Math.round(g.used/GiB):'—'}/${g.total?Math.round(g.total/GiB):'—'}</span></div>`};
@@ -1604,7 +1686,7 @@ function drawKpis(){const pm=PM();
   ['Endpoints up',`<div class="num${upN<eps.length?' red':''}">${upN}<small>/ ${eps.length}</small></div>`,`${BOXES.filter(isUp).length} of 2 boxes${ST.nas==null?'':' · NAS '+(ST.nas?'up':'down')}`,
    cap(pm.ok?`${tg.filter(t=>t.up).length}/${tg.length} scrape targets up`:'prometheus not answering')],
   ['Writing now',`<div class="num">${tps(gen)}<small>tok/s</small></div>`,`${t24s} tokens in 24 h`,spark(BOXES.map(n=>[n,SER('gen')[n]]),200,30)],
-  ['Requests',`<div class="num">${infl}<small>running</small></div>`,`${qd} queued`,cap(BOXES.map(n=>`${n} ${PB(n).inflight||0}`).join(' · '))],
+  ['Requests',`<div class="num">${infl}<small>running</small></div>`,`${qd} queued`,cap(BOXES.map(n=>`${n} ${nopen(n)}`).join(' · '))],
   ['GPU memory',`<div class="num">${tot?Math.round(used/GiB):'—'}<small>/ ${tot?Math.round(tot/GiB):'—'} GiB</small></div>`,tot?gib(tot-used)+' free':'—',`<div style="display:grid;gap:4px;align-content:end;height:30px">${duo('pollux')}${duo('castor')}</div>`],
   ['GPU power',`<div class="num">${Math.round(W)}<small>W</small></div>`,BOXES.map(n=>`${n} ${PB(n).gpu_temp!=null?Math.round(PB(n).gpu_temp)+' °C':'—'}`).join(' · '),spark(BOXES.map(n=>[n,SER('watts')[n]]),200,30)],
   ['Last backup',`<div class="num${old?' red':''}">${ba?`${ba[0]}<small>${ba[1]} ago</small>`:'—'}</div>`,bk.ts?`${gb(bk.bytes)} to the NAS`:'none recorded yet',cap('nightly · keeps 14')]];
@@ -1776,6 +1858,17 @@ function busy(n){const p=PB(n);return (p.inflight||0)>0||(p.gen_tps||0)>.5}
 const QUIET={'vpn-search':8e3,'vpn-read':8e3,'vpn-code':8e3,resolver:200},HAL=['Halogen','Gufo','ComfyUI'];   // the engines halogen-ctl starts
 const TR=(box,c)=>{const v=((B(box).traffic||{})[c])||0;return v>(QUIET[c]??3e3)?v:0};
 const LIVE=n=>B(n).inflight;
+// Writing speed now, from the box's live token counts (hub.py, collect_live: each busy model's slots,
+// read every second). Prometheus' average, a minute long and late, only where there is no count:
+// cluster mode, which bypasses llama-swap, a request whose model has no slots yet (or never: images
+// and video), or a hub too old to send one.
+const OPEN=n=>LIVE(n)?LIVE(n).filter(q=>!q.done):null;
+function nowTps(n){const b=B(n),lv=b.live,o=OPEN(n);
+ if(!lv||!o||(n==='castor'&&b.cluster))return PB(n).gen_tps||0;
+ if(!o.length)return 0;
+ const ms=Object.values(lv).filter(m=>m.tps!=null);
+ return ms.length?ms.reduce((a,m)=>a+m.tps,0):o.some(q=>!lv[q.model])?PB(n).gen_tps||0:0}
+const liveOf=(n,id)=>(B(n).live||{})[id];
 const writing=n=>{const l=LIVE(n),b=B(n);return l?l.some(q=>(b.loaded||[]).includes(q.model)):busy(n)};
 function flows(){const f={},cl=!!B('castor').cluster,o=TR('pollux','open-webui'),mx=a=>Math.max(0,...a);
  const srv=n=>{const l=LIVE(n);return (l?l.length:busy(n))?Math.max(((B(n).traffic||{}).llm)||0,1):0};
@@ -1809,11 +1902,11 @@ function drawDiagram(){
  for(const [id,,,,by] of E){const el=$('e-'+id),v=by?fl[by]||0:0;if(!el)continue;el.classList.toggle('on',v>0);
   const d=v>=2e5?'.35s':v>=2e4?'.55s':'.9s';if(v>0&&el.style.animationDuration!==d)el.style.animationDuration=d}
  for(const box of BOXES){const b=B(box),p=PB(box),sw=pos(N.find(n=>n.swap===box)),x=sw.x+14,y=sw.y;
-  const st=b.down?['bad','No answer']:!b.llm?(b.cluster?['idle','Lent to cluster']:['bad','Down']):writing(box)?['gen','Writing']:(b.starting||[]).length?['ld','Loading']:['idle','Idle'];
+  const st=b.down?['bad','No answer']:!b.llm?(b.cluster?['idle','Lent to cluster']:['bad','Down']):writing(box)?(Object.values(b.live||{}).some(m=>m.reading&&!m.written)&&!Object.values(b.live||{}).some(m=>m.written)?['gen','Reading']:['gen','Writing']):(b.starting||[]).length?['ld','Loading']:['idle','Idle'];
   const engines=[...new Set((b.loaded||[]).concat(b.starting||[]).map(m=>(b.engines||{})[m]).filter(Boolean))];
   put('dsw-'+box,`<line class="hair" x1="${sw.x}" y1="${y+54}" x2="${sw.x+sw.w}" y2="${y+54}"/>
    <text class="d1 ${st[0]}" x="${x}" y="${y+78}">${st[1]}</text>
-   <text class="d2" x="${x}" y="${y+100}">${tps(p.gen_tps)} tok/s out</text>
+   <text class="d2" x="${x}" y="${y+100}">${tps(nowTps(box))} tok/s out</text>
    <text class="d2" x="${x}" y="${y+118}">${LIVE(box)?LIVE(box).filter(q=>!q.done).length:p.inflight||0} running · ${p.queued||0} queued</text>
    <text class="d2" id="dse-${box}" x="${x}" y="${y+138}" style="fill:var(--mute)">${esc(engines.join(' · ')||'no engine running')}</text>`);
   // as many engines as fit inside the box, then how many more
@@ -1832,8 +1925,8 @@ function drawDiagram(){
   else if(!rows.length)h+=two?`<text class="meng" x="${X+16}" y="${Y+60}">Nothing loaded. The first request for a model</text><text class="meng" x="${X+16}" y="${Y+78}">loads it (5–60 s).</text>`
    :`<text class="meng" x="${X+16}" y="${Y+60}">Nothing loaded. The first request for a model loads it (5–60 s).</text>`;
   shown.forEach((r,i)=>{const yy=Y+58+i*rh,spd=p.speed&&p.speed[r.id],kv=p.kv&&p.kv[r.id],wr=(p.busy&&p.busy[r.id])||(LIVE(box)||[]).some(q=>q.model===r.id),
-    gm=r.gb??mem.g[r.id],eng=r.eng||(b.engines||{})[r.id]||'',sp=r.ld?'loading…':spd?tps(spd)+' tok/s':'',gt=gm!=null?gib(gm):'';
-   h+=`<g><title>${esc([r.id,eng,gm!=null?gib(gm)+' of GPU memory':'',wr?'writing':'',kv?`KV cache ${Math.round(kv*100)}% full`:''].filter(Boolean).join(' · '))}</title>
+    gm=r.gb??mem.g[r.id],eng=r.eng||(b.engines||{})[r.id]||'',lv=liveOf(box,r.id),sp=r.ld?'loading…':lv&&lv.tps!=null&&lv.written?tps(lv.tps)+' tok/s':lv&&lv.reading?'reading…':spd?tps(spd)+' tok/s':'',gt=gm!=null?gib(gm):'';
+   h+=`<g><title>${esc([r.id,eng,gm!=null?gib(gm)+' of GPU memory':'',wr?'writing'+(lv&&lv.written?`: ${lv.written} tokens so far`:''):'',kv?`KV cache ${Math.round(kv*100)}% full`:''].filter(Boolean).join(' · '))}</title>
    <rect class="mk ${box}" x="${X+16}" y="${yy-8}" width="7" height="7" ${r.ld?'opacity=".35"':''}${r.other?' style="fill:var(--faint)"':''}/><text class="mid${r.other?' oth':''}" x="${X+32}" y="${yy}">${esc(r.id)}</text>`+
    (two?`<text class="mspd${wr?' wr':''}" x="${R}" y="${yy}" text-anchor="end">${sp}</text>
    <text class="meng" x="${X+32}" y="${yy+16}">${esc(eng)}</text><text class="mgb" x="${R}" y="${yy+16}" text-anchor="end">${gt}</text></g>`
@@ -1929,8 +2022,8 @@ function drawModels(){const ms=allModels(),bench=PM().bench||{};
  if(!SEL||!ms.find(m=>m.id===SEL))SEL=(ms.find(m=>kind(m.id)==='chat')||ms[0]||{}).id;
  setText('mmeta',`${ms.length} models · ${ms.filter(m=>m.on).length} in memory · click one for how to call it`);
  put('models',`<div class="tr th cap"><span></span><span>Model</span><span>API id</span><span>Box</span><span class="r">Context</span><span class="r">tok/s</span><span>State</span><span></span></div>`+
-  ms.map(m=>{const p=PB(m.box),live=m.on&&p.speed&&p.speed[m.id],bn=bench[m.id]&&bench[m.id].generation,c=CONTROL.includes(m.id);
-  const spd=live?`<span class="ink" title="last request">${tps(live)}</span>`:bn?`<span class="mute" title="make bench">${tps(bn)}</span>`:'<span class="faint">—</span>';
+  ms.map(m=>{const p=PB(m.box),lt=liveOf(m.box,m.id),live=lt&&lt.tps!=null&&lt.written?lt.tps:m.on&&p.speed&&p.speed[m.id],bn=bench[m.id]&&bench[m.id].generation,c=CONTROL.includes(m.id);
+  const spd=live?`<span class="ink" title="${lt&&lt.tps!=null&&lt.written?'writing now':'last request'}">${tps(live)}</span>`:bn?`<span class="mute" title="make bench">${tps(bn)}</span>`:'<span class="faint">—</span>';
   const caps=[m.tools?'tools':'',m.vision?'sees images':''].filter(Boolean).join(' · ');
   const st=m.gone?'<span class="state bad">unreachable</span>':m.on?'<span class="state on">in memory</span>':m.ld?'<span class="state on">loading…</span>':m.id==='cluster'?'<span class="state">cluster only</span>':'<span class="state">on disk</span>';
   const btn=!c||m.gone?'':m.ld?'<button class="act" disabled>Loading</button>':`<button class="act" data-ctl="${m.on?'unload':'load'}" data-id="${esc(m.id)}">${m.on?'Unload':'Load'}</button>`;
@@ -2144,7 +2237,8 @@ try{if(ST)SKEW=Date.now()/1000-ST.time;drawDiagramOnce();drawCmds();if(ST)draw()
 if(!ST)refresh();
 WIDE.addEventListener('change',()=>{if(ST)drawContainers()});
 NARROW.addEventListener('change',()=>{drawDiagramOnce();for(const k in SEEN)if(/^d(sw|mem)-/.test(k))delete SEEN[k];if(ST)drawDiagram()});
-setInterval(()=>{if(!document.hidden)refresh()},3000);setInterval(tick,1000);
+// every second while a box is answering (its live tokens change by the second), every 3 s otherwise
+(function poll(){setTimeout(()=>{if(!document.hidden)refresh();poll()},BOXES.some(n=>(OPEN(n)||[]).length)?1000:3000)})();setInterval(tick,1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 </script><div id="drawn"></div></body></html>
 """
@@ -2225,6 +2319,7 @@ if __name__ == "__main__":
         print("no HUB_PASSWORD_HASH in .env: nobody can sign in until make password sets one", flush=True)
     threading.Thread(target=collect_local, daemon=True).start()
     threading.Thread(target=collect_inflight, daemon=True).start()
+    threading.Thread(target=collect_live, daemon=True).start()
     if 3000 in PORTS.get(BOX, []):
         threading.Thread(target=collect_chat_https, daemon=True).start()
     if "=" in PEER:
