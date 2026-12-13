@@ -8,7 +8,8 @@ both boxes (GPU memory, power, disk, downloads, updates), every model with its i
 web page and API with who can reach it and its login, and the commands worth remembering. Live
 numbers (tokens per second, requests, power, versions, backups) come from Prometheus on pollux. The same facts are tools for
 the chat page at /mcp (an MCP server). Its only controls are Load and Unload buttons for the image and video
-models (CONTROL) and the switch for the chat tools' VPN (host/vpn.py). It also serves the Models page
+models (CONTROL), the switch for the chat tools' VPN (host/vpn.py) and the Upgrade button for newer
+images (host/images.py). It also serves the Models page
 (models/fetcher.py) at /models/, and asks one password for both (make password; see "Sign-in" below).
 Runs on both boxes ("hub" in hub/compose.yaml); each checks its own services and asks the other box's
 hub over the cable.
@@ -58,6 +59,11 @@ VPN_TUNNELS = [("vpn-search", "search", "10.77.10.53"), ("vpn-read", "page readi
                ("vpn-code", "code", "10.77.10.55")]
 VPN_STATE = pathlib.Path("/vpn-state/vpn")
 VPN_ROTATE = pathlib.Path("/vpn-state/rotate/vpn.json")
+# The Upgrade button for newer images (Upkeep): the hub writes a request, host/images.py's path unit
+# pulls and restarts as root and writes what it did, so the hub itself never gets Docker.
+IMAGES_ASK = pathlib.Path("/vpn-state/images")
+IMAGES_DID = pathlib.Path("/vpn-state/images.json")
+IMAGES_MAX_S = 2 * 3600       # bstar-images.service's TimeoutStartSec: a run quiet longer than this died
 PENDING = {}    # model -> when its Load was pressed: "loading" before llama-swap lists it as starting
 
 # ---- Sign-in -------------------------------------------------------------------------------------
@@ -66,7 +72,7 @@ PENDING = {}    # model -> when its Load was pressed: "loading" before llama-swa
 # browser holds a cookie signed with a key made from that hash, so a new password signs every browser
 # out. With no hash set, nobody gets in: the sign-in page says how to set one. Machines get in without
 # the password, each only where it needs to:
-#   the other box's hub, over the link      /api/local, and the Load, Unload and VPN buttons it passes on
+#   the other box's hub, over the link      /api/local, and the Load, Unload, VPN and Upgrade buttons it passes on
 #   this box's containers                   /mcp, the lab tools for the chat page (read-only)
 #   Open WebUI's VPN badge                  /api/vpn, with the key the hub keeps in gateway/state/hub-key;
 #                                           the code and terminal containers can reach the hub, so being
@@ -285,6 +291,7 @@ def local():
     except Exception:
         out["downloads"] = []
     out["updates"] = updates()
+    out["upgrade"] = upgrade_state()
     out.update(host())
     return out
 
@@ -786,6 +793,49 @@ def vpn_switch(want):
     return 200, {"ok": True, "want": want}
 
 
+def upgrade_state():
+    """The Upgrade button's last run (host/images.py writes it), or None before the first press."""
+    try:
+        st = json.loads(IMAGES_DID.read_text())
+    except (OSError, ValueError):
+        st = {}
+    try:
+        asked = IMAGES_ASK.stat().st_mtime
+    except OSError:
+        asked = 0
+    now = time.time()
+    if asked > st.get("asked", 0) + 1:          # pressed, and host/images.py hasn't picked it up yet
+        return ({"state": "starting", "note": "starting", "t": int(asked)} if now - asked < 60 else
+                {"state": "failed", "t": int(asked), "note": "nothing picked up the request: run make images on this box"})
+    if st.get("state") == "running" and now - st.get("t", 0) > IMAGES_MAX_S:
+        st.update(state="failed", note="stopped without finishing: see journalctl -u bstar-images")
+    return st or None
+
+
+def upgrade(box):
+    """The Upgrade button: on this box, ask host/images.py to pull newer images and restart what uses them."""
+    if box != BOX:
+        if "=" not in PEER or box != PEER.split("=", 1)[0]:
+            return 404, {"error": f"no box {box}"}
+        base = PEER.split("=", 1)[1].rstrip("/")
+        req = urllib.request.Request(base + "/api/images", method="POST", data=json.dumps({"box": box}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            out = r.status, json.load(r)
+        try:
+            SNAP["peer"], SNAP["peer_t"] = get_json(base + "/api/local", 6), time.time()
+        except Exception:
+            pass
+        return out
+    if (upgrade_state() or {}).get("state") in ("starting", "running"):
+        return 409, {"error": "already upgrading"}
+    tmp = IMAGES_ASK.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"t": int(time.time())}) + "\n")
+    os.replace(tmp, IMAGES_ASK)
+    SNAP["local"] = local()
+    return 200, {"ok": True}
+
+
 def control(action, model):
     """Load or unload one of CONTROL on whichever box serves it. Loading returns at once and goes on in
     the background (it takes 10-40 s); the page shows "loading" until llama-swap reports it ready."""
@@ -1002,7 +1052,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.source() == "person":
                 return self.send(403, json.dumps({"error": "the lab tools answer this box's containers only"}), "application/json")
             return self.mcp_call()
-        if path in ("/api/model", "/api/vpn"):
+        if path in ("/api/model", "/api/vpn", "/api/images"):
             src = self.source()
             key = self.headers.get("X-Hub-Key") or ""
             if not (self.signed_in() or src == "peer"
@@ -1016,6 +1066,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                 if path == "/api/vpn":
                     code, out = vpn_switch(req.get("want"))
+                elif path == "/api/images":
+                    code, out = upgrade(req.get("box"))
                 else:
                     code, out = control(req.get("action"), req.get("model"))
             except Exception as e:
@@ -1942,6 +1994,25 @@ function drawEndpoints(){put('eps',`<div class="tr th cap"><span></span><span>Se
   <div class="r">${u?`<button class="lnk" data-copy="${esc(u)}">Copy</button>`:''}</div></div>`}).join(''))}
 
 // ---- Upkeep and versions -------------------------------------------------------------------
+// The Upgrade button (host/images.py on the box): pulls the newer images, waits for a quiet moment,
+// restarts the containers that use them and checks again. It leaves alone images pinned by digest
+// (Renovate proposes those) and the model server (make up), so only the others make the button show.
+const IMGP={};   // box -> when its button was pressed, until the box reports the run
+const UPW={starting:'starting',pulling:'pulling',waiting:'waiting',restarting:'restarting',checking:'checking'};
+function upgCell(n,u){if(!u)return '—';
+ const st=B(n).upgrade||{},now=ST.time,ct=CT(n)||{},why=c=>/@sha256:/.test(c.image)?'pinned by digest: Renovate proposes it':c.project==='llm'?'the model server: make up':'';
+ const fl=Object.entries(ct).filter(([k,c])=>c.newer||c.stale),can=fl.filter(([k,c])=>!why(c)&&c.project).length;
+ const tip=fl.map(([k,c])=>`${k}: ${c.newer?'newer image':'restart to update'}${why(c)?' · left alone, '+why(c):''}`)
+  .concat(st.t?['','last upgrade, '+ago(Math.max(0,now-st.t))+' ago: '+(st.note||st.state)]:[]).join('\n');
+ if(IMGP[n]&&(['starting','running'].includes(st.state)||Date.now()-IMGP[n]>20000))delete IMGP[n];
+ if(IMGP[n]||['starting','running'].includes(st.state))
+  return `<span class="hm" title="${esc(tip)}">upgrading · ${UPW[(st.note||'').split(' ')[0]]||'starting'}</span>`;
+ const base=!u.images&&!u.restart?'<span class="good">none</span>':`<span class="hm">${u.images}</span>${u.restart?` · ${u.restart} to restart`:''}`;
+ const bad=st.state==='failed'&&now-st.t<86400?' · <span class="bad">failed</span>':'';
+ return `<span title="${esc(tip)}">${base}${bad}</span>${can?` · <button class="lnk" data-img="${n}" title="Pull the newer images and restart the ${cnt(can,'container')} that use them, at a quiet moment (no chat or download running)">Upgrade</button>`:''}`}
+async function imgUp(n,el){el.disabled=true;el.textContent='Starting';IMGP[n]=Date.now();
+ try{const r=await fetch('/api/images',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({box:n})});if(signin(r))return;
+  if(!r.ok){delete IMGP[n];el.textContent=((await r.json()).error||'failed').slice(0,18)}}catch(e){delete IMGP[n];el.textContent='failed'}setTimeout(refresh,1500)}
 function drawUpkeep(){const bk=PM().backup||{};
  const cell=(n,f)=>{const b=B(n);return b.down?'<span class="faint">—</span>':f(n,b.updates||null,PB(n))};
  const rows=[
@@ -1949,7 +2020,7 @@ function drawUpkeep(){const bk=PM().backup||{};
   ['Ubuntu updates',(n,u)=>!u?'—':u.security?`<span class="bad">${u.security} security</span>${u.other?` · ${u.other} other`:''}`:u.other?`${u.other} other`:'<span class="good">none</span>'],
   ['Reboot needed',(n,u)=>!u?'—':u.reboot?'<span class="hm">yes</span>':'<span class="good">no</span>'],
   ['Vulnerabilities',(n,u)=>!u?'—':u.critical||u.high?`<span class="${u.critical?'bad':'hm'}">${u.critical} critical · ${u.high} high</span>`:'<span class="good">none fixable</span>'],
-  ['Newer images',(n,u)=>!u?'—':u.images?`<span class="hm">${u.images}</span>${u.restart?` · ${u.restart} to restart`:''}`:'<span class="good">none</span>'],
+  ['Newer images',upgCell],
   ['Firmware',(n,u)=>!u?'—':u.firmware?`<span class="hm">${u.firmware} waiting</span>`:'<span class="good">current</span>'],
   ['Models upstream',(n,u)=>!u||u.models_checked==null?'<span class="mute">not checked yet</span>':u.models||u.models_odd?`<span class="hm">${[u.models?u.models+' newer':'',u.models_odd?u.models_odd+' differ':''].filter(Boolean).join(' · ')}</span>`:'<span class="good">all current</span>'],
   ['Last check · scan',(n,u)=>!u?'—':`${u.checked?ago(ST.time-u.checked):'—'} · ${u.scanned?ago(ST.time-u.scanned):'—'} ago`],
@@ -1983,10 +2054,11 @@ function copy(t,el){const was=el.textContent,done=()=>{el.textContent='Copied';s
  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).then(done);
  const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();   // plain HTTP: no clipboard API
  try{document.execCommand('copy');done()}finally{ta.remove()}}
-document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-tab],[data-copycode],[data-sel],[data-svc]');if(!t)return;
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-img],[data-tab],[data-copycode],[data-sel],[data-svc]');if(!t)return;
  if(t.dataset.copy!=null){ev.stopPropagation();return copy(t.dataset.copy,t)}
  if(t.dataset.ctl){ev.stopPropagation();return ctl(t.dataset.ctl,t.dataset.id,t)}
  if(t.dataset.vpn){ev.stopPropagation();return vpnSet(t.dataset.vpn,t)}
+ if(t.dataset.img){ev.stopPropagation();return imgUp(t.dataset.img,t)}
  if(t.dataset.tab){TAB=t.dataset.tab;return drawCall()}
  if(t.dataset.copycode)return copy($('code').textContent,t);
  if(t.dataset.sel){SEL=t.dataset.sel;drawModels()}

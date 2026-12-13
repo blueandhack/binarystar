@@ -17,8 +17,12 @@ MODELS  = docker compose -f models/compose.yaml --env-file .env
 HUB_PEER = $(if $(filter castor,$(NODE)),pollux=http://$(POLLUX_LINK_IP):80,castor=http://$(CASTOR_LINK_IP):80)
 export HUB_PEER
 HUB     = docker compose -f hub/compose.yaml --env-file .env
+# LiteLLM, the videos page and the approvals judge restart when their file changes: compose sees a new label.
+GATEWAY_SHAS = LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16) \
+	VIDEOS_SHA=$$(sha256sum gateway/videos.py | cut -c1-16) \
+	APPROVALS_SHA=$$(sha256sum gateway/approvals.py | cut -c1-16)
 
-.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall password backup updates autoupdate cleanup memory vpn-switch vpn-apply pi-terminal
+.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall password backup updates autoupdate images recreate cleanup memory vpn-switch vpn-apply pi-terminal
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -55,9 +59,7 @@ webui:         ## Phase 1: Open WebUI talking straight to this box's llama-swap
 gateway:       ## Phase 2, on pollux: LiteLLM + Open WebUI in front of both boxes (restarts LiteLLM if litellm.yaml changed)
 	$(if $(NORDVPN_PRIVATE_KEY),docker compose -f gateway/compose.yaml -f gateway/compose.vpn.yaml --env-file .env build vpn-search)
 	@mkdir -p $(MODELS_DIR)/binarystar/poses   # the Pose picker's pictures (models/pull.sh poses), for Open WebUI
-	LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16) \
-	VIDEOS_SHA=$$(sha256sum gateway/videos.py | cut -c1-16) \
-	APPROVALS_SHA=$$(sha256sum gateway/approvals.py | cut -c1-16) $(GATEWAY) up -d --build --remove-orphans
+	$(GATEWAY_SHAS) $(GATEWAY) up -d --build --remove-orphans
 	-python3 gateway/webui-models.py
 	-@LITELLM_MASTER_KEY=$(LITELLM_MASTER_KEY) ./gateway/pi-terminal.sh
 
@@ -90,6 +92,14 @@ updates:       ## check this box for updates and vulnerabilities: hourly and wee
 autoupdate:    ## install Docker and Tailscale updates at night while the boxes are quiet: a nightly timer (once per box), then what it would install
 	sudo ./host/autoupdate.py install
 	@./host/autoupdate.py
+
+images:        ## the hub's Upgrade button for newer images (once per box), then what it would do now
+	sudo ./host/images.py install
+	@./host/images.py
+
+recreate:      # what the Upgrade button runs (host/images.py): SERVICES of PROJECT on the images now on the box; builds and pulls nothing
+	@test -n "$(SERVICES)" || (echo "usage: make recreate PROJECT=hub|models|ops|gateway SERVICES='a b'" && exit 1)
+	$(if $(filter gateway,$(PROJECT)),$(GATEWAY_SHAS) $(GATEWAY),$(if $(filter hub,$(PROJECT)),$(HUB),$(if $(filter models,$(PROJECT)),$(MODELS),$(if $(filter ops,$(PROJECT)),$(OPS),$(error PROJECT must be hub, models, ops or gateway))))) up -d --no-deps --no-build $(SERVICES)
 
 cleanup:       ## remove images nothing uses or names any more: a weekly timer (once per box), then what it would remove now
 	sudo ./host/cleanup.py install
