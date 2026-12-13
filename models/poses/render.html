@@ -19,7 +19,7 @@ const LIGHTS = [
   { type: "ambient", color: "#505050", intensity: 1, x: 0, y: 0, z: 0 },
 ];
 
-let viewer = null;
+let viewer = null, body = null;
 
 async function setup(skin) {
   const pack = await loadMorphPack();
@@ -32,6 +32,7 @@ async function setup(skin) {
     return { name: bone.name, parent: bone.parent || null, headPos: head, tailPos: tail,
              length: Math.hypot(tail[0] - head[0], tail[1] - head[1], tail[2] - head[2]) };
   });
+  body = { solved, st };
   const data = { status: "success", vertices: solved.vertices, uvs: st.uvs, indices: st.indices, bones,
                  skinIndices: st.skinIndices, skinWeights: st.skinWeights,
                  landmarks: solved.landmarks || {}, landmark_indices: solved.landmarkIndices || {} };
@@ -84,6 +85,38 @@ window.thumbnail = (png, size) => new Promise((resolve, reject) => {
   img.onerror = reject;
   img.src = png;
 });
+// The body as solved here, for the chat page's pose editor (gateway/open-webui/pose-editor.html), so
+// it loads this one mesh (about 0.5 MB gzipped) rather than the 37 MB pack of every body setting:
+// "BSBODY01", the header's length (uint32, little-endian), the header (JSON: each array's key, type,
+// offset and length, the bones' names and parents, the landmarks), then the arrays, 4-byte aligned.
+// Base64, for render.cjs to gzip into studio/body.bin.gz.
+window.bakeBody = async () => {
+  if (!viewer) await setup("dummy");
+  const { solved, st } = body;
+  const arrays = { vertices: solved.vertices, uvs: st.uvs, indices: st.indices, skinIndices: st.skinIndices,
+                   skinWeights: st.skinWeights, bonePositions: solved.bonePositions };
+  const fields = [];
+  let offset = 0;
+  for (const [key, a] of Object.entries(arrays)) {
+    fields.push({ key, type: a.constructor.name, offset, length: a.length });
+    offset += Math.ceil(a.byteLength / 4) * 4;
+  }
+  const header = new TextEncoder().encode(JSON.stringify({
+    fields, bones: st.bones.map(b => ({ name: b.name, parent: b.parent || null })),
+    landmarks: solved.landmarks || {}, landmarkIndices: solved.landmarkIndices || {} }));
+  const start = Math.ceil((12 + header.length) / 4) * 4;
+  const out = new Uint8Array(start + offset);
+  out.set(new TextEncoder().encode("BSBODY01"), 0);
+  new DataView(out.buffer).setUint32(8, header.length, true);
+  out.set(header, 12);
+  fields.forEach((f, i) => {
+    const a = Object.values(arrays)[i];
+    out.set(new Uint8Array(a.buffer, a.byteOffset, a.byteLength), start + f.offset);
+  });
+  let bin = "";
+  for (let i = 0; i < out.length; i += 0x8000) bin += String.fromCharCode(...out.subarray(i, i + 0x8000));
+  return btoa(bin);
+};
 window.rendererLoaded = true;
 </script>
 </body>

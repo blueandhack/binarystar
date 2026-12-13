@@ -44,8 +44,10 @@ chip without it) and goes with the message; the server takes only a PNG of a sen
 the transfer keeps the character's outfit and runs only on the everyday model.
 
 `pull.sh poses` keeps what the editor needs in `$MODELS_DIR/binarystar/poses`: each pose's file in
-`json/` (to start from) and Pose Studio's viewer, body and three.js in `studio/` (about 50 MB; the
-body, 37 MB, loads the first time someone opens the editor and is cached after that).
+`json/` (to start from) and Pose Studio's viewer and three.js in `studio/`, with the body as
+`render.html` solved it for the pictures (`studio/body.bin.gz`, 0.5 MB) rather than Pose Studio's
+37 MB pack of every body setting, which the editor does not need. Opening the editor first loads
+about 1 MB (the code compressed by Open WebUI), cached after that.
 
 ## NSFW
 

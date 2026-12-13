@@ -53,7 +53,7 @@ footer b{font-weight:500;color:var(--fg)}
  <button type="button" class="primary" data-use disabled>Use this pose</button>
 </div>
 <main><canvas id="c" tabindex="0" aria-label="The mannequin: drag its joints to pose it"></canvas>
- <div id="status">Loading the mannequin (about 37 MB the first time)…</div></main>
+ <div id="status">Loading the mannequin…</div></main>
 <footer><span><b>Drag a joint</b> to turn it</span><span><b>Drag a hand or foot</b> to move the whole arm or leg</span>
  <span><b>Drag the background</b> to look around, scroll to zoom</span></footer>
 <script type="module">
@@ -61,9 +61,8 @@ const params = new URLSearchParams(location.search);
 if (params.get("theme") === "dark") document.documentElement.classList.add("dark");
 const BASE = "/api/binarystar/pose-studio/files/";
 const SIZE = 1024;
-// As models/poses/render.html: the body at its middle settings, the grey "dummy" skin, its two lights.
-const MESH = { age: 25, gender: 0.5, weight: 0.5, muscle: 0.5, height: 0.5, breast_size: 0.5,
-               firmness: 0.5, show_genitals: false };
+// As models/poses/render.html: its body (as it solved it: studio/body.bin.gz), the grey "dummy" skin
+// and its two lights.
 const LIGHTS = [
   { type: "directional", color: "#ffffff", intensity: 2, x: 10, y: 20, z: 30 },
   { type: "ambient", color: "#505050", intensity: 1, x: 0, y: 0, z: 0 },
@@ -86,12 +85,31 @@ function poseOf(file) {
   return pose;
 }
 
+// The body render.html baked (its bakeBody): "BSBODY01", the header's length, the header, the arrays.
+async function loadBody() {
+  const r = await fetch(BASE + "body.bin.gz", { credentials: "same-origin" });
+  if (!r.ok) throw new Error(`the body: ${r.status}`);
+  const buf = await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  if (new TextDecoder().decode(bytes.subarray(0, 8)) !== "BSBODY01") throw new Error("the body: not ours");
+  const length = new DataView(buf).getUint32(8, true);
+  const header = JSON.parse(new TextDecoder().decode(bytes.subarray(12, 12 + length)));
+  const start = Math.ceil((12 + length) / 4) * 4;
+  const types = { Float32Array, Uint32Array, Uint16Array, Int32Array, Int16Array, Uint8Array };
+  const arrays = {};
+  for (const f of header.fields) {
+    const T = types[f.type];
+    if (!T) throw new Error(`the body: ${f.type}`);
+    arrays[f.key] = new T(buf, start + f.offset, f.length);
+  }
+  return { ...header, ...arrays };
+}
+
 async function setup() {
-  const { PoseViewerCore } = await import(BASE + "pose_studio/core.js");
-  const { loadMorphPack, solveMorph, buildStaticModelData } = await import(BASE + "pose_studio/morph_runtime.mjs");
-  const pack = await loadMorphPack();
-  const solved = solveMorph(pack, MESH);
-  const st = buildStaticModelData(pack, solved.includeGenitals);
+  const [{ PoseViewerCore }, b] = await Promise.all([import(BASE + "pose_studio/core.js"), loadBody()]);
+  const solved = { vertices: b.vertices, bonePositions: b.bonePositions, landmarks: b.landmarks,
+                   landmarkIndices: b.landmarkIndices };
+  const st = { uvs: b.uvs, indices: b.indices, skinIndices: b.skinIndices, skinWeights: b.skinWeights, bones: b.bones };
   const pos = solved.bonePositions;
   const bones = st.bones.map((bone, i) => {
     const head = Array.from(pos.subarray(i * 6, i * 6 + 3));

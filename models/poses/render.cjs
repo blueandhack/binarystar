@@ -7,9 +7,11 @@
 // For each pose in poses.json it reads <pose libraries folder>/<repo>/<file> and writes
 // <out>/<id>.png (1024x1024, what the pose transfer gets) and <out>/<id>.webp (192x192, for the
 // picker) and <out>/json/<id>.json (the pose file, for the chat page's pose editor to start from),
-// then <out>/index.json: the poses drawn, with their names, groups and NSFW marks, for the chat page.
+// then <out>/index.json: the poses drawn, with their names, groups and NSFW marks, for the chat page,
+// and <out>/studio/body.bin.gz: the body as solved for those pictures, for the pose editor.
 const fs = require("fs");
 const path = require("path");
+const zlib = require("zlib");
 const { chromium } = require(process.env.PLAYWRIGHT || "/opt/playwright/node_modules/playwright");
 
 const [webDir, libDir, listFile, outDir] = process.argv.slice(2);
@@ -53,8 +55,18 @@ const THUMB = 192;
       console.error(`render: ${p.id}: ${e.message}`);
     }
   }
+  // The solved body for the chat page's pose editor (render.html, bakeBody).
+  let baked = false;
+  try {
+    const b64 = await page.evaluate(() => window.bakeBody());
+    fs.mkdirSync(path.join(outDir, "studio"), { recursive: true });
+    fs.writeFileSync(path.join(outDir, "studio", "body.bin.gz"), zlib.gzipSync(Buffer.from(b64, "base64"), { level: 9 }));
+    baked = true;
+  } catch (e) {
+    console.error(`render: the editor's body: ${e.message}`);
+  }
   await browser.close();
   fs.writeFileSync(path.join(outDir, "index.json"), JSON.stringify({ groups: list.groups, poses: index }) + "\n");
   console.log(`render: ${index.length} of ${list.poses.length} poses drawn`);
-  process.exit(index.length ? 0 : 1);
+  process.exit(index.length && baked ? 0 : 1);
 })();
