@@ -17,6 +17,9 @@ prompt, and the file in data/uploads, kept for good. Here:
 - A temporary chat gets only the built-in tools in TEMPORARY_CHAT_TOOLS, which read or make things
   without saving them. The others write something that lasts (a note, a memory, a calendar event,
   an automation, a skill...), and a tool a new Open WebUI adds stays out until it is listed here.
+- A temporary chat's follow-ups, title and tags are written from what was said (task_messages), as for
+  a saved chat: not from the request as the chat model got it, with its hidden memory recall, tool
+  calls and the + menu's notes, which led the suggestions away to other chats' topics.
 - A temporary chat never uses a machine (the open-terminal container), even one picked in the chat
   box: patch.py drops it from the request, so the model gets no terminal tools and the chat's
   pictures are not copied there.
@@ -25,6 +28,7 @@ import contextvars
 import logging
 import mimetypes
 import os
+import re
 import threading
 import time
 import uuid
@@ -224,3 +228,19 @@ def install(files_table, file_model, file_metadata_response):
     files_table.get_files_by_ids = get_files_by_ids
     files_table.get_file_metadata_by_id = get_file_metadata_by_id
     files_table.delete_file_by_id = delete_file_by_id
+
+
+TASK_TEXT_RE = re.compile(r'<details\b[^<>]*>(?:(?!<details\b).)*?</details>|!\[[^\[\]]*\]\([^()]*\)', re.S | re.I)
+
+
+def task_messages(messages: list, get_content, strip_notes) -> list:
+    """The user and assistant turns of a temporary chat as plain text, like Open WebUI builds them
+    for a saved chat's background tasks (utils/middleware.py)."""
+    out = []
+    for m in messages or []:
+        if not isinstance(m, dict) or m.get('role') not in ('user', 'assistant'):
+            continue
+        text = TASK_TEXT_RE.sub('', strip_notes(get_content(m) or '')).strip()
+        if text:
+            out.append({**({'id': m['id']} if m.get('id') else {}), 'role': m['role'], 'content': text})
+    return out

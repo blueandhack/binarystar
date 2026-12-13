@@ -216,6 +216,26 @@ edit("utils/middleware.py",
      "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n",
      "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n"
      "from open_webui.utils.binarystar_references import reference_form, reference_images, strip_message_notes, strip_notes\n")
+# A temporary chat's follow-ups, title and tags come from what was said (private_chats.task_messages).
+edit("utils/middleware.py",
+     "        message = get_last_user_message_item(form_data.get('messages', []))\n"
+     "        messages = form_data.get('messages', [])\n",
+     "        message = get_last_user_message_item(form_data.get('messages', []))\n"
+     "        messages = _bstar_task_messages(form_data.get('messages', []), get_content_from_message, strip_notes)\n")
+edit("utils/middleware.py",
+     "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n",
+     "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n"
+     "from open_webui.utils.private_chats import task_messages as _bstar_task_messages\n")
+# On the older image path the picture is made before the chat model answers, and it has no tools
+# there: Open WebUI's note to use machine tools or display_file made it answer that it couldn't.
+for made in ("edited", "generated"):
+    edit("utils/middleware.py",
+         f"                '<context>The {made} images are shown in chat. Use machine_path with machine tools or '\n"
+         "                f'display_file when available. Images: {JSONCodec.dumps(images)}</context>'\n",
+         "                '<context>The picture the user asked for is already made and shown in the chat above "
+         "your reply. You do not need a tool for it and cannot open it: answer in a sentence or two, "
+         "saying what was made from the request.</context>'\n")
+
 # The transfer is no model to pick: kept out of the Image menu, and the admin's list says what it is.
 edit("routers/images.py",
      "        for model in await get_image_models(request, user)\n    ]",
