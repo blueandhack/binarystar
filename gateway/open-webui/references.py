@@ -239,14 +239,13 @@ async def reference_images(metadata: dict | None) -> list:
 def _split(refs) -> tuple:
     """(the references for the first edit, the pose reference for a second one or None). A pose reference
     with other references is applied on its own after them, like the Pose picker's mannequin: in one edit
-    with an outfit it lost the arms and the turn of the head."""
+    with an outfit it lost the arms and the turn of the head. The second edit is the Pose picker's transfer
+    (poses.py): a plain edit with the atlas drawing as picture 2 copied the mannequin's body instead."""
     kinds = list(getattr(refs, "kinds", []) or [])
     pairs = list(zip(refs, kinds + [""] * (len(refs) - len(kinds))))
     others = [u for u, k in pairs if k != "pose"]
     poses = [u for u, k in pairs if k == "pose"]
-    # Off for now: a plain edit with the atlas line drawing as picture 2 copied the mannequin's body
-    # (tested 2026-12-12); the pose LoRA (poses.py) is the next thing to try for this step.
-    return (list(refs), None)
+    return (others, poses[0]) if others and poses else (list(refs), None)
 
 
 NOTES = ("\n\n(References chosen in the + menu", "\n\n(Pose chosen in the + menu")
@@ -283,11 +282,6 @@ def strip_message_notes(messages) -> None:
 
 STYLE = ("\nKeep the art style of picture 1 (its line work, shading and colours) and draw everything taken "
          "from the other pictures in that same style, not as a photo pasted on.")
-POSE_STEP = ("Put the character from picture 1 into the exact pose of the figure in picture 2: its body, arms, "
-             "hands, legs, the turn of its head and the viewing angle. Keep the character of picture 1 unchanged: "
-             "its face, its outfit, its art style and the background. Picture 2 is only a pose guide: do not copy "
-             "its drawing style, its body or its lines.")
-
 
 def reference_form(prompt: str, images: list, refs: list):
     """The edit with the references after the pictures given (four pictures at most), on the everyday model.
@@ -300,11 +294,16 @@ def reference_form(prompt: str, images: list, refs: list):
 
 
 def reference_pose_form(image: str, refs: list):
-    """The second edit, when a pose reference came with other references: the result into that pose."""
+    """The second edit, when a pose reference came with other references: the result into that pose, by
+    the Pose picker's transfer (Qwen-Image 2.1 with the VNCCS pose LoRA, the pose first; its workflow
+    carries its own prompt)."""
     from open_webui.routers.images import EditImageForm
+    from open_webui.utils.binarystar_poses import CONNECTION_ID, MODEL_ID
+    from open_webui.utils.images.connections import get_image_model_ref
 
     _, pose = _split(refs)
-    return EditImageForm(prompt=POSE_STEP, image=[image, pose], model=EVERYDAY) if pose else None
+    return EditImageForm(prompt="pose", image=[pose, image],
+                         model=get_image_model_ref(CONNECTION_ID, MODEL_ID)) if pose else None
 
 
 @router.get("/api/binarystar/references")

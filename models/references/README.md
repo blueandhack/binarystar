@@ -6,7 +6,7 @@ props, furniture and poses. Up to three go into the message as chips, so it read
 wearing [outfit]", and the chat shows them in its history. The image tool adds their full pictures
 after the one it is given, so "dress the fox in this outfit" or "put the cat in this living room" is
 one combine edit on Qwen-Image 2.1 (never on the NSFW models, whatever the Image menu says); a pose
-chosen with other references follows in a second edit.
+chosen with other references follows in a second edit, the Pose picker's transfer.
 
 | File | What it is |
 |---|---|
