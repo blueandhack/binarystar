@@ -18,7 +18,7 @@ HUB_PEER = $(if $(filter castor,$(NODE)),pollux=http://$(POLLUX_LINK_IP):80,cast
 export HUB_PEER
 HUB     = docker compose -f hub/compose.yaml --env-file .env
 
-.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall password backup updates autoupdate cleanup memory vpn-switch vpn-apply
+.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall password backup updates autoupdate cleanup memory vpn-switch vpn-apply pi-terminal
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -58,6 +58,10 @@ gateway:       ## Phase 2, on pollux: LiteLLM + Open WebUI in front of both boxe
 	LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16) \
 	VIDEOS_SHA=$$(sha256sum gateway/videos.py | cut -c1-16) $(GATEWAY) up -d --build --remove-orphans
 	-python3 gateway/webui-models.py
+	-@LITELLM_MASTER_KEY=$(LITELLM_MASTER_KEY) ./gateway/pi-terminal.sh
+
+pi-terminal:   ## on pollux: Pi's models in the models' terminal (gateway/pi-models.json) and a LiteLLM key for them only
+	@LITELLM_MASTER_KEY=$(LITELLM_MASTER_KEY) ./gateway/pi-terminal.sh
 
 vpn-switch:    ## on pollux: the hub's VPN switch, and the tunnels' moves to new servers (once; again after UNITS change)
 	sudo ./host/vpn.py install

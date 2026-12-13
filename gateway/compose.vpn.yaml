@@ -98,8 +98,9 @@ services:
       - ./gluetun-auth.toml:/gluetun/auth/config.toml:ro
       # Gluetun lets its tools open connections into their own Docker network, 10.77.10.0/24, which
       # holds pollux itself (10.77.10.1: llama-swap, the hub, LiteLLM) and every gateway container.
-      # The code runners get no new connection there: this rule, which Gluetun adds after its own,
-      # drops them. Answers to Open WebUI's requests are not new, so they still go back.
+      # The code runners get no new connection there: these rules, which Gluetun adds after its own,
+      # drop them, except to LiteLLM's port on pollux (10.77.10.1:4000), which needs a key, for Pi in
+      # the models' terminal. Answers to Open WebUI's requests are not new, so they still go back.
       - ./gluetun-code-rules.txt:/iptables/post-rules.txt:ro
     networks:
       default:

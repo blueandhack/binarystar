@@ -263,9 +263,14 @@ services:
   # Port 8010, not its usual 8000: with the VPN it runs in vpn-code's network, where Gluetun's control
   # server has 8000. No published port, no host folders, no Docker socket, and capped like jupyter;
   # inside, the model has passwordless sudo. Its files stay in the open-terminal volume until deleted.
-  # Its browser and virtual desktop are on: a Chromium (with its sandbox) and an XFCE desktop that the
-  # model drives by screenshots and clicks and you watch in the side panel, going out the same way as
-  # the terminal. The coding-agent CLIs are off.
+  # Its browser and virtual desktop are on: a Chromium and an XFCE desktop that the model drives by
+  # screenshots and clicks and you watch in the side panel, going out the same way as the terminal.
+  # The image runs Chromium without its own sandbox (OPEN_TERMINAL_BROWSER_NO_SANDBOX=true): an
+  # unprivileged container can't make the namespaces it needs, so this container is its only wall. One coding agent is on: Pi (pi.dev), which Open Terminal runs in its RPC mode, one
+  # session per chat. Its models (~/.pi/agent/models.json in the volume, written by make pi-terminal)
+  # appear in the model picker of a chat that has the terminal picked, and reach LiteLLM at
+  # http://10.77.10.1:4000 with a key of their own (gluetun-code-rules.txt lets that one port through).
+  # Pi asks before nothing: its commands run without approval, inside this container.
   open-terminal:
     build:
       context: .
@@ -283,6 +288,8 @@ services:
          && apt-get purge -y docker-ce-rootless-extras \
          && rm -rf /var/lib/apt/lists/*
         RUN npm install -g "npm@>=12.2.3 <13" && rm -rf /root/.npm /usr/libexec/docker/cli-plugins
+        # Pi, the coding agent, pinned; --ignore-scripts as its docs advise (it needs no install scripts).
+        RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.10.0 && rm -rf /root/.npm
         USER user
     image: binarystar/open-terminal
     container_name: open-terminal
@@ -292,7 +299,8 @@ services:
       OPEN_TERMINAL_API_KEY: ${OPEN_TERMINAL_API_KEY:-}
       OPEN_TERMINAL_ENABLE_DESKTOP: "true"
       OPEN_TERMINAL_ENABLE_BROWSER: "true"
-      OPEN_TERMINAL_ENABLE_AGENTS: "false"
+      OPEN_TERMINAL_ENABLE_AGENTS: "true"
+      OPEN_TERMINAL_AGENTS: "pi"         # only Pi; the other agents' CLIs aren't installed
     mem_limit: 16g
     cpus: 8
     pids_limit: 2048

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "binarystar": {
+      "name": "Binary Star",
+      "baseUrl": "http://10.77.10.1:4000/v1",
+      "api": "openai-completions",
+      "apiKey": "!cat /home/user/.pi/agent/litellm.key",
+      "compat": { "thinkingFormat": "qwen-chat-template" },
+      "models": [
+        { "id": "qwen4-35b-a3b", "name": "Qwen4 35B (castor)", "reasoning": true,
+          "thinkingLevelMap": { "minimal": null, "low": null, "medium": null },
+          "input": ["text", "image"], "contextWindow": 1048576, "maxTokens": 32768 },
+        { "id": "qwen4-35b-a3b-pollux", "name": "Qwen4 35B (pollux)", "reasoning": true,
+          "thinkingLevelMap": { "minimal": null, "low": null, "medium": null },
+          "input": ["text", "image"], "contextWindow": 1048576, "maxTokens": 32768 }
+      ]
+    }
+  }
+}

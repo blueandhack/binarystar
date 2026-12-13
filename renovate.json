@@ -223,6 +223,18 @@
       ],
       "depNameTemplate": "playwright",
       "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "Pi, the coding agent in the models' terminal (gateway/compose.yaml), from npm",
+      "managerFilePatterns": [
+        "/^gateway/compose\\.yaml$/"
+      ],
+      "matchStrings": [
+        "@earendil-works/pi-coding-agent@(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "@earendil-works/pi-coding-agent",
+      "datasourceTemplate": "npm"
     }
   ]
 }
