@@ -13,6 +13,9 @@
           "input": ["text", "image"], "contextWindow": 1048576, "maxTokens": 32768 },
         { "id": "qwen4-35b-a3b-pollux", "name": "Qwen4 35B (pollux)", "reasoning": true,
           "thinkingLevelMap": { "minimal": null, "low": null, "medium": null },
+          "input": ["text", "image"], "contextWindow": 1048576, "maxTokens": 32768 },
+        { "id": "qwen4-35b-pi", "name": "Qwen4 35B for pi (castor)", "reasoning": true,
+          "thinkingLevelMap": { "minimal": null, "low": null, "medium": null },
           "input": ["text", "image"], "contextWindow": 1048576, "maxTokens": 32768 }
       ]
     }

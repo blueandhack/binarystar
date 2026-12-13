@@ -1,14 +1,24 @@
 #!/usr/bin/env python3
-"""Merge SC117's rank-2 abliteration LoRA (GGUF) into the official Qwen/Qwen4-35B-A3B BF16 safetensors,
-the first step of building qwen4-35b's Halogen checkpoint (README, "Uncensored models").
+"""Merge a LoRA into the official Qwen/Qwen4-35B-A3B BF16 safetensors, the first step of building a
+Halogen checkpoint of a Qwen4 fine-tune: qwen4-35b (README, "Uncensored models") and qwen4-35b-pi
+(README, "Pi-adapted Qwen4").
 
-  python3 -m venv venv && venv/bin/pip install gguf numpy
-  venv/bin/python models/merge_lora.py LORA.gguf SRC_DIR OUT_DIR
+  python3 -m venv venv && venv/bin/pip install gguf numpy      # numpy alone for a PEFT adapter
+  venv/bin/python models/merge_lora.py [--dither] LORA SRC_DIR OUT_DIR
 
-LORA.gguf is Qwen4-35B-A3B-abliterated-P3-LoRA-r2-F16.gguf from SC117/Qwen4-35B-A3B-abliterated-UD-GGUF;
-SRC_DIR the official BF16 download (hf download Qwen/Qwen4-35B-A3B). OUT_DIR, on the same disk, gets
-hard links to every unchanged file and rewritten copies of the shards that hold an edited tensor
-(17 of 33). Each edit: W_bf16 <- bf16(W + scale * B @ A), scale = alpha / rank, computed in fp32.
+LORA is either a llama.cpp GGUF LoRA, such as Qwen4-35B-A3B-abliterated-P3-LoRA-r2-F16.gguf from
+SC117/Qwen4-35B-A3B-abliterated-UD-GGUF, or a PEFT adapter's adapter_model.safetensors with its
+adapter_config.json beside it, such as harness-hub/Qwen4-35B-A3B-pi-adapted (plain LoRA only: no
+DoRA, rsLoRA or per-module ranks). SRC_DIR is the official BF16 download (hf download
+Qwen/Qwen4-35B-A3B). OUT_DIR, on the same disk, gets hard links to every unchanged file and rewritten
+copies of the shards that hold an edited tensor (17 of 33 for SC117's LoRA, 3 for the pi adapter).
+Each edit: W_bf16 <- bf16(W + scale * B @ A), scale = alpha / rank, computed in fp32. With --dither the
+sum is rounded to BF16 stochastically (up with a probability equal to the remainder, seeded, so a rerun
+gives the same files), so each value equals W + scale * B @ A on average. For an edit much smaller than
+a BF16 step this matters: the pi adapter's delta is ~0.05% of each weight, and rounding to nearest (what
+PEFT's merge does too) drops every value moved by less than half a step, leaving only 35-47% of its
+effect on the layer's output (measured 2026-12-13). halogen quant takes only the stock model's dtypes,
+so F32 is refused.
 ssm_out's lora_a is stored in llama.cpp's de-interleaved V-head order (GGUF block j = HF head
 (j % 16) * 2 + j // 16, 128 wide); it is put back in HF order before merging. Checked 2026-12-09
 against SC117's UD-Q8_K_XL, whose dense writers are BF16: 99% of values equal, the rest one rounding
@@ -16,7 +26,6 @@ step of the LoRA's F16 factors apart; routed experts equal up to Q8_0 rounding.
 """
 import json, os, re, shutil, struct, sys
 import numpy as np
-from gguf import GGUFReader
 
 P = "model.language_model.layers.{}."
 HF = {"ssm_out": "linear_attn.out_proj.weight", "attn_output": "self_attn.o_proj.weight",
@@ -33,6 +42,7 @@ def gguf_to_hf_cols(a, heads=32, k=16, width=128):
 
 
 def load_lora(path):
+    from gguf import GGUFReader                     # only for a GGUF LoRA
     r = GGUFReader(path)
     alpha = float(r.fields["adapter.lora.alpha"].contents())
     t = {x.name: np.array(x.data, dtype=np.float32) for x in r.tensors}
@@ -47,6 +57,34 @@ def load_lora(path):
         if kind == "ssm_out":
             a = gguf_to_hf_cols(a)
         edits[P.format(layer) + HF[kind]] = (a, b, alpha / rank)
+    return edits
+
+
+def load_peft(path):
+    """A PEFT LoRA: base_model.model.<name>.lora_A.weight (r, in) and .lora_B.weight (out, r)."""
+    cfg = json.load(open(os.path.join(os.path.dirname(path), "adapter_config.json")))
+    assert cfg["peft_type"] == "LORA" and not cfg.get("use_dora") and not cfg.get("use_rslora"), cfg
+    assert not cfg.get("rank_pattern") and not cfg.get("alpha_pattern"), "per-module ranks not handled"
+    scale = cfg["lora_alpha"] / cfg["r"]
+    n, head = read_header(path)
+    types = {"F32": np.float32, "F16": np.float16}
+    t = {}
+    with open(path, "rb") as f:
+        for name, info in head.items():
+            if name == "__metadata__":
+                continue
+            s, e = info["data_offsets"]
+            f.seek(8 + n + s)
+            if info["dtype"] == "BF16":
+                arr = bf16_to_f32(np.frombuffer(f.read(e - s), dtype=np.uint16))
+            else:
+                arr = np.frombuffer(f.read(e - s), dtype=types[info["dtype"]]).astype(np.float32)
+            t[name] = arr.reshape(info["shape"])
+    edits = {}
+    for name in t:
+        m = re.match(r"base_model\.model\.(.+)\.lora_A\.weight$", name)
+        if m:
+            edits[m.group(1) + ".weight"] = (t[name], t[name.replace("lora_A", "lora_B")], scale)
     return edits
 
 
@@ -65,7 +103,13 @@ def read_header(path):
         return n, json.loads(f.read(n))
 
 
-def rewrite(src, dst, todo):
+def f32_to_bf16_dither(f, rng):
+    u = f.view(np.uint32)
+    noise = rng.integers(0, 1 << 16, size=u.shape, dtype=np.uint32)
+    return ((u.astype(np.uint64) + noise) >> 16).astype(np.uint16)   # truncating magnitude + noise: unbiased
+
+
+def rewrite(src, dst, todo, rng=None):
     n, head = read_header(src)
     base = 8 + n
     shutil.copyfile(src, dst + ".part")              # byte copy; edited tensors are patched in place
@@ -77,7 +121,8 @@ def rewrite(src, dst, todo):
             w = bf16_to_f32(np.frombuffer(f.read(e - s), dtype=np.uint16)).reshape(shape)
             delta = np.matmul(b, a) * scale                 # (out, in) or (E, out, in)
             assert delta.shape == w.shape, (name, delta.shape, w.shape)
-            new = f32_to_bf16(np.ascontiguousarray(w + delta, dtype=np.float32))
+            exact = np.ascontiguousarray(w + delta, dtype=np.float32)
+            new = f32_to_bf16_dither(exact, rng) if rng is not None else f32_to_bf16(exact)
             changed = int((new != f32_to_bf16(np.ascontiguousarray(w))).sum())
             g.seek(base + s); g.write(new.tobytes())
             print(f"  {name}: {changed} of {new.size} values changed, |delta|/|W| = "
@@ -86,8 +131,9 @@ def rewrite(src, dst, todo):
 
 
 def main():
-    LORA, SRC, OUT = sys.argv[1:4]
-    edits = load_lora(LORA)
+    rng = np.random.default_rng(0) if "--dither" in sys.argv else None
+    LORA, SRC, OUT = [a for a in sys.argv[1:] if a != "--dither"][:3]
+    edits = load_peft(LORA) if LORA.endswith(".safetensors") else load_lora(LORA)
     print(f"{len(edits)} edited tensors", flush=True)
     wmap = json.load(open(os.path.join(SRC, "model.safetensors.index.json")))["weight_map"]
     by_shard = {}
@@ -103,7 +149,7 @@ def main():
                 print(f"{rel}: {len(by_shard[rel])} tensors", flush=True)
                 if os.path.exists(dst):
                     os.remove(dst)
-                rewrite(os.path.join(SRC, rel), dst, by_shard[rel])
+                rewrite(os.path.join(SRC, rel), dst, by_shard[rel], rng)
             elif not os.path.exists(dst):
                 os.link(os.path.join(SRC, rel), dst)
     missing = set(edits) - {n for s in by_shard.values() for n in s}
