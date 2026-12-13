@@ -8,8 +8,8 @@ both boxes (GPU memory, power, disk, downloads, updates), every model with its i
 web page and API with who can reach it and its login, and the commands worth remembering. Live
 numbers (tokens per second, requests, power, versions, backups) come from Prometheus on pollux. The same facts are tools for
 the chat page at /mcp (an MCP server). Its only controls are Load and Unload buttons for the image and video
-models (CONTROL), the switch for the chat tools' VPN (host/vpn.py) and the Upgrade button for newer
-images (host/images.py). It also serves the Models page
+models (CONTROL), the switch for the chat tools' VPN (host/vpn.py) and the Upgrade and Deploy buttons
+of the Upgrades list (host/upgrades.py). It also serves the Models page
 (models/fetcher.py) at /models/, and asks one password for both (make password; see "Sign-in" below).
 Runs on both boxes ("hub" in hub/compose.yaml); each checks its own services and asks the other box's
 hub over the cable.
@@ -59,11 +59,12 @@ VPN_TUNNELS = [("vpn-search", "search", "10.77.10.53"), ("vpn-read", "page readi
                ("vpn-code", "code", "10.77.10.55")]
 VPN_STATE = pathlib.Path("/vpn-state/vpn")
 VPN_ROTATE = pathlib.Path("/vpn-state/rotate/vpn.json")
-# The Upgrade button for newer images (Upkeep): the hub writes a request, host/images.py's path unit
-# pulls and restarts as root and writes what it did, so the hub itself never gets Docker.
-IMAGES_ASK = pathlib.Path("/vpn-state/images")
-IMAGES_DID = pathlib.Path("/vpn-state/images.json")
-IMAGES_MAX_S = 2 * 3600       # bstar-images.service's TimeoutStartSec: a run quiet longer than this died
+# The Upgrades section: host/upgrades.py lists what is waiting with a verdict for each, and does what a
+# button asks as root (the hub writes a request and never gets Docker or the repo).
+UPG_ASK = pathlib.Path("/vpn-state/upgrade")
+UPG_LIST = pathlib.Path("/vpn-state/upgrades.json")
+UPG_RUN = pathlib.Path("/vpn-state/upgrade-run.json")
+UPG_MAX_S = 3 * 3600          # bstar-upgrades.service's TimeoutStartSec: a run quiet longer than this died
 PENDING = {}    # model -> when its Load was pressed: "loading" before llama-swap lists it as starting
 
 # ---- Sign-in -------------------------------------------------------------------------------------
@@ -72,7 +73,7 @@ PENDING = {}    # model -> when its Load was pressed: "loading" before llama-swa
 # browser holds a cookie signed with a key made from that hash, so a new password signs every browser
 # out. With no hash set, nobody gets in: the sign-in page says how to set one. Machines get in without
 # the password, each only where it needs to:
-#   the other box's hub, over the link      /api/local, and the Load, Unload, VPN and Upgrade buttons it passes on
+#   the other box's hub, over the link      /api/local, and the Load, Unload, VPN and Upgrades buttons it passes on
 #   this box's containers                   /mcp, the lab tools for the chat page (read-only)
 #   Open WebUI's VPN badge                  /api/vpn, with the key the hub keeps in gateway/state/hub-key;
 #                                           the code and terminal containers can reach the hub, so being
@@ -291,7 +292,7 @@ def local():
     except Exception:
         out["downloads"] = []
     out["updates"] = updates()
-    out["upgrade"] = upgrade_state()
+    out["upgrades"] = upgrades()
     out.update(host())
     return out
 
@@ -793,45 +794,60 @@ def vpn_switch(want):
     return 200, {"ok": True, "want": want}
 
 
-def upgrade_state():
-    """The Upgrade button's last run (host/images.py writes it), or None before the first press."""
+def upgrades():
+    """host/upgrades.py's list of what is waiting on this box and its last run; None before the first list."""
     try:
-        st = json.loads(IMAGES_DID.read_text())
+        lst = json.loads(UPG_LIST.read_text())
     except (OSError, ValueError):
-        st = {}
+        return None
     try:
-        asked = IMAGES_ASK.stat().st_mtime
-    except OSError:
-        asked = 0
+        run = json.loads(UPG_RUN.read_text())
+    except (OSError, ValueError):
+        run = {}
+    try:
+        asked, req = UPG_ASK.stat().st_mtime, json.loads(UPG_ASK.read_text())
+    except (OSError, ValueError):
+        asked, req = 0, {}
     now = time.time()
-    if asked > st.get("asked", 0) + 1:          # pressed, and host/images.py hasn't picked it up yet
-        return ({"state": "starting", "note": "starting", "t": int(asked)} if now - asked < 60 else
-                {"state": "failed", "t": int(asked), "note": "nothing picked up the request: run make images on this box"})
-    if st.get("state") == "running" and now - st.get("t", 0) > IMAGES_MAX_S:
-        st.update(state="failed", note="stopped without finishing: see journalctl -u bstar-images")
-    return st or None
+    if asked > run.get("asked", 0) + 1:         # pressed, and host/upgrades.py hasn't picked it up yet
+        run = ({"id": req.get("id"), "state": "starting", "note": "starting", "t": int(asked)} if now - asked < 60 else
+               {"id": req.get("id"), "state": "failed", "t": int(asked), "note": "nothing picked up the request: run make upgrades on this box"})
+    elif run.get("state") == "running" and now - run.get("t", 0) > UPG_MAX_S:
+        run.update(state="failed", note="stopped without finishing: see journalctl -u bstar-upgrades")
+    keep = ("id", "kind", "name", "dep", "frm", "to", "jump", "stage", "verdict", "why", "affects", "hits", "notes_url",
+            "url", "restarts", "make", "action", "blocked", "left", "also", "files", "env", "title", "wait")
+    return {"t": lst.get("t"), "errors": lst.get("errors", []), "run": run,
+            "items": [{k: i[k] for k in keep if i.get(k)} for i in lst.get("items", [])]}
 
 
-def upgrade(box):
-    """The Upgrade button: on this box, ask host/images.py to pull newer images and restart what uses them."""
+def upgrade(box, uid):
+    """An Upgrade or Deploy button: ask host/upgrades.py on that box to do one item of its list."""
+    if not isinstance(uid, str) or not 0 < len(uid) < 200:
+        return 400, {"error": "which upgrade?"}
     if box != BOX:
         if "=" not in PEER or box != PEER.split("=", 1)[0]:
             return 404, {"error": f"no box {box}"}
         base = PEER.split("=", 1)[1].rstrip("/")
-        req = urllib.request.Request(base + "/api/images", method="POST", data=json.dumps({"box": box}).encode(),
+        req = urllib.request.Request(base + "/api/upgrade", method="POST", data=json.dumps({"box": box, "id": uid}).encode(),
                                      headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=10) as r:
-            out = r.status, json.load(r)
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                out = r.status, json.load(r)
+        except urllib.error.HTTPError as e:
+            out = e.code, json.load(e)
         try:
             SNAP["peer"], SNAP["peer_t"] = get_json(base + "/api/local", 6), time.time()
         except Exception:
             pass
         return out
-    if (upgrade_state() or {}).get("state") in ("starting", "running"):
-        return 409, {"error": "already upgrading"}
-    tmp = IMAGES_ASK.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"t": int(time.time())}) + "\n")
-    os.replace(tmp, IMAGES_ASK)
+    u = upgrades() or {}
+    if (u.get("run") or {}).get("state") in ("starting", "running"):
+        return 409, {"error": "busy with another"}
+    if not any(i["id"] == uid and i.get("action") for i in u.get("items", [])):
+        return 400, {"error": "not waiting here"}
+    tmp = UPG_ASK.with_name("upgrade.tmp")
+    tmp.write_text(json.dumps({"id": uid, "t": int(time.time())}) + "\n")
+    os.replace(tmp, UPG_ASK)
     SNAP["local"] = local()
     return 200, {"ok": True}
 
@@ -1052,7 +1068,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.source() == "person":
                 return self.send(403, json.dumps({"error": "the lab tools answer this box's containers only"}), "application/json")
             return self.mcp_call()
-        if path in ("/api/model", "/api/vpn", "/api/images"):
+        if path in ("/api/model", "/api/vpn", "/api/upgrade"):
             src = self.source()
             key = self.headers.get("X-Hub-Key") or ""
             if not (self.signed_in() or src == "peer"
@@ -1066,8 +1082,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                 if path == "/api/vpn":
                     code, out = vpn_switch(req.get("want"))
-                elif path == "/api/images":
-                    code, out = upgrade(req.get("box"))
+                elif path == "/api/upgrade":
+                    code, out = upgrade(req.get("box"), req.get("id"))
                 else:
                     code, out = control(req.get("action"), req.get("model"))
             except Exception as e:
@@ -1310,6 +1326,11 @@ pre.code{margin:0 0 0 22px;height:180px;overflow:auto;padding:12px 0 14px;font:1
 .ctrs .tr:not(.th):not(.grp){height:52px}
 .ctrs .tr>div{min-width:0}.ctrs .l{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:17px}
 .ctrs .l2{font-size:12px;color:var(--mute)}.ctrs .l2.cap{font-size:10.5px}
+.ups .tr{grid-template-columns:10px minmax(0,1.5fr) 92px minmax(0,1.3fr) minmax(0,2fr) minmax(0,1.6fr) 88px}
+.ups .tr:not(.th){height:52px}
+.ups .tr>div{min-width:0}.ups .l{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:17px}
+.ups .l2{font-size:12px;color:var(--mute)}.ups .l2.cap{font-size:10.5px}.ups .r{text-align:right}
+.ups .two{font-size:12px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:17px}
 .ctrs code{font:12px var(--mono);color:var(--ink)}
 .ctrs .tr .flags{display:flex;flex-wrap:wrap;gap:3px 14px;max-height:34px;overflow:hidden}.ctrs .tr .flags .flag{flex:none}
 .ctrs .grp{display:flex;align-items:center;gap:9px;height:40px;border-bottom:1px solid var(--ink);min-width:900px}
@@ -1449,7 +1470,10 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
  <div><div class="sh"><span class="no">08</span><h2>Versions</h2><span class="note cap">red: the boxes differ</span></div><div class="tbl vs" id="versions"></div></div>
 </section>
 
-<section class="sec"><div class="sh"><span class="no">09</span><h2>Runbook</h2><span class="note cap">click a command to copy it</span></div><div class="tbl cmds" id="cmds"></div></section>
+<section class="sec"><div class="sh"><span class="no">09</span><h2>Upgrades</h2><span class="note cap" id="upmeta"></span></div>
+ <div class="tbl ups" id="upgs"></div></section>
+
+<section class="sec"><div class="sh"><span class="no">10</span><h2>Runbook</h2><span class="note cap">click a command to copy it</span></div><div class="tbl cmds" id="cmds"></div></section>
 
 <footer class="cap"><span>Never forward these ports to the internet. From outside, use Tailscale.</span><span id="foot"></span></footer>
 </main>
@@ -2000,25 +2024,66 @@ function drawEndpoints(){put('eps',`<div class="tr th cap"><span></span><span>Se
   <div class="r">${u?`<button class="lnk" data-copy="${esc(u)}">Copy</button>`:''}</div></div>`}).join(''))}
 
 // ---- Upkeep and versions -------------------------------------------------------------------
-// The Upgrade button (host/images.py on the box): pulls the newer images, waits for a quiet moment,
-// restarts the containers that use them and checks again. It leaves alone images pinned by digest
-// (Renovate proposes those) and the model server (make up), so only the others make the button show.
-const IMGP={};   // box -> when its button was pressed, until the box reports the run
-const UPW={starting:'starting',pulling:'pulling',waiting:'waiting',restarting:'restarting',checking:'checking'};
-function upgCell(n,u){if(!u)return '—';
- const st=B(n).upgrade||{},now=ST.time,ct=CT(n)||{},why=c=>/@sha256:/.test(c.image)?'pinned by digest: Renovate proposes it':c.project==='llm'?'the model server: make up':'';
- const fl=Object.entries(ct).filter(([k,c])=>c.newer||c.stale),can=fl.filter(([k,c])=>!why(c)&&c.project).length;
- const tip=fl.map(([k,c])=>`${k}: ${c.newer?'newer image':'restart to update'}${why(c)?' · left alone, '+why(c):''}`)
-  .concat(st.t?['','last upgrade, '+ago(Math.max(0,now-st.t))+' ago: '+(st.note||st.state)]:[]).join('\n');
- if(IMGP[n]&&(['starting','running'].includes(st.state)||Date.now()-IMGP[n]>20000))delete IMGP[n];
- if(IMGP[n]||['starting','running'].includes(st.state))
-  return `<span class="hm" title="${esc(tip)}">upgrading · ${UPW[(st.note||'').split(' ')[0]]||'starting'}</span>`;
- const base=!u.images&&!u.restart?'<span class="good">none</span>':`<span class="hm">${u.images}</span>${u.restart?` · ${u.restart} to restart`:''}`;
- const bad=st.state==='failed'&&now-st.t<86400?' · <span class="bad">failed</span>':'';
- return `<span title="${esc(tip)}">${base}${bad}</span>${can?` · <button class="lnk" data-img="${n}" title="Pull the newer images and restart the ${cnt(can,'container')} that use them, at a quiet moment (no chat or download running)">Upgrade</button>`:''}`}
-async function imgUp(n,el){el.disabled=true;el.textContent='Starting';IMGP[n]=Date.now();
- try{const r=await fetch('/api/images',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({box:n})});if(signin(r))return;
-  if(!r.ok){delete IMGP[n];el.textContent=((await r.json()).error||'failed').slice(0,18)}}catch(e){delete IMGP[n];el.textContent='failed'}setTimeout(refresh,1500)}
+// ---- Upgrades ------------------------------------------------------------------------------
+// host/upgrades.py on each box: every upgrade waiting, how big a step it is, what its release notes
+// say (quoted, and read by the helper model against how the lab uses it), and what it restarts. A
+// version update from Renovate is merged on GitHub (Review), then deployed here (Deploy); a newer
+// build of an image's tag is pulled here (Upgrade). Either rolls itself back if something that
+// worked before stops working.
+const UPP={};   // box+id -> when its button was pressed, until the box reports the run
+const UPW={looking:'starting',starting:'starting',pulling:'pulling',waiting:'waiting',writing:'writing',running:'make',restarting:'restarting',checking:'checking',rolling:'rolling back'};
+const VSEV={breaking:'crit',check:'warn',safe:'ok'};
+let UPH={};try{UPH=JSON.parse(localStorage.getItem('bstar-upg-h')||'{}')}catch(e){}
+function upRows(){const rows=[],byId={};
+ for(const n of BOXES){const u=B(n).upgrades;if(!u)continue;
+  for(const it of u.items||[]){const mine=(it.make||[]).length>0;
+   if(it.kind==='pending'){let r=byId[it.id];if(!r){r=byId[it.id]={it,boxes:[],rs:{},key:it.id};rows.push(r)}
+    if(mine){r.boxes.push(n);r.rs[n]=it.restarts}}
+   else rows.push({it,boxes:[n],box:n,key:n+'|'+it.id,run:(u.run||{}).id===it.id?u.run:null,rs:{[n]:it.restarts}})}}
+ const rank=r=>({deploy:0,rebuild:1}[r.it.kind]??(/\/pull\//.test(r.it.url||'')?2:3))*10-({breaking:2,check:1,safe:0}[r.it.verdict]||0);
+ return rows.sort((a,b)=>rank(a)-rank(b)||(a.it.name||'').localeCompare(b.it.name||''))}
+function upAct(r){const it=r.it,run=r.run||{},p=UPP[r.key];
+ if(p&&(['starting','running'].includes(run.state)||Date.now()-p>20000))delete UPP[r.key];
+ if(UPP[r.key]||['starting','running'].includes(run.state))return `<span class="cap hm" title="${esc(run.note||'starting')}">${UPW[(run.note||'').split(' ')[0]]||'working'}…</span>`;
+ if(it.action)return `<button class="act" data-up="${esc(r.box)}" data-uid="${esc(it.id)}" title="${esc(it.kind==='deploy'
+   ?'Write the merged files here, set the pin in .env, run make '+(it.make||[]).join(', make ')+' at a quiet moment; rolls back if anything stops working'
+   :'Pull the newer build and restart '+(it.restarts||'')+' at a quiet moment; rolls back if anything stops working')}">${it.kind==='deploy'?'Deploy':'Upgrade'}</button>`;
+ if(it.blocked)return `<span class="cap bad" title="${esc(it.blocked.join('\n'))}">by hand</span>`;
+ return it.url?`<a class="cap" href="${esc(it.url)}" target="_blank" rel="noopener" title="${esc(it.wait==='pr'?'Review and merge the pull request; then Deploy here':'Tick its box on the dashboard: Renovate opens the pull request at its next run (daily, about 5 am), or at once if you run its workflow on GitHub (Actions, Renovate, Run workflow)')}">${{pr:'Review',approval:'Approve',schedule:'Get now',checks:'Checking'}[it.wait]||'Open'} ↗</a>`:''}
+function drawUpgrades(){const rows=upRows(),now=ST.time;
+ const ts=BOXES.map(n=>(B(n).upgrades||{}).t).filter(Boolean),errs=BOXES.flatMap(n=>((B(n).upgrades||{}).errors||[]).map(e=>n+': '+e));
+ setText('upmeta',ts.length?`${cnt(rows.length,'upgrade')} · listed ${ago(now-Math.min(...ts))} ago · rolls back by itself`+(errs.length?' · '+errs[0]:''):'');
+ const head=`<div class="tr th cap"><span></span><span>Upgrade</span><span>Box</span><span>Version</span><span>Verdict</span><span>Restarts</span><span></span></div>`;
+ let html;
+ if(!ts.length)html=head+`<div class="tr"><span></span><div class="mute" style="grid-column:2/-1">No list yet: make upgrades, on each box.</div></div>`;
+ else if(!rows.length)html=head+`<div class="tr"><span></span><div class="mute" style="grid-column:2/-1">Nothing waiting: every image, pin and engine is current.</div></div>`;
+ else html=head+rows.map(r=>{const it=r.it,run=r.run||{},sev=VSEV[it.verdict]||'warn';
+  const failed=run.state==='failed'&&now-run.t<86400,done=run.state==='done'&&now-run.t<3600;
+  const tip=[it.title||it.dep,'',...(it.why||[]).map(w=>'· '+w),it.affects?'· helper model: '+it.affects:'',
+   ...(it.hits||[]).length?['','from the notes:',...it.hits.map(h=>'  '+h)]:[],
+   ...(it.also||[]).length?['','also brings:',...it.also.map(h=>'  '+h)]:[],...(it.left||[]).map(l=>'left alone: '+l),
+   ...(it.blocked||[]),run.state?'':'',run.note&&(failed||done)?'last run: '+run.note:''].filter((x,i,a)=>x!==''||a[i-1]!=='').join('\n');
+  const ver=it.jump==='restart'?'already here':it.frm||it.to?`${esc(it.frm||'?')} → ${esc(it.to||'?')}`:'new builds';
+  const line2=failed?`<span class="bad">last run failed: ${esc(run.note||'')}</span>`:done?`done: ${esc(run.note||'')}`
+   :esc(it.verdict!=='safe'&&(it.why||[])[0]||it.affects||(it.why||[])[0]||'nothing in the notes touches what the lab uses');
+  const rv=Object.entries(r.rs||{}),same=rv.every(([,t])=>t===(rv[0]||[])[1]);
+  const rs=!rv.length?'nothing on either box':same?rv[0][1]:rv.map(([n,t])=>n+': '+t).join(' · ');
+  return `<div class="tr" title="${esc(tip)}"><span class="sq ${it.verdict==='breaking'||failed?'down':it.action?'on':''}"></span>
+   <div><span class="l"><b class="ink">${esc(it.name||it.dep)}</b></span><span class="l l2 cap">${esc(it.stage||'')}</span></div>
+   <div class="cap">${r.boxes.length?r.boxes.map(n=>`<span class="boxc">${mark(n,'',12)}${n}</span>`).join(' '):'<span class="mute">repo</span>'}</div>
+   <div class="m"><span class="l">${ver}</span><span class="l l2">${esc(it.jump||'')}${it.notes_url?` · <a href="${esc(it.notes_url)}" target="_blank" rel="noopener">notes ↗</a>`:''}</span></div>
+   <div><span class="l"><span class="flag ${sev} cap">${esc(it.verdict||'check')}</span></span><span class="l l2">${line2}</span></div>
+   <div class="l2 two">${esc(rs)}</div>
+   <div class="r">${upAct(r)}</div></div>`}).join('');
+ put('upgs',html);
+ const el=$('upgs'),key=String(Math.round(innerWidth/40)),h=[...el.children].reduce((a,c)=>a+c.offsetHeight,0),
+  full=BOXES.every(n=>B(n).upgrades),keep=full?h:Math.max(h,UPH[key]||0);
+ if(keep!==UPH[key]){UPH[key]=keep;try{localStorage.setItem('bstar-upg-h',JSON.stringify(UPH))}catch(e){}}
+ el.style.minHeight=keep+'px'}
+async function upGo(box,id,el){el.disabled=true;el.textContent='Starting';const key=box+'|'+id;UPP[key]=Date.now();
+ try{const r=await fetch('/api/upgrade',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({box,id})});if(signin(r))return;
+  if(!r.ok){delete UPP[key];el.textContent=((await r.json()).error||'failed').slice(0,16)}}catch(e){delete UPP[key];el.textContent='failed'}setTimeout(refresh,1500)}
+
 function drawUpkeep(){const bk=PM().backup||{};
  const cell=(n,f)=>{const b=B(n);return b.down?'<span class="faint">—</span>':f(n,b.updates||null,PB(n))};
  const rows=[
@@ -2026,7 +2091,7 @@ function drawUpkeep(){const bk=PM().backup||{};
   ['Ubuntu updates',(n,u)=>!u?'—':u.security?`<span class="bad">${u.security} security</span>${u.other?` · ${u.other} other`:''}`:u.other?`${u.other} other`:'<span class="good">none</span>'],
   ['Reboot needed',(n,u)=>!u?'—':u.reboot?'<span class="hm">yes</span>':'<span class="good">no</span>'],
   ['Vulnerabilities',(n,u)=>!u?'—':u.critical||u.high?`<span class="${u.critical?'bad':'hm'}">${u.critical} critical · ${u.high} high</span>`:'<span class="good">none fixable</span>'],
-  ['Newer images',upgCell],
+  ['Newer images',(n,u)=>!u?'—':u.images||u.restart?`<span class="hm">${u.images}</span>${u.restart?` · ${u.restart} to restart`:''} <span class="mute">· see Upgrades</span>`:'<span class="good">none</span>'],
   ['Firmware',(n,u)=>!u?'—':u.firmware?`<span class="hm">${u.firmware} waiting</span>`:'<span class="good">current</span>'],
   ['Models upstream',(n,u)=>!u||u.models_checked==null?'<span class="mute">not checked yet</span>':u.models||u.models_odd?`<span class="hm">${[u.models?u.models+' newer':'',u.models_odd?u.models_odd+' differ':''].filter(Boolean).join(' · ')}</span>`:'<span class="good">all current</span>'],
   ['Last check · scan',(n,u)=>!u?'—':`${u.checked?ago(ST.time-u.checked):'—'} · ${u.scanned?ago(ST.time-u.scanned):'—'} ago`],
@@ -2060,17 +2125,17 @@ function copy(t,el){const was=el.textContent,done=()=>{el.textContent='Copied';s
  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).then(done);
  const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();   // plain HTTP: no clipboard API
  try{document.execCommand('copy');done()}finally{ta.remove()}}
-document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-img],[data-tab],[data-copycode],[data-sel],[data-svc]');if(!t)return;
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-up],[data-tab],[data-copycode],[data-sel],[data-svc]');if(!t)return;
  if(t.dataset.copy!=null){ev.stopPropagation();return copy(t.dataset.copy,t)}
  if(t.dataset.ctl){ev.stopPropagation();return ctl(t.dataset.ctl,t.dataset.id,t)}
  if(t.dataset.vpn){ev.stopPropagation();return vpnSet(t.dataset.vpn,t)}
- if(t.dataset.img){ev.stopPropagation();return imgUp(t.dataset.img,t)}
+ if(t.dataset.up){ev.stopPropagation();return upGo(t.dataset.up,t.dataset.uid,t)}
  if(t.dataset.tab){TAB=t.dataset.tab;return drawCall()}
  if(t.dataset.copycode)return copy($('code').textContent,t);
  if(t.dataset.sel){SEL=t.dataset.sel;drawModels()}
  if(t.dataset.svc){SVC[t.dataset.svc]=!SVC[t.dataset.svc];drawBoxes()}});
 
-function draw(){drawAttention();drawKpis();drawDiagram();drawBoxes();drawContainers();drawModels();drawEndpoints();drawUpkeep();tick()}
+function draw(){drawAttention();drawKpis();drawDiagram();drawBoxes();drawContainers();drawModels();drawEndpoints();drawUpkeep();drawUpgrades();tick()}
 // Signed out (the 30 days ran out, or a new password): back through the sign-in page to here.
 function signin(r){if(r.status!==401)return false;location.href='/login?next='+encodeURIComponent(location.pathname+location.search);return true}
 async function refresh(){try{const r=await fetch('/api/status',{cache:'no-store'});if(signin(r))return;ST=await r.json();SKEW=Date.now()/1000-ST.time}catch(e){}draw()}

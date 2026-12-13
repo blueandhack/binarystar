@@ -1,0 +1,1039 @@
+#!/usr/bin/env python3
+"""Binary Star upgrades: every upgrade waiting for this box, how safe it looks, and the hub's buttons.
+
+The hub's Upgrades section lists three kinds, each with the version it goes from and to, a verdict
+(safe, check or breaking) with its reasons, and what it restarts:
+
+  rebuild   a newer build of an image's tag upstream, or a container still on an older image than
+            the box has (host/updates.py's hourly check). Button: Upgrade.
+  pending   a version update Renovate found (the Dependency Dashboard issue on GitHub): waiting for
+            approval, for its Monday schedule, or open as a pull request. Merge it on GitHub; the
+            hub links there. Nothing on the box changes.
+  deploy    a Renovate change merged on GitHub that this box doesn't have yet. Button: Deploy.
+
+The verdict comes from three readings. The size of the jump: a major version, or a minor one before
+1.0, may change behaviour. The release notes from (exclusive) to (inclusive), from the project's
+GitHub releases or its CHANGELOG.md, or the commits between two builds: lines saying breaking,
+removed, renamed, deprecated, migrate, no longer or incompatible are quoted. And the local helper
+model (qwen3.5-4b, always loaded on pollux) reads the notes beside the lines of this repo that use
+the dependency, and says in one sentence what, if anything, affects the lab. The worst of them
+wins. A model engine (Halogen, Gufo, the llama.cpp toolbox, stable-diffusion.cpp) is always
+"check": benchmark it, and re-measure each model's memory and capabilities (AGENTS.md).
+
+A button writes a request to gateway/state/upgrade; a systemd path unit runs this as root, so the hub
+never gets Docker or the repo. It acts on what it finds itself, never on what the request says:
+
+  rebuild   pull each newer image, wait for a quiet moment (as host/autoupdate.py: no request on
+            either box, no download, no backup, scan or cleanup; every 30 s for up to 30 minutes),
+            restart what uses it with make recreate (the hub last).
+  deploy    check that each file the change touches is on the box as some committed version (not
+            edited here), then wait for a quiet moment, write the files as they are on GitHub's main
+            now, set the same pin in .env when the change moved one in .env.example (only if .env
+            had a committed value), and run the make targets the files need (make up for llm/, make
+            gateway for gateway/, ...).
+  then      everything that worked before must work again within 10 minutes: Docker, the hub,
+            llama-swap, the firewall, every container with a restart policy (healthy, where it has a
+            check). If not, it rolls back: the old image under its tag again, or the old files and
+            .env lines, and the same make targets.
+
+Each box keeps a read-only copy of the repo's history (/var/lib/bstar-upgrades/repo.git, from the
+public GitHub repo; ~/binarystar stays a plain copy) to tell committed versions from local edits.
+The list is made every 6 hours and after each run, to gateway/state/upgrades.json; the run's
+progress goes to gateway/state/upgrade-run.json. Both are what the hub shows.
+
+  ./host/upgrades.py                    # the list as last made, with verdicts and reasons
+  sudo ./host/upgrades.py scan          # make the list now
+  sudo ./host/upgrades.py run <id>      # what the button does, from here
+  sudo ./host/upgrades.py install       # the path unit and the 6-hourly timer (make upgrades)
+  sudo ./host/upgrades.py uninstall
+"""
+import hashlib
+import json
+import os
+import pathlib
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import autoupdate  # noqa: E402  busy(), probes(), restartable(): the nightly updates' quiet moment and checks
+import updates  # noqa: E402     split_ref(), the registry's media types
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+GITHUB = "blueandhack/binarystar"                       # the public repo these boxes are copies of
+STATE = pathlib.Path("/var/lib/bstar-upgrades")
+MIRROR = STATE / "repo.git"
+CACHE = STATE / "notes.json"                            # release notes and verdicts, per version pair
+BACKUP = STATE / "backup"
+ASK = REPO / "gateway" / "state" / "upgrade"            # the hub's buttons write it
+LIST = REPO / "gateway" / "state" / "upgrades.json"     # what the hub shows
+RUN = REPO / "gateway" / "state" / "upgrade-run.json"
+FOUND = REPO / "ops" / "textfile" / "bstar_updates.prom"
+UPSTREAM = pathlib.Path("/var/lib/bstar-updates/upstream.json")   # host/updates.py's registry lookups
+BOX, PEER = autoupdate.BOX, autoupdate.PEER
+HELPER = f"http://{'127.0.0.1' if BOX == 'pollux' else 'pollux-link'}:8080/v1/chat/completions"
+HELPER_MODEL = "qwen3.5-4b"
+WAIT_FOR, WAIT_EVERY = 30 * 60, 30
+COME_BACK = 10 * 60
+PROJECTS = ("hub", "models", "ops", "gateway")         # what make recreate knows
+RENOVATE = ("github-actions[bot]", "renovate[bot]")     # who merges Renovate's pull requests here
+NOT_ON_BOX = re.compile(r"^(README\.md|AGENTS\.md|CLAUDE\.md|renovate\.json|\.github/|docs/|assets/|bench/results/)")
+WORDS = re.compile(r"breaking|removed?\b|renamed?|deprecat|migrat|no longer|incompatib|drop(ped|s)? support", re.I)
+ORDER = {"safe": 0, "check": 1, "breaking": 2}
+FLOATING = ("latest", "main", "main-stable", "stable", "nightly", "edge")
+# Model engines: a new build changes how every model on it runs (AGENTS.md, "Model capabilities").
+ENGINES = ("halogen-flash-server", "gufo-runtime", "amd-strix-halo-toolboxes", "stable-diffusion.cpp", "hrx-loom")
+# Where a dependency's release notes are, when its name doesn't say (the image's source label, the
+# ghcr.io owner/repo, or a GitHub dependency's own name usually do).
+SOURCES = {"prom/prometheus": "prometheus/prometheus", "ghcr.io/gufo-org/toolboxes/gufo-runtime": "gufo-org/gufo",
+           "mcr.microsoft.com/playwright": "microsoft/playwright", "playwright": "microsoft/playwright",
+           "grafana/grafana": "grafana/grafana", "qmcgaw/gluetun": "qdm12/gluetun",
+           "quay.io/prometheus/node-exporter": "prometheus/node_exporter",
+           "quay.io/docling-project/docling-serve-cpu": "docling-project/docling-serve"}
+# Words that find the lines of this repo using a dependency, beside its own name.
+TERMS = {"stable-diffusion.cpp": ["sd-server", "sd-cli"], "halogen-flash-server": ["HALOGEN_", "halogen-run"],
+         "amd-strix-halo-toolboxes": ["llama-server", "LLM_IMAGE"], "gufo-runtime": ["GUFO_", "gufo"],
+         "llama-swap": ["llama-swap", "LLAMA_SWAP"], "litellm": ["litellm"]}
+
+
+# ------------------------------------------------------------------ small things
+
+def sh(*cmd, timeout=600, cwd=None, env=None):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=cwd or REPO, env=env)
+        return p.returncode, p.stdout, p.stderr
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return -1, "", str(e)
+
+
+def git(*args, timeout=120):
+    return sh("git", "--git-dir", str(MIRROR), *args, timeout=timeout)
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def read_json(path, default=None):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data))
+    os.replace(tmp, path)
+
+
+def http(url, data=None, headers=None, timeout=20):
+    req = urllib.request.Request(url, data=data, headers={"User-Agent": "binarystar-upgrades", **(headers or {})})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def gh(path):
+    """GitHub's API, without a token: 60 calls an hour for the home's address, so a scan makes few."""
+    return json.loads(http("https://api.github.com/" + path, headers={"Accept": "application/vnd.github+json"}))
+
+
+def owner():
+    """Who ~/binarystar belongs to: make runs as them, as it does when they type it."""
+    st = REPO.stat()
+    return pwd.getpwuid(st.st_uid)
+
+
+def make(*args, timeout=3600):
+    u = owner()
+    return sh("runuser", "-u", u.pw_name, "--", "env", f"HOME={u.pw_dir}", "make", "-s", *args, timeout=timeout)
+
+
+def ver(v):
+    """The version's numbers: v0.23.3 -> (0, 23, 3), master-1236-d813f43 -> (1236,); () if none."""
+    m = re.search(r"(\d+(?:\.\d+)*)", v or "")
+    return tuple(int(x) for x in m.group(1).split(".")) if m else ()
+
+
+def jump(a, b):
+    """How big the step from version a to b is: rebuild, patch, minor, major or update."""
+    if not a or not b or a == b:
+        return "rebuild"
+    x, y = ver(a), ver(b)
+    if len(x) < 2 or len(y) < 2 or x[0] >= 1900 or y[0] >= 1900:
+        return "update"          # a build number or a date: no promise either way
+    if x[0] != y[0] or (x[0] == 0 and x[1] != y[1]):
+        return "major"
+    return "minor" if x[1] != y[1] else "patch"
+
+
+# ------------------------------------------------------------------ what there is: rebuilds
+
+def found():
+    """host/updates.py's last check: {container: "newer" or "stale"}."""
+    out = {}
+    try:
+        text = FOUND.read_text()
+    except OSError:
+        return out
+    for line in text.splitlines():
+        m = re.match(r'^(bstar_image_outdated|bstar_container_restart_needed)\{container="([^"]*)",image="([^"]*)"\} 1$', line)
+        if m:
+            out.setdefault(m.group(2), "newer" if m.group(1) == "bstar_image_outdated" else "stale")
+    return out
+
+
+def inspect(names):
+    out = {}
+    for n in names:
+        rc, text, _ = sh("docker", "inspect", n)
+        if rc == 0:
+            out[n] = json.loads(text)[0]
+    return out
+
+
+def image_id(ref):
+    rc, text, _ = sh("docker", "image", "inspect", "-f", "{{.Id}}", ref)
+    return text.strip() if rc == 0 else None
+
+
+def image_labels(ref):
+    rc, text, _ = sh("docker", "image", "inspect", "-f", "{{json .Config.Labels}}", ref)
+    try:
+        return json.loads(text) or {} if rc == 0 else {}
+    except ValueError:
+        return {}
+
+
+def registry(ref, path, accept):
+    """GET /v2/<repo>/<path> from ref's registry, with an anonymous token when it asks for one."""
+    reg, repo, _, _ = updates.split_ref(ref)
+    url, headers = f"https://{reg}/v2/{repo}/{path}", {"Accept": accept, "User-Agent": "binarystar-upgrades"}
+    for _ in range(2):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=20) as r:
+                return r.headers.get("Content-Type", "").split(";")[0], r.read()
+        except urllib.error.HTTPError as e:
+            auth = e.headers.get("WWW-Authenticate", "")
+            if e.code != 401 or not auth.startswith("Bearer") or "Authorization" in headers:
+                raise
+            p = dict(re.findall(r'(\w+)="([^"]*)"', auth))
+            q = urllib.parse.urlencode({k: v for k, v in (("service", p.get("service")), ("scope", p.get("scope"))) if v})
+            tok = json.loads(http(f"{p['realm']}?{q}"))
+            headers["Authorization"] = "Bearer " + (tok.get("token") or tok.get("access_token"))
+    raise RuntimeError("registry refused")
+
+
+def remote_labels(ref, cache):
+    """The labels of the build a pull would bring (its version, source and revision), read from the
+    registry without pulling: this platform's manifest, then its config. Cached by digest."""
+    hit = (read_json(UPSTREAM, {}) or {}).get(ref) or {}
+    digest = hit.get("platform") or hit.get("digest")
+    if not digest:
+        return {}
+    key = f"labels {ref} {digest}"
+    if key not in cache:
+        accept = ", ".join(updates.INDEX_TYPES + updates.MANIFEST_TYPES)
+        kind, body = registry(ref, f"manifests/{digest}", accept)
+        if kind in updates.INDEX_TYPES:
+            plat = updates.platform().split("/", 1)
+            m = next((m for m in json.loads(body).get("manifests", []) if (m.get("platform") or {}).get("os") == plat[0]
+                      and (m.get("platform") or {}).get("architecture") == plat[1]), None)
+            if not m:
+                return {}
+            kind, body = registry(ref, f"manifests/{m['digest']}", accept)
+        cfg = json.loads(body)["config"]["digest"]
+        cache[key] = (json.loads(registry(ref, f"blobs/{cfg}", "*/*")[1]).get("config") or {}).get("Labels") or {}
+    return cache[key]
+
+
+def rebuilds(cache):
+    """Rebuild items: one per image, with the containers it would restart and what it leaves alone."""
+    flags = found()
+    cs = inspect(list(flags))
+    by_ref = {}
+    for name, kind in sorted(flags.items()):
+        c = cs.get(name)
+        if not c:
+            continue
+        ref, labels = c["Config"]["Image"], c["Config"].get("Labels") or {}
+        project, service = labels.get("com.docker.compose.project", ""), labels.get("com.docker.compose.service", "")
+        it = by_ref.setdefault(ref, {"id": "rebuild:" + ref, "kind": "rebuild", "dep": ref.split("@")[0], "ref": ref,
+                                     "containers": [], "left": [], "pull": False, "box": BOX})
+        if "@sha256:" in ref:
+            it["left"].append(f"{name}: pinned by digest, so Renovate proposes it (see its pending row)")
+        elif project == "llm":
+            it["left"].append(f"{name}: the model server, which make up restarts while the box is idle")
+        elif project not in PROJECTS or not service or not labels.get("com.docker.compose.project.config_files"):
+            it["left"].append(f"{name}: not started by compose here")
+        else:
+            it["containers"].append([name, project, service])
+            it["pull"] |= kind == "newer"
+    out = []
+    for ref, it in by_ref.items():
+        if not it["containers"]:
+            continue              # nothing the button may do: the row would only confuse
+        now = image_labels(ref)
+        new = {}
+        if it["pull"]:
+            try:
+                new = remote_labels(ref, cache)
+            except Exception as e:
+                it["error"] = f"registry: {str(e)[:100]}"
+        tag = updates.split_ref(ref)[2]
+        it.update(name=ref.split("/")[-1].split(":")[0], tag=tag,
+                  frm=now.get("org.opencontainers.image.version") or "", to=new.get("org.opencontainers.image.version") or "",
+                  source=now.get("org.opencontainers.image.source") or new.get("org.opencontainers.image.source") or "",
+                  revs=[now.get("org.opencontainers.image.revision") or "", new.get("org.opencontainers.image.revision") or ""],
+                  stage="newer build of its tag" if it["pull"] else "already on the box, not yet in use",
+                  restarts=", ".join(n for n, _, _ in it["containers"]) + (" (the hub last)" if any(p == "hub" for _, p, _ in it["containers"]) else ""),
+                  action="upgrade")
+        if not it["pull"]:
+            it["to"] = it["frm"]
+        out.append(it)
+    return out
+
+
+# ------------------------------------------------------------------ what there is: Renovate
+
+def dashboard():
+    """The Dependency Dashboard issue: {section: [(branch, title, pr)]}, and {dep: [(file, current)]}."""
+    issue = next((i for i in gh(f"repos/{GITHUB}/issues?state=open&creator=github-actions%5Bbot%5D&per_page=20")
+                  if "Dependency Dashboard" in (i.get("body") or "") or "approve-branch" in (i.get("body") or "")
+                  or "unschedule-branch" in (i.get("body") or "")), None)
+    if not issue:
+        return {}, {}, ""
+    body, section, items, deps, file = issue["body"], "", {}, {}, ""
+    for line in body.splitlines():
+        if line.startswith("## "):
+            section = line[3:].strip()
+            continue
+        m = re.match(r"^ - \[[ x]\] <!-- [a-z-]+-branch=(\S+) -->(.*)$", line)
+        if m:
+            title, pr = m.group(2), None
+            p = re.match(r"^\[(.*)\]\(\.\./pull/(\d+)\)$", title)
+            if p:
+                title, pr = p.group(1), int(p.group(2))
+            items.setdefault(section, []).append((m.group(1), title, pr))
+            continue
+        f = re.match(r"^<details><summary>(\S+) \(\d+\)</summary>", line)
+        if f:
+            file = f.group(1)
+            continue
+        d = re.match(r"^ - `(\S+) ([^`]+)`", line)
+        if d and section == "Detected Dependencies":
+            deps.setdefault(d.group(1), []).append((file, d.group(2)))
+    return items, deps, issue["html_url"]
+
+
+STAGES = {"Pending Approval": ("approval", "waits for your approval on the dashboard"),
+          "Awaiting Schedule": ("schedule", "due Monday; tick it on the dashboard to get it now"),
+          "Pending Status Checks": ("checks", "Renovate is still checking it"),
+          "Open": ("pr", "pull request open: review and merge it")}
+
+
+def pending(dash):
+    items, deps, url = dash
+    out = []
+    for section, rows in items.items():
+        if section not in STAGES:
+            continue
+        wait, stage = STAGES[section]
+        for branch, title, pr in rows:
+            m = re.search(r"update (?:dependency )?(\S+?)(?::\S+)? (?:docker tag |docker digest )?to v?(\S+)", title)
+            names = re.findall(r"`([^`]+)`", title)
+            dep, to = (m.group(1), m.group(2)) if m else ((names or [""])[0], "")
+            have = deps.get(dep) or next((v for k, v in deps.items() if k.endswith("/" + dep) or dep.endswith("/" + k)), [])
+            files = sorted({f for f, _ in have} | {f for n in names for f, _ in deps.get(n, [])})
+            frm = next((cur for _, cur in have), "")
+            frm = frm.split("@")[0] if "digest" not in title else (re.search(r"sha256:([0-9a-f]{7})", frm) or [None, ""])[1]
+            tag = re.search(r"\S+:(\S+) docker digest", title)
+            out.append({"id": "pending:" + branch, "kind": "pending", "dep": dep, "name": dep.split("/")[-1],
+                        "tag": tag.group(1) if tag else "",
+                        "frm": frm, "to": to, "stage": stage, "wait": wait, "files": files, "title": title,
+                        "url": f"https://github.com/{GITHUB}/pull/{pr}" if pr else url, "pr": pr,
+                        "group": names if len(names) > 1 else [], "digest": "digest" in title or "pin dependencies" in title})
+            if len(names) > 1 and not m:
+                out[-1].update(name="new builds of " + ", ".join(n.split("/")[-1] for n in names), frm="", to="")
+    return out
+
+
+# ------------------------------------------------------------------ what there is: merged, not deployed
+
+def mirror():
+    if not (MIRROR / "HEAD").exists():
+        STATE.mkdir(parents=True, exist_ok=True)
+        rc, _, err = sh("git", "clone", "-q", "--bare", f"https://github.com/{GITHUB}.git", str(MIRROR), timeout=300)
+        if rc != 0:
+            raise RuntimeError("git clone: " + err.strip()[-160:])
+    rc, _, err = git("fetch", "-q", "origin", "+refs/heads/main:refs/heads/main", timeout=300)
+    if rc != 0:
+        raise RuntimeError("git fetch: " + err.strip()[-160:])
+
+
+def blob(path):
+    p = REPO / path
+    if not p.is_file():
+        return None
+    rc, out, _ = sh("git", "hash-object", str(p))
+    return out.strip() if rc == 0 else None
+
+
+def history(path):
+    """[(commit, blob or None)] of a file on main, newest first."""
+    rc, out, _ = git("log", "--format=%H", "main", "--", path)
+    hist = []
+    for h in out.split():
+        rc, b, _ = git("rev-parse", "-q", "--verify", f"{h}:{path}")
+        hist.append((h, b.strip() if rc == 0 else None))
+    return hist
+
+
+def has_change(commit, path):
+    """Whether a file edited on the box already has a commit's change: every line the commit added is
+    there, and no line it removed (and didn't add back) is."""
+    rc, diff, _ = git("show", "--format=", "-U0", commit, "--", path)
+    try:
+        mine = set((REPO / path).read_text().splitlines())
+    except (OSError, UnicodeDecodeError):
+        return False
+    plus = {l[1:] for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++")}
+    minus = {l[1:] for l in diff.splitlines() if l.startswith("-") and not l.startswith("---")} - plus
+    return rc == 0 and plus <= mine and not (minus & mine)
+
+
+def env_values(text):
+    return dict(l.split("=", 1) for l in text.splitlines() if "=" in l and not l.lstrip().startswith("#"))
+
+
+def pins(commit):
+    """The .env.example pins a commit moved: {key: (old, new)}."""
+    rc, a, _ = git("show", f"{commit}^:.env.example")
+    rc2, b, _ = git("show", f"{commit}:.env.example")
+    if rc or rc2:
+        return {}
+    old, new = env_values(a), env_values(b)
+    return {k: (old.get(k, ""), v) for k, v in new.items() if old.get(k) != v}
+
+
+def pin_history(key):
+    rc, out, _ = git("log", "-p", "--format=", "main", "--", ".env.example")
+    return set(re.findall(rf"^[-+ ]{re.escape(key)}=(.*)$", out, re.M))
+
+
+def deploys():
+    """Renovate changes merged on main in the last 60 days that this box doesn't have."""
+    rc, out, _ = git("log", "main", "--since=60.days", "--format=%H%x1f%an%x1f%s%x1f%ct")
+    env = env_values((REPO / ".env").read_text()) if (REPO / ".env").exists() else {}
+    head = git("rev-parse", "main")[1].strip()
+    out_items = []
+    for line in out.splitlines():
+        c, author, subject, when = line.split("\x1f")
+        if author not in RENOVATE or not subject.startswith("chore(deps)"):
+            continue
+        rc, names, _ = git("diff-tree", "--no-commit-id", "--name-only", "-r", c)
+        files = [f for f in names.split() if not NOT_ON_BOX.match(f)]
+        missing, edited, also = [], [], {}
+        for f in files:
+            hist, mine = history(f), blob(f)
+            pos = next((i for i, (h, _) in enumerate(hist) if h == c), None)
+            if pos is None:
+                continue
+            at = next((i for i, (_, b) in enumerate(hist) if b == mine), None)
+            if at is not None and at <= pos:
+                continue                                  # this change, or a later one, is here
+            if at is None:
+                if not has_change(c, f):
+                    edited.append(f)                      # not a committed version: edited on the box
+            else:
+                missing.append(f)
+                for h, _ in hist[:at]:
+                    if h != c:
+                        also[h] = git("log", "-1", "--format=%s", h)[1].strip()
+        env_todo, env_bad = {}, []
+        for k, (old, new) in pins(c).items():
+            want = env_values(git("show", "main:.env.example")[1]).get(k, new)
+            if k not in env or env[k] == want:
+                continue
+            if env[k] in pin_history(k):
+                env_todo[k] = [env[k], want]
+            else:
+                env_bad.append(k)
+        if not missing and not edited and not env_todo and not env_bad:
+            continue
+        m = re.search(r"update (?:dependency )?(\S+?)(?::\S+)? (?:docker tag |docker digest )?to v?(\S+?)(?:,| \(|$)", subject)
+        pr = re.search(r"\(#(\d+)\)$", subject)
+        blocked = [f"{f} was edited on this box: copy it by hand" for f in edited] + \
+                  [f"{k} in .env is not a value the repo ever had: set it by hand" for k in env_bad]
+        out_items.append({"id": "deploy:" + c[:12], "kind": "deploy", "commit": c, "head": head, "box": BOX,
+                          "dep": m.group(1) if m else subject, "name": (m.group(1) if m else subject).split("/")[-1],
+                          "frm": "", "to": m.group(2) if m else "", "title": subject, "when": int(when),
+                          "files": missing, "env": env_todo, "also": sorted(set(also.values())), "blocked": blocked,
+                          "stage": "merged on GitHub, not deployed here",
+                          "url": f"https://github.com/{GITHUB}/pull/{pr.group(1)}" if pr else f"https://github.com/{GITHUB}/commit/{c}",
+                          "action": None if blocked else "deploy"})
+        it = out_items[-1]
+        for k, (old, new) in pins(c).items():
+            old = old.split("@")[0]
+            it["frm"] = it["frm"] or (old.rsplit(":", 1)[-1] if ":" in old else old)
+        if not it["frm"]:          # a pin in a compose file or Dockerfile: the line the change removed
+            name = it["name"]
+            for line in git("show", "--format=", c)[1].splitlines():
+                if line.startswith("-") and not line.startswith("---") and name in line:
+                    v = re.search(rf"{re.escape(name)}[:=@ ]v?([\w.-]+)", line)
+                    if v:
+                        it["frm"] = v.group(1)
+                        break
+    return out_items
+
+
+# ------------------------------------------------------------------ what each would restart
+
+def here(project):
+    rc, out, _ = sh("docker", "ps", "-q", "--filter", f"label=com.docker.compose.project={project}")
+    return rc == 0 and bool(out.strip())
+
+
+def targets(files, env_keys=()):
+    """The make targets a change to these files needs on this box: [(target, what it restarts)]."""
+    out = []
+    def add(t, what):
+        if t not in [x for x, _ in out]:
+            out.append((t, what))
+    keys = set(env_keys)
+    for f in files:
+        if f == ".env.example" and not keys:
+            continue
+        if f.startswith("llm/"):
+            add("up", "model server: every model unloads (make up)")
+        elif f.startswith("gateway/") and here("gateway"):
+            add("gateway", "chat page services that changed (make gateway)")
+        elif f.startswith("ops/"):
+            if here("ops") and (REPO / "ops").exists():
+                if f.startswith("ops/grafana") or f == "ops/prometheus.yml" or f == "ops/compose.yaml":
+                    if inspect(["prometheus"]):
+                        add("monitor", "Prometheus, Grafana (make monitor)")
+                add("node", "metrics exporters (make node)")
+        elif f.startswith("hub/"):
+            add("hub", "hub: a few seconds (make hub)")
+        elif f.startswith("models/"):
+            add("fetcher", "Models page (make fetcher)")
+    for k in keys:              # a pin in .env: whatever reads it
+        rc, out_, _ = sh("grep", "-rlE", rf"\$\{{{k}\b|\$\({k}\)", "llm", "gateway", "ops", "hub", "models", "Makefile")
+        for f in out_.split():
+            for t in targets([f]):
+                add(*t)
+    return out
+
+
+# ------------------------------------------------------------------ how safe
+
+def source(item):
+    dep = item.get("dep", "")
+    if item.get("source"):
+        m = re.search(r"github\.com/([\w.-]+/[\w.-]+)", item["source"])
+        if m:
+            return m.group(1).removesuffix(".git")
+    base = dep.split("@")[0].rsplit(":", 1)[0] if ":" in dep.split("/")[-1] else dep.split("@")[0]
+    if base in SOURCES:
+        return SOURCES[base]
+    if base.startswith("ghcr.io/"):
+        return "/".join(base.split("/")[1:3])
+    if re.fullmatch(r"[\w.-]+/[\w.-]+", base) and not base.startswith(("docker.io", "quay.io")):
+        return base
+    if base.startswith("docker.io/"):
+        return "/".join(base.split("/")[1:3])
+    return None
+
+
+def notes(repo, frm, to, revs, cache):
+    """Release notes after frm up to to: (text, url). GitHub releases, else CHANGELOG.md, else the
+    commits between two builds' revisions."""
+    key = f"notes {repo} {frm} {to} {'..'.join(revs or [])}"
+    if key in cache:
+        return cache[key]
+    text, url = "", ""
+    a, b = ver(frm), ver(to)
+    try:
+        rel = gh(f"repos/{repo}/releases?per_page=60")
+    except Exception:
+        rel = []
+    if rel and b:
+        keep = [r for r in rel if (not r.get("prerelease") or ver(r["tag_name"]) == b)
+                and (a < ver(r["tag_name"]) <= b if a else ver(r["tag_name"]) == b)]
+        keep.sort(key=lambda r: ver(r["tag_name"]))
+        text = "\n\n".join(f"## {r['tag_name']}\n{r.get('body') or ''}" for r in keep)
+        url = next((r["html_url"] for r in keep if ver(r["tag_name"]) == b), "")
+    if not text and b and not rel:
+        for name in ("CHANGELOG.md", "CHANGES.md"):
+            try:
+                cl = http(f"https://raw.githubusercontent.com/{repo}/HEAD/{name}")
+            except Exception:
+                continue
+            parts = re.split(r"(?m)^(?=##? \[?v?\d)", cl)
+            keep = [p for p in parts if ver(p.split("\n", 1)[0]) and (a < ver(p.split("\n", 1)[0]) <= b if a else ver(p.split("\n", 1)[0]) == b)]
+            text, url = "\n".join(keep), f"https://github.com/{repo}/blob/HEAD/{name}"
+            break
+    if not text and revs and all(revs) and revs[0] != revs[1]:
+        try:
+            cmp = gh(f"repos/{repo}/compare/{revs[0]}...{revs[1]}")
+            text = "\n".join("- " + c["commit"]["message"].split("\n")[0] for c in cmp.get("commits", []))
+            url = cmp.get("html_url", "")
+        except Exception:
+            pass
+    cache[key] = [text[:40000], url]
+    return cache[key]
+
+
+def usage(dep):
+    """The lines of this repo that use a dependency, for the helper model: what an upgrade could break."""
+    name = dep.split("@")[0].split("/")[-1].split(":")[0]
+    terms = [name] + TERMS.get(name, [])
+    pat = re.compile("|".join(re.escape(t) for t in terms), re.I)
+    out, flags, keys, size = [], set(), set(), 0
+    paths = [REPO / "Makefile", REPO / ".env.example"] + [p for d in ("llm", "gateway", "ops", "hub", "models", "host")
+                                                         for p in sorted((REPO / d).rglob("*")) if "state" not in p.parts]
+    for p in paths:
+        rel = p.relative_to(REPO).as_posix()
+        if (not p.is_file() or p.name == ".env" or NOT_ON_BOX.match(rel) or "/state/" in rel or rel.startswith(("ops/textfile", "shelf/"))
+                or p.suffix not in (".yaml", ".yml", ".py", ".sh", ".toml", ".json", "") or p.stat().st_size > 400_000):
+            continue
+        if p.suffix == "" and not (p.name.startswith(("Dockerfile", "Makefile")) or p.name == ".env.example"):
+            continue
+        try:
+            lines = p.read_text().splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        hits = [i for i, l in enumerate(lines) if pat.search(l)]
+        if not hits:
+            continue
+        if rel.startswith("llm/config/"):      # model configs: which options they use, not every model
+            text = "\n".join(lines)
+            flags |= set(re.findall(r"(?<![\w-])(--?[a-zA-Z][\w-]*)", text))
+            keys |= set(re.findall(r"(?m)^\s*([a-zA-Z_][\w-]*):", text))
+            continue
+        for i in hits[:6]:
+            chunk = "\n".join(lines[max(0, i - 4): i + 5])
+            if size + len(chunk) > 7000:
+                break
+            out.append(f"--- {rel}:{i + 1}\n{chunk}")
+            size += len(chunk)
+    if flags or keys:
+        out.append(f"--- llm/config/*.yaml use these keys: {' '.join(sorted(keys))}\n"
+                   f"and these command-line options: {' '.join(sorted(flags))}")
+    return "\n".join(out)[:9000]
+
+
+def quotes(text):
+    """The lines of release notes worth quoting: those with the words, and under a heading with them
+    (Breaking Changes), its first few items."""
+    lines, out = text.splitlines(), []
+    for i, l in enumerate(lines):
+        if not WORDS.search(l):
+            continue
+        out.append(l.strip())
+        if l.lstrip().startswith("#"):
+            out += [x.strip() for x in lines[i + 1:i + 8] if x.strip() and not x.lstrip().startswith("#")][:4]
+    return list(dict.fromkeys(out))
+
+
+def ask_helper(dep, frm, to, text, use, cache):
+    key = "model " + hashlib.sha256(f"{dep} {frm} {to}\n{text}\n{use}".encode()).hexdigest()[:24]
+    if key in cache:
+        return cache[key]
+    hits = quotes(text)[:30]
+    prompt = (f"A home lab runs {dep}. It is about to upgrade from {frm or 'its current build'} to {to or 'the newest build'}.\n\n"
+              f"How the lab uses it (lines from its config files):\n{use or '(no lines found)'}\n\n"
+              f"Lines of the release notes that mention breaking, removed, renamed or deprecated things:\n"
+              + ("\n".join(hits) or "(none)") + f"\n\nThe release notes:\n{text[:14000]}\n\n"
+              "Does anything in these notes change or stop something the lab's lines use? Reply with JSON only: "
+              '{"verdict": "safe" | "check" | "breaking", "affects_us": "one short sentence"}. '
+              "breaking: a change that stops something shown in the lab's lines from working. check: a change "
+              "near something the lab uses, worth a look before upgrading. safe: nothing in the notes touches "
+              "what the lab uses. affects_us is a full sentence that names the option or feature, for example "
+              "'The --foo option the lab passes is renamed to --bar.' or 'Nothing here touches what the lab uses.'")
+    body = json.dumps({"model": HELPER_MODEL, "messages": [{"role": "user", "content": prompt}], "temperature": 0,
+                       "max_tokens": 200, "response_format": {"type": "json_object"}}).encode()
+    try:
+        r = json.loads(http(HELPER, data=body, headers={"Content-Type": "application/json"}, timeout=180))
+        ans = json.loads(r["choices"][0]["message"]["content"])
+        res = {"verdict": ans.get("verdict") if ans.get("verdict") in ORDER else "check",
+               "affects": str(ans.get("affects_us") or "")[:240]}
+    except Exception as e:
+        return {"verdict": None, "affects": f"the helper model didn't answer ({str(e)[:80]})"}
+    cache[key] = res
+    return res
+
+
+def judge(item, cache):
+    """Fill in the item's jump, notes link, quoted lines, the helper's reading and the verdict."""
+    why, verdict = [], "safe"
+    def worse(v, reason):
+        nonlocal verdict
+        why.append(reason)
+        if ORDER[v] > ORDER[verdict]:
+            verdict = v
+    if item["kind"] == "rebuild":
+        j = jump(item.get("frm"), item.get("to")) if item.get("pull") else "rebuild"
+        if not item.get("pull"):
+            j = "restart"
+    else:
+        j = "rebuild" if item.get("digest") else jump(item.get("frm"), item.get("to"))
+    item["jump"] = j
+    if j == "major":
+        worse("check", "a major version" + (" (before 1.0 a minor one counts)" if ver(item.get("to"))[:1] == (0,) else "") + ": it may change behaviour")
+    repo = source(item)
+    text, url = ("", "")
+    revs = item.get("revs") or []
+    if not all(revs):          # builds that name their commit in the version: 2026.12.12-01a122555
+        revs = [(re.search(r"[-+.]g?([0-9a-f]{7,40})$", v or "") or [None, ""])[1] for v in (item.get("frm"), item.get("to"))]
+    if j == "rebuild" and item["kind"] != "rebuild":
+        repo = None            # a new digest of the same tag: no version to look up
+    if j not in ("restart",) and repo:
+        text, url = notes(repo, item.get("frm", ""), item.get("to", ""), revs, cache)
+    item["notes_url"], item["repo"] = url, repo or ""
+    hits = [l[:200] for l in quotes(text)]
+    item["hits"] = hits[:8]
+    if j == "restart":
+        pass
+    elif not text:
+        floating = item.get("tag") in FLOATING
+        if j == "rebuild" and not floating:
+            why.append(f"a new build of the same {item.get('tag') or 'version'} tag (usually system package fixes)")
+        elif not floating:
+            worse("check", "no release notes found" + (f" for {repo}" if repo else ""))
+    elif hits:
+        worse("check", f"the notes mention: {', '.join(sorted({m.group(0).lower() for l in hits for m in [WORDS.search(l)] if m}))}")
+    if any(e in item.get("dep", "") for e in ENGINES):
+        worse("check", "a model engine: benchmark it, and re-measure each model's memory and capabilities (AGENTS.md)")
+    if j != "restart" and (text or hits):
+        h = ask_helper(item.get("dep", ""), item.get("frm", ""), item.get("to", ""), text, usage(item.get("dep", "")), cache)
+        item["affects"] = h["affects"] if len(h["affects"]) > 12 else ""
+        if h["verdict"] == "breaking":
+            worse("breaking", "the helper model reads a breaking change for how the lab uses it")
+        elif h["verdict"] == "check":
+            worse("check", "the helper model suggests a look")
+        if h["verdict"] is None and any(re.search(r"breaking", l, re.I) for l in hits):
+            worse("breaking", "the notes list breaking changes, and the helper model couldn't read them")
+    if item["kind"] == "deploy" and item.get("also"):
+        worse("check", f"deploying also brings {len(item['also'])} other committed change(s) to these files")
+    if item.get("tag") in FLOATING and j != "restart":
+        worse("check", f"a floating {item['tag']} tag: whatever upstream changed since the last build")
+    item["verdict"], item["why"] = verdict, why
+
+
+# ------------------------------------------------------------------ the list
+
+def scan():
+    need_root()
+    cache = read_json(CACHE, {})
+    items, errors = [], []
+    try:
+        items += rebuilds(cache)
+    except Exception as e:
+        errors.append(f"images: {e}")
+    try:
+        items += pending(dashboard())
+    except Exception as e:
+        errors.append(f"Renovate's dashboard: {e}")
+    try:
+        mirror()
+        items += deploys()
+    except Exception as e:
+        errors.append(f"the repo on GitHub: {e}")
+    for it in items:
+        env_keys = list((it.get("env") or {}).keys())
+        if it["kind"] == "pending" and ".env.example" in it["files"]:
+            env_keys = [k for k, v in env_values((REPO / ".env.example").read_text()).items()
+                        if it.get("frm") and it["frm"] in v] if (REPO / ".env.example").exists() else []
+        if it["kind"] != "rebuild":
+            t = targets(it["files"], env_keys)
+            it["make"] = [x for x, _ in t]
+            it["restarts"] = ", ".join(w for _, w in t) or "nothing on this box"
+        try:
+            judge(it, cache)
+        except Exception as e:
+            it.update(verdict="check", why=[f"couldn't judge it: {str(e)[:120]}"], jump=it.get("jump", "update"))
+    write_json(CACHE, cache)
+    write_json(LIST, {"t": int(time.time()), "box": BOX, "items": items, "errors": errors})
+    return items, errors
+
+
+def show():
+    lst = read_json(LIST, {}) or {}
+    if not lst:
+        return log("no list yet: sudo ./host/upgrades.py scan")
+    log(f"made {int((time.time() - lst['t']) / 60)} min ago on {lst['box']}")
+    for it in lst["items"]:
+        log(f"\n{it['id']}  [{it['verdict']}]  {it.get('name')} {it.get('frm') or '?'} -> {it.get('to') or '?'} ({it.get('jump')})")
+        log(f"  {it.get('stage')}; restarts: {it.get('restarts')}")
+        for w in it.get("why", []):
+            log(f"  - {w}")
+        if it.get("affects"):
+            log(f"  helper: {it['affects']}")
+        for h in it.get("hits", [])[:4]:
+            log(f"  > {h}")
+        for x in it.get("left", []) + it.get("blocked", []):
+            log(f"  ! {x}")
+    for e in lst.get("errors", []):
+        log(f"error: {e}")
+    run = read_json(RUN)
+    if run:
+        log(f"\nlast run: {run.get('id')}: {run.get('state')}, {run.get('note')}")
+
+
+# ------------------------------------------------------------------ doing it
+
+def status(**kw):
+    st = read_json(RUN, {}) or {}
+    st.update(kw, t=int(time.time()))
+    write_json(RUN, st)
+    if kw.get("note"):
+        log(kw["note"])
+
+
+def quiet():
+    """Wait for a quiet moment: [] when one came, else why not."""
+    deadline = time.time() + WAIT_FOR
+    while True:
+        why = autoupdate.busy()
+        if not why:
+            time.sleep(autoupdate.QUIET_GAP)
+            why = autoupdate.busy()
+            if not why:
+                return []
+        if time.time() > deadline:
+            return why
+        status(note="waiting for a quiet moment: " + "; ".join(why))
+        time.sleep(WAIT_EVERY)
+
+
+def settle(before, containers):
+    broken = autoupdate.settle(before, containers, False) if before else []
+    return broken
+
+
+def run_rebuild(it):
+    names = [n for n, _, _ in it["containers"]]
+    old = image_id(it["ref"])
+    if it["pull"]:
+        status(note=f"pulling {it['ref']}")
+        rc, _, err = sh("docker", "pull", "-q", it["ref"], timeout=1800)
+        if rc != 0:
+            return [f"pull: {(err.strip().splitlines() or ['failed'])[-1][:160]}"], []
+    new = image_id(it["ref"])
+    cs = inspect(names)
+    todo = [(n, p, s) for n, p, s in it["containers"] if n in cs and cs[n]["Image"] != new]
+    if not todo:
+        return [], ["already up to date: the registry had nothing newer"]
+    why = quiet()
+    if why:
+        return ["never quiet for 30 minutes: " + "; ".join(why)], ["pulled, not restarted"]
+    containers = autoupdate.restartable()
+    before = autoupdate.probes(containers, False)
+    failed = restart(todo)
+    broken = settle(before, containers)
+    if failed or broken:
+        status(note="rolling back: " + "; ".join(failed + broken))
+        if old and old != new:
+            sh("docker", "tag", old, it["ref"].split("@")[0])
+        restart(todo)
+        again = settle(before, containers)
+        return failed + broken, ["rolled back to the old image" + (f", but still broken: {'; '.join(again)}" if again else "")]
+    return [], [f"restarted {', '.join(n for n, _, _ in todo)}"]
+
+
+def restart(todo):
+    failed, groups = [], {}
+    for n, project, service in todo:
+        groups.setdefault(project, []).append((n, service))
+    for project in sorted(groups, key=lambda p: p == "hub"):
+        names = [n for n, _ in groups[project]]
+        status(note=f"restarting {', '.join(names)}")
+        rc, out, err = make("recreate", f"PROJECT={project}", "SERVICES=" + " ".join(s for _, s in groups[project]), timeout=900)
+        if rc != 0:
+            failed.append(f"restart {', '.join(names)}: {((err or out).strip().splitlines() or ['failed'])[-1][:160]}")
+    return failed
+
+
+def run_deploy(it):
+    if it.get("blocked"):
+        return it["blocked"], []
+    why = quiet()
+    if why:
+        return ["never quiet for 30 minutes: " + "; ".join(why)], ["nothing changed"]
+    stamp = BACKUP / time.strftime("%Y%m%d-%H%M%S")
+    stamp.mkdir(parents=True, exist_ok=True)
+    u = owner()
+    saved = []
+    for f in it["files"]:
+        src = REPO / f
+        if src.exists():
+            (stamp / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, stamp / f)
+        saved.append(f)
+    if it.get("env"):
+        shutil.copy2(REPO / ".env", stamp / ".env")
+    containers = autoupdate.restartable()
+    before = autoupdate.probes(containers, False)
+    status(note=f"writing {', '.join(it['files'] + (['.env'] if it.get('env') else []))}")
+    for f in it["files"]:
+        rc, data, _ = sh("git", "--git-dir", str(MIRROR), "show", f"{it['head']}:{f}")
+        rc2, mode, _ = git("ls-tree", it["head"], "--", f)
+        dst = REPO / f
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if rc != 0:
+            dst.unlink(missing_ok=True)
+            continue
+        dst.write_text(data)
+        os.chown(dst, u.pw_uid, u.pw_gid)
+        dst.chmod(0o755 if mode.split()[:1] == ["100755"] else 0o644)
+    if it.get("env"):
+        text = (REPO / ".env").read_text()
+        for k, (old, new) in it["env"].items():
+            text = re.sub(rf"(?m)^{re.escape(k)}={re.escape(old)}$", f"{k}={new}", text)
+        (REPO / ".env").write_text(text)
+    failed = run_targets(it.get("make", []))
+    broken = settle(before, containers)
+    if failed or broken:
+        status(note="rolling back: " + "; ".join(failed + broken))
+        for f in saved:
+            if (stamp / f).exists():
+                shutil.copy2(stamp / f, REPO / f)
+            else:
+                (REPO / f).unlink(missing_ok=True)
+        if it.get("env"):
+            shutil.copy2(stamp / ".env", REPO / ".env")
+        run_targets(it.get("make", []))
+        again = settle(before, containers)
+        return failed + broken, ["rolled back to the old files" + (f", but still broken: {'; '.join(again)}" if again else "")]
+    return [], [f"deployed; ran make {' '.join(it.get('make') or ['(nothing needed)'])}"]
+
+
+def run_targets(ts):
+    failed = []
+    for t in ts:
+        status(note=f"running make {t}")
+        rc, out, err = make(t, timeout=3600)
+        if rc != 0:
+            failed.append(f"make {t}: {((err or out).strip().splitlines() or ['failed'])[-1][:160]}")
+    return failed
+
+
+def run(wanted=None):
+    need_root()
+    req = read_json(ASK, {}) or {}
+    asked = ASK.stat().st_mtime if ASK.exists() else time.time()
+    wanted = wanted or req.get("id")
+    st = read_json(RUN, {}) or {}
+    if not wanted or (st.get("state") in ("done", "failed") and st.get("t", 0) >= asked and not sys.argv[2:]):
+        return      # the path unit saw the request again: answered already
+    write_json(RUN, {"id": wanted, "state": "running", "asked": int(asked), "started": int(time.time()), "t": int(time.time()),
+                     "note": "looking at it"})
+    items, _ = scan()
+    it = next((i for i in items if i["id"] == wanted), None)
+    if not it or not it.get("action"):
+        status(state="failed", note="nothing to do: it is no longer waiting, or it isn't something the button does"
+               if not it else f"not a button: {it.get('stage')}")
+        return
+    try:
+        failed, did = run_rebuild(it) if it["kind"] == "rebuild" else run_deploy(it)
+    except Exception as e:
+        failed, did = [f"stopped: {str(e)[:200]}"], []
+    status(note="checking again (host/updates.py)")
+    sh("systemctl", "start", "bstar-updates.service", timeout=1200)
+    scan()
+    status(state="failed" if failed else "done", failed=failed, did=did,
+           note="; ".join(did + (["failed: " + "; ".join(failed)] if failed else [])))
+
+
+# ------------------------------------------------------------------ units
+
+UNITS = {
+    "bstar-upgrades.service": """[Unit]
+Description=Binary Star: an upgrade from the hub's button (host/upgrades.py run)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=3h
+ExecStart=/usr/bin/python3 {script} run
+""",
+    "bstar-upgrades.path": """[Unit]
+Description=Binary Star: watch the hub's upgrade buttons (gateway/state/upgrade)
+
+[Path]
+PathChanged={ask}
+Unit=bstar-upgrades.service
+
+[Install]
+WantedBy=paths.target
+""",
+    "bstar-upgrades-scan.service": """[Unit]
+Description=Binary Star: list the upgrades waiting, with verdicts (host/upgrades.py scan)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Nice=10
+TimeoutStartSec=1h
+ExecStart=/usr/bin/python3 {script} scan
+""",
+    "bstar-upgrades-scan.timer": """[Unit]
+Description=Binary Star: list the upgrades waiting every 6 hours
+
+[Timer]
+OnBootSec=10min
+OnCalendar=*-*-* 00/6:20
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+""",
+}
+
+
+def need_root():
+    if os.geteuid() != 0:
+        sys.exit("run with sudo")
+
+
+def install():
+    need_root()
+    ASK.parent.mkdir(parents=True, exist_ok=True)
+    for name, text in UNITS.items():
+        pathlib.Path("/etc/systemd/system", name).write_text(text.format(script=pathlib.Path(__file__).resolve(), ask=ASK))
+    subprocess.run(["systemctl", "daemon-reload"], check=True)
+    subprocess.run(["systemctl", "enable", "--now", "bstar-upgrades.path", "bstar-upgrades-scan.timer"], check=True)
+    subprocess.run(["systemctl", "start", "--no-block", "bstar-upgrades-scan.service"], check=True)
+    log("installed: the hub's upgrade buttons work on this box, and the list is made every 6 hours (the first now);"
+        " see: journalctl -u bstar-upgrades -u bstar-upgrades-scan")
+
+
+def uninstall():
+    need_root()
+    subprocess.run(["systemctl", "disable", "--now", "bstar-upgrades.path", "bstar-upgrades-scan.timer"])
+    for name in UNITS:
+        pathlib.Path("/etc/systemd/system", name).unlink(missing_ok=True)
+    subprocess.run(["systemctl", "daemon-reload"])
+    log("removed")
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "list"
+    if cmd == "run":
+        run(sys.argv[2] if len(sys.argv) > 2 else None)
+    elif cmd in ("list", "scan", "install", "uninstall"):
+        {"list": show, "scan": lambda: scan() and None, "install": install, "uninstall": uninstall}[cmd]()
+    else:
+        sys.exit(__doc__)

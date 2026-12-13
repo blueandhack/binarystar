@@ -22,7 +22,7 @@ GATEWAY_SHAS = LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16
 	VIDEOS_SHA=$$(sha256sum gateway/videos.py | cut -c1-16) \
 	APPROVALS_SHA=$$(sha256sum gateway/approvals.py | cut -c1-16)
 
-.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall password backup updates autoupdate images recreate cleanup memory vpn-switch vpn-apply pi-terminal
+.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades node recreate cleanup memory vpn-switch vpn-apply pi-terminal
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -93,11 +93,14 @@ autoupdate:    ## install Docker and Tailscale updates at night while the boxes 
 	sudo ./host/autoupdate.py install
 	@./host/autoupdate.py
 
-images:        ## the hub's Upgrade button for newer images (once per box), then what it would do now
-	sudo ./host/images.py install
-	@./host/images.py
+upgrades:      ## the hub's Upgrades list and its buttons: a path unit and a 6-hourly timer (once per box), then the list
+	sudo ./host/upgrades.py install
+	@sudo ./host/upgrades.py scan >/dev/null; ./host/upgrades.py
 
-recreate:      # what the Upgrade button runs (host/images.py): SERVICES of PROJECT on the images now on the box; builds and pulls nothing
+node:          ## (re)start this box's metrics exporters (node-exporter and its helpers)
+	$(OPS) --profile node up -d
+
+recreate:      # what the hub's Upgrade button runs (host/upgrades.py): SERVICES of PROJECT on the images now on the box; builds and pulls nothing
 	@test -n "$(SERVICES)" || (echo "usage: make recreate PROJECT=hub|models|ops|gateway SERVICES='a b'" && exit 1)
 	$(if $(filter gateway,$(PROJECT)),$(GATEWAY_SHAS) $(GATEWAY),$(if $(filter hub,$(PROJECT)),$(HUB),$(if $(filter models,$(PROJECT)),$(MODELS),$(if $(filter ops,$(PROJECT)),$(OPS),$(error PROJECT must be hub, models, ops or gateway))))) up -d --no-deps --no-build $(SERVICES)
 
