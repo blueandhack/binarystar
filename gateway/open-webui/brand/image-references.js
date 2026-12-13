@@ -1,7 +1,7 @@
 /* Binary Star on the chat page: the References sheet (models/references/README.md). The message box's
    + menu gets a References row under Image (and its Size and Pose rows). It opens a sheet of PoseWear's
    catalogs: outfits, anime outfits, historical dress, portraits, hair & eyes, expressions, scenes,
-   lighting, props and furniture, each with its categories and a search. Picking one shows it larger,
+   lighting, props, furniture and poses, each with its categories and a search. Picking one shows it larger,
    with its views and description; "Use in next picture" adds it (at most 3: the edit takes four
    pictures, one is yours). The chosen ones show as tags above the message box (× takes one off).
 
@@ -87,6 +87,7 @@
  overflow-x:auto;scrollbar-width:thin}
 #bstar-ref-sheet .br-row button,#bstar-ref-sheet header button{flex:none;border:1px solid var(--bstar-hair,#ccc);background:transparent;
  color:inherit;padding:0 9px;height:${TOUCH ? 36 : 26}px;cursor:pointer;white-space:nowrap}
+#bstar-ref-sheet [data-colls]{flex-wrap:wrap}
 #bstar-ref-sheet header [data-nsfw][hidden]{display:none}
 #bstar-ref-sheet .br-row button[aria-pressed=true],#bstar-ref-sheet header button[aria-pressed=true]{background:var(--app-fg,#111);color:var(--app-bg,#fff);border-color:var(--app-fg,#111)}
 #bstar-ref-sheet .br-row button small{opacity:.6;margin-left:6px}
@@ -124,6 +125,7 @@
 #bstar-ref-tags b{font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
 #bstar-ref-tags button{border:0;background:transparent;color:inherit;cursor:pointer;width:${TOUCH ? 36 : 24}px;height:${TOUCH ? 36 : 24}px;font-size:16px;line-height:1}
 @media (max-width:760px){#bstar-ref-sheet .br-body{grid-template-columns:1fr}
+ #bstar-ref-sheet [data-colls]{flex-wrap:nowrap}
  #bstar-ref-sheet .br-note{display:none}
  #bstar-ref-sheet aside{position:absolute;left:12px;right:12px;bottom:12px;max-height:70dvh;background:var(--app-bg,#fff);border:1px solid var(--app-fg,#111)}
  #bstar-ref-sheet aside[hidden]{display:none}}
@@ -172,8 +174,8 @@
     sheet.innerHTML =
       '<section role="dialog" aria-modal="true" aria-labelledby="bstar-ref-title">' +
       '<header><h2 id="bstar-ref-title">References</h2><span class="br-note">Choose up to 3 (an outfit, face, ' +
-      'hairstyle, expression, scene, light, prop or furniture) for your next picture, then say what to do ' +
-      'with them: "dress the fox in this outfit". Image must be on.</span>' +
+      'hairstyle, expression, scene, light, prop, piece of furniture or pose) for your next picture, then say ' +
+      'what to do with them: "dress the fox in this outfit", "draw the fox in this pose". Image must be on.</span>' +
       '<button type="button" data-nsfw class="br-tag" hidden aria-pressed="false" title="Admins: also show NSFW outfits and ' +
       'poses, for new pictures only">NSFW</button><button type="button" data-close>Close</button></header>' +
       '<div class="br-row" role="toolbar" aria-label="Collections" data-colls></div>' +
