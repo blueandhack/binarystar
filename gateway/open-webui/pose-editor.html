@@ -155,8 +155,20 @@ function fit() {
   if (!mesh || !orbit || !THREE) return;
   mesh.updateMatrixWorld(true);
   viewer.skeleton?.update();
-  mesh.computeBoundingBox();
-  const box = mesh.boundingBox.clone().applyMatrix4(mesh.matrixWorld);
+  // the drawn triangles only: MakeHuman's mesh also holds helper vertices it never draws (as the
+  // viewer's own getCharacterFrameCenter does)
+  const geo = mesh.geometry, positions = geo.attributes.position, index = geo.index;
+  const first = Math.max(0, geo.drawRange.start);
+  const last = Math.min(index ? index.count : positions.count, first + geo.drawRange.count);
+  const box = new THREE.Box3(), point = new THREE.Vector3(), seen = new Set();
+  for (let e = first; e < last; e++) {
+    const i = index ? index.getX(e) : e;
+    if (seen.has(i)) continue;
+    seen.add(i);
+    point.fromBufferAttribute(positions, i);
+    mesh.applyBoneTransform?.(i, point);
+    box.expandByPoint(point.applyMatrix4(mesh.matrixWorld));
+  }
   const center = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
   if (!(size.length() > 0.1)) return;
   const dir = viewer.camera.position.clone().sub(orbit.target).normalize();
