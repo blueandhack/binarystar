@@ -1327,7 +1327,7 @@ a{color:inherit}
 .dg .mh{font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;fill:var(--ink)}
 .dg .mhr{font-family:var(--mono);font-size:11px;fill:var(--mute)}
 .dg .mid{font-family:var(--mono);font-size:12px;fill:var(--ink)}
-.dg .meng{font-size:12px;fill:var(--mute)}
+.dg .meng{font-size:12px;fill:var(--mute)}.dg .mwt{font-family:var(--mono);font-size:11.5px;fill:var(--ink)}
 .dg .mspd{font-family:var(--mono);font-size:11.5px;fill:var(--mute)}.dg .mspd.wr{fill:var(--ink);font-weight:700}
 .dg .mgb{font-family:var(--mono);font-size:11.5px;fill:var(--ink)}.dg .mid.oth{fill:var(--mute)}
 .dg .n .ram{font-family:var(--mono);font-size:10px;letter-spacing:.03em;fill:var(--mute)}
@@ -1686,7 +1686,7 @@ function drawKpis(){const pm=PM();
   ['Endpoints up',`<div class="num${upN<eps.length?' red':''}">${upN}<small>/ ${eps.length}</small></div>`,`${BOXES.filter(isUp).length} of 2 boxes${ST.nas==null?'':' · NAS '+(ST.nas?'up':'down')}`,
    cap(pm.ok?`${tg.filter(t=>t.up).length}/${tg.length} scrape targets up`:'prometheus not answering')],
   ['Writing now',`<div class="num">${tps(gen)}<small>tok/s</small></div>`,`${t24s} tokens in 24 h`,spark(BOXES.map(n=>[n,SER('gen')[n]]),200,30)],
-  ['Requests',`<div class="num">${infl}<small>running</small></div>`,`${qd} queued`,cap(BOXES.map(n=>`${n} ${nopen(n)}`).join(' · '))],
+  ['Requests',`<div class="num">${infl}<small>running</small></div>`,(wn=>wn?`${fmtN(wn)} tokens written · ${qd} queued`:`${qd} queued`)(BOXES.reduce((a,n)=>a+(writtenBox(n)||0),0)),cap(BOXES.map(n=>`${n} ${nopen(n)}`).join(' · '))],
   ['GPU memory',`<div class="num">${tot?Math.round(used/GiB):'—'}<small>/ ${tot?Math.round(tot/GiB):'—'} GiB</small></div>`,tot?gib(tot-used)+' free':'—',`<div style="display:grid;gap:4px;align-content:end;height:30px">${duo('pollux')}${duo('castor')}</div>`],
   ['GPU power',`<div class="num">${Math.round(W)}<small>W</small></div>`,BOXES.map(n=>`${n} ${PB(n).gpu_temp!=null?Math.round(PB(n).gpu_temp)+' °C':'—'}`).join(' · '),spark(BOXES.map(n=>[n,SER('watts')[n]]),200,30)],
   ['Last backup',`<div class="num${old?' red':''}">${ba?`${ba[0]}<small>${ba[1]} ago</small>`:'—'}</div>`,bk.ts?`${gb(bk.bytes)} to the NAS`:'none recorded yet',cap('nightly · keeps 14')]];
@@ -1869,6 +1869,9 @@ function nowTps(n){const b=B(n),lv=b.live,o=OPEN(n);
  const ms=Object.values(lv).filter(m=>m.tps!=null);
  return ms.length?ms.reduce((a,m)=>a+m.tps,0):o.some(q=>!lv[q.model])?PB(n).gen_tps||0:0}
 const liveOf=(n,id)=>(B(n).live||{})[id];
+// Tokens written so far by the replies being written now: one model's, or a box's (null: no live count).
+const fmtN=v=>Math.round(v).toLocaleString('en-US');
+const writtenBox=n=>{const lv=B(n).live;return lv?Object.values(lv).reduce((a,m)=>a+(m.written||0),0):null};
 const writing=n=>{const l=LIVE(n),b=B(n);return l?l.some(q=>(b.loaded||[]).includes(q.model)):busy(n)};
 function flows(){const f={},cl=!!B('castor').cluster,o=TR('pollux','open-webui'),mx=a=>Math.max(0,...a);
  const srv=n=>{const l=LIVE(n);return (l?l.length:busy(n))?Math.max(((B(n).traffic||{}).llm)||0,1):0};
@@ -1925,12 +1928,12 @@ function drawDiagram(){
   else if(!rows.length)h+=two?`<text class="meng" x="${X+16}" y="${Y+60}">Nothing loaded. The first request for a model</text><text class="meng" x="${X+16}" y="${Y+78}">loads it (5–60 s).</text>`
    :`<text class="meng" x="${X+16}" y="${Y+60}">Nothing loaded. The first request for a model loads it (5–60 s).</text>`;
   shown.forEach((r,i)=>{const yy=Y+58+i*rh,spd=p.speed&&p.speed[r.id],kv=p.kv&&p.kv[r.id],wr=(p.busy&&p.busy[r.id])||(LIVE(box)||[]).some(q=>q.model===r.id),
-    gm=r.gb??mem.g[r.id],eng=r.eng||(b.engines||{})[r.id]||'',lv=liveOf(box,r.id),sp=r.ld?'loading…':lv&&lv.tps!=null&&lv.written?tps(lv.tps)+' tok/s':lv&&lv.reading?'reading…':spd?tps(spd)+' tok/s':'',gt=gm!=null?gib(gm):'';
+    gm=r.gb??mem.g[r.id],eng=r.eng||(b.engines||{})[r.id]||'',lv=liveOf(box,r.id),sp=r.ld?'loading…':lv&&lv.tps!=null&&lv.written?tps(lv.tps)+' tok/s':lv&&lv.reading?'reading…':spd?tps(spd)+' tok/s':'',gt=gm!=null?gib(gm):'',wt=lv&&lv.written?fmtN(lv.written)+' tokens':'';
    h+=`<g><title>${esc([r.id,eng,gm!=null?gib(gm)+' of GPU memory':'',wr?'writing'+(lv&&lv.written?`: ${lv.written} tokens so far`:''):'',kv?`KV cache ${Math.round(kv*100)}% full`:''].filter(Boolean).join(' · '))}</title>
    <rect class="mk ${box}" x="${X+16}" y="${yy-8}" width="7" height="7" ${r.ld?'opacity=".35"':''}${r.other?' style="fill:var(--faint)"':''}/><text class="mid${r.other?' oth':''}" x="${X+32}" y="${yy}">${esc(r.id)}</text>`+
    (two?`<text class="mspd${wr?' wr':''}" x="${R}" y="${yy}" text-anchor="end">${sp}</text>
-   <text class="meng" x="${X+32}" y="${yy+16}">${esc(eng)}</text><text class="mgb" x="${R}" y="${yy+16}" text-anchor="end">${gt}</text></g>`
-   :`<text class="meng" x="${X+244}" y="${yy}">${esc(eng)}</text>
+   <text class="meng" x="${X+32}" y="${yy+16}">${esc(eng)}${wt?` · <tspan class="mwt">${wt}</tspan>`:''}</text><text class="mgb" x="${R}" y="${yy+16}" text-anchor="end">${gt}</text></g>`
+   :`<text class="meng${wt?' mwt':''}" x="${X+244}" y="${yy}">${wt||esc(eng)}</text>
    <text class="mgb" x="${X+392}" y="${yy}" text-anchor="end">${gt}</text>
    <text class="mspd${wr?' wr':''}" x="${R}" y="${yy}" text-anchor="end">${sp}</text></g>`)+
    (i<shown.length-1?`<line class="hair" x1="${X+16}" y1="${yy+rh-14}" x2="${R}" y2="${yy+rh-14}"/>`:'')});
