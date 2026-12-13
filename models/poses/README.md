@@ -8,6 +8,7 @@ chosen from a sheet of grey mannequins. This folder makes those mannequins.
 | `poses.json` | The 253 poses offered: an id, a name, a group, the file it comes from, and whether it is NSFW |
 | `render.html` | Poses VNCCS Pose Studio's body and captures it as its ComfyUI node does for Qwen-Image 2.1 |
 | `render.cjs` | Runs `render.html` in headless Chromium for every pose in `poses.json` |
+| `../../gateway/open-webui/pose-editor.html` | The chat page's pose editor: the same viewer, posed by dragging |
 
 `./models/pull.sh poses` (also run by `pull.sh images`) downloads, at pinned versions:
 
@@ -29,6 +30,22 @@ As the Pose Studio node captures for Qwen-Image 2.1, in its official workflow: t
 settings (age 25, every slider at 0.5, no genitals), grey (the "dummy" skin), on white, with its two
 lights (a directional light and an ambient light), framed to fit with an 8% margin. The libraries'
 preview pictures are not used.
+
+## Making a pose
+
+The Pose sheet's **Make a pose** opens the pose editor (`gateway/open-webui/pose-editor.html`) over the
+chat page: Pose Studio's own 3D viewer, with its posing on. Drag a joint to turn it, drag a hand or foot
+to move the whole arm or leg, drag the background to look around; it starts from the pose chosen, or
+any in the list, with undo, redo and reset. **Use this pose** takes the picture as `render.html` draws
+the library (from the front, grey on white, fitted), and the pose goes into the message as a chip,
+used like one from the list. Its picture stays in that browser tab (a chat opened elsewhere shows the
+chip without it) and goes with the message; the server takes only a PNG of a sensible size
+(`gateway/open-webui/poses.py`). Made poses work for everyone, on a given picture as on a new one:
+the transfer keeps the character's outfit and runs only on the everyday model.
+
+`pull.sh poses` keeps what the editor needs in `$MODELS_DIR/binarystar/poses`: each pose's file in
+`json/` (to start from) and Pose Studio's viewer, body and three.js in `studio/` (about 50 MB; the
+body, 37 MB, loads the first time someone opens the editor and is cached after that).
 
 ## NSFW
 

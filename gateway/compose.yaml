@@ -84,9 +84,10 @@ services:
          && pip check
         # Temporary chats leave nothing on disk (open-webui/private_chats.py, README "Temporary chats").
         # The VPN badge's status route (open-webui/vpn_status.py; its badge is brand/loader.js).
-        # The Pose picker and References sheet (open-webui/poses.py, references.py; their + menu rows are
-        # brand/image-pose.js and image-references.js).
-        COPY open-webui/patch.py open-webui/private_chats.py open-webui/vpn_status.py open-webui/poses.py open-webui/references.py /tmp/binarystar/
+        # The Pose picker, its pose editor and the References sheet (open-webui/poses.py,
+        # pose-editor.html, references.py; their + menu rows are brand/image-pose.js and
+        # image-references.js).
+        COPY open-webui/patch.py open-webui/private_chats.py open-webui/vpn_status.py open-webui/poses.py open-webui/pose-editor.html open-webui/references.py /tmp/binarystar/
         RUN python3 /tmp/binarystar/patch.py && rm -rf /tmp/binarystar
         # Binary Star's look (open-webui/brand): the hub's printed-sheet style in custom.css, which
         # Open WebUI loads on every page, the VPN badge in loader.js (loaded the same way), and the

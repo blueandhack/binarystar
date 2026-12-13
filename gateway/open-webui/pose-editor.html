@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Make a pose</title>
+<!-- The chat page's pose editor (models/poses/README.md, "Making a pose"): VNCCS Pose Studio's own 3D
+     viewer with its posing on, opened by brand/image-pose.js in a frame over the chat page and served
+     by poses.py (GET /api/binarystar/pose-studio, which also serves Pose Studio's files from
+     $MODELS_DIR/binarystar/poses/studio). The body, skin, lights and capture are those of
+     models/poses/render.html, so a pose made here is drawn exactly like the library's and the pose
+     transfer gets what it was trained on. "Use this pose" posts the 1024x1024 picture (and a small
+     copy) to the chat page, which puts it in the message as a pose chip. -->
+<style>
+:root{--bg:#F2F1EC;--fg:#111110;--mute:color-mix(in oklab,var(--fg) 58%,var(--bg));--hair:color-mix(in oklab,var(--fg) 14%,transparent);
+ --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color-scheme:light}
+:root.dark{--bg:#151513;--fg:#F2F1EC;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+body{display:grid;grid-template-rows:auto auto 1fr auto;height:100dvh}
+header{display:flex;align-items:baseline;gap:12px;padding:14px 16px 10px;border-bottom:1px solid var(--fg)}
+h1{margin:0;font-size:18px;font-weight:600;letter-spacing:-.01em}
+.note{flex:1;font-size:12.5px;color:var(--mute)}
+.tag{font:500 10.5px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--hair)}
+button,select{height:28px;padding:0 10px;border:1px solid var(--hair);background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:500}
+select{max-width:min(320px,100%);background:var(--bg)}
+.grow{flex:1}
+main{position:relative;min-height:0;background:#fff}
+canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+#status{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;
+ background:#fff;color:#555;font-size:13px}
+#status[hidden]{display:none}
+footer{display:flex;gap:16px;flex-wrap:wrap;padding:8px 16px;color:var(--mute);font-size:12px;border-top:1px solid var(--hair)}
+footer b{font-weight:500;color:var(--fg)}
+@media (pointer:coarse){button,select{height:36px}}
+@media (max-width:640px){.note{display:none}}
+</style>
+</head>
+<body>
+<header><h1>Make a pose</h1><span class="note">Pose the mannequin, then use it like a pose from the list:
+ the character in your picture, or in the new one, takes this pose. The picture is taken from the front.</span>
+ <button type="button" data-cancel>Cancel</button></header>
+<div class="bar" role="toolbar" aria-label="Pose">
+ <label class="tag" for="from">Start from</label>
+ <select id="from" aria-label="Start from"><option value="">Standing</option></select>
+ <button type="button" data-undo title="Undo (Ctrl+Z)">Undo</button>
+ <button type="button" data-redo title="Redo (Ctrl+Shift+Z)">Redo</button>
+ <button type="button" data-reset title="Back to the pose you started from">Reset</button>
+ <span class="grow"></span>
+ <button type="button" class="primary" data-use disabled>Use this pose</button>
+</div>
+<main><canvas id="c" tabindex="0" aria-label="The mannequin: drag its joints to pose it"></canvas>
+ <div id="status">Loading the mannequin (about 37 MB the first time)…</div></main>
+<footer><span><b>Drag a joint</b> to turn it</span><span><b>Drag a hand or foot</b> to move the whole arm or leg</span>
+ <span><b>Drag the background</b> to look around, scroll to zoom</span></footer>
+<script type="module">
+const params = new URLSearchParams(location.search);
+if (params.get("theme") === "dark") document.documentElement.classList.add("dark");
+const BASE = "/api/binarystar/pose-studio/files/";
+const SIZE = 1024;
+// As models/poses/render.html: the body at its middle settings, the grey "dummy" skin, its two lights.
+const MESH = { age: 25, gender: 0.5, weight: 0.5, muscle: 0.5, height: 0.5, breast_size: 0.5,
+               firmness: 0.5, show_genitals: false };
+const LIGHTS = [
+  { type: "directional", color: "#ffffff", intensity: 2, x: 10, y: 20, z: 30 },
+  { type: "ambient", color: "#505050", intensity: 1, x: 0, y: 0, z: 0 },
+];
+const status = document.getElementById("status");
+const canvas = document.getElementById("c");
+const $ = s => document.querySelector(s);
+const post = msg => window.parent.postMessage(msg, location.origin);
+let viewer = null, start = null;
+
+// A library file holds the pose at its top level (older ones) or as characters[0].poses[0].
+function poseOf(file) {
+  const p = file.characters?.[0]?.poses?.[0] || file;
+  const pose = {};
+  for (const k of ["bones", "bonePositions", "modelRotation", "ikEffectorPositions", "poleTargetPositions",
+                   "hipBonePosition"]) {
+    if (p[k] !== undefined) pose[k] = p[k];
+    else if (file[k] !== undefined) pose[k] = file[k];
+  }
+  return pose;
+}
+
+async function setup() {
+  const { PoseViewerCore } = await import(BASE + "pose_studio/core.js");
+  const { loadMorphPack, solveMorph, buildStaticModelData } = await import(BASE + "pose_studio/morph_runtime.mjs");
+  const pack = await loadMorphPack();
+  const solved = solveMorph(pack, MESH);
+  const st = buildStaticModelData(pack, solved.includeGenitals);
+  const pos = solved.bonePositions;
+  const bones = st.bones.map((bone, i) => {
+    const head = Array.from(pos.subarray(i * 6, i * 6 + 3));
+    const tail = Array.from(pos.subarray(i * 6 + 3, i * 6 + 6));
+    return { name: bone.name, parent: bone.parent || null, headPos: head, tailPos: tail,
+             length: Math.hypot(tail[0] - head[0], tail[1] - head[1], tail[2] - head[2]) };
+  });
+  const data = { status: "success", vertices: solved.vertices, uvs: st.uvs, indices: st.indices, bones,
+                 skinIndices: st.skinIndices, skinWeights: st.skinWeights,
+                 landmarks: solved.landmarks || {}, landmark_indices: solved.landmarkIndices || {} };
+  const box = canvas.parentElement.getBoundingClientRect();
+  canvas.width = Math.max(1, Math.round(box.width)); canvas.height = Math.max(1, Math.round(box.height));
+  viewer = new PoseViewerCore(canvas, {
+    showSkeletonHelper: false, showCaptureFrame: false, showReferenceImage: false,
+    orbitEnabled: true, ikEnabled: true, skinMode: "dummy", useHandControlPopover: false,
+    onPoseChange: () => paintButtons(),
+    onError: e => console.error("pose editor:", e),
+  });
+  await viewer.init();
+  if (viewer.initializationError) throw viewer.initializationError;
+  viewer.loadData(data, false);
+  viewer.setDirectionalSkydomeVisible(false);
+  viewer.setSkinMode("dummy");
+  viewer.updateLights(LIGHTS);
+  viewer.resize(canvas.width, canvas.height);
+  await viewer.waitForCaptureReady();
+  new ResizeObserver(([e]) => {
+    const r = e.contentRect;
+    if (r.width > 0 && r.height > 0) viewer.resize(Math.round(r.width), Math.round(r.height));
+  }).observe(canvas.parentElement);
+}
+
+function paintButtons() {
+  if (!viewer) return;
+  $("[data-undo]").disabled = typeof viewer.undo !== "function";
+  $("[data-redo]").disabled = typeof viewer.redo !== "function";
+}
+
+async function startFrom(id) {
+  if (!id) { viewer.resetPose(); start = null; return; }
+  const r = await fetch(`/api/binarystar/poses/${encodeURIComponent(id)}.json`, { credentials: "same-origin" });
+  if (!r.ok) throw new Error(`pose ${id}: ${r.status}`);
+  start = poseOf(await r.json());
+  viewer.setPose(start, true);
+}
+
+// The poses there are, to start from (with NSFW ones when the chat page has them on).
+async function fillPoses() {
+  const r = await fetch(`/api/binarystar/poses${params.get("nsfw") === "1" ? "?nsfw=1" : ""}`, { credentials: "same-origin" });
+  if (!r.ok) return;
+  const index = await r.json();
+  const sel = $("#from");
+  for (const g of index.groups || []) {
+    const og = document.createElement("optgroup");
+    og.label = g;
+    for (const p of (index.poses || []).filter(p => p.group === g)) {
+      const o = document.createElement("option");
+      o.value = p.id; o.textContent = p.name;
+      og.append(o);
+    }
+    if (og.children.length) sel.append(og);
+  }
+  const from = params.get("from");
+  if (from && [...sel.options].some(o => o.value === from)) sel.value = from;
+}
+
+// The picture the pose transfer gets: as render.html draws the library (front, white, fitted), and a
+// small copy for the chip.
+function picture() {
+  const f = viewer.computeModelFitFraming(SIZE, SIZE, 0, 0, 0.08);
+  if (!f) throw new Error("no framing");
+  const png = viewer.capture(SIZE, SIZE, f.zoom, [255, 255, 255], f.offsetX, f.offsetY, 0, 0);
+  viewer.requestRender?.();
+  return png;
+}
+const small = (png, size) => new Promise((resolve, reject) => {
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement("canvas");
+    c.width = c.height = size;
+    const ctx = c.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, size, size);
+    resolve(c.toDataURL("image/webp", 0.85));
+  };
+  img.onerror = reject;
+  img.src = png;
+});
+
+$("[data-cancel]").onclick = () => post({ type: "bstar-pose-cancel" });
+$("[data-undo]").onclick = () => viewer?.undo();
+$("[data-redo]").onclick = () => viewer?.redo();
+$("[data-reset]").onclick = () => { if (!viewer) return; if (start) viewer.setPose(start, true); else viewer.resetPose(); };
+$("#from").onchange = e => startFrom(e.target.value).catch(err => { status.hidden = false; status.textContent = String(err.message || err); });
+$("[data-use]").onclick = async () => {
+  const use = $("[data-use]");
+  use.disabled = true;
+  try {
+    const png = picture();
+    if (typeof png !== "string" || !png.startsWith("data:image/png;base64,")) throw new Error("no picture");
+    post({ type: "bstar-pose-made", png, thumb: await small(png, 192) });
+  } catch (e) {
+    status.hidden = false; status.textContent = `Could not take the picture: ${e.message || e}`;
+    use.disabled = false;
+  }
+};
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { e.preventDefault(); post({ type: "bstar-pose-cancel" }); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && viewer) {
+    e.preventDefault();
+    if (e.shiftKey) viewer.redo(); else viewer.undo();
+  }
+});
+
+try {
+  await Promise.all([setup(), fillPoses()]);
+  if ($("#from").value) await startFrom($("#from").value);
+  status.hidden = true;
+  $("[data-use]").disabled = false;
+  paintButtons();
+  canvas.focus();
+} catch (e) {
+  console.error(e);
+  status.textContent = `The pose editor could not start: ${e.message || e}`;
+}
+</script>
+</body>
+</html>

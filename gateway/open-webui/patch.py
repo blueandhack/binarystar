@@ -119,6 +119,7 @@ edit("utils/middleware.py",
 
 # The Pose picker (poses.py; its + menu row is brand/image-pose.js): its routes, beside the VPN's.
 shutil.copy(HERE / "poses.py", APP / "utils" / "binarystar_poses.py")
+shutil.copy(HERE / "pose-editor.html", APP / "utils" / "binarystar_pose_editor.html")   # its pose editor
 edit("main.py",
      "app.include_router(_binarystar_vpn_router)\n",
      "app.include_router(_binarystar_vpn_router)\n"

@@ -9,12 +9,37 @@
    into the text to place or move a chip there. When a message is sent with Image on, its chips become
    features.image_generation.references (in their order) and .pose, the chips in the text the chat
    model reads become "[reference 1: outfit ...]", and a note tells it what the tool will add.
-   gateway/open-webui/references.py reads the same chips back to plain words (strip_notes). Loaded
+   gateway/open-webui/references.py reads the same chips back to plain words (strip_notes). A pose made
+   in the pose editor is a chip <@pose:made-<n>|...>: its picture stays in this tab (sessionStorage
+   bstar-made-poses) and goes with the message as "pose": "made", "pose_image"; a chat opened in
+   another tab shows the chip without its picture. Loaded
    before image-pose.js and image-references.js (the image build in gateway/compose.yaml). */
 (() => {
   const MAX_REFS = 3;
   const DRAG = 'application/x-bstar-chip';
   const CHIP = /<@((?:ref|pose):[^|>]*)(?:\|([^>]*))?>/g;
+
+  // Pictures of poses made in the pose editor, this tab only: {id: {png, thumb}}, the last few.
+  const MADE = 'bstar-made-poses';
+  const madeAll = () => { try { return JSON.parse(sessionStorage.getItem(MADE)) || {}; } catch (e) { return {}; } };
+  const made = {
+    get: id => madeAll()[id] || null,
+    put(png, thumb) {
+      const id = `made-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      const all = Object.entries(madeAll()).slice(-3);         // with this one, four at most
+      all.push([id, { png, thumb }]);
+      for (;;) {
+        try { sessionStorage.setItem(MADE, JSON.stringify(Object.fromEntries(all))); break; } catch (e) {
+          if (all.length <= 1) return null;                    // full: keep dropping the oldest
+          all.shift();
+        }
+      }
+      return id;
+    },
+  };
+  const BLANK = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">' +
+    '<g fill="none" stroke="#888" stroke-width="1.2" stroke-linecap="round"><circle cx="10" cy="3.6" r="2"/>' +
+    '<path d="M10 6.4v6M10 12.4 6.6 18M10 12.4l3.4 5.6M4.6 7.4 10 8.8l5.4-1.4"/></g></svg>');
 
   const editor = () => {
     const el = document.getElementById('chat-input');
@@ -35,6 +60,7 @@
   }
   function thumb(id) {
     const i = info(id);
+    if (i.type === 'pose' && i.pose.startsWith('made-')) return (made.get(i.pose) || {}).thumb || BLANK;
     return i.type === 'pose' ? `/api/binarystar/poses/${encodeURIComponent(i.pose)}.webp`
       : `/api/binarystar/references/thumb/${encodeURIComponent(i.c)}/${encodeURIComponent(i.item)}/${i.v}`;
   }
@@ -185,7 +211,10 @@
     const poseRefs = refs.filter(r => r.kind === 'pose');
     const apart = others.length && poseRefs.length;        // the pose reference goes in a second step
     const numbered = apart ? others : refs;
-    const mannequin = poses[0];
+    let mannequin = poses[0];
+    // a made pose: its picture, if this tab still has it
+    const madePicture = mannequin && mannequin.pose.startsWith('made-') ? (made.get(mannequin.pose) || {}).png : null;
+    if (mannequin && mannequin.pose.startsWith('made-') && !madePicture) mannequin = null;
 
     const label = new Map();
     numbered.forEach((r, k) => label.set(r.id, `[reference ${k + 1}: ${r.kind} "${r.name}"]`));
@@ -196,7 +225,7 @@
     body.features.image_generation = {
       ...(typeof image === 'object' ? image : {}),
       ...(refs.length ? { references: refs.map(r => ({ c: r.c, id: r.item, v: r.v })) } : {}),
-      ...(mannequin ? { pose: mannequin.pose } : {}),
+      ...(mannequin ? (madePicture ? { pose: 'made', pose_image: madePicture } : { pose: mannequin.pose }) : {}),
     };
 
     const x = refs.some(r => r.x) || (mannequin && mannequin.x);
@@ -254,7 +283,7 @@
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
   window.bstarChips = {
-    MAX_REFS, list, insert, remove, thumb, info, dragSource, nameOf, kindOf,
+    MAX_REFS, list, insert, remove, thumb, info, dragSource, nameOf, kindOf, made,
     refs: () => list().filter(c => c.id.startsWith('ref:')),
     poses: () => list().filter(c => c.id.startsWith('pose:')),
     onChange: fn => listeners.add(fn),

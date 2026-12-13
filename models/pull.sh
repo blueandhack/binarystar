@@ -257,7 +257,8 @@ img_nsfw() {
 # The chat page's Pose picker (models/poses/README.md): the poses in models/poses/poses.json, each
 # drawn as a grey mannequin by VNCCS Pose Studio's renderer in headless Chromium (the gateway's
 # Playwright image, so run make gateway first), into $dir/binarystar/poses. Drawn again every time.
-# Those marked nsfw show only to admins who turn NSFW on.
+# Those marked nsfw show only to admins who turn NSFW on. It keeps each pose's file (json/) and the
+# renderer's viewer, body and three.js (studio/, ~50 MB), for the chat page's pose editor.
 img_poses() {
   local vnccs=decc6bc24953840fe2e9f6074d20a60741b9fd8a out="$dir/binarystar/poses" tmp repo rev
   docker image inspect binarystar/playwright >/dev/null 2>&1 \
@@ -283,7 +284,9 @@ img_poses() {
              "$here/models/poses/poses.json")
   rm -rf "$out.part" && mkdir -p "$out.part" || { rm -rf "$tmp"; return 1; }
   if docker run --rm --network none --user "$(id -u):$(id -g)" -v "$tmp:/w:ro" -v "$here/models/poses:/r:ro" \
-       -v "$out.part:/out" binarystar/playwright node /r/render.cjs /w/web /w/lib /r/poses.json /out; then
+       -v "$out.part:/out" binarystar/playwright node /r/render.cjs /w/web /w/lib /r/poses.json /out \
+     && mkdir -p "$out.part/studio/vendor" && cp -r "$tmp/web/pose_studio" "$tmp/web/shared" "$out.part/studio/" \
+     && cp -r "$tmp/web/vendor/three" "$out.part/studio/vendor/"; then
     rm -rf "$out" && mv "$out.part" "$out"
   else
     echo "    poses: drawing failed; kept the poses there were" >&2; rm -rf "$out.part"; false

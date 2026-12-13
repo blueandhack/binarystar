@@ -10,6 +10,11 @@
    in the one it has just made, into that pose. One pose a message: choosing another replaces it.
    Loaded after image-chips.js and image-size.js (the image build in gateway/compose.yaml).
 
+   Make a pose: the sheet's button opens the pose editor (gateway/open-webui/pose-editor.html, VNCCS Pose
+   Studio's 3D mannequin, posed by dragging) in a frame over the page, starting from the pose chosen;
+   "Use this pose" there puts the pose made into the message as a chip (image-chips.js keeps its
+   picture), used like any other.
+
    NSFW: for admins the sheet has an NSFW switch, off in every new tab (sessionStorage bstar-nsfw,
    shared with the References sheet). On, it adds the poses poses.json calls NSFW; they make new
    pictures only, and turning it off takes such a pose off the next picture. */
@@ -63,6 +68,11 @@
 #bstar-pose-sheet .bp-grid span{font-size:12px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.5em}
 #bstar-pose-sheet .bp-empty{grid-column:1/-1;padding:40px 16px;background:var(--app-bg,#fff);color:var(--bstar-mute,#777);font-size:13px}
 #bstar-pose-sheet footer{display:flex;justify-content:space-between;align-items:center;padding:8px 16px;color:var(--bstar-mute,#777)}
+#bstar-pose-editor{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;
+ background:color-mix(in oklab,var(--app-fg,#111) 28%,transparent)}
+#bstar-pose-editor iframe{width:min(1100px,100vw - 24px);height:min(860px,100dvh - 24px);border:1px solid var(--app-fg,#111);background:var(--app-bg,#F2F1EC)}
+@media (max-width:760px){#bstar-pose-editor iframe{width:100vw;height:100dvh;border:0}}
+#bstar-pose-sheet header [data-make]{background:var(--app-fg,#111);color:var(--app-bg,#fff);border-color:var(--app-fg,#111)}
 #bstar-pose-tag{display:flex;align-items:center;gap:8px;margin:8px 12px 0;padding:4px 4px 4px 6px;width:max-content;max-width:calc(100% - 24px);
  border:1px solid var(--app-fg,#111);color:var(--app-fg,#111)}
 #bstar-pose-tag img{width:28px;height:28px;object-fit:contain;background:#fff}
@@ -94,6 +104,7 @@
       '<section role="dialog" aria-modal="true" aria-labelledby="bstar-pose-title">' +
       '<header><h2 id="bstar-pose-title">Pose</h2><span class="bp-note">Puts the character in your picture, ' +
       'or in the new one, into this pose. For the next picture only.</span>' +
+      '<button type="button" data-make title="Pose a 3D mannequin yourself, starting from the pose chosen">Make a pose</button>' +
       '<button type="button" data-nsfw class="bp-tag" hidden aria-pressed="false" title="Admins: also show NSFW ' +
       'poses, for new pictures only">NSFW</button>' +
       '<button type="button" data-close aria-label="Close">Close</button></header>' +
@@ -119,6 +130,11 @@
     document.addEventListener('keydown', onKey, true);
     sheet.addEventListener('pointerdown', e => { if (e.target === sheet) close(); });
     sheet.querySelector('[data-close]').onclick = close;
+    sheet.querySelector('[data-make]').onclick = () => {
+      const c = chosen();
+      close();
+      openEditor(c && !c.id.startsWith('made-') ? c.id : '');
+    };
     sheet.querySelector('[data-none]').onclick = () => { choose(null); close(); };
 
     function draw() {
@@ -184,6 +200,42 @@
     fill();
   }
 
+  // The pose editor, in a frame over the page (its own page: the 3D viewer keeps its own styles and
+  // events). It says what was made by postMessage, from this origin only.
+  function openEditor(from) {
+    if (document.getElementById('bstar-pose-editor') || !chips) return;
+    const back = document.activeElement;
+    const wrap = document.createElement('div');
+    wrap.id = 'bstar-pose-editor';
+    const frame = document.createElement('iframe');
+    const q = new URLSearchParams({ theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+                                    ...(nsfwOn() ? { nsfw: '1' } : {}), ...(from ? { from } : {}) });
+    frame.src = `/api/binarystar/pose-studio?${q}`;
+    frame.title = 'Make a pose';
+    wrap.append(frame);
+    document.body.append(wrap);
+    const close = () => {
+      wrap.remove();
+      window.removeEventListener('message', onMessage);
+      document.removeEventListener('keydown', onKey, true);
+      if (!chips.focus() && back && back.isConnected) back.focus();
+    };
+    const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+    const onMessage = e => {
+      if (e.origin !== location.origin || e.source !== frame.contentWindow || !e.data) return;
+      if (e.data.type === 'bstar-pose-cancel') close();
+      if (e.data.type === 'bstar-pose-made' && typeof e.data.png === 'string' && e.data.png.startsWith('data:image/png;base64,')) {
+        const id = chips.made.put(e.data.png, typeof e.data.thumb === 'string' ? e.data.thumb : '');
+        close();
+        if (id) choose({ id, name: 'My pose' });
+      }
+    };
+    window.addEventListener('message', onMessage);
+    document.addEventListener('keydown', onKey, true);
+    wrap.addEventListener('pointerdown', e => { if (e.target === wrap) close(); });
+    frame.addEventListener('load', () => frame.focus());
+  }
+
   // The + menu's row, under Image's Size row (or Image itself).
   function build(like) {
     const row = document.createElement('div');
@@ -228,7 +280,7 @@
       t.dataset.id = c.id;
       t.innerHTML = '<img alt=""><span class="bp-tag" style="font:500 10.5px/1 var(--font-mono,monospace);' +
         'letter-spacing:.09em;text-transform:uppercase">Pose</span><b></b><button type="button">×</button>';
-      t.querySelector('img').src = thumb(c.id);
+      t.querySelector('img').src = chips.thumb(c.chip);
       t.querySelector('b').textContent = c.name;
       t.querySelector('button').setAttribute('aria-label', `Take off the pose ${c.name}`);
       t.querySelector('button').onclick = () => choose(null);
