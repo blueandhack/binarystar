@@ -110,10 +110,12 @@
 #bstar-ref-tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 12px 0}
 #bstar-ref-tags>div{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 6px;max-width:100%;
  border:1px solid var(--app-fg,#111);color:var(--app-fg,#111)}
-#bstar-ref-tags img{width:28px;height:28px;object-fit:contain;background:#fff}
+#bstar-ref-tags img{width:28px;height:28px;flex:none;object-fit:contain;background:#fff}
+#bstar-ref-tags span{flex:none;white-space:nowrap}
 #bstar-ref-tags b{font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
 #bstar-ref-tags button{border:0;background:transparent;color:inherit;cursor:pointer;width:${TOUCH ? 36 : 24}px;height:${TOUCH ? 36 : 24}px;font-size:16px;line-height:1}
 @media (max-width:760px){#bstar-ref-sheet .br-body{grid-template-columns:1fr}
+ #bstar-ref-sheet .br-note{display:none}
  #bstar-ref-sheet aside{position:absolute;left:12px;right:12px;bottom:12px;max-height:70dvh;background:var(--app-bg,#fff);border:1px solid var(--app-fg,#111)}
  #bstar-ref-sheet aside[hidden]{display:none}}
 `;
