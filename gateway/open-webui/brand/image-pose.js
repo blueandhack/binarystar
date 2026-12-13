@@ -8,17 +8,23 @@
    beside the model pick and the size, with a note on that message telling the chat model to call the
    image tool; then it is cleared. The server then puts the character in the picture given to the
    image tool, or in the one it has just made, into that pose. Loaded after image-size.js (the image
-   build in gateway/compose.yaml). */
+   build in gateway/compose.yaml).
+
+   NSFW: for admins the sheet has an NSFW switch, off in every new tab (sessionStorage bstar-nsfw,
+   shared with the References sheet). On, it adds the poses poses.json calls NSFW; they make new
+   pictures only, and turning it off takes such a pose off the next picture. */
 (() => {
-  const KEY = 'bstar-image-pose';            // this tab only (sessionStorage): {id, name}
+  const KEY = 'bstar-image-pose';            // this tab only (sessionStorage): {id, name, nsfw}
+  const NSFW = 'bstar-nsfw';                 // this tab only: "1" while an admin has NSFW on
   const TOUCH = matchMedia('(pointer: coarse)').matches;
-  let index = null;                          // {groups, poses}, fetched when first needed
+  const indexes = {};                        // {groups, poses, nsfw} without and with NSFW, fetched when needed
+  let index = null;
 
   const chosen = () => {
     try { return JSON.parse(sessionStorage.getItem(KEY)) || null; } catch (e) { return null; }
   };
   function choose(pose) {
-    if (pose) sessionStorage.setItem(KEY, JSON.stringify({ id: pose.id, name: pose.name }));
+    if (pose) sessionStorage.setItem(KEY, JSON.stringify({ id: pose.id, name: pose.name, ...(pose.nsfw ? { nsfw: true } : {}) }));
     else sessionStorage.removeItem(KEY);
     refresh();
   }
@@ -26,12 +32,16 @@
 
   // The chat model can't see the + menu: a note on the last message of this request (not the chat)
   // says a pose is chosen, so it makes or edits a picture rather than asking what to change.
-  function tell(messages, name) {
+  function tell(messages, pose) {
     const last = Array.isArray(messages) && messages[messages.length - 1];
     if (!last || last.role !== 'user') return;
-    const note = `\n\n(Pose chosen in the + menu: ${name}. Call the image tool now: pass it the picture to ` +
-      'change if there is one, otherwise describe the picture to make. The tool puts the character into ' +
-      'this pose itself, so do not describe the pose.)';
+    const note = pose.nsfw
+      ? `\n\n(Pose chosen in the + menu: ${pose.name}, an NSFW pose, which only makes a new picture. Call the ` +
+        'image tool now without any picture: describe the new picture to make. The tool puts the character ' +
+        'into this pose itself, so do not describe the pose.)'
+      : `\n\n(Pose chosen in the + menu: ${pose.name}. Call the image tool now: pass it the picture to ` +
+        'change if there is one, otherwise describe the picture to make. The tool puts the character into ' +
+        'this pose itself, so do not describe the pose.)';
     if (typeof last.content === 'string') last.content += note;
     else if (Array.isArray(last.content)) last.content.push({ type: 'text', text: note.trim() });
   }
@@ -47,7 +57,7 @@
         const image = body && body.features && body.features.image_generation;
         if (image) {
           body.features.image_generation = { ...(typeof image === 'object' ? image : {}), pose: pose.id };
-          tell(body.messages, pose.name);
+          tell(body.messages, pose);
           init = { ...init, body: JSON.stringify(body) };
           choose(null);
         }
@@ -71,7 +81,8 @@
 #bstar-pose-sheet .bp-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--bstar-hair,#ccc)}
 #bstar-pose-sheet .bp-bar button,#bstar-pose-sheet header button{border:1px solid var(--bstar-hair,#ccc);background:transparent;
  color:inherit;padding:0 9px;height:${TOUCH ? 36 : 26}px;cursor:pointer}
-#bstar-pose-sheet .bp-bar button[aria-pressed=true]{background:var(--app-fg,#111);color:var(--app-bg,#fff);border-color:var(--app-fg,#111)}
+#bstar-pose-sheet header [data-nsfw][hidden]{display:none}
+#bstar-pose-sheet .bp-bar button[aria-pressed=true],#bstar-pose-sheet header button[aria-pressed=true]{background:var(--app-fg,#111);color:var(--app-bg,#fff);border-color:var(--app-fg,#111)}
 #bstar-pose-sheet input{flex:1 1 160px;min-width:120px;height:${TOUCH ? 36 : 26}px;padding:0 9px;border:1px solid var(--bstar-hair,#ccc);
  background:transparent;color:inherit;font:inherit;font-size:${TOUCH ? 16 : 13}px;outline-offset:-1px}
 #bstar-pose-sheet .bp-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(${TOUCH ? 104 : 116}px,1fr));
@@ -92,11 +103,17 @@
 `;
   document.head.append(css);
 
+  const nsfwOn = () => !!(indexes.plain && indexes.plain.nsfw) && sessionStorage.getItem(NSFW) === '1';
   async function load() {
-    if (index && index.poses.length) return index;
-    const r = await send.call(window, '/api/binarystar/poses', { credentials: 'same-origin' });
-    index = r.ok ? await r.json() : { groups: [], poses: [] };
+    if (!indexes.plain || !indexes.plain.poses.length) indexes.plain = await fetchIndex('');
+    const key = nsfwOn() ? 'nsfw' : 'plain';
+    if (!indexes[key] || !indexes[key].poses.length) indexes[key] = await fetchIndex('?nsfw=1');
+    index = indexes[key];
     return index;
+  }
+  async function fetchIndex(query) {
+    const r = await send.call(window, `/api/binarystar/poses${query}`, { credentials: 'same-origin' });
+    return r.ok ? await r.json() : { groups: [], poses: [] };
   }
 
   // The sheet of poses.
@@ -109,6 +126,8 @@
       '<section role="dialog" aria-modal="true" aria-labelledby="bstar-pose-title">' +
       '<header><h2 id="bstar-pose-title">Pose</h2><span class="bp-note">Puts the character in your picture, ' +
       'or in the new one, into this pose. For the next picture only.</span>' +
+      '<button type="button" data-nsfw class="bp-tag" hidden aria-pressed="false" title="Admins: also show NSFW ' +
+      'poses, for new pictures only">NSFW</button>' +
       '<button type="button" data-close aria-label="Close">Close</button></header>' +
       '<div class="bp-bar" role="toolbar" aria-label="Groups"></div>' +
       '<div class="bp-grid" role="list"></div>' +
@@ -158,7 +177,21 @@
       for (const b of bar.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.group === group);
     }
 
-    load().then(() => {
+    const nsfw = sheet.querySelector('[data-nsfw]');
+    nsfw.onclick = () => {
+      if (nsfwOn()) {
+        sessionStorage.removeItem(NSFW);
+        const c = chosen();
+        if (c && c.nsfw) choose(null);         // off: no NSFW pose goes with the next picture
+      } else sessionStorage.setItem(NSFW, '1');
+      fill();
+    };
+
+    const fill = () => load().then(() => {
+      nsfw.hidden = !(indexes.plain && indexes.plain.nsfw);
+      nsfw.setAttribute('aria-pressed', nsfwOn());
+      if (group !== 'All' && !index.groups.includes(group)) group = 'All';
+      bar.replaceChildren();
       for (const g of ['All', ...index.groups]) {
         const b = document.createElement('button');
         b.type = 'button';
@@ -172,11 +205,13 @@
       search.type = 'search';
       search.placeholder = 'Search poses';
       search.setAttribute('aria-label', 'Search poses');
+      search.value = query;
       search.oninput = () => { query = search.value; draw(); };
       bar.append(search);
       draw();
       if (!TOUCH) search.focus();
     });
+    fill();
   }
 
   // The + menu's row, under Image's Size row (or Image itself).

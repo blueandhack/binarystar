@@ -3,9 +3,17 @@ Open WebUI as utils/binarystar_references.py by patch.py, which also registers i
 signed-in user:
 
 GET /api/binarystar/references                    the collections: id, name, kind, count, categories
+                                                  (and nsfw_count, nsfw_categories), and nsfw: whether
+                                                  this user may turn NSFW on (admins)
 GET /api/binarystar/references/list/<collection>  its entries: id, name (n), category (c),
-                                                  description (d), search text (s) and views (a)
-GET /api/binarystar/references/files/<collection>/t/<file>   a thumbnail
+                                                  description (d), search text (s) and views (a); with
+                                                  ?nsfw=1, for an admin, also the NSFW ones ("x": 1)
+GET /api/binarystar/references/files/<collection>/t/<file>   a thumbnail (x/<file>: an NSFW one, admins)
+
+NSFW (models/references/README.md, "NSFW"): the outfits references.json calls NSFW, and the poses
+poses.json does (poses.py), are only for admins, only for a new picture: never applied to a picture
+given to the image tool, an upload or an earlier picture, so no one's photo can be put in lingerie or
+a sexual pose (adult_refusal, which the image tool asks before it does anything).
 
 The references chosen in the sheet (brand/image-references.js, at most 3) ride on the Image feature of
 the next message, features.image_generation.references = [{"c": collection, "id": entry, "v": view}],
@@ -37,7 +45,7 @@ from open_webui.utils.auth import get_verified_user
 router = APIRouter()
 FOLDER = "/binarystar-models/references"
 CACHE = "/app/backend/data/cache/binarystar-references"
-HOSTS = {"pwimg.0vo.pro", "charadb-2fi.pages.dev"}
+HOSTS = {"pwimg.0vo.pro", "charadb-2fi.pages.dev", "raw.githubusercontent.com"}   # references.json "hosts"
 NAME = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 FILE = re.compile(r"^[A-Za-z0-9_-]{1,100}\.(webp|jpg|jpeg|png)$")
 TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
@@ -104,6 +112,35 @@ def _fetch(src: str, dest_stem: str) -> str:
         f.write(data)
     os.replace(tmp, dest)
     return dest
+
+
+def _is_admin(user) -> bool:
+    return getattr(user, "role", None) == "admin"
+
+
+def _entry(collection: str, item: str) -> dict | None:
+    try:
+        return next((e for e in _items(collection) if e.get("id") == item), None)
+    except HTTPException:
+        return None
+
+
+def adult_refusal(metadata: dict | None, user, has_picture: bool) -> str | None:
+    """Why this message's NSFW references or pose can't be used, or None when they can (or there are none)."""
+    from open_webui.utils.binarystar_poses import is_nsfw_pose, requested_pose
+
+    nsfw_refs = [r for r in _requested(metadata)
+                 if (_entry(str(r.get("c", "")), str(r.get("id", ""))) or {}).get("x")]
+    pose = requested_pose(metadata)
+    if not nsfw_refs and not (pose and is_nsfw_pose(pose)):
+        return None
+    if not _is_admin(user):
+        return "NSFW references and poses are for admins only."
+    if has_picture:
+        return ("NSFW references and poses only make new pictures: they are never applied to a picture given "
+                "to the image tool (an upload or an earlier picture). Call the image tool again without a "
+                "picture, describing the new picture to make.")
+    return None
 
 
 def _picture_path(collection: str, item: str, view: int) -> str:
@@ -182,19 +219,25 @@ def reference_form(prompt: str, images: list, refs: list):
 
 @router.get("/api/binarystar/references")
 async def references(user=Depends(get_verified_user)):
-    return {"collections": _collections()}
+    admin = _is_admin(user)
+    hide = ("nsfw_count", "nsfw_categories")
+    return {"nsfw": admin,
+            "collections": [c if admin else {k: v for k, v in c.items() if k not in hide} for c in _collections()]}
 
 
 @router.get("/api/binarystar/references/list/{collection}")
-async def reference_list(collection: str, user=Depends(get_verified_user)):
+async def reference_list(collection: str, nsfw: int = 0, user=Depends(get_verified_user)):
     items = await run_in_threadpool(_items, collection)
+    with_nsfw = bool(nsfw) and _is_admin(user)
     # the full pictures' addresses stay on the server
-    return {"items": [{**e, "a": [{"l": a.get("l", ""), "t": a["t"]} for a in e["a"]]} for e in items]}
+    return {"items": [{**e, "a": [{"l": a.get("l", ""), "t": a["t"]} for a in e["a"]]}
+                      for e in items if with_nsfw or not e.get("x")]}
 
 
-@router.get("/api/binarystar/references/files/{collection}/t/{file}")
-async def reference_thumbnail(collection: str, file: str, user=Depends(get_verified_user)):
-    path = os.path.join(FOLDER, collection, "t", file)
-    if not NAME.match(collection) or not FILE.match(file) or not os.path.isfile(path):
+@router.get("/api/binarystar/references/files/{collection}/{kind}/{file}")
+async def reference_thumbnail(collection: str, kind: str, file: str, user=Depends(get_verified_user)):
+    path = os.path.join(FOLDER, collection, kind, file)
+    if (kind not in ("t", "x") or (kind == "x" and not _is_admin(user)) or not NAME.match(collection)
+            or not FILE.match(file) or not os.path.isfile(path)):
         raise HTTPException(status_code=404)
     return FileResponse(path, headers={"Cache-Control": "private, max-age=604800"})

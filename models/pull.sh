@@ -257,6 +257,7 @@ img_nsfw() {
 # The chat page's Pose picker (models/poses/README.md): the poses in models/poses/poses.json, each
 # drawn as a grey mannequin by VNCCS Pose Studio's renderer in headless Chromium (the gateway's
 # Playwright image, so run make gateway first), into $dir/binarystar/poses. Drawn again every time.
+# Those marked nsfw show only to admins who turn NSFW on.
 img_poses() {
   local vnccs=decc6bc24953840fe2e9f6074d20a60741b9fd8a out="$dir/binarystar/poses" tmp repo rev
   docker image inspect binarystar/playwright >/dev/null 2>&1 \
@@ -272,6 +273,14 @@ img_poses() {
       || { rm -rf "$tmp"; return 1; }
   done < <(python3 -c 'import json,sys; [print(r, v) for r, v in json.load(open(sys.argv[1]))["sources"].items()]' \
              "$here/models/poses/poses.json")
+  # PoseWear's own poses, on GitHub: only its pose files
+  while read -r repo rev; do
+    echo "==> $repo poses (${rev:0:7})"
+    mkdir -p "$tmp/lib/$repo" && curl -fsSL "https://codeload.github.com/$repo/tar.gz/$rev" \
+      | tar -xz -C "$tmp/lib/$repo" --strip-components=1 --wildcards '*/pose_library/local_user_poses/*.json' \
+      || { rm -rf "$tmp"; return 1; }
+  done < <(python3 -c 'import json,sys; [print(r, v) for r, v in json.load(open(sys.argv[1])).get("github_sources", {}).items()]' \
+             "$here/models/poses/poses.json")
   rm -rf "$out.part" && mkdir -p "$out.part" || { rm -rf "$tmp"; return 1; }
   if docker run --rm --network none --user "$(id -u):$(id -g)" -v "$tmp:/w:ro" -v "$here/models/poses:/r:ro" \
        -v "$out.part:/out" binarystar/playwright node /r/render.cjs /w/web /w/lib /r/poses.json /out; then
@@ -283,8 +292,9 @@ img_poses() {
 }
 
 # The chat page's References sheet (models/references/README.md): PoseWear's catalogs at a pinned
-# commit, less what references.json leaves out, and their thumbnails (~80 MB, about 2 minutes), into
-# $dir/binarystar/references. Full pictures are fetched by Open WebUI when someone attaches one.
+# commit and the POSE & CHARACTER Atlas's poses, less what references.json leaves out, and their
+# thumbnails (~100 MB, a few minutes), into $dir/binarystar/references; what it calls NSFW shows only
+# to admins who turn NSFW on. Full pictures are fetched by Open WebUI when someone uses one.
 img_references() {
   echo "==> References (PoseWear's catalogs and thumbnails)"
   python3 -I "$here/models/references/build.py" "$here/models/references/references.json" "$dir/binarystar/references"

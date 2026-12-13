@@ -1,8 +1,8 @@
 {
- "_": "The chat page's References sheet (models/references/README.md): which PoseWear collections it offers, from the catalogs Arekejoker/qwen21-nsfw-pose-skill keeps of them at the commit named here, and what is left out.",
+ "_": "The chat page's References sheet (models/references/README.md): which PoseWear collections it offers, from the catalogs Arekejoker/qwen21-nsfw-pose-skill keeps of them at the commit named here, which are NSFW (shown only to admins who turn NSFW on), and what is left out.",
  "catalogs": "https://raw.githubusercontent.com/Arekejoker/qwen21-nsfw-pose-skill/c01e92c24d4a555cc6a4999baad2dcbbcf02f54f/reference_library/catalog/",
  "asset_host": "https://pwimg.0vo.pro/",
- "hosts": ["pwimg.0vo.pro", "charadb-2fi.pages.dev"],
+ "hosts": ["pwimg.0vo.pro", "charadb-2fi.pages.dev", "raw.githubusercontent.com"],
  "collections": [
   {"id": "outfits", "name": "Outfits", "kind": "outfit", "file": "costume.json", "category": "catEn"},
   {"id": "anime", "name": "Anime outfits", "kind": "outfit", "file": "anime.json", "category": "catEn"},
@@ -13,7 +13,8 @@
   {"id": "scenes", "name": "Scenes", "kind": "scene", "file": "scene.json", "category": "cat"},
   {"id": "lighting", "name": "Lighting", "kind": "lighting", "file": "light.json", "category": "cat"},
   {"id": "props", "name": "Props", "kind": "prop", "file": "prop.json", "category": "cat"},
-  {"id": "furniture", "name": "Furniture", "kind": "furniture", "file": "furniture.json", "category": "cat"}
+  {"id": "furniture", "name": "Furniture", "kind": "furniture", "file": "furniture.json", "category": "cat"},
+  {"id": "poses", "name": "Poses", "kind": "pose", "category": "cat", "atlas": {"data": "https://raw.githubusercontent.com/anhao/ai-pose-gallery-zh/8b6243fb8d5329f4ed12efa1b1f1137908d49c92/data/pose-zh.json", "names": "https://raw.githubusercontent.com/anhao/ai-pose-gallery-zh/8b6243fb8d5329f4ed12efa1b1f1137908d49c92/data/i18n/en/poses.json", "terms": "https://raw.githubusercontent.com/anhao/ai-pose-gallery-zh/8b6243fb8d5329f4ed12efa1b1f1137908d49c92/data/i18n/en/terms.json", "files": "https://raw.githubusercontent.com/anhao/ai-pose-gallery-zh/8b6243fb8d5329f4ed12efa1b1f1137908d49c92/", "families": {"full_single": "Full body", "upper80v2": "Upper body", "full_sexy": "Full body"}, "nsfw_families": ["full_sexy"], "nsfw_categories": ["性感・大胆系", "挤胸・强调事业线系"]}}
  ],
  "words": {
   "正脸": "Front", "生活照": "Candid",
@@ -24,8 +25,11 @@
   "乐器": "Instruments", "手持日用": "Everyday items", "民族器物": "Traditional objects",
   "坐具": "Seating", "桌案": "Tables", "中式": "Chinese style", "影棚结构": "Studio sets"
  },
- "exclude_categories": ["lingerie", "sexy", "swimsuit", "swimwear"],
+ "nsfw_categories": ["lingerie", "sexy", "swimsuit", "swimwear"],
+ "nsfw_ids": {
+  "anime": ["charadb-O070", "charadb-O160", "charadb-O164", "charadb-O170", "charadb-O171", "charadb-O188", "charadb-O189", "charadb-O241", "charadb-O248", "charadb-O249", "charadb-O300", "charadb-O304", "charadb-O313", "charadb-O314", "charadb-O315", "charadb-O316", "charadb-O328", "charadb-O336", "charadb-O337", "charadb-O419", "charadb-O428", "charadb-O435", "charadb-O436", "charadb-O437", "charadb-O442", "charadb-O475", "charadb-O481", "charadb-O490", "charadb-O491", "charadb-O493"]
+ },
  "exclude_ids": {
-  "anime": ["charadb-O011", "charadb-O013", "charadb-O070", "charadb-O160", "charadb-O164", "charadb-O170", "charadb-O171", "charadb-O188", "charadb-O189", "charadb-O240", "charadb-O241", "charadb-O248", "charadb-O249", "charadb-O300", "charadb-O304", "charadb-O313", "charadb-O314", "charadb-O315", "charadb-O316", "charadb-O328", "charadb-O336", "charadb-O337", "charadb-O419", "charadb-O428", "charadb-O435", "charadb-O436", "charadb-O437", "charadb-O442", "charadb-O475", "charadb-O481", "charadb-O490", "charadb-O491", "charadb-O493"]
+  "anime": ["charadb-O011", "charadb-O013", "charadb-O240"]
  }
 }

@@ -9,15 +9,22 @@
    beside the model pick, the size and the pose, with a note on that message telling the chat model
    what each one is; then they are cleared. The server adds their full pictures after the pictures the
    image tool is given (gateway/open-webui/references.py), so "dress the fox in this outfit" is one
-   edit. Loaded after image-pose.js (the image build in gateway/compose.yaml). */
+   edit. Loaded after image-pose.js (the image build in gateway/compose.yaml).
+
+   NSFW: for admins the sheet has an NSFW switch, off in every new tab (sessionStorage bstar-nsfw,
+   shared with the Pose sheet). On, it adds the outfits and poses the build calls NSFW; they make new
+   pictures only (the server refuses them on a picture given to the image tool), and turning it off
+   takes them off the next picture. */
 (() => {
   const KEY = 'bstar-references';          // this tab only: the references for the next picture
   const MAX = 3;
   const TOUCH = matchMedia('(pointer: coarse)').matches;
   const API = '/api/binarystar/references';
   const send = window.fetch;
-  let collections = null;
+  const NSFW = 'bstar-nsfw';                // this tab only: "1" while an admin has NSFW on
+  let collections = null, canNsfw = false;
   const lists = {};
+  const nsfwOn = () => canNsfw && sessionStorage.getItem(NSFW) === '1';
 
   const pending = () => {
     try { return JSON.parse(sessionStorage.getItem(KEY)) || []; } catch (e) { return []; }
@@ -39,7 +46,8 @@
       'it is picture 1 and the references are pictures 2, 3 and 4. With no picture to change, the references ' +
       'are pictures 1, 2 and 3. In the prompt, say what to take from each picture by its number, for example ' +
       '"dress the character from picture 1 in the outfit from picture 2". The references are only sources: ' +
-      'do not draw the people in them.)';
+      'do not draw the people in them.' + (refs.some(r => r.x) ? ' Some are NSFW, which only make a new picture: ' +
+      'do not pass the image tool any picture, describe the new one instead.' : '') + ')';
     if (typeof last.content === 'string') last.content += note;
     else if (Array.isArray(last.content)) last.content.push({ type: 'text', text: note.trim() });
   }
@@ -79,7 +87,8 @@
  overflow-x:auto;scrollbar-width:thin}
 #bstar-ref-sheet .br-row button,#bstar-ref-sheet header button{flex:none;border:1px solid var(--bstar-hair,#ccc);background:transparent;
  color:inherit;padding:0 9px;height:${TOUCH ? 36 : 26}px;cursor:pointer;white-space:nowrap}
-#bstar-ref-sheet .br-row button[aria-pressed=true]{background:var(--app-fg,#111);color:var(--app-bg,#fff);border-color:var(--app-fg,#111)}
+#bstar-ref-sheet header [data-nsfw][hidden]{display:none}
+#bstar-ref-sheet .br-row button[aria-pressed=true],#bstar-ref-sheet header button[aria-pressed=true]{background:var(--app-fg,#111);color:var(--app-bg,#fff);border-color:var(--app-fg,#111)}
 #bstar-ref-sheet .br-row button small{opacity:.6;margin-left:6px}
 #bstar-ref-sheet input{flex:1 0 180px;height:${TOUCH ? 36 : 26}px;padding:0 9px;border:1px solid var(--bstar-hair,#ccc);
  background:transparent;color:inherit;font:inherit;font-size:${TOUCH ? 16 : 13}px;outline-offset:-1px}
@@ -165,7 +174,8 @@
       '<header><h2 id="bstar-ref-title">References</h2><span class="br-note">Choose up to 3 (an outfit, face, ' +
       'hairstyle, expression, scene, light, prop or furniture) for your next picture, then say what to do ' +
       'with them: "dress the fox in this outfit". Image must be on.</span>' +
-      '<button type="button" data-close>Close</button></header>' +
+      '<button type="button" data-nsfw class="br-tag" hidden aria-pressed="false" title="Admins: also show NSFW outfits and ' +
+      'poses, for new pictures only">NSFW</button><button type="button" data-close>Close</button></header>' +
       '<div class="br-row" role="toolbar" aria-label="Collections" data-colls></div>' +
       '<div class="br-row" role="toolbar" aria-label="Categories" data-cats></div>' +
       '<div class="br-body"><div class="br-grid" role="list"></div><aside hidden aria-live="polite"></aside></div>' +
@@ -228,8 +238,9 @@
         }
         if (list.length >= MAX) { status.textContent = `${MAX} at most: take one off above the message box first.`; return; }
         setPending([...list, { c: coll.id, id: entry.id, v: view, kind: coll.kind, n: entry.n, t: entry.a[view].t,
-                               d: `${entry.n}. ${entry.d}`.trim() }]);
-        status.textContent = 'Chosen for your next picture. Turn on Image, then say what to do with it.';
+                               d: `${entry.n}. ${entry.d}`.trim(), ...(entry.x ? { x: 1 } : {}) }]);
+        status.textContent = entry.x ? 'Chosen for your next picture: a new one, as NSFW never changes a picture ' +
+          'you give. Turn on Image, then describe it.' : 'Chosen for your next picture. Turn on Image, then say what to do with it.';
         attachedText();
       };
     }
@@ -266,13 +277,14 @@
       coll = c; cat = 'All'; chosen = null; query = ''; aside.hidden = true;   // a search is for one collection
       for (const b of collsRow.children) b.setAttribute('aria-pressed', b.dataset.coll === c.id);
       grid.replaceChildren();
+      const on = nsfwOn(), key = on ? `${c.id}+nsfw` : c.id;
       try {
-        items = lists[c.id] || (lists[c.id] = (await load(`/list/${encodeURIComponent(c.id)}`)).items || []);
+        items = lists[key] || (lists[key] = (await load(`/list/${encodeURIComponent(c.id)}${on ? '?nsfw=1' : ''}`)).items || []);
       } catch (e) {
         items = [];
       }
       if (coll !== c) return;
-      catsRow.replaceChildren(...['All', ...(c.categories || [])].map(name => {
+      catsRow.replaceChildren(...['All', ...(c.categories || []), ...(on ? c.nsfw_categories || [] : [])].map(name => {
         const b = document.createElement('button');
         b.type = 'button'; b.dataset.cat = name; b.className = 'br-tag'; b.textContent = name;
         b.onclick = () => { cat = name; draw(); };
@@ -288,24 +300,45 @@
       if (!TOUCH) search.focus();
     }
 
-    (async () => {
-      try {
-        collections = collections || (await load('')).collections || [];
-      } catch (e) {
-        collections = [];
-      }
-      collsRow.replaceChildren(...collections.map(c => {
+    function colls(keep) {
+      const on = nsfwOn();
+      const shown = collections.filter(c => c.count || (on && c.nsfw_count));
+      collsRow.replaceChildren(...shown.map(c => {
         const b = document.createElement('button');
         b.type = 'button'; b.dataset.coll = c.id; b.className = 'br-tag';
         b.innerHTML = '<span></span><small></small>';
         b.firstChild.textContent = c.name;
-        b.lastChild.textContent = c.count;
+        b.lastChild.textContent = c.count + (on ? c.nsfw_count || 0 : 0);
         b.onclick = () => pick(c);
         return b;
       }));
+      const nsfw = q('[data-nsfw]');
+      nsfw.hidden = !canNsfw;
+      nsfw.setAttribute('aria-pressed', on);
       attachedText();
-      if (collections.length) pick(collections[0]);
-      else draw();
+      const next = shown.find(c => keep && c.id === keep.id) || shown[0];
+      if (next) pick(next);
+      else { items = []; draw(); }
+    }
+    q('[data-nsfw]').onclick = () => {
+      if (nsfwOn()) {
+        sessionStorage.removeItem(NSFW);
+        setPending(pending().filter(r => !r.x));   // off: nothing NSFW goes with the next picture
+      } else sessionStorage.setItem(NSFW, '1');
+      colls(coll);
+    };
+
+    (async () => {
+      try {
+        if (!collections) {
+          const index = await load('');
+          collections = index.collections || [];
+          canNsfw = index.nsfw === true;
+        }
+      } catch (e) {
+        collections = [];
+      }
+      colls(null);
     })();
   }
 

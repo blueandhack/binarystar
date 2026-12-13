@@ -6,7 +6,8 @@
 //
 // For each pose in poses.json it reads <pose libraries folder>/<repo>/<file> and writes
 // <out>/<id>.png (1024x1024, what the pose transfer gets) and <out>/<id>.webp (192x192, for the
-// picker), then <out>/index.json: the poses drawn, with their names and groups, for the chat page.
+// picker), then <out>/index.json: the poses drawn, with their names, groups and NSFW marks, for the
+// chat page.
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require(process.env.PLAYWRIGHT || "/opt/playwright/node_modules/playwright");
@@ -46,7 +47,7 @@ const THUMB = 192;
       const webp = await page.evaluate(([d, s]) => window.thumbnail(d, s), [png, THUMB]);
       fs.writeFileSync(path.join(outDir, `${p.id}.png`), Buffer.from(png.split(",")[1], "base64"));
       fs.writeFileSync(path.join(outDir, `${p.id}.webp`), Buffer.from(webp.split(",")[1], "base64"));
-      index.push({ id: p.id, name: p.name, group: p.group });
+      index.push({ id: p.id, name: p.name, group: p.group, ...(p.nsfw ? { nsfw: true } : {}) });
     } catch (e) {
       console.error(`render: ${p.id}: ${e.message}`);
     }

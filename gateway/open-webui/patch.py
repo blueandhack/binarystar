@@ -216,6 +216,32 @@ edit("utils/middleware.py",
      "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n",
      "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n"
      "from open_webui.utils.binarystar_references import reference_form, reference_images, strip_message_notes, strip_notes\n")
+# NSFW references and poses (references.adult_refusal) are for admins, and only for new pictures: the
+# image tool refuses them, before it does anything, when it is given a picture, and so does the older
+# path when the message has one; the chat model is told why.
+edit("tools/builtin.py",
+     "        refs = await reference_images(__metadata__)\n",
+     "        refs = await reference_images(__metadata__)\n"
+     "        refusal = adult_refusal(__metadata__, user, bool(image_urls))\n"
+     "        if refusal:\n            return JSONCodec.dumps({'error': refusal})\n")
+edit("tools/builtin.py",
+     "from open_webui.utils.binarystar_references import reference_form, reference_images\n",
+     "from open_webui.utils.binarystar_references import reference_form, reference_images\n"
+     "from open_webui.utils.binarystar_references import adult_refusal\n")
+edit("utils/middleware.py",
+     "    editing = (len(input_images) > 0 or bool(refs)) and await Config.get('images.edit.enable')\n",
+     "    editing = (len(input_images) > 0 or bool(refs)) and await Config.get('images.edit.enable')\n"
+     "    refusal = adult_refusal(metadata, user, len(input_images) > 0)\n")
+edit("utils/middleware.py",
+     "        try:\n            images = await image_edits(\n                request=request,\n"
+     "                form_data=reference_form(prompt, input_images, refs) if refs\n",
+     "        try:\n            if refusal:\n                raise Exception(refusal)\n"
+     "            images = await image_edits(\n                request=request,\n"
+     "                form_data=reference_form(prompt, input_images, refs) if refs\n")
+edit("utils/middleware.py",
+     "from open_webui.utils.binarystar_references import reference_form, reference_images, strip_message_notes, strip_notes\n",
+     "from open_webui.utils.binarystar_references import reference_form, reference_images, strip_message_notes, strip_notes\n"
+     "from open_webui.utils.binarystar_references import adult_refusal\n")
 # A temporary chat's follow-ups, title and tags come from what was said (private_chats.task_messages).
 edit("utils/middleware.py",
      "        message = get_last_user_message_item(form_data.get('messages', []))\n"

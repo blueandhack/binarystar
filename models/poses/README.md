@@ -5,7 +5,7 @@ chosen from a sheet of grey mannequins. This folder makes those mannequins.
 
 | File | What it is |
 |---|---|
-| `poses.json` | The 194 poses offered: an id, a name, a group, and the file it comes from |
+| `poses.json` | The 253 poses offered: an id, a name, a group, the file it comes from, and whether it is NSFW |
 | `render.html` | Poses VNCCS Pose Studio's body and captures it as its ComfyUI node does for Qwen-Image 2.1 |
 | `render.cjs` | Runs `render.html` in headless Chromium for every pose in `poses.json` |
 
@@ -14,7 +14,8 @@ chosen from a sheet of grey mannequins. This folder makes those mannequins.
 - **VNCCS Pose Studio's renderer**, the `web/` folder of AHEKOT/ComfyUI_VNCCS_Utils (MIT). It carries
   the MakeHuman body (CC0) and the three.js code that poses and draws it.
 - **The pose files** from two VNCCS pose libraries on Hugging Face, both MIT:
-  MIUProject/VNCCS_PoseLibrary_Main and Totemistyk/Ballet_PoseStudio.
+  MIUProject/VNCCS_PoseLibrary_Main and Totemistyk/Ballet_PoseStudio; and PoseWear's own, from
+  Arekejoker/qwen21-nsfw-pose-skill on GitHub (Apache-2.0, `pose_library/local_user_poses`).
 
 It then draws every pose in a container of the gateway's Playwright image (`binarystar/playwright`,
 so run `make gateway` first) with no network. The output goes to `$MODELS_DIR/binarystar/poses`:
@@ -29,13 +30,21 @@ settings (age 25, every slider at 0.5, no genitals), grey (the "dummy" skin), on
 lights (a directional light and an ambient light), framed to fit with an 8% margin. The libraries'
 preview pictures are not used.
 
-## What was left out
+## NSFW
 
-The two libraries hold 252 poses. Each was looked at as a mannequin, and 58 are left out of
-`poses.json`: poses that are sexual in a character (legs spread to the viewer, presenting from behind,
-bent over, hands behind the head while kneeling or squatting), and near copies. Their names say little
-about them, so each was judged from its picture, not its name. The groups were also given by looking
-at each pose.
+The two libraries hold 252 poses. Each was looked at as a mannequin, and 58 were judged sexual in a
+character (legs spread to the viewer, presenting from behind, bent over, hands behind the head while
+kneeling or squatting) or near copies of them; their names say little about them, so each was judged
+from its picture, not its name. PoseWear's own 55 are the same files as the libraries' but one,
+"Laying Back on Elbows". Those 59 are in `poses.json` marked `"nsfw": true`: the Pose sheet shows them
+only to an admin who turns on its NSFW switch (off in every new tab), and they only make new pictures.
+The image tool refuses an NSFW pose, before it does anything, when it is given a picture (an upload
+or an earlier picture), and the server refuses it, and its mannequin, to anyone who is not an admin.
+
+The groups of the first 194 were given by looking at each pose; those of the 59 come from their names.
+
+The atlas of posed characters PoseWear also links (POSE & CHARACTER Atlas) is not mannequins, so it
+is in the References sheet as its Poses collection (models/references), not here.
 
 Two other public libraries (General_Poses_PoseStudio, MySuperPoseRepo) have no licence and are not
 used.

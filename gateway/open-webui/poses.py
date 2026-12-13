@@ -2,8 +2,13 @@
 utils/binarystar_poses.py by patch.py, which also wires it in.
 
 GET /api/binarystar/poses, for a signed-in user: the poses there are, {"groups": [...], "poses":
-[{"id", "name", "group"}, ...]} (empty when the box has none drawn).
-GET /api/binarystar/poses/<id>.webp: a pose's small picture, for the picker (brand/image-pose.js).
+[{"id", "name", "group"}, ...], "nsfw": whether this user may turn NSFW on (admins)} (empty when the
+box has none drawn); with ?nsfw=1, for an admin, also the NSFW poses ("nsfw": true).
+GET /api/binarystar/poses/<id>.webp: a pose's small picture, for the picker (brand/image-pose.js);
+an NSFW pose's only for an admin.
+
+An NSFW pose is only for admins and only for a new picture: references.adult_refusal, which the image
+tool asks first, refuses it for a picture given to the tool.
 
 The pose chosen in the + menu rides on the Image feature of each message, features.image_generation
 = {..., "pose": "<id>"}, beside the model pick and the size. The image tool then turns the picture
@@ -31,13 +36,30 @@ MODEL_ID = "qwen-image-2.1"
 POSE_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
 
 
+_cache: dict = {}
+
+
 def _index() -> dict:
+    """The poses drawn, read again only when index.json changes."""
+    path = os.path.join(FOLDER, "index.json")
     try:
-        with open(os.path.join(FOLDER, "index.json")) as f:
-            index = json.load(f)
-        return {"groups": list(index.get("groups") or []), "poses": list(index.get("poses") or [])}
+        stamp = os.stat(path).st_mtime_ns
+        if _cache.get("stamp") != stamp:
+            with open(path) as f:
+                index = json.load(f)
+            _cache.update(stamp=stamp, index={"groups": list(index.get("groups") or []),
+                                              "poses": list(index.get("poses") or [])})
+        return _cache["index"]
     except (OSError, ValueError, AttributeError):
         return {"groups": [], "poses": []}
+
+
+def is_nsfw_pose(pose: str) -> bool:
+    return any(p.get("id") == pose and p.get("nsfw") for p in _index()["poses"])
+
+
+def _is_admin(user) -> bool:
+    return getattr(user, "role", None) == "admin"
 
 
 def _picture(pose: str) -> str:
@@ -70,13 +92,16 @@ def is_pose_connection(model: dict) -> bool:
 
 
 @router.get("/api/binarystar/poses")
-async def poses(user=Depends(get_verified_user)):
-    return _index()
+async def poses(nsfw: int = 0, user=Depends(get_verified_user)):
+    index, admin = _index(), _is_admin(user)
+    shown = [p for p in index["poses"] if not p.get("nsfw") or (nsfw and admin)]
+    return {"groups": [g for g in index["groups"] if any(p.get("group") == g for p in shown)],
+            "poses": shown, "nsfw": admin}
 
 
 @router.get("/api/binarystar/poses/{pose}.webp")
 async def pose_thumbnail(pose: str, user=Depends(get_verified_user)):
     path = os.path.join(FOLDER, f"{pose}.webp")
-    if not POSE_ID.match(pose) or not os.path.isfile(path):
+    if not POSE_ID.match(pose) or not os.path.isfile(path) or (is_nsfw_pose(pose) and not _is_admin(user)):
         raise HTTPException(status_code=404)
     return FileResponse(path, media_type="image/webp", headers={"Cache-Control": "private, max-age=86400"})
