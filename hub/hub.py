@@ -1544,6 +1544,8 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
  .pair>*{min-width:0}.pair .boxes{grid-template-columns:1fr;row-gap:30px}
  .pair .bxh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:34px 28px;column-gap:12px;height:auto;padding:10px 0 8px}
  .pair .bxh .id{display:contents}.pair .bxh .role{grid-area:2/1/3/4;align-self:start;white-space:normal;line-height:13px;max-height:26px}}
+/* Very large screens: the two boxes side by side too, so the page is about one screen tall. */
+@media(min-width:2400px){.pair{grid-template-columns:minmax(0,1fr) 1210px}.pair .boxes{grid-template-columns:1fr 1fr;column-gap:40px}}
 @media(max-width:1180px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.cell:nth-child(3n+1){padding-left:0}.mast{grid-template-columns:auto 1fr;row-gap:12px}.spec{grid-column:1/-1;grid-row:2;padding-bottom:0}}
 @media(max-width:980px){.bxh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:34px 28px;column-gap:12px;height:auto;padding:10px 0 8px} .bxh .id{display:contents}.bxh .role{grid-area:2/1/3/4;align-self:start;white-space:normal;line-height:13px;max-height:26px}
  .boxes,.cols{grid-template-columns:1fr}.cols{row-gap:46px}.call{grid-template-columns:1fr;height:auto}.ci{border-right:0;border-bottom:1px solid var(--hair);height:150px}.tabs,pre.code{margin-left:0}
@@ -2057,10 +2059,7 @@ function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),dow
  const gp=pct(g.used,g.total),dp=b.disk_size?100*(1-b.disk_free/b.disk_size):0,mp=b.mem_total?100*(1-b.mem_avail/b.mem_total):0;
  const state=down?'<span class="cap red">■ not answering</span>':!b.llm&&!b.cluster?'<span class="cap red">■ model server down</span>':b.cluster?'<span class="cap ink">□ cluster mode</span>':'<span class="cap ink">■ up</span>';
  const dl=(b.downloads||[]),d0=dl[0],dlp=d0&&d0.total?100*d0.have/d0.total:0;
- const u=b.updates,fl=[];if(u){if(u.security)fl.push(['crit',cnt(u.security,'security update')]);if(u.critical)fl.push(['crit',cnt(u.critical,'critical CVE')]);
-  if(u.reboot)fl.push(['warn','reboot needed']);if(u.high)fl.push(['warn',cnt(u.high,'high CVE')]);if(u.firmware)fl.push(['warn',cnt(u.firmware,'firmware update')]);
-  if(u.images)fl.push(['info',cnt(u.images,'newer image')]);if(u.models)fl.push(['info',cnt(u.models,'model update')]);if(u.models_odd)fl.push(['warn',cnt(u.models_odd,'model differs','models differ')]);if(u.restart)fl.push(['info',cnt(u.restart,'container')+' to restart']);if(u.other)fl.push(['info',cnt(u.other,'other update')])}
- const vs=p.versions||{},side=t=>`<div class="x cap mute">${t}</div>`;
+ const side=t=>`<div class="x cap mute">${t}</div>`;
  return `<section><div class="bxh"><div class="id">${mark(n,down?'down':'',26)}<h3>${n}</h3><span class="role cap ell">${ROLE[n]}</span></div>
   <div class="rt"><span class="cap mute">${uptime(n)!=null?'up '+upt(uptime(n)):''}</span>${state}</div></div>
   <div class="kv"><span class="k">GPU memory</span><div><div class="top m"><span>${gib(g.used)} / ${gib(g.total)}</span><span class="mute">${g.total?gib(g.total-g.used)+' free':''}</span></div>${meter(gp)}</div>
@@ -2073,9 +2072,6 @@ function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),dow
   <div class="kv"><span class="k">Downloads</span><div>${d0?`<div class="top m"><span class="ell">${esc(d0.model.split('/').pop())}${dl.length>1?` <span class="mute">+${dl.length-1}</span>`:''}</span><span class="mute">${dlp.toFixed(1)}% of ${gb(d0.total)}${d0.eta?' · '+ago(d0.eta)+' left':''}</span></div>${meter(dlp)}`:'<span class="mute">none</span>'}</div><div class="x"></div></div>
   <div class="kv"><span class="k">Network</span>${net(n)}</div>
   <div class="kv"><span class="k">VPN</span>${vpnRow(n)}</div>
-  <div class="kv"><span class="k">Updates</span><div class="flags cap">${u?(fl.length?fl.map(([c,s])=>`<span class="flag ${c}">${esc(s)}</span>`).join(''):'<span class="mute">all current</span>'):'<span class="mute">not checked yet · make updates</span>'}</div>
-   ${side(u&&u.checked?'checked '+ago(ST.time-u.checked)+' ago':'')}</div>
-  <div class="kv"><span class="k">Software</span><div class="two m mute">${['llama-swap','llama.cpp','kernel','tailscale'].map(c=>vs[c]?`${c} ${esc(String(vs[c]).replace(/^1\.1\.1-dev /,''))}`:'').filter(Boolean).join(' · ')||'—'}</div><div class="x"></div></div>
  </section>`}).join(''))}
 
 // ---- Models --------------------------------------------------------------------------------
