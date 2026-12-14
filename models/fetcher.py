@@ -1164,6 +1164,7 @@ ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;ma
   <tr><td>No refusals, harder questions</td><td><code>qwen3.8-flash-next-uncensored</code></td><td>pollux</td><td>Smarter, but slow to read long prompts (~550 tok/s). Keep prompts short.</td></tr>
   <tr><td>Authorized security work</td><td><code>qwen4-35b-cyber</code></td><td>castor</td><td>Qwen4 tuned for red-teaming, exploits and threat intel, with fewer refusals there. ~150 tok/s, 1M context, reads images. Built here; published as <a href="https://huggingface.co/blueandhack/Qwen4-35B-A3B-Cyber-Halogen" target="_blank" rel="noopener">Qwen4-35B-A3B-Cyber-Halogen</a>.</td></tr>
   <tr><td>The Pi coding agent</td><td><code>qwen4-35b-pi</code></td><td>castor</td><td>Qwen4 tuned for Pi's tools: solved as many tasks as <code>qwen4-35b-a3b</code> with ~12% fewer tokens. ~150 tok/s, 1M context, reads images. Built here.</td></tr>
+  <tr><td>The Pi coding agent, no refusals</td><td><code>qwen4-35b-pi-uncensored</code></td><td>castor</td><td>The same Pi-tuned Qwen4 with the refusals removed as in <code>qwen4-35b</code>. ~145 tok/s, 1M context, reads images. Built here.</td></tr>
   <tr><td>Search and RAG</td><td><code>qwen3-embedding-0.6b</code></td><td>pollux</td><td>Embeddings only (<code>/v1/embeddings</code>). Always loaded.</td></tr>
  </table>
  <p class="gnote">Most models think briefly before answering (<code>qwen4-35b</code> does not unless the request sends <code>"enable_thinking": true</code>). Sending <code>"reasoning_effort": "none"</code> turns thinking off on every model here, which is fastest for routine edits; <code>"high"</code> asks for more. Speeds are for one request at a time; the hub's Models section shows what is loaded right now.</p>
@@ -1393,6 +1394,7 @@ const GM=[
  {id:'qwen3.8-flash-next-uncensored',name:'Qwen3.8 Flash-Next uncensored',ctx:262144,out:32768,think:1},
  {id:'qwen4-35b-cyber',name:'Qwen4 35B Cyber',ctx:1048576,out:32768,think:1,img:1},
  {id:'qwen4-35b-pi',name:'Qwen4 35B for pi',ctx:1048576,out:32768,think:1,img:1},
+ {id:'qwen4-35b-pi-uncensored',name:'Qwen4 35B for pi, uncensored',ctx:1048576,out:32768,think:1,img:1},
  {id:'minimax-m2.5',name:'MiniMax M2.5 230B',ctx:32768,out:8192,think:1}];
 const GW=location.hostname.endsWith('.local')?'pollux.local':'pollux';
 const KEYVAR='LITELLM_API_KEY';

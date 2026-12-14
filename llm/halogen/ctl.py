@@ -87,6 +87,13 @@ MODELS = {
         "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-pi.hgn", "HALOGEN_VISION_TOWER": "1",
                 "HALOGEN_CTX": "1048576"},
     },
+    # The same with SC117's abliteration too (qwen4-35b-pi-uncensored): both LoRAs merged in one pass
+    # by models/merge_lora.py --dither. Thinking on by default, as above (qwen4-35b has it off).
+    "local/halogen-qwen4-35b-a3b-pi-abliterated": {
+        "tokenizer": True,
+        "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-pi-abliterated.hgn", "HALOGEN_VISION_TOWER": "1",
+                "HALOGEN_CTX": "1048576"},
+    },
     # The same model on Gufo (qwen4-35b before 2026-12-09; castor.yaml has the line to go back).
     "SC117/Qwen4-35B-A3B-abliterated-UD-GGUF": {
         "engine": "gufo",

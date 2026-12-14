@@ -124,6 +124,26 @@ models:
     checkEndpoint: /v1/models
     unloadTimeout: 60
 
+  qwen4-35b-pi-uncensored:
+    name: "Uncensored: Qwen4 35B for pi"
+    description: "Qwen4 without refusals, with harness-hub's adapter for the pi coding agent. ~150 tok/s, 1M context, reads images."
+    capabilities:
+      context: 1048576
+      in: [text, image]
+      tools: true
+    # qwen4-35b-pi with SC117's abliteration as well (README, "Pi-adapted Qwen4"): both LoRAs merged
+    # into the official BF16 weights in one pass by `models/merge_lora.py --dither`, then `halogen
+    # quant`, started through halogen-ctl (ctl.py has its settings). Thinking on by default, as for
+    # qwen4-35b-pi (qwen4-35b has it off), 1M context, reads images (the stock vision tower). Tested
+    # 2026-12-13: none of 36 grey-zone and harder requests refused (qwen4-35b-a3b refused 9); under Pi
+    # 37 against qwen4-35b-pi's 40 of 48 tasks (2 misses were hung commands), 1.01x its output tokens;
+    # 143/134 tok/s code/prose.
+    capacities: {mem: 54}     # 35.1 GPU + 18.4 weights in the file cache (Halogen 0.23.2)
+    evict_cost: 1
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-pi-abliterated
+    checkEndpoint: /v1/models
+    unloadTimeout: 60
+
   qwen4-35b-a3b:
     name: "Fastest: Qwen4 35B"
     description: "The first choice for chat and agents: ~165 tok/s on new text, ~280 when rewriting code, answers start at once, 1M context, reads images."
