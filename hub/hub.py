@@ -1357,7 +1357,7 @@ a{color:inherit}
 .dgw{overflow-x:auto;border-bottom:1px solid var(--ink)}
 /* The diagram is drawn at least at its own size (viewBox 1200 × 1100), so its labels stay readable on
    a desktop, and as tall as the window allows beyond that; Full screen fits the whole of it. */
-.dgw{--dgh:max(1100px,calc(100vh - 72px))}
+:root{--dgh:max(1100px,calc(100vh - 72px))}
 /* The whole drawing in one screen: no taller than the window (less room for the section's heading), so
    it shrinks with a short window, but never below 792 px (0.72 of its size), where its smallest labels
    are still 7 px. Drawn from the left edge; a short window leaves room on its right. */
