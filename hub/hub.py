@@ -1355,11 +1355,13 @@ a{color:inherit}
 
 /* Diagram */
 .dgw{overflow-x:auto;border-bottom:1px solid var(--ink)}
-.dgw{--dgh:max(792px,calc(100vh - 72px))}
+/* The diagram is drawn at least at its own size (viewBox 1200 × 1100), so its labels stay readable on
+   a desktop, and as tall as the window allows beyond that; Full screen fits the whole of it. */
+.dgw{--dgh:max(1100px,calc(100vh - 72px))}
 /* The whole drawing in one screen: no taller than the window (less room for the section's heading), so
    it shrinks with a short window, but never below 792 px (0.72 of its size), where its smallest labels
    are still 7 px. Drawn from the left edge; a short window leaves room on its right. */
-.dgw svg{display:block;width:100%;min-width:940px;height:auto;max-height:var(--dgh)}
+.dgw svg{display:block;width:100%;min-width:940px;height:auto;max-height:var(--dgh);max-width:calc(var(--dgh) * 12 / 11)}
 /* Full screen (fullDiagram): the live diagram over the whole page, fitted to the screen; on a phone,
    the full-size wide diagram to pan and pinch. The page under it keeps its place (a spacer). */
 #dgsec.full{position:fixed;inset:0;z-index:60;margin:0;padding:18px 28px calc(18px + env(safe-area-inset-bottom));background:var(--paper);display:flex;flex-direction:column}
@@ -1552,18 +1554,18 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
  .ctrs .tr>:nth-child(6)::after{content:" restarts"}.ctrs .tr>:nth-child(7)::after{content:" cpu"}.ctrs .tr>:nth-child(8)::after{content:" ram"}
  .ctrs .tr>:nth-child(6)::after,.ctrs .tr>:nth-child(7)::after,.ctrs .tr>:nth-child(8)::after{color:var(--mute)}
  .ctrs .tr .flags{margin-left:auto;padding-left:14px;max-height:none;justify-content:flex-end}}
-/* Large screens: the diagram and the two boxes side by side, the boxes one above the other; the
-   containers in two halves. */
-@media(min-width:1800px){.pair{--dgh:max(792px,calc(100vh - 72px))}
+/* Large screens: the containers in two halves. */
+@media(min-width:1800px){
  .ctrs.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 48px;align-items:start;overflow-x:visible}
  .ctrs.two .tr,.ctrs.two .grp{min-width:0}
- .ctrs.two .tr{grid-template-columns:10px minmax(0,1.25fr) minmax(0,1.6fr) 66px 90px 50px 46px 62px minmax(0,1.1fr);gap:12px}
+ .ctrs.two .tr{grid-template-columns:10px minmax(0,1.25fr) minmax(0,1.6fr) 66px 90px 50px 46px 62px minmax(0,1.1fr);gap:12px}}
+/* Very large screens: the diagram, at its own size or larger, and the two boxes beside it, one above
+   the other. Narrower, the boxes go under the diagram, which then keeps its size. */
+@media(min-width:2400px){
  .pair{display:grid;grid-template-columns:minmax(0,calc(var(--dgh) * 12 / 11)) minmax(604px,1fr);gap:0 48px;align-items:start}
  .pair>*{min-width:0}.pair .boxes{grid-template-columns:1fr;row-gap:30px}
  .pair .bxh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:34px 28px;column-gap:12px;height:auto;padding:10px 0 8px}
  .pair .bxh .id{display:contents}.pair .bxh .role{grid-area:2/1/3/4;align-self:start;white-space:normal;line-height:13px;max-height:26px}}
-/* Very large screens: the two boxes side by side too, so the page is about one screen tall. */
-@media(min-width:2400px){.pair{grid-template-columns:minmax(940px,1fr) minmax(0,1210px)}.pair .boxes{grid-template-columns:1fr 1fr;column-gap:40px}}
 @media(max-width:1180px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.cell:nth-child(3n+1){padding-left:0}.mast{grid-template-columns:auto 1fr;row-gap:12px}.spec{grid-column:1/-1;grid-row:2;padding-bottom:0}}
 @media(max-width:980px){.bxh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:34px 28px;column-gap:12px;height:auto;padding:10px 0 8px} .bxh .id{display:contents}.bxh .role{grid-area:2/1/3/4;align-self:start;white-space:normal;line-height:13px;max-height:26px}
  .boxes,.cols{grid-template-columns:1fr}.cols{row-gap:46px}.call{grid-template-columns:1fr;height:auto}.ci{border-right:0;border-bottom:1px solid var(--hair);height:150px}.tabs,pre.code{margin-left:0}
