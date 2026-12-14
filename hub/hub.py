@@ -381,16 +381,20 @@ def collect_inflight():
 # ends: the engines add a reply's tokens to their totals as it finishes). While llama-swap has a
 # request open on a loaded model, this reads that model's /slots once a second: llama.cpp and Halogen
 # count each slot's tokens as they are written (llama.cpp under next_token, Halogen at the top). A
-# slot counted with no token yet is reading its prompt. Image and video models have no /slots.
+# slot counted with no token yet is reading its prompt: both count the prompt's tokens read so far as
+# they go (n_prompt_tokens_processed, in steps of a batch, 1–2k tokens) and those taken from the prompt
+# cache, but neither says how long the prompt is, so the hub shows how far it has read, not a share.
+# Image and video models have no /slots.
 SLOTS_ENGINES = ("llama.cpp", "Halogen", "Gufo")
-LIVE_TOK = {}       # model -> {"tps": tokens a second over the last ~3 s, "written": tokens so far, "reading": slots}
-LIVE_SEEN = {}      # (model, slot) -> (task, tokens) at the last read
-LIVE_RATE = {}      # model -> [(time, tokens counted since it was first read)], the last ~3 s
+LIVE_TOK = {}       # model -> {"tps", "written", "reading": slots, "read", "cached", "read_tps"}: see collect_live
+LIVE_SEEN = {}      # (model, slot) -> (task, tokens written, prompt tokens read) at the last look
+LIVE_RATE = {}      # model -> [(time, tokens written, prompt tokens read: each counted since first seen)], ~3 s
 NO_SLOTS = {}       # model -> when its /slots last failed: not asked again for a minute
 
 
 def slots(model):
-    """(slot, task, tokens written, reading its prompt) for each slot of model that is working."""
+    """(slot, task, tokens written, reading its prompt, prompt tokens read, from the cache) for each
+    slot of model that is working."""
     out = []
     for s in get_json(f"http://127.0.0.1:8080/upstream/{urllib.parse.quote(model, safe='')}/slots", 2) or []:
         if not isinstance(s, dict) or not s.get("is_processing"):
@@ -398,7 +402,8 @@ def slots(model):
         nt = s.get("next_token")
         nt = (nt[0] if isinstance(nt, list) and nt else nt) if nt else {}
         n = int(s.get("n_decoded", (nt or {}).get("n_decoded", 0)) or 0)
-        out.append((s.get("id"), s.get("id_task"), n, n == 0))
+        out.append((s.get("id"), s.get("id_task"), n, n == 0, int(s.get("n_prompt_tokens_processed") or 0),
+                    int(s.get("n_prompt_tokens_cache") or 0)))
     return out
 
 
@@ -424,24 +429,26 @@ def collect_live():
                     NO_SLOTS[m] = time.time()
                     LIVE_TOK.pop(m, None)
                     continue
-                now, new = time.time(), 0
-                for sid, task, n, _ in working:
+                now, new, new_read = time.time(), 0, 0
+                for sid, task, n, _, rd, _ in working:
                     last = LIVE_SEEN.get((m, sid))
-                    if last and last[0] == task and n >= last[1]:
-                        new += n - last[1]
-                    elif last:           # a new reply on this slot since the last read: all of it is new
-                        new += n
-                    LIVE_SEEN[(m, sid)] = (task, n)
+                    if last and last[0] == task and n >= last[1] and rd >= last[2]:
+                        new, new_read = new + n - last[1], new_read + rd - last[2]
+                    elif last:           # a new reply on this slot since the last look: all of it is new
+                        new, new_read = new + n, new_read + rd
+                    LIVE_SEEN[(m, sid)] = (task, n, rd)
                 for k in [k for k in LIVE_SEEN if k[0] == m and k[1] not in {w[0] for w in working}]:
                     LIVE_SEEN.pop(k, None)
                 rate = LIVE_RATE.setdefault(m, [])
-                rate.append((now, (rate[-1][1] if rate else 0) + new))
+                rate.append((now, (rate[-1][1] if rate else 0) + new, (rate[-1][2] if rate else 0) + new_read))
                 while len(rate) > 2 and now - rate[1][0] >= 3:
                     rate.pop(0)
                 span = rate[-1][0] - rate[0][0]
-                LIVE_TOK[m] = {"tps": round((rate[-1][1] - rate[0][1]) / span, 1) if span >= 0.8 else None,
-                               "written": sum(w[2] for w in working), "reading": sum(w[3] for w in working),
-                               "slots": len(working)}
+                per_s = lambda k: round((rate[-1][k] - rate[0][k]) / span, 1) if span >= 0.8 else None
+                reading = [w for w in working if w[3]]
+                LIVE_TOK[m] = {"tps": per_s(1), "written": sum(w[2] for w in working), "reading": len(reading),
+                               "read": sum(w[4] for w in reading), "cached": sum(w[5] for w in reading),
+                               "read_tps": per_s(2) if reading else None, "slots": len(working)}
         except Exception as e:
             print("hub: live tokens:", e, flush=True)
         time.sleep(max(0.2, 1 - (time.time() - t0)))
@@ -1686,7 +1693,7 @@ function drawKpis(){const pm=PM();
   ['Endpoints up',`<div class="num${upN<eps.length?' red':''}">${upN}<small>/ ${eps.length}</small></div>`,`${BOXES.filter(isUp).length} of 2 boxes${ST.nas==null?'':' · NAS '+(ST.nas?'up':'down')}`,
    cap(pm.ok?`${tg.filter(t=>t.up).length}/${tg.length} scrape targets up`:'prometheus not answering')],
   ['Writing now',`<div class="num">${tps(gen)}<small>tok/s</small></div>`,`${t24s} tokens in 24 h`,spark(BOXES.map(n=>[n,SER('gen')[n]]),200,30)],
-  ['Requests',`<div class="num">${infl}<small>running</small></div>`,(wn=>wn?`${fmtN(wn)} tokens written · ${qd} queued`:`${qd} queued`)(BOXES.reduce((a,n)=>a+(writtenBox(n)||0),0)),cap(BOXES.map(n=>`${n} ${nopen(n)}`).join(' · '))],
+  ['Requests',`<div class="num">${infl}<small>running</small></div>`,((wn,rn)=>wn?`${fmtN(wn)} tokens written · ${qd} queued`:rn?`${fmtN(rn)} prompt tokens read · ${qd} queued`:`${qd} queued`)(BOXES.reduce((a,n)=>a+(writtenBox(n)||0),0),BOXES.reduce((a,n)=>a+((readBox(n)||{}).read||0),0)),cap(BOXES.map(n=>`${n} ${nopen(n)}`).join(' · '))],
   ['GPU memory',`<div class="num">${tot?Math.round(used/GiB):'—'}<small>/ ${tot?Math.round(tot/GiB):'—'} GiB</small></div>`,tot?gib(tot-used)+' free':'—',`<div style="display:grid;gap:4px;align-content:end;height:30px">${duo('pollux')}${duo('castor')}</div>`],
   ['GPU power',`<div class="num">${Math.round(W)}<small>W</small></div>`,BOXES.map(n=>`${n} ${PB(n).gpu_temp!=null?Math.round(PB(n).gpu_temp)+' °C':'—'}`).join(' · '),spark(BOXES.map(n=>[n,SER('watts')[n]]),200,30)],
   ['Last backup',`<div class="num${old?' red':''}">${ba?`${ba[0]}<small>${ba[1]} ago</small>`:'—'}</div>`,bk.ts?`${gb(bk.bytes)} to the NAS`:'none recorded yet',cap('nightly · keeps 14')]];
@@ -1872,6 +1879,10 @@ const liveOf=(n,id)=>(B(n).live||{})[id];
 // Tokens written so far by the replies being written now: one model's, or a box's (null: no live count).
 const fmtN=v=>v>=1e5?Math.round(v/1e3)+'k':Math.round(v).toLocaleString('en-US');   // 99,999 at most: fits the row
 const writtenBox=n=>{const lv=B(n).live;return lv?Object.values(lv).reduce((a,m)=>a+(m.written||0),0):null};
+// A prompt being read: tokens read so far and how fast, over the slots reading one (the engines do not
+// say how long the prompt is, so no share of it).
+const readBox=n=>{const ms=Object.values(B(n).live||{}).filter(m=>m.reading);
+ return ms.length?{read:ms.reduce((a,m)=>a+(m.read||0),0),tps:ms.some(m=>m.read_tps!=null)?ms.reduce((a,m)=>a+(m.read_tps||0),0):null}:null};
 const writing=n=>{const l=LIVE(n),b=B(n);return l?l.some(q=>(b.loaded||[]).includes(q.model)):busy(n)};
 function flows(){const f={},cl=!!B('castor').cluster,o=TR('pollux','open-webui'),mx=a=>Math.max(0,...a);
  const srv=n=>{const l=LIVE(n);return (l?l.length:busy(n))?Math.max(((B(n).traffic||{}).llm)||0,1):0};
@@ -1909,7 +1920,7 @@ function drawDiagram(){
   const engines=[...new Set((b.loaded||[]).concat(b.starting||[]).map(m=>(b.engines||{})[m]).filter(Boolean))];
   put('dsw-'+box,`<line class="hair" x1="${sw.x}" y1="${y+54}" x2="${sw.x+sw.w}" y2="${y+54}"/>
    <text class="d1 ${st[0]}" x="${x}" y="${y+78}">${st[1]}</text>
-   <text class="d2" x="${x}" y="${y+100}">${tps(nowTps(box))} tok/s out</text>
+   <text class="d2" x="${x}" y="${y+100}">${st[1]==='Reading'&&readBox(box)?(r=>`${fmtN(r.read)} read`+(r.tps!=null?` · ${tps(r.tps)}/s`:''))(readBox(box)):tps(nowTps(box))+' tok/s out'}</text>
    <text class="d2" x="${x}" y="${y+118}">${LIVE(box)?LIVE(box).filter(q=>!q.done).length:p.inflight||0} running · ${p.queued||0} queued</text>
    <text class="d2" id="dse-${box}" x="${x}" y="${y+138}" style="fill:var(--mute)">${esc(engines.join(' · ')||'no engine running')}</text>`);
   // as many engines as fit inside the box, then how many more
@@ -1928,11 +1939,11 @@ function drawDiagram(){
   else if(!rows.length)h+=two?`<text class="meng" x="${X+16}" y="${Y+60}">Nothing loaded. The first request for a model</text><text class="meng" x="${X+16}" y="${Y+78}">loads it (5–60 s).</text>`
    :`<text class="meng" x="${X+16}" y="${Y+60}">Nothing loaded. The first request for a model loads it (5–60 s).</text>`;
   shown.forEach((r,i)=>{const yy=Y+58+i*rh,spd=p.speed&&p.speed[r.id],kv=p.kv&&p.kv[r.id],wr=(p.busy&&p.busy[r.id])||(LIVE(box)||[]).some(q=>q.model===r.id),
-    gm=r.gb??mem.g[r.id],eng=r.eng||(b.engines||{})[r.id]||'',lv=liveOf(box,r.id),sp=r.ld?'loading…':lv&&lv.tps!=null&&lv.written?tps(lv.tps)+' tok/s':lv&&lv.reading?'reading…':spd?tps(spd)+' tok/s':'',gt=gm!=null?gib(gm):'',wt=lv&&lv.written?fmtN(lv.written)+' tokens':'';
-   h+=`<g><title>${esc([r.id,eng,gm!=null?gib(gm)+' of GPU memory':'',wr?'writing'+(lv&&lv.written?`: ${lv.written} tokens so far`:''):'',kv?`KV cache ${Math.round(kv*100)}% full`:''].filter(Boolean).join(' · '))}</title>
+    gm=r.gb??mem.g[r.id],eng=r.eng||(b.engines||{})[r.id]||'',lv=liveOf(box,r.id),rd=lv&&lv.reading&&!lv.written,sp=r.ld?'loading…':lv&&lv.tps!=null&&lv.written?tps(lv.tps)+' tok/s':rd?(lv.read_tps!=null&&lv.read?tps(lv.read_tps)+' tok/s in':'reading…'):spd?tps(spd)+' tok/s':'',gt=gm!=null?gib(gm):'',wt=lv&&lv.written?fmtN(lv.written)+' tokens':rd&&lv.read?fmtN(lv.read)+' read':'',ch=rd&&lv.cached?fmtN(lv.cached)+' cached':'';
+   h+=`<g><title>${esc([r.id,eng,gm!=null?gib(gm)+' of GPU memory':'',rd?`reading its prompt: ${fmtN(lv.read||0)} tokens read`+(lv.cached?`, ${fmtN(lv.cached)} from the prompt cache`:''):wr?'writing'+(lv&&lv.written?`: ${lv.written} tokens so far`:''):'',kv?`KV cache ${Math.round(kv*100)}% full`:''].filter(Boolean).join(' · '))}</title>
    <rect class="mk ${box}" x="${X+16}" y="${yy-8}" width="7" height="7" ${r.ld?'opacity=".35"':''}${r.other?' style="fill:var(--faint)"':''}/><text class="mid${r.other?' oth':''}" x="${X+32}" y="${yy}">${esc(r.id)}</text>`+
    (two?`<text class="mspd${wr?' wr':''}" x="${R}" y="${yy}" text-anchor="end">${sp}</text>
-   <text class="meng" x="${X+32}" y="${yy+16}">${esc(eng)}${wt?` · <tspan class="mwt">${wt}</tspan>`:''}</text><text class="mgb" x="${R}" y="${yy+16}" text-anchor="end">${gt}</text></g>`
+   <text class="meng" x="${X+32}" y="${yy+16}">${esc(eng)}${wt?` · <tspan class="mwt">${wt}</tspan>`:''}${ch?` · ${ch}`:''}</text><text class="mgb" x="${R}" y="${yy+16}" text-anchor="end">${gt}</text></g>`
    :`<text class="meng${wt?' mwt':''}" x="${X+244}" y="${yy}">${wt||esc(eng)}</text>
    <text class="mgb" x="${X+392}" y="${yy}" text-anchor="end">${gt}</text>
    <text class="mspd${wr?' wr':''}" x="${R}" y="${yy}" text-anchor="end">${sp}</text></g>`)+
