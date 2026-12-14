@@ -1424,7 +1424,11 @@ a{color:inherit}
 .tr{display:grid;align-items:center;gap:16px;border-bottom:1px solid var(--hair);min-width:900px}
 .tr.th{height:34px;border-bottom:1px solid var(--ink);color:var(--mute)}
 .models .tr{grid-template-columns:10px minmax(0,2.2fr) minmax(0,1.8fr) 78px 62px 62px 96px 74px;padding-left:0;transition:background .15s}
-.models .tr:not(.th){height:56px;cursor:pointer}
+.models .tr:not(.th){height:48px;cursor:pointer}
+/* the kinds of model above the list (drawModels): one kind at a time */
+.kt{display:flex;gap:26px;height:40px;align-items:stretch;border-bottom:1px solid var(--hair);overflow-x:auto;scrollbar-width:none}.kt::-webkit-scrollbar{display:none}
+.kt button{flex:none;font:inherit;letter-spacing:inherit;text-transform:inherit;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:0;color:var(--mute);cursor:pointer}
+.kt button:hover{color:var(--ink)}.kt button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}.kt button i{font-style:normal;color:var(--faint);margin-left:7px}
 .models .tr:not(.th):hover{background:rgba(17,17,16,.035)}
 .models .tr.sel{background:var(--paper2);box-shadow:inset 3px 0 0 var(--ink)}
 .sq{width:8px;height:8px;border:1.5px solid var(--faint);margin-left:1px}
@@ -1544,6 +1548,7 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
  .sh{grid-template-columns:40px minmax(0,1fr);grid-template-rows:24px auto;row-gap:6px;height:auto}
  .sh .note{grid-column:1/-1;justify-self:start;white-space:normal;line-height:13px}
  .models .call{min-width:0;padding-left:14px}
+ .kt{gap:18px}
  .tbl.models,.tbl.eps{overflow-x:visible}.models .tr,.eps .tr{min-width:0}.models .tr.th,.eps .tr.th{display:none}
  .models .tr:not(.th){height:auto;grid-template-columns:10px auto auto minmax(0,1fr) auto;gap:5px 14px;padding:12px 0;align-items:center}
  .models .tr>.sq{grid-area:1/1;align-self:start;margin-top:5px}.models .tr>.nm2{grid-area:1/2/3/5}
@@ -1601,6 +1606,7 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
  <div class="tbl ctrs" id="ctrs"></div></section>
 
 <section class="sec" data-pg="connect"><div class="sh"><span class="no">01</span><h2>Models</h2><span class="note cap" id="mmeta"></span></div>
+ <div class="kt cap" id="ktabs" role="tablist" aria-label="Kind of model"></div>
  <div class="tbl models" id="models"></div>
  <div class="call" id="call"><div class="ci" id="callinfo"></div><div><div class="tabs" id="tabs"></div><pre class="code" id="code"></pre></div></div></section>
 
@@ -2076,7 +2082,7 @@ const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','qwen3.8-flash-next-1m','qwen4
 const rank=id=>{const i=ORDER.indexOf(id);return i<0?ORDER.length:i};
 // Load and Unload buttons for the image and video models (CONTROL in hub.py).
 const CONTROL=['qwen-image-edit','qwen-rapid-sfw','qwen-rapid-nsfw','z-image-turbo','qwen-image-2.1','qwen-image-2.1-nsfw','chroma-uncanny','minimax-h3','ltx-2.3'];
-const kind=id=>/embedding/.test(id)?'embed':/rerank/.test(id)?'rerank':/image|chroma/.test(id)?'image':/minimax-h3|ltx/.test(id)?'video':'chat';
+const kind=id=>/embedding/.test(id)?'embed':/rerank/.test(id)?'rerank':/image|chroma|rapid/.test(id)?'image':/minimax-h3|ltx/.test(id)?'video':'chat';
 let SEL=null,TAB='curl';
 // Each box's model list as last seen, so a box that stops answering keeps its rows (marked unreachable)
 // instead of the table, and everything under it, shrinking.
@@ -2087,9 +2093,17 @@ function known(n){const b=B(n);if(b.models&&b.models.length){const keep=JSON.str
 function allModels(){const out=[];for(const n of BOXES){const b=B(n),[list,stale]=known(n);let ms=list.slice();if(n==='castor')ms.push(CLUSTER);
  for(const m of ms){const on=!stale&&(m.id==='cluster'?!!b.cluster:(b.loaded||[]).includes(m.id)),ld=!stale&&(b.starting||[]).includes(m.id);out.push({...m,box:n,on,ld,gone:stale&&m.id!=='cluster'||b.down})}}
  return out.sort((a,b)=>rank(a.id)-rank(b.id)||a.id.localeCompare(b.id))}
-function drawModels(){const ms=allModels(),bench=PM().bench||{};
+// The list shows one kind of model at a time (KINDS), chat first: the choice is kept in this browser.
+const KINDS=[['chat','Chat'],['image','Images'],['video','Video'],['search','Search'],['all','All']];
+const kindOf=id=>{const k=kind(id);return k==='embed'||k==='rerank'?'search':k};
+let KIND='chat';try{KIND=localStorage.getItem('bstar-kind')||'chat'}catch(e){}
+function drawModels(){const every=allModels(),bench=PM().bench||{};
+ const n=k=>k==='all'?every.length:every.filter(m=>kindOf(m.id)===k).length;
+ if(!KINDS.some(([k])=>k===KIND)||!n(KIND))KIND='all';
+ const ms=KIND==='all'?every:every.filter(m=>kindOf(m.id)===KIND);
  if(!SEL||!ms.find(m=>m.id===SEL))SEL=(ms.find(m=>kind(m.id)==='chat')||ms[0]||{}).id;
- setText('mmeta',`${ms.length} models · ${ms.filter(m=>m.on).length} in memory · click one for how to call it, under it`);
+ setText('mmeta',`${every.length} models · ${every.filter(m=>m.on).length} in memory · click one for how to call it, under it`);
+ put('ktabs',KINDS.filter(([k])=>k==='all'||n(k)).map(([k,l])=>`<button role="tab" aria-selected="${k===KIND}" data-kind="${k}">${l}<i>${n(k)}</i></button>`).join(''));
  const head=`<div class="tr th cap"><span></span><span>Model</span><span>API id</span><span>Box</span><span class="r">Context</span><span class="r">tok/s</span><span>State</span><span></span></div>`;
  const rows=ms.map(m=>{const p=PB(m.box),lt=liveOf(m.box,m.id),live=lt&&lt.tps!=null&&lt.written?lt.tps:m.on&&p.speed&&p.speed[m.id],bn=bench[m.id]&&bench[m.id].generation,c=CONTROL.includes(m.id);
   const spd=live?`<span class="ink" title="${lt&&lt.tps!=null&&lt.written?'writing now':'last request'}">${tps(live)}</span>`:bn?`<span class="mute" title="make bench">${tps(bn)}</span>`:'<span class="faint">—</span>';
@@ -2296,7 +2310,8 @@ function copy(t,el){const was=el.textContent,done=()=>{el.textContent='Copied';s
  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).then(done);
  const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();   // plain HTTP: no clipboard API
  try{document.execCommand('copy');done()}finally{ta.remove()}}
-document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-up],[data-tab],[data-copycode],[data-sel],[data-svc]');if(!t)return;
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-up],[data-tab],[data-copycode],[data-sel],[data-svc],[data-kind]');if(!t)return;
+ if(t.dataset.kind){KIND=t.dataset.kind;try{localStorage.setItem('bstar-kind',KIND)}catch(e){}return drawModels()}
  if(t.dataset.copy!=null){ev.stopPropagation();return copy(t.dataset.copy,t)}
  if(t.dataset.ctl){ev.stopPropagation();return ctl(t.dataset.ctl,t.dataset.id,t)}
  if(t.dataset.vpn){ev.stopPropagation();return vpnSet(t.dataset.vpn,t)}
