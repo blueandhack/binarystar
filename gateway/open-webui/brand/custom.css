@@ -408,6 +408,27 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
     the send button stay in sight. */
  #chat-input{font-size:max(16px,1em)!important}
  #chat-input-container{max-height:calc(var(--bstar-vh,100dvh) * .4)}
+
+ /* Settings, as a phone's settings app: its sections listed down the screen under their group
+    names (Open WebUI strings all of them, 29 for an admin, along one row that scrolls sideways and
+    hides the names), and one section at a time as a page, its breadcrumb for a title. touch.js
+    marks the panel "list" or "page" and makes Back return from a page to the list. */
+ #settings-tabs-container{padding-top:env(safe-area-inset-top)}
+ [data-bstar-settings=list]>#settings-tabs-container{flex:1;min-height:0;border-bottom:0}
+ [data-bstar-settings=list]>#settings-tabs-container~*{display:none}
+ [data-bstar-settings=list]>#settings-tabs-container>.relative{flex:1}
+ [data-bstar-settings=list] #settings-tabs-container .tabs{flex-direction:column;flex-wrap:nowrap;max-height:none;overflow:hidden auto;
+  padding:0 0 max(16px,env(safe-area-inset-bottom))}
+ [data-bstar-settings=list] #settings-tabs-container .tabs span.hidden{display:block;margin:0;padding:24px 16px 8px;
+  border-bottom:1px solid var(--bstar-ink);color:var(--bstar-ink)!important}
+ [data-bstar-settings=list] #settings-tabs-container .tabs [role=tab]{width:100%;height:auto;min-height:52px;margin:0;padding:0 16px;gap:14px;
+  font-size:16px;color:var(--bstar-ink)!important;background:none!important;border-bottom:1px solid var(--bstar-hair)}
+ [data-bstar-settings=list] #settings-tabs-container .tabs [role=tab] *{font-size:inherit}
+ [data-bstar-settings=list] #settings-tabs-container .tabs [role=tab] :is(svg,.size-4){width:20px;height:20px}
+ [data-bstar-settings=list] #settings-tabs-container .tabs [role=tab]::after{content:"";flex:none;margin-inline-start:auto;width:8px;height:8px;
+  border:solid var(--bstar-mute);border-width:1.5px 1.5px 0 0;rotate:45deg}
+ [data-bstar-settings=list] #settings-tabs-container .tabs [role=tab][aria-selected=true]{box-shadow:inset 2px 0 0 var(--bstar-ink);font-weight:500}
+ [data-bstar-settings=page]>#settings-tabs-container>:not(:first-child){display:none}
 }
 @keyframes bstar-sheet{from{translate:0 100%}}
 @keyframes bstar-fade{from{opacity:0}}

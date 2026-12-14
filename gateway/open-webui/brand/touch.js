@@ -15,6 +15,8 @@
    - A message's buttons on every message, not only under the pointer (custom.css draws them); a
      reply keeps Edit, Copy, Read Aloud and Regenerate, and More opens the rest as a sheet of named
      rows, with the reply's token counts.
+   - Settings on a phone as a list of its sections; one opens as a page, and Back returns to the
+     list.
    - The height the keyboard leaves (--bstar-vh on <html>): a phone's keyboard covers the page
      without shrinking 100dvh, so custom.css caps the message box by this instead. */
 (() => {
@@ -359,8 +361,36 @@
     document.body.append(root);
   }
 
+  /* ---- Settings: a list of its sections, then a section as a page (phones) ---- */
+  // Open WebUI strings all its sections (29 for an admin) along one row that scrolls sideways.
+  // custom.css lists them down the screen under their group names while the panel is marked
+  // "list", and gives a section the whole screen while it is marked "page"; Back then returns to
+  // the list instead of closing Settings.
+  const NAV = 'settings-tabs-container';
+  function settings() {
+    const nav = document.getElementById(NAV);
+    if (nav && !nav.parentElement.dataset.bstarSettings) nav.parentElement.dataset.bstarSettings = 'list';
+  }
+  document.addEventListener('click', e => {
+    const nav = document.getElementById(NAV);
+    if (!PHONE.matches || !nav || !nav.contains(e.target)) return;
+    const box = nav.parentElement;
+    if (e.target.closest('[role=tab]')) { box.dataset.bstarSettings = 'page'; return; }
+    if (e.target.closest('[aria-label=Search]')) { box.dataset.bstarSettings = 'list'; return; }
+    const back = nav.firstElementChild?.querySelector('button');      // Back: first in the top row
+    if (box.dataset.bstarSettings === 'page' && back && back.contains(e.target)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      box.dataset.bstarSettings = 'list';
+    }
+  }, true);
+
   let queued = false;
-  const tidyAll = () => { queued = false; document.querySelectorAll('#messages-container .buttons').forEach(tidy); };
+  const tidyAll = () => {
+    queued = false;
+    document.querySelectorAll('#messages-container .buttons').forEach(tidy);
+    settings();
+  };
   new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(tidyAll); } })
     .observe(document.documentElement, { childList: true, subtree: true });
 })();
