@@ -2391,7 +2391,7 @@ NARROW.addEventListener('change',redrawDiagram);
 // another page closes it.
 let DGSP=null;
 function fullDiagram(on){if(on===FULL)return;const sec=$('dgsec');
- if(on){DGSP=document.createElement('div');DGSP.style.height=sec.offsetHeight+'px';sec.before(DGSP);FULL=true;sec.classList.add('full');
+ if(on){DGSP=document.createElement('div');DGSP.style.height=sec.offsetHeight+'px';DGSP.style.marginTop=getComputedStyle(sec).marginTop;sec.before(DGSP);FULL=true;sec.classList.add('full');
   document.documentElement.style.overflow='hidden';try{const r=document.documentElement.requestFullscreen;if(r&&!document.fullscreenElement)r.call(document.documentElement).catch(()=>{})}catch(e){}}
  else{FULL=false;sec.classList.remove('full');if(DGSP){DGSP.remove();DGSP=null}document.documentElement.style.overflow='';
   if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{})}
