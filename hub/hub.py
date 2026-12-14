@@ -890,11 +890,13 @@ def vpn():
             pass      # no tunnel: switched off, or still starting
         r = log.get("tunnels", {}).get(name) or {}
         if r.get("ip") and r.get("ip") == t.get("ip"):
-            t.update(since=r.get("since"), due=r.get("due"))
+            t.update(since=r.get("since"), due=r.get("due"), via=r.get("via"))
         tunnels.append(t)
+    # the four Gluetun tunnels behind the three tools (gateway/compose.vpn.yaml): which one is the spare
+    spare = [{"name": k, **v} for k, v in (log.get("pool") or {}).items() if v.get("use") in ("spare", "draining")]
     up = sum(1 for t in tunnels if t["status"] == "running" and t.get("ip"))
     return {"want": vpn_want(), "tunnels": tunnels, "up": up, "any": any(t["status"] for t in tunnels),
-            "moves": log.get("moves", [])[-5:]}
+            "moves": log.get("moves", [])[-5:], "spare": spare}
 
 
 def vpn_switch(want):
@@ -1856,6 +1858,7 @@ const TUN=['vpn-search','vpn-read','vpn-code'],HELP=['docling','kokoro','videos'
 const VER=s=>String(s||'').replace(/^1\.1\.1-dev /,'').replace(/^v(?=\d+\.)/,'').replace(/^(\d{4}\.\d+\.\d+)-\w+$/,'$1');
 const verOf=n=>{const p=PB(n.box),vs=p.versions||{},ct=p.ct||{};
  if(n.swap)return VER(vs['llama-swap']);if(n.engine)return VER(vs.halogen);if(n.id==='cluster')return VER(vs['llama.cpp']);
+ if(n.tunnel)return VER((ct['tunnel-1']||{}).version);   // Gluetun's: the four tunnels share one image
  return VER(((n.ct&&ct[n.ct[0]])||{}).version)};   // its own container's: a tunnel's tools have theirs
 function setVer(id,t){const el=$(id),bg=$(id+'-bg');if(!el||el.textContent===t)return;el.textContent=t;if(!bg)return;
  const b=t?el.getBBox():{x:0,y:0,width:0,height:0};bg.setAttribute('x',b.x-3);bg.setAttribute('y',b.y);bg.setAttribute('width',b.width&&b.width+6);bg.setAttribute('height',b.height)}
@@ -2079,7 +2082,8 @@ function vpnRow(n){const b=B(n),v=b.vpn,none=t=>`<div class="one m mute">${t}</d
  if(VPNP&&(VPNP.want===v.want&&done||Date.now()-VPNP.t>180000))VPNP=null;
  const busy=VPNP||!done,ago=s=>{const m=Math.max(0,Math.round((Date.now()/1000-s)/60));return m<60?m+' min':Math.floor(m/60)+' h '+m%60+' min'};
  const cities=v.tunnels.map(t=>t.ip?esc(t.city||'connected'):'<span class="red">down</span>').join(' · ');
- const tip=v.tunnels.map(t=>`${t.tool}: ${t.ip?`${t.city||''}, ${t.country||''} · ${t.ip}${t.since?' · since '+ago(t.since)+' ago':''}`:'not connected'}`)
+ const tip=v.tunnels.map(t=>`${t.tool}: ${t.ip?`${t.city||''}, ${t.country||''} · ${t.ip}${t.via?' · '+t.via:''}${t.since?' · since '+ago(t.since)+' ago':''}`:'not connected'}`)
+  .concat((v.spare||[]).map(s=>`${s.use==='draining'?'spare, finishing its last connections':'spare'}: ${s.name}${s.city?' · '+s.city:''}`))
   .concat(v.moves.length?['','last moves:'].concat(v.moves.slice().reverse().map(m=>`${new Date(m.t*1000).toTimeString().slice(0,5)} ${m.tunnel.replace('vpn-','')}: ${m.from} → ${m.to}`)):[]).join('\n');
  const txt=v.want==='off'?(busy?'switching off':`<span class="ink">off</span><span class="mute"> · tools use the home connection</span>`)
   :done?`<span class="ink">on</span><span class="mute"> · ${cities}</span>`:busy&&VPNP?'switching on':`<span class="red">on · ${v.up} of ${v.tunnels.length} up</span><span class="mute"> · ${cities}</span>`;

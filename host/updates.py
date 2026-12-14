@@ -81,7 +81,10 @@ PROBES = {
     "docling": (["python3", "-c", PY_VERSION, "docling-serve"], r"(\S+)"),
     "kokoro": (["cat", "/app/VERSION"], r"(\S+)"),
     "playwright": (["node", "-p", "require('/opt/playwright/node_modules/playwright/package.json').version"], r"(\S+)"),
-    "vpn-search": "label", "vpn-read": "label", "vpn-code": "label",
+    "tunnel-1": "label", "tunnel-2": "label", "tunnel-3": "label", "tunnel-4": "label",
+    "vpn-search": (["sh", "-c", ". /etc/os-release; echo $VERSION_ID"], r"(\S+)"),   # the tools' networks: their Alpine
+    "vpn-read": (["sh", "-c", ". /etc/os-release; echo $VERSION_ID"], r"(\S+)"),
+    "vpn-code": (["sh", "-c", ". /etc/os-release; echo $VERSION_ID"], r"(\S+)"),
 }
 
 

@@ -13,21 +13,25 @@ No file, or no NORDVPN_PRIVATE_KEY in .env, is the same as make gateway always d
 is set. Switching recreates the tools and Open WebUI's resolver (gateway/resolver.py), not
 Open WebUI: the chat page stays up, and web search, page reading and code are back in 10-30 s.
 
-The moves. A timer runs `rotate` every 5 minutes. Each tunnel stays on its server for a random 1-3
-hours; then, once its tool has been idle for 10 s (under 32 KiB through the tunnel), it reconnects,
-and Gluetun picks another random server in NORDVPN_COUNTRY. A tool that is never idle is moved
-anyway an hour after it was due (a request in flight then fails). The tunnels keep to different
-cities, and every move goes to a new city: a move tries up to 5 servers for a city that is neither
-the tunnel's own nor one the other two are in, and two tunnels that land in one city (at a start, or
-when Gluetun reconnects on its own) are split up at the next run. If no such city comes up (a country
-with few NordVPN cities), it keeps the last server it got, and a clash with another tunnel is tried
-again an hour later. Each move is logged (journalctl -u bstar-vpn-rotate) and
-kept in gateway/state/rotate/vpn.json, which the hub shows. The reconnect needs VPN_CONTROL_KEY from
+The moves. Four Gluetun tunnels carry the three tools' traffic (gateway/compose.vpn.yaml): three in use,
+one per tool, and a spare. A timer runs `rotate` every 2 minutes. Each tool stays on its tunnel's server
+for a random 1-3 hours; then the spare reconnects, and Gluetun picks another random server in
+NORDVPN_COUNTRY, until it lands in a city none of the tools is in (up to 5 servers; retries cost
+nothing, since no traffic uses the spare). Only then does the tool move to it (vpn-net.sh use): new
+connections take the new tunnel at once, and open ones finish on the old one, so a move interrupts
+nothing, busy or not. The old tunnel becomes the spare once nothing is left on it (or after 15
+minutes), so moves happen one at a time. A tool whose tunnel is down (Gluetun reconnecting by itself)
+moves to the spare at the next run, without waiting for it to drain. Two tools that land in one city
+(at a start, or when Gluetun reconnects by itself) are split up at the next run. If no free city comes
+up (a country with few NordVPN cities), the tool moves to the last server the spare got, and a clash
+with another tool is tried again an hour later. Each move is logged (journalctl -u bstar-vpn-rotate)
+and kept in gateway/state/rotate/vpn.json, which the hub shows; gateway/state/rotate/routes keeps
+which tunnel each tool uses, for when its network restarts. The reconnect needs VPN_CONTROL_KEY from
 .env (gateway/gluetun-auth.toml).
 
   sudo ./host/vpn.py install     # the path unit and the timer (once, on pollux; make vpn-switch)
   sudo ./host/vpn.py apply       # what the path unit runs: apply gateway/state/vpn now
-  sudo ./host/vpn.py rotate      # what the timer runs: move the tunnels that are due
+  sudo ./host/vpn.py rotate      # what the timer runs: move the tools that are due
   sudo ./host/vpn.py uninstall   # remove the units (the VPN stays as it is)
 """
 import fcntl
@@ -45,18 +49,22 @@ STATE = REPO / "gateway" / "state"
 LOG = STATE / "rotate" / "vpn.json"   # a subfolder: the path unit watches gateway/state, not below it
 LOCK = "/run/bstar-vpn.lock"           # apply and rotate never run at once
 WAIT_UP = 15 * 60          # how long a failed switch-on waits for the tunnels before giving up
-TUNNELS = {                # container: (address, what goes through it), as in gateway/compose.vpn.yaml
+ROUTES = STATE / "rotate" / "routes"   # tool -> tunnel, read by gateway/vpn-net.sh when it starts
+TOOLS = {                  # a tool's network (gateway/vpn-net.sh): (address, what goes through it)
     "vpn-search": ("10.77.10.53", "search"),
     "vpn-read": ("10.77.10.54", "page reading"),
     "vpn-code": ("10.77.10.55", "code"),
 }
-STAY = (60 * 60, 3 * 60 * 60)   # how long a tunnel stays on one server, picked at random in this range
-# Idle: an agent's tool calls leave 10 s gaps while the model thinks, so moves land between them. An idle
-# tunnel carries 0-400 bytes in 10 s, with a ~16 KiB spike when Gluetun checks its own health.
-IDLE_FOR, IDLE_BYTES = 10, 32 * 1024
-OVERDUE = 60 * 60          # move a tunnel this long after it was due even if its tool is busy
+TUNNELS = {                # tunnel: (control server, address on the link network), as in compose.vpn.yaml
+    "tunnel-1": ("10.77.10.56", "10.77.11.11"),
+    "tunnel-2": ("10.77.10.57", "10.77.11.12"),
+    "tunnel-3": ("10.77.10.58", "10.77.11.13"),
+    "tunnel-4": ("10.77.10.59", "10.77.11.14"),
+}
+STAY = (60 * 60, 3 * 60 * 60)   # how long a tool stays on one server, picked at random in this range
+DRAIN = 15 * 60            # how long a tunnel a tool left keeps its open connections before it is the spare
 HISTORY = 20               # moves kept in vpn.json
-SPLIT_TRIES = 5            # servers a move tries for a new city that no other tunnel is in
+SPLIT_TRIES = 5            # servers the spare tries for a city that no tool is in
 UNITS = {
     "bstar-vpn.service": """[Unit]
 Description=Binary Star: VPN for the chat page's tools on or off (host/vpn.py)
@@ -78,7 +86,7 @@ Unit=bstar-vpn.service
 WantedBy=paths.target
 """,
     "bstar-vpn-rotate.service": """[Unit]
-Description=Binary Star: move the chat tools' VPN tunnels to new servers when due (host/vpn.py)
+Description=Binary Star: move the chat tools to new VPN servers when due (host/vpn.py)
 After=docker.service
 
 [Service]
@@ -87,12 +95,12 @@ TimeoutStartSec=15min
 ExecStart=/usr/bin/python3 {script} rotate
 """,
     "bstar-vpn-rotate.timer": """[Unit]
-Description=Binary Star: check the chat tools' VPN tunnels every 5 minutes
+Description=Binary Star: check the chat tools' VPN tunnels every 2 minutes
 
 [Timer]
 OnBootSec=5min
-OnUnitInactiveSec=5min
-RandomizedDelaySec=30
+OnUnitInactiveSec=2min
+RandomizedDelaySec=20
 
 [Install]
 WantedBy=timers.target
@@ -138,10 +146,11 @@ def apply():
             sys.exit("vpn: switching off failed")
         # Most likely a tunnel wasn't up within its 90 s. Compose then leaves its tool stopped, which
         # is safe (nothing leaves home; the chat page's badge says VPN DOWN), and Gluetun keeps trying
-        # servers. Wait for all three, then go round: make vpn-apply starts the tools.
+        # servers. Wait for the three tools' networks (each healthy once its tunnel is up), then go
+        # round: make vpn-apply starts the tools.
         print("vpn: a tunnel isn't up yet; its tool stays stopped until it is", flush=True)
         end = time.time() + WAIT_UP
-        while want() == "on" and any(health(n) != "healthy" for n in TUNNELS):
+        while want() == "on" and any(health(n) != "healthy" for n in TOOLS):
             if time.time() > end:
                 sys.exit(f"vpn: the tunnels didn't come up in {WAIT_UP // 60} min; their tools stay stopped")
             time.sleep(10)
@@ -156,56 +165,67 @@ def env(name):
     return ""
 
 
-def api(name, path, method="GET", body=None, key=""):
-    req = urllib.request.Request(f"http://{TUNNELS[name][0]}:8000{path}", method=method,
+def api(addr, path, method="GET", body=None, key=""):
+    req = urllib.request.Request(f"http://{addr}:8000{path}", method=method,
                                  data=json.dumps(body).encode() if body is not None else None,
                                  headers={"Content-Type": "application/json", "X-API-Key": key})
     with urllib.request.urlopen(req, timeout=10) as r:
         return json.load(r)
 
 
-def exit_of(name):
+def exit_of(tunnel):
     """(ip, city, country) while the tunnel is up, else None."""
+    addr = TUNNELS[tunnel][0]
     try:
-        if api(name, "/v1/vpn/status").get("status") != "running":
+        if api(addr, "/v1/vpn/status").get("status") != "running":
             return None
-        ip = api(name, "/v1/publicip/ip")
+        ip = api(addr, "/v1/publicip/ip")
         return (ip["public_ip"], ip.get("city") or "", ip.get("country") or "") if ip.get("public_ip") else None
     except Exception:
         return None
 
 
-def tun_bytes(name):
-    r = subprocess.run(["docker", "exec", name, "cat", "/proc/net/dev"], capture_output=True, text=True)
-    for line in r.stdout.splitlines():
-        if line.strip().startswith("tun0:"):
-            f = line.split(":", 1)[1].split()
-            return int(f[0]) + int(f[8])
-    return None
+def net(tool, *args):
+    """Run gateway/vpn-net.sh in a tool's network; its output, or None if that failed."""
+    r = subprocess.run(["docker", "exec", tool, "vpn-net.sh", *args], capture_output=True, text=True, timeout=30)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def tunnel_at(link):
+    return next((t for t, (_, l) in TUNNELS.items() if l == link), None)
 
 
 def place(x):
-    """Where an exit is, for keeping the tunnels apart: its city, or its address if it has none."""
+    """Where an exit is, for keeping the tools apart: its city, or its address if it has none."""
     return x[1] or x[0]
 
 
-def move(name, old, avoid, key):
-    """Reconnect: Gluetun picks another random server. Up to SPLIT_TRIES tries for a new address in a
-    city not in avoid."""
-    new = None
+def connect(tunnel, avoid, key):
+    """Reconnect the spare: Gluetun picks another random server. Up to SPLIT_TRIES tries for one in a
+    city not in avoid; the last server it got if none is, None if it doesn't come back up."""
+    addr, old, new = TUNNELS[tunnel][0], exit_of(tunnel), None
     for _ in range(SPLIT_TRIES):
-        api(name, "/v1/vpn/status", "PUT", {"status": "stopped"}, key)
+        api(addr, "/v1/vpn/status", "PUT", {"status": "stopped"}, key)
         time.sleep(2)
-        api(name, "/v1/vpn/status", "PUT", {"status": "running"}, key)
-        end = time.time() + 120
+        api(addr, "/v1/vpn/status", "PUT", {"status": "running"}, key)
+        end, new = time.time() + 120, None
         while time.time() < end:
             time.sleep(3)
-            new = exit_of(name)
-            if new and new[0] != old[0]:
+            x = exit_of(tunnel)
+            if x and (not old or x[0] != old[0]):
+                new = x
                 break
-        if new and new[0] != old[0] and place(new) not in avoid:
+        if new and place(new) not in avoid:
             return new
+        old = new or old
     return new
+
+
+def save_routes(uses):
+    tmp = ROUTES.with_suffix(".tmp")
+    tmp.write_text("".join(f"{n} {TUNNELS[t][1]}\n" for n, t in uses.items()))
+    tmp.chmod(0o644)
+    os.replace(tmp, ROUTES)
 
 
 def rotate():
@@ -219,65 +239,88 @@ def rotate():
         log = json.loads(LOG.read_text())
     except (OSError, ValueError):
         log = {}
-    tunnels, moves, now = log.get("tunnels", {}), log.get("moves", []), time.time()
-    exits = {n: exit_of(n) for n in TUNNELS}
+    tools, moves, now = log.get("tunnels", {}), log.get("moves", []), time.time()
+    draining = log.get("draining", {})       # tunnel a tool left -> {"tool", "since"}
+    uses = {n: tunnel_at(net(n, "current")) for n in TOOLS}
+    if not all(uses.values()):
+        return print("vpn: a tool's network isn't running (switching, or make gateway); next time", flush=True)
+    exits = {t: exit_of(t) for t in TUNNELS}
+    LOG.parent.mkdir(exist_ok=True)
+    save_routes(uses)
+
+    # A tunnel a tool left is the spare once its open connections have ended (or after DRAIN).
+    for t, d in list(draining.items()):
+        left = net(d["tool"], "count", TUNNELS[t][1])
+        if t in uses.values() or left in (None, "0") or now - d["since"] > DRAIN:
+            draining.pop(t)
+    spares = [t for t in TUNNELS if t not in uses.values() and t not in draining]
 
     due = []
-    for n, e in exits.items():
-        if not e:
-            tunnels.pop(n, None)      # down or starting: Gluetun reconnects on its own
+    for n, t in uses.items():
+        e = exits[t]
+        if not e:                         # down: Gluetun reconnects by itself; the spare is quicker
+            tools.pop(n, None)
+            due.insert(0, (n, "its tunnel is down"))
             continue
-        t = tunnels.get(n)
-        if not t or t.get("ip") != e[0]:   # new, or it moved by itself (Gluetun's health check)
-            t = tunnels[n] = {"ip": e[0], "city": e[1], "country": e[2], "since": now,
-                              "due": now + random.uniform(*STAY)}
-        same = [m for m, x in exits.items() if x and place(x) == place(e)]
-        if len(same) > 1 and n != same[0] and t.get("crowded_until", 0) <= now:
-            t["due"] = min(t["due"], now)     # two in one city: keep the first, move the other
-        if now >= t["due"]:
-            due.append(n)
+        r = tools.get(n)
+        if not r or r.get("ip") != e[0] or r.get("via") != t:   # new, or it moved by itself
+            r = tools[n] = {"ip": e[0], "city": e[1], "country": e[2], "via": t, "since": now,
+                            "due": now + random.uniform(*STAY)}
+        same = [m for m, u in uses.items() if exits[u] and place(exits[u]) == place(e)]
+        if len(same) > 1 and n != same[0] and r.get("crowded_until", 0) <= now:
+            due.append((n, f"it shares {place(e)} with {same[0]}"))    # keep the first, move the other
+        elif list(uses.values()).count(t) > 1 and n != next(m for m in uses if uses[m] == t):
+            due.append((n, f"it shares {t}"))
+        elif now >= r["due"]:
+            due.append((n, "due"))
 
-    # idle: under IDLE_BYTES through the tunnel in IDLE_FOR seconds (all due tunnels measured at once)
-    before = {n: tun_bytes(n) for n in due}
-    if due:
-        time.sleep(IDLE_FOR)
-    for n in due:
-        b, t = tun_bytes(n), tunnels[n]
-        busy = before[n] is None or b is None or b - before[n] >= IDLE_BYTES
-        if busy and now - t["due"] < OVERDUE:
-            print(f"vpn: {n} is due but {TUNNELS[n][1]} is busy; next time", flush=True)
+    for n, why in due:
+        if not spares and why == "its tunnel is down" and draining:
+            spares.append(min(draining, key=lambda t: draining[t]["since"]))   # cut its last connections short
+            draining.pop(spares[-1])
+        if not spares:
+            print(f"vpn: {n} is due ({why}); the spare still carries open connections; next time", flush=True)
             continue
         if not key:
-            print("vpn: VPN_CONTROL_KEY is not in .env; can't move the tunnels", flush=True)
+            print("vpn: VPN_CONTROL_KEY is not in .env; can't move the tools", flush=True)
             break
-        old = exits[n]
-        others = {place(x) for m, x in exits.items() if m != n and x}
+        s, old_t = spares.pop(0), uses[n]
+        old = exits[old_t]
+        others = {place(exits[u]) for m, u in uses.items() if m != n and exits[u]}
         try:
-            new = move(n, old, others | {place(old)}, key)   # a new city, and not another tunnel's
+            new = connect(s, others | ({place(old)} if old else set()), key)   # a new city, not another tool's
         except Exception as e:
-            print(f"vpn: {n}: moving failed: {e}", flush=True)
+            print(f"vpn: {n}: connecting {s} failed: {e}", flush=True)
             continue
         if not new:
-            print(f"vpn: {n}: not back up after the move; Gluetun keeps trying", flush=True)
-            tunnels.pop(n, None)
+            print(f"vpn: {n}: {s} didn't come up on a new server; Gluetun keeps trying; {n} stays", flush=True)
             continue
-        stayed = int(time.time() - t["since"])
-        exits[n] = new
-        tunnels[n] = {"ip": new[0], "city": new[1], "country": new[2], "since": time.time(),
-                      "due": time.time() + random.uniform(*STAY)}
+        if net(n, "use", TUNNELS[s][1]) is None:
+            print(f"vpn: {n}: moving to {s} failed", flush=True)
+            spares.insert(0, s)
+            continue
+        uses[n], exits[s] = s, new
+        save_routes(uses)
+        draining[old_t] = {"tool": n, "since": time.time()}
+        stayed = int(time.time() - (tools.get(n) or {}).get("since", time.time()))
+        tools[n] = {"ip": new[0], "city": new[1], "country": new[2], "via": s, "since": time.time(),
+                    "due": time.time() + random.uniform(*STAY)}
         if place(new) in others:
-            tunnels[n]["crowded_until"] = time.time() + STAY[0]
-            print(f"vpn: {n}: no city free of the other tunnels in {SPLIT_TRIES} tries; again in an hour", flush=True)
-        elif place(new) == place(old):
+            tools[n]["crowded_until"] = time.time() + STAY[0]
+            print(f"vpn: {n}: no city free of the other tools in {SPLIT_TRIES} tries; again in an hour", flush=True)
+        elif old and place(new) == place(old):
             print(f"vpn: {n}: no new city in {SPLIT_TRIES} tries; a new server in the same one", flush=True)
-        moves.append({"t": int(time.time()), "tunnel": n, "from": old[1], "to": new[1],
-                      "ip": new[0], "stayed": stayed, "busy": busy})
-        print(f"vpn: {n} ({TUNNELS[n][1]}): {old[1]} {old[0]} -> {new[1]} {new[0]}, "
-              f"after {stayed // 3600}h{stayed % 3600 // 60:02d}m{' (it was busy)' if busy else ''}", flush=True)
+        moves.append({"t": int(time.time()), "tunnel": n, "from": old[1] if old else "down", "to": new[1],
+                      "ip": new[0], "stayed": stayed, "via": s})
+        print(f"vpn: {n} ({TOOLS[n][1]}): {old[1] + ' ' + old[0] if old else 'down'} -> {new[1]} {new[0]}, "
+              f"{old_t} -> {s}, after {stayed // 3600}h{stayed % 3600 // 60:02d}m ({why})", flush=True)
 
-    LOG.parent.mkdir(exist_ok=True)
+    pool = {t: {"use": next((m for m, u in uses.items() if u == t), "draining" if t in draining else "spare"),
+                **({"ip": exits[t][0], "city": exits[t][1], "country": exits[t][2]} if exits[t] else {})}
+            for t in TUNNELS}
     tmp = LOG.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"tunnels": tunnels, "moves": moves[-HISTORY:], "checked": int(time.time())}))
+    tmp.write_text(json.dumps({"tunnels": tools, "pool": pool, "draining": draining,
+                               "moves": moves[-HISTORY:], "checked": int(time.time())}))
     tmp.chmod(0o644)
     os.replace(tmp, LOG)
 
@@ -291,7 +334,7 @@ def install():
             text.format(script=pathlib.Path(__file__).resolve(), state=STATE))
     subprocess.run(["systemctl", "daemon-reload"], check=True)
     subprocess.run(["systemctl", "enable", "--now", "bstar-vpn.path", "bstar-vpn-rotate.timer"], check=True)
-    print(f"installed: the hub's VPN switch (now {want()}) and the tunnel moves every 1-3 h")
+    print(f"installed: the hub's VPN switch (now {want()}) and the tools' moves every 1-3 h")
 
 
 def uninstall():

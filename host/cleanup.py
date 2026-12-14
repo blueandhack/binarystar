@@ -12,7 +12,7 @@ toolbox build, a tag from a test), and on these boxes each is gigabytes. Once a 
   - it was pulled or tagged more than a day ago, so a test image survives the night it was pulled.
 
 So an image needed only now and then stays: Halogen's engine and Gufo (started only while one of
-their models is loaded), the cluster's binarystar/llm, the VPN's Gluetun while the VPN is off,
+their models is loaded), the cluster's binarystar/llm, the VPN's Gluetun and network images while the VPN is off,
 Trivy. If a compose file can't be read, nothing is removed. It also drops build cache unused for
 30 days. Volumes are never touched: the cluster's tensor cache and the scan's database look unused
 while nothing runs them.

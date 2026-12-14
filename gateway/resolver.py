@@ -1,7 +1,8 @@
 """Open WebUI's DNS server (the resolver container, gateway/compose.yaml): passes every lookup on to
 one upstream and the answer back, over UDP and TCP.
 
-  VPN on   UPSTREAM=10.77.10.54, Gluetun's resolver in the page-reading tunnel (compose.vpn.yaml)
+  VPN on   UPSTREAM=10.77.10.54, vpn-read, which asks the Gluetun resolver of the page-reading tool's
+           tunnel (compose.vpn.yaml, vpn-net.sh)
   VPN off  UPSTREAM=127.0.0.11, Docker's own resolver, which asks the home network's
 
 Open WebUI always points at this container (10.77.10.50), so turning the VPN on or off changes only
