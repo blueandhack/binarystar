@@ -18,6 +18,9 @@ Tested 2026-12-08 on pollux, one picture at a time; times include the text encod
 | `qwen-image-2.1` on ComfyUI, edit of one picture | 57 s | |
 | `qwen-image-2.1` on ComfyUI, combining two pictures | 97 s | |
 | `qwen-image-2.1-nsfw` (full model + LoRA, 50 steps at CFG 2.5; tested 2026-12-12 with animals only) | 232–240 s | |
+| `ideogram-4.6` on ComfyUI (12 steps, prompt as written; tested 2026-12-14) | 32–33 s | 52 s (1536x1024) |
+| `ideogram-4.6`, edit of one picture | 43–44 s | |
+| `ideogram-4.6`, combining two pictures | 53 s | |
 | `qwen-image-2.1` on `sd-server` (Q8_0 GGUF, before 2026-12-12) | 40 s; an edit 55–60 s, combining two 81 s | |
 
 Lightning made edits nine times faster and looked as good: the fox kept every hair and the breath in the air, and only the asked-for change appeared. For new pictures it looks more painted than photographed (breath drawn like cartoon smoke), so it doesn't make them (Qwen-Image 2.1 Turbo does since 2026-12-12, Z-Image Turbo before).
@@ -71,6 +74,26 @@ ComfyUI cannot read the GGUF files `sd-server` used (made for stable-diffusion.c
 Its norm weights equal the stock ones exactly, as they should for an abliterated copy of the same model. Against Qwen's stock encoder (Comfy's int8 file), same seeds: the fox, the owl with its sign and a scarf edit came out nearly the same pictures (0.1–1.6% of pixels differ noticeably), at the same speed.
 
 Being bf16 it needs 8 GiB more: 24.5 GiB between pictures (ComfyUI keeps the text encoder loaded) and 33.0 at its peak, against 17.2 and 25.1. Beside pollux's chat model (54) either fits alone and neither beside a second image model, so it changes nothing in what stays loaded together.
+
+## Ideogram 4.6
+
+**Ideogram 4.6 dev** (tested 2026-12-14 on pollux, against `qwen-image-2.1`, seed 42, animals only: the fox in snow, the snowy owl, the ginger cat with a chalkboard that reads "BINARY STAR COFFEE", a poster with the huge words "NIGHT OWLS" and a small line under the moon, and the owl at 1536x1024; then a red scarf on the fox, a blue knitted hat on the owl, the fox's scene turned to autumn, and the owl put on a branch beside the fox, all four edits starting from `qwen-image-2.1`'s own fox and owl).
+
+Three ways of running it, against `qwen-image-2.1` on ComfyUI (19 s a picture, 57 s an edit, 97 s combining two, 34.3 GiB GTT at the peak):
+
+| | Picture | 1536x1024 | Edit | Combining two | Peak GTT |
+|---|---|---|---|---|---|
+| ComfyUI, Ideogram's int8 files, prompt as written | 32–33 s | 52 s | 43–44 s | 53 s | 23.1 GiB |
+| ComfyUI, with Ideogram's Magic Prompt (the official workflow's default) | 83–110 s | 118 s | 75–79 s | 99 s | 24.0 GiB |
+| `sd-server` (leejet's Q8_0 GGUF, Qwen3-VL 8B Q8_0 GGUF, FLUX.2's decoder) | 57 s | 97 s | 77 s | 97 s | 23.4 GiB |
+
+GTT is absolute, with 1.3 GiB in use on the idle box. Its edits are faster than Qwen-Image 2.1's because it doesn't read each picture with a vision model first.
+
+All spelled the cat's sign and the poster right, as `qwen-image-2.1` did. Its pictures looked less posed: the fox in low dawn light where `qwen-image-2.1`'s stood in front of a plain backdrop. Its edits changed only what was asked and kept every other pixel (its Snapback step puts back what moved less than the threshold); its autumn turned the birches yellow and the ground orange and left the fox exactly as it was.
+
+The Magic Prompt rewrites the prompt into a 250–300-word JSON description with a LoRA on the text encoder, which is where its time goes. It made fuller scenes (the cat on a café windowsill with a mug) but invented things: more text on the sign ("OPEN", "$4.50"), birds, a second fox and an insect in the snow, and a dark disc for "a full moon". So the chat page sends the prompt as written. Given the same prompt, `sd-server` painted a transparency checkerboard behind the cat, and ComfyUI drew it in a café; ComfyUI was also faster, so the lab runs it there.
+
+In the same run `qwen-image-2.1`'s edits came out over-sharpened and grainy, and its autumn background smeared, where on 2026-12-12 (a golden retriever) they looked clean; not looked into yet.
 
 ## Qwen-Image 2.1 NSFW
 

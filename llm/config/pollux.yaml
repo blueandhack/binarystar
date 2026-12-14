@@ -333,6 +333,23 @@ models:
     checkEndpoint: /system_stats
     unloadTimeout: 60
 
+  # Ideogram 4.6 dev (Ideogram's non-commercial licence) on ComfyUI since 2026-12-14: Ideogram's int8
+  # model, the stock Qwen3-VL 8B text encoder (int8) and FLUX.2's decoder, from ideogram-ai/Ideogram-4.6-dev-Comfy
+  # (models/pull.sh ideogram). The prompt goes in as written (its Magic Prompt rewriter took 50-85 s more a
+  # picture and invented things), 12 steps with Ideogram's own scheduler (gateway/comfyui). It makes
+  # pictures in about 35 s, edits in about 45 and combines up to four, putting back the pixels an edit
+  # wasn't asked to change (Ideogram46Snapback); 33 s and 43 against qwen-image-2.1's 19 and 57 when
+  # tested (README, "Images").
+  ideogram-4.6:
+    name: "Images: Ideogram 4.6"
+    description: "Makes pictures (about 35 s), and edits (about 45 s) or combines the ones you give it, keeping the rest unchanged. Spells right."
+    ttl: 900
+    capacities: {mem: 22}     # 21.8 at peak (a 1536x1024 picture)
+    evict_cost: 1
+    cmd: comfyui-run ${MODEL_ID} ${PORT} /models/ideogram-ai/Ideogram-4.6-dev-Comfy
+    checkEndpoint: /system_stats
+    unloadTimeout: 60
+
   # dawncreates' UnCanny v1.3 Flash: a photorealism fine-tune of Chroma1-HD (Flux-based, 8.9B) with a
   # rank-256 flash LoRA merged in, Q8_0, T5-XXL as text encoder and Flux's decoder (the same file as
   # Z-Image's). The author's 15-17 steps at CFG 1; euler looked as good as the author's heun at half the

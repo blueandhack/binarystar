@@ -6,6 +6,7 @@
 #   ./models/pull.sh pollux      # general chat, embeddings, reranking, the chat page's helper and images
 #   ./models/pull.sh stt         # only the chat page's speech to text, Cohere Transcribe 2 (2.4GB)
 #   ./models/pull.sh images      # only the image models (~80GB)
+#   ./models/pull.sh ideogram    # Ideogram 4.6 dev for the chat page (~19GB; accept its licence on Hugging Face first)
 #   ./models/pull.sh rapid       # Phr00t's Qwen-Image-Edit Rapid AIO, SFW and NSFW (~57GB down, ~41GB kept)
 #   ./models/pull.sh nsfw        # Qwen-Image 2.1 with an NSFW LoRA, admins only (~8GB, plus images' Qwen-Image 2.1)
 #   ./models/pull.sh poses       # draw the chat page's Pose picker again (models/poses; needs make gateway)
@@ -249,6 +250,15 @@ img_q21() {
 # Turbo, and tawsLoRa's FemaledVaginus-NSFW v1.3b LoRA. Its author publishes it on Civitai (model
 # 2986844), which asks for an account to download it; the copy on Hugging Face is checked against the
 # SHA-256 Civitai lists for it.
+# Ideogram 4.6 dev for the chat page (pollux.yaml's ideogram-4.6), on ComfyUI: its int8 model, the stock
+# Qwen3-VL 8B text encoder and FLUX.2's decoder, all from Ideogram's repository (~19 GB). It is gated:
+# accept Ideogram's non-commercial licence on its Hugging Face page once, with the account of the token.
+img_ideogram() {
+  local repo=ideogram-ai/Ideogram-4.6-dev-Comfy
+  get "$repo" 'diffusion_models/ideogram_4.6_int8_convrot.safetensors'
+  get "$repo" 'text_encoders/qwen3vl_8b_int8_convrot.safetensors'
+  get "$repo" 'vae/flux2-vae.safetensors'
+}
 img_nsfw() {
   local lora=qwen2_1-femaledVaginus-nsfw-v1_3-fine_L22-31.safetensors
   get Comfy-Org/Qwen-Image-2.1 'diffusion_models/qwen_image_2.1_int8_convrot.safetensors'
@@ -354,9 +364,10 @@ case "${1:-}" in
   phase1)  gpt_oss; coder; fast ;;
   fast)    fast ;;
   castor)  coder; qwen4; halogen_qwen4; minimax ;;
-  pollux)  gpt_oss; halogen_qwen4; flash_unc; embedder; reranker; helper; stt; img_edit; img_fast; img_q21; img_photo ;;
+  pollux)  gpt_oss; halogen_qwen4; flash_unc; embedder; reranker; helper; stt; img_edit; img_fast; img_q21; img_ideogram; img_photo ;;
   stt)     stt ;;
-  images)  img_edit; img_fast; img_q21; img_photo; img_poses || true; img_references || true ;;
+  images)  img_edit; img_fast; img_q21; img_ideogram; img_photo; img_poses || true; img_references || true ;;
+  ideogram) img_ideogram ;;
   rapid)   img_rapid ;;
   nsfw)    img_q21; img_nsfw ;;
   poses)   img_poses ;;

@@ -113,6 +113,9 @@ MODELS = {
     # at /models, "loras" the folder mounted at /loras.
     "comfyui/qwen-image-2.1-nsfw": {"engine": "comfyui", "folder": "Comfy-Org/Qwen-Image-2.1",
                                     "loras": "IMOON007/qwen2_1-femaledVaginus-nsfw"},
+    # Ideogram 4.6 dev on ComfyUI (pollux's ideogram-4.6): its int8 model, Qwen3-VL 8B and FLUX.2's
+    # decoder, all from Ideogram's own ComfyUI repository (models/pull.sh ideogram).
+    "ideogram-ai/Ideogram-4.6-dev-Comfy": {"engine": "comfyui"},
 }
 MODEL_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 
