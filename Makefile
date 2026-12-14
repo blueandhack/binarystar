@@ -93,7 +93,7 @@ autoupdate:    ## install Docker and Tailscale updates at night while the boxes 
 	sudo ./host/autoupdate.py install
 	@./host/autoupdate.py
 
-upgrades:      ## the hub's Upgrades list and its buttons: a path unit and a 6-hourly timer (once per box), then the list
+upgrades:      ## the hub's Upgrades list and its buttons: a path unit and its timers (once per box), then the list
 	sudo ./host/upgrades.py install
 	@sudo ./host/upgrades.py scan >/dev/null; ./host/upgrades.py
 

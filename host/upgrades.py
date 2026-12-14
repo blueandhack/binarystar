@@ -17,7 +17,10 @@ GitHub releases or its CHANGELOG.md, or the commits between two builds: lines sa
 removed, renamed, deprecated, migrate, no longer or incompatible are quoted. And the local helper
 model (qwen3.5-4b, always loaded on pollux) reads the notes beside the lines of this repo that use
 the dependency, and says in one sentence what, if anything, affects the lab. The worst of them
-wins. A model engine (Halogen, Gufo, the llama.cpp toolbox, stable-diffusion.cpp) is always
+wins, but a quoted word counts only when its line names an option, variable or key the lab uses,
+the helper agrees, or the helper couldn't read the notes (listed breaking changes stay "check"). A
+new Python version looks up each package its Dockerfile pins with == in the index it installs from,
+and is "breaking" when one has no build for it. A model engine (Halogen, Gufo, the llama.cpp toolbox, stable-diffusion.cpp) is always
 "check": benchmark it, and re-measure each model's memory and capabilities (AGENTS.md).
 
 A button writes a request to gateway/state/upgrade; a systemd path unit runs this as root, so the hub
@@ -38,13 +41,15 @@ never gets Docker or the repo. It acts on what it finds itself, never on what th
 
 Each box keeps a read-only copy of the repo's history (/var/lib/bstar-upgrades/repo.git, from the
 public GitHub repo; ~/binarystar stays a plain copy) to tell committed versions from local edits.
-The list is made every 6 hours and after each run, to gateway/state/upgrades.json; the run's
+The list is made every 6 hours, after each run, and within 5 minutes of a Renovate change merged on
+GitHub (a git request every 5 minutes sees main move), to gateway/state/upgrades.json; the run's
 progress goes to gateway/state/upgrade-run.json. Both are what the hub shows.
 
   ./host/upgrades.py                    # the list as last made, with verdicts and reasons
   sudo ./host/upgrades.py scan          # make the list now
   sudo ./host/upgrades.py run <id>      # what the button does, from here
-  sudo ./host/upgrades.py install       # the path unit and the 6-hourly timer (make upgrades)
+  sudo ./host/upgrades.py poll          # what the 5-minute timer does: the list again if a Renovate change was merged
+  sudo ./host/upgrades.py install       # the path unit and the timers (make upgrades)
   sudo ./host/upgrades.py uninstall
 """
 import hashlib
@@ -304,7 +309,8 @@ def rebuilds(cache):
 # ------------------------------------------------------------------ what there is: Renovate
 
 def dashboard():
-    """The Dependency Dashboard issue: {section: [(branch, title, pr)]}, and {dep: [(file, current)]}."""
+    """The Dependency Dashboard issue: {section: [(branch, title, pr)]}, and {dep: [(file, current,
+    [the versions Renovate offers for it])]}."""
     issue = next((i for i in gh(f"repos/{GITHUB}/issues?state=open&creator=github-actions%5Bbot%5D&per_page=20")
                   if "Dependency Dashboard" in (i.get("body") or "") or "approve-branch" in (i.get("body") or "")
                   or "unschedule-branch" in (i.get("body") or "")), None)
@@ -327,9 +333,9 @@ def dashboard():
         if f:
             file = f.group(1)
             continue
-        d = re.match(r"^ - `(\S+) ([^`]+)`", line)
+        d = re.match(r"^ - `(\S+) ([^`]+)`(?: → \[Updates: (.*)\])?", line)
         if d and section == "Detected Dependencies":
-            deps.setdefault(d.group(1), []).append((file, d.group(2)))
+            deps.setdefault(d.group(1), []).append((file, d.group(2), re.findall(r"`([^`]+)`", d.group(3) or "")))
     return items, deps, issue["html_url"]
 
 
@@ -351,8 +357,14 @@ def pending(dash):
             names = re.findall(r"`([^`]+)`", title)
             dep, to = (m.group(1), m.group(2)) if m else ((names or [""])[0], "")
             have = deps.get(dep) or next((v for k, v in deps.items() if k.endswith("/" + dep) or dep.endswith("/" + k)), [])
-            files = sorted({f for f, _ in have} | {f for n in names for f, _ in deps.get(n, [])})
-            frm = next((cur for _, cur in have), "")
+            # One name can be pinned at several versions (python 3.15-alpine in compose files, 3.12-slim
+            # for ComfyUI): keep the places this update moves, those Renovate offers the new version.
+            moves = [h for h in have if to and any(u != h[1] and ver(u) == ver(to) for u in h[2])]
+            if moves and "digest" not in title:
+                have = moves
+                to = next(u for u in moves[0][2] if u != moves[0][1] and ver(u) == ver(to))
+            files = sorted({f for f, *_ in have} | {f for n in names for f, *_ in deps.get(n, [])})
+            frm = next((cur for _, cur, _ in have), "")
             frm = frm.split("@")[0] if "digest" not in title else (re.search(r"sha256:([0-9a-f]{7})", frm) or [None, ""])[1]
             tag = re.search(r"\S+:(\S+) docker digest", title)
             out.append({"id": "pending:" + branch, "kind": "pending", "dep": dep, "name": dep.split("/")[-1],
@@ -635,6 +647,21 @@ def usage(dep):
     return "\n".join(out)[:9000]
 
 
+def used_names(use):
+    """The names in those lines specific enough to find in release notes: options (--ctx-size),
+    variables (HALOGEN_CTX), camelCase and snake_case keys (apiKeys, scrape_interval)."""
+    names = set(re.findall(r"(?<![\w-])--[a-zA-Z][\w.-]{2,}", use))
+    names |= set(re.findall(r"\b[A-Z][A-Z0-9]*_[A-Z0-9_]{2,}\b", use))
+    names |= set(re.findall(r"\b[a-z]+[A-Z]\w*\b", use))
+    names |= {n for n in re.findall(r"\b[a-z]+_[a-z_]{3,}\b", use) if len(n) >= 8}
+    return names
+
+
+def touches(line, names):
+    """The names a line of release notes mentions."""
+    return sorted(n for n in names if re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", line))
+
+
 def quotes(text):
     """The lines of release notes worth quoting: those with the words, and under a heading with them
     (Breaking Changes), its first few items."""
@@ -676,12 +703,71 @@ def ask_helper(dep, frm, to, text, use, cache):
     return res
 
 
+def fits(fn, pkg, v, py):
+    """Whether a file in a package index is pkg v for CPython py (3, 15) on x86-64 Linux: a wheel
+    {name}-{version}[-{build}]-{python}-{abi}-{platform}.whl, or a source archive (it may build)."""
+    norm = lambda s: re.sub(r"[-_.]+", "_", s).lower()  # noqa: E731
+    if fn.endswith(".tar.gz"):
+        name, _, version = fn[:-7].rpartition("-")
+        return norm(name) == norm(pkg) and version == v
+    parts = fn[:-4].split("-")
+    if len(parts) < 5 or norm(parts[0]) != norm(pkg) or parts[1] != v:
+        return False
+    pys, abi, plat = parts[-3].split("."), parts[-2], parts[-1]
+    cp = f"cp{py[0]}{py[1]}"
+    for p in pys:
+        m = re.fullmatch(r"cp(\d)(\d+)", p)
+        if p == cp or (p in ("py3", f"py{py[0]}") and abi == "none") or \
+           (abi == "abi3" and m and (int(m.group(1)), int(m.group(2))) <= tuple(py)):
+            return plat == "any" or ("linux" in plat and "x86_64" in plat)
+    return False
+
+
+def python_jump(item, worse, cache):
+    """A new Python version under a Dockerfile: each package it pins with == must have a build for it
+    in the index it installs from, or the image no longer builds (ComfyUI's PyTorch, say)."""
+    py = ver(item.get("to"))[:2]
+    if len(py) < 2:
+        return worse("check", "a new Python version: every package installed on it must support it")
+    tag, missing, checked = f"cp{py[0]}{py[1]}", [], 0
+    for f in item.get("files", []):
+        try:
+            text = (REPO / f).read_text()
+        except OSError:
+            continue
+        args = dict(re.findall(r"(?m)^ARG (\w+)=(\S+)", text))
+        text = re.sub(r"\$\{(\w+)\}", lambda m: args.get(m.group(1), m.group(0)), text.replace("\\\n", " "))
+        for cmd in re.findall(r"(?m)^RUN (.*)$", text):
+            if "pip install" not in cmd:
+                continue
+            idx = re.search(r"--index-url[ =](\S+)", cmd)
+            base = (idx.group(1) if idx else "https://pypi.org/simple").rstrip("/")
+            for pkg, v in re.findall(r"(?<![\w.-])([A-Za-z][\w.-]*)==([\w.+!-]+)", cmd):
+                checked += 1
+                key = f"wheel {base} {pkg} {v} {tag}"
+                if key not in cache:
+                    try:
+                        page = urllib.parse.unquote(http(f"{base}/{re.sub(r'[-_.]+', '-', pkg).lower()}/", timeout=60))
+                    except Exception:
+                        continue        # unknown: the reason below still says to check
+                    cache[key] = any(fits(fn, pkg, v, py) for fn in set(re.findall(r"[\w.+!-]+\.(?:whl|tar\.gz)", page)))
+                if not cache[key]:
+                    missing.append(f"{pkg} {v}")
+    if missing:
+        worse("breaking", f"Python {py[0]}.{py[1]} has no build of {', '.join(missing[:4])}: the image would not build")
+    else:
+        worse("check", f"a new Python version ({item.get('frm')} → {item.get('to')}): "
+              + (f"the {checked} pinned package(s) have builds for it, the rest resolve at build time" if checked
+                 else "every package installed on it must support it"))
+
+
 def judge(item, cache):
     """Fill in the item's jump, notes link, quoted lines, the helper's reading and the verdict."""
-    why, verdict = [], "safe"
+    why, verdict, level = [], "safe", {}
     def worse(v, reason):
         nonlocal verdict
         why.append(reason)
+        level[reason] = ORDER[v]
         if ORDER[v] > ORDER[verdict]:
             verdict = v
     if item["kind"] == "rebuild":
@@ -713,24 +799,41 @@ def judge(item, cache):
             why.append(f"a new build of the same {item.get('tag') or 'version'} tag (usually system package fixes)")
         elif not floating:
             worse("check", "no release notes found" + (f" for {repo}" if repo else ""))
-    elif hits:
-        worse("check", f"the notes mention: {', '.join(sorted({m.group(0).lower() for l in hits for m in [WORDS.search(l)] if m}))}")
     if any(e in item.get("dep", "") for e in ENGINES):
         worse("check", "a model engine: benchmark it, and re-measure each model's memory and capabilities (AGENTS.md)")
+    if item.get("dep", "").split("/")[-1] == "python" and j in ("minor", "major"):
+        python_jump(item, worse, cache)
     if j != "restart" and (text or hits):
-        h = ask_helper(item.get("dep", ""), item.get("frm", ""), item.get("to", ""), text, usage(item.get("dep", "")), cache)
+        use = usage(item.get("dep", ""))
+        h = ask_helper(item.get("dep", ""), item.get("frm", ""), item.get("to", ""), text, use, cache)
         item["affects"] = h["affects"] if len(h["affects"]) > 12 else ""
         if h["verdict"] == "breaking":
             worse("breaking", "the helper model reads a breaking change for how the lab uses it")
         elif h["verdict"] == "check":
             worse("check", "the helper model suggests a look")
-        if h["verdict"] is None and any(re.search(r"breaking", l, re.I) for l in hits):
-            worse("breaking", "the notes list breaking changes, and the helper model couldn't read them")
+        # A word like "removed" in the notes counts only when it is about something the lab uses: a
+        # line naming one of its options or keys, or the helper model's reading. Else it is noted.
+        words = ", ".join(sorted({m.group(0).lower() for l in hits for m in [WORDS.search(l)] if m}))
+        near = sorted({n for l in hits for n in touches(l, used_names(use))})
+        if not hits:
+            pass
+        elif h["verdict"] is None:
+            if any(re.search(r"breaking", l, re.I) for l in hits):
+                worse("breaking", "the notes list breaking changes, and the helper model couldn't read them")
+            else:
+                worse("check", f"the notes mention: {words}, and the helper model couldn't read them")
+        elif near:
+            worse("check", f"the notes mention {words} beside what the lab uses: {', '.join(near[:6])}")
+        elif any(re.search(r"breaking", l, re.I) for l in hits) and h["verdict"] == "safe":
+            worse("check", "the notes list breaking changes; the helper model reads none that touch the lab: a quick look")
+        elif h["verdict"] == "safe":
+            why.append(f"the notes mention {words}, about nothing the lab uses (the lab's lines and the helper model agree)")
     if item["kind"] == "deploy" and item.get("also"):
         worse("check", f"deploying also brings {len(item['also'])} other committed change(s) to these files")
     if item.get("tag") in FLOATING and j != "restart":
         worse("check", f"a floating {item['tag']} tag: whatever upstream changed since the last build")
-    item["verdict"], item["why"] = verdict, why
+    # The worst reasons first: the hub's row shows the first one, the rest on hover.
+    item["verdict"], item["why"] = verdict, sorted(why, key=lambda w: -level.get(w, 0))
 
 
 # ------------------------------------------------------------------ the list
@@ -750,6 +853,10 @@ def scan():
     try:
         mirror()
         items += deploys()
+        # The dashboard lags: it lists a pull request as open until Renovate's next daily run, even
+        # once it is merged. A merged one is on main, and so a Deploy row (or here already).
+        merged = set(re.findall(r"\(#(\d+)\)$", git("log", "main", "--since=90.days", "--format=%s")[1], re.M))
+        items = [it for it in items if not (it["kind"] == "pending" and it.get("pr") and str(it["pr"]) in merged)]
     except Exception as e:
         errors.append(f"the repo on GitHub: {e}")
     for it in items:
@@ -958,6 +1065,25 @@ def run(wanted=None):
            note="; ".join(did + (["failed: " + "; ".join(failed)] if failed else [])))
 
 
+def poll():
+    """Every 5 minutes: when main on GitHub has moved and the new commits include a Renovate change
+    (a merged pull request), make the list now, so its Deploy button shows within minutes, not hours.
+    One git request; the GitHub API (60 an hour, shared by both boxes) is used only by the scan."""
+    need_root()
+    if sh("systemctl", "is-active", "--quiet", "bstar-upgrades.service")[0] == 0:
+        return      # a button's run: it makes the list again when it ends
+    rc, out, _ = sh("git", "ls-remote", f"https://github.com/{GITHUB}.git", "refs/heads/main", timeout=60)
+    new = out.split()[0] if rc == 0 and out.strip() else ""
+    old = git("rev-parse", "-q", "--verify", "main")[1].strip() if (MIRROR / "HEAD").exists() else ""
+    if not new or new == old:
+        return
+    mirror()
+    rc, authors, _ = git("log", "--format=%an", f"{old}..main") if old else (0, RENOVATE[0], "")
+    if rc != 0 or any(a in RENOVATE for a in authors.splitlines()):
+        log(f"main moved to {new[:12]} with a Renovate change: making the list")
+        sh("systemctl", "start", "bstar-upgrades-scan.service", timeout=3600)
+
+
 # ------------------------------------------------------------------ units
 
 UNITS = {
@@ -1004,6 +1130,27 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 """,
+    "bstar-upgrades-poll.service": """[Unit]
+Description=Binary Star: list the upgrades again when a Renovate change is merged (host/upgrades.py poll)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Nice=10
+TimeoutStartSec=1h
+ExecStart=/usr/bin/python3 {script} poll
+""",
+    "bstar-upgrades-poll.timer": """[Unit]
+Description=Binary Star: look for merged Renovate changes every 5 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target
+""",
 }
 
 
@@ -1018,15 +1165,17 @@ def install():
     for name, text in UNITS.items():
         pathlib.Path("/etc/systemd/system", name).write_text(text.format(script=pathlib.Path(__file__).resolve(), ask=ASK))
     subprocess.run(["systemctl", "daemon-reload"], check=True)
-    subprocess.run(["systemctl", "enable", "--now", "bstar-upgrades.path", "bstar-upgrades-scan.timer"], check=True)
+    subprocess.run(["systemctl", "enable", "--now", "bstar-upgrades.path", "bstar-upgrades-scan.timer", "bstar-upgrades-poll.timer"],
+                   check=True)
     subprocess.run(["systemctl", "start", "--no-block", "bstar-upgrades-scan.service"], check=True)
-    log("installed: the hub's upgrade buttons work on this box, and the list is made every 6 hours (the first now);"
-        " see: journalctl -u bstar-upgrades -u bstar-upgrades-scan")
+    log("installed: the hub's upgrade buttons work on this box, and the list is made every 6 hours (the first now)"
+        " and within 5 minutes of a merged Renovate change; see: journalctl -u bstar-upgrades -u bstar-upgrades-scan"
+        " -u bstar-upgrades-poll")
 
 
 def uninstall():
     need_root()
-    subprocess.run(["systemctl", "disable", "--now", "bstar-upgrades.path", "bstar-upgrades-scan.timer"])
+    subprocess.run(["systemctl", "disable", "--now", "bstar-upgrades.path", "bstar-upgrades-scan.timer", "bstar-upgrades-poll.timer"])
     for name in UNITS:
         pathlib.Path("/etc/systemd/system", name).unlink(missing_ok=True)
     subprocess.run(["systemctl", "daemon-reload"])
@@ -1037,7 +1186,7 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "list"
     if cmd == "run":
         run(sys.argv[2] if len(sys.argv) > 2 else None)
-    elif cmd in ("list", "scan", "install", "uninstall"):
-        {"list": show, "scan": lambda: scan() and None, "install": install, "uninstall": uninstall}[cmd]()
+    elif cmd in ("list", "scan", "poll", "install", "uninstall"):
+        {"list": show, "scan": lambda: scan() and None, "poll": poll, "install": install, "uninstall": uninstall}[cmd]()
     else:
         sys.exit(__doc__)
