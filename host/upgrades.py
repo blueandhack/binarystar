@@ -485,6 +485,12 @@ def pin_history(key):
     return set(re.findall(rf"^[-+ ]{re.escape(key)}=(.*)$", out, re.M))
 
 
+def pin_order(key):
+    """When main last set each value of a .env.example pin: {value: n}, higher is later."""
+    rc, out, _ = git("log", "-p", "--reverse", "--format=", "main", "--", ".env.example")
+    return {v: n for n, v in enumerate(re.findall(rf"^\+{re.escape(key)}=(.*)$", out, re.M))}
+
+
 def deploys():
     """Renovate changes merged on main in the last 60 days that this box doesn't have."""
     rc, out, _ = git("log", "main", "--since=60.days", "--format=%H%x1f%an%x1f%s%x1f%ct")
@@ -517,8 +523,9 @@ def deploys():
         env_todo, env_bad = {}, []
         for k, (old, new) in pins(c).items():
             want = env_values(git("show", "main:.env.example")[1]).get(k, new)
-            if k not in env or env[k] == want:
-                continue
+            order = pin_order(k)
+            if k not in env or env[k] == want or order.get(env[k], -1) >= order.get(new, len(order)):
+                continue                                  # this change, or a later one, is in .env
             if env[k] in pin_history(k):
                 env_todo[k] = [env[k], want]
             else:
