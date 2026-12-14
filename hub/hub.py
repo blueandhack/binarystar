@@ -1468,9 +1468,9 @@ pre.code{margin:0 0 0 22px;height:180px;overflow:auto;padding:12px 0 14px;font:1
 .eps .tr:not(.th){height:46px}
 .eps a{font-weight:700;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--hair)}.eps a:hover{border-bottom-color:var(--ink)}
 .ctrs .tr{grid-template-columns:10px minmax(0,1.3fr) minmax(0,1.7fr) minmax(0,1fr) 92px 62px 58px 72px minmax(0,1.3fr)}
-.ctrs .tr:not(.th):not(.grp){height:52px}
+.ctrs .tr:not(.th):not(.grp){height:38px}
 .ctrs .tr>div{min-width:0}.ctrs .l{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:17px}
-.ctrs .l2{font-size:12px;color:var(--mute)}.ctrs .l2.cap{font-size:10.5px}
+.ctrs .l2{font-size:12px;color:var(--mute)}.ctrs .l2.cap{font-size:10.5px}.ctrs .l>.l2{margin-left:8px}
 .ups .tr{grid-template-columns:10px minmax(0,1.5fr) 92px minmax(0,1.3fr) minmax(0,2fr) minmax(0,1.6fr) 88px}
 .ups .tr:not(.th){height:46px}
 /* the upgrades that need nothing from you, folded into one row (drawUpgrades) */
@@ -1479,7 +1479,7 @@ pre.code{margin:0 0 0 22px;height:180px;overflow:auto;padding:12px 0 14px;font:1
 .ups .l2{font-size:12px;color:var(--mute)}.ups .l2.cap{font-size:10.5px}.ups .r{text-align:right}
 .ups .two{font-size:12px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:17px}
 .ctrs code{font:12px var(--mono);color:var(--ink)}
-.ctrs .tr .flags{display:flex;flex-wrap:wrap;gap:3px 14px;max-height:34px;overflow:hidden}.ctrs .tr .flags .flag{flex:none}
+.ctrs .tr .flags{display:flex;gap:8px;white-space:nowrap;overflow:hidden}.ctrs .tr .flags .flag{flex:none}
 .ctrs .grp{display:flex;align-items:center;gap:9px;height:40px;border-bottom:1px solid var(--ink);min-width:900px}
 .ctrs .grp b{font:800 15px var(--grot);letter-spacing:-.02em;text-transform:uppercase;color:var(--ink)}
 .auth{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
@@ -2154,7 +2154,7 @@ function ctBad(c){if(c.state==='restarting')return ['crit','is restarting'];if(c
  if(c.state==='exited'&&![0,137,143].includes(c.exit))return ['warn',`exited with code ${c.exit}`];return null}
 // The table keeps the tallest height it has had in this browser, per layout, so a container that
 // comes and goes (Halogen's engine, cluster mode) never moves what is below it.
-let CTH={};try{CTH=JSON.parse(localStorage.getItem('bstar-ctr-h2')||'{}')}catch(e){}
+let CTH={};try{CTH=JSON.parse(localStorage.getItem('bstar-ctr-h3')||'{}')}catch(e){}
 function drawContainers(){const groups=[];let all=0,run=0;
  for(const n of BOXES){const ct=CT(n),vu=PB(n).vuln||{};if(!ct)continue;
   const rows=Object.entries(ct).map(([k,c])=>({k,c,v:vu[c.image]||{}})).sort((a,b)=>a.c.project.localeCompare(b.c.project)||a.k.localeCompare(b.k));
@@ -2167,17 +2167,17 @@ function drawContainers(){const groups=[];let all=0,run=0;
   grp=({n,rows,r},more)=>`<div class="grp">${mark(n,'',15)}<b>${n}</b><span class="cap mute">${more?'continued':`${cnt(rows.length,'container')} · ${r} running`}</span></div>`,
   row=({k,c,v})=>{const on=c.state==='running',bad=ctBad(c),[repo,tag]=img(c);
    const fl=[];if(v.critical)fl.push(['crit',cnt(v.critical,'critical CVE')]);if(v.high)fl.push(['warn',cnt(v.high,'high CVE')]);
-   if(c.newer)fl.push(['info','newer image']);if(c.stale)fl.push(['warn','restart to update']);
-   const r1=c.restarts_1h>0,ttl=[k,c.image,c.version?'version '+c.version:'','compose project '+(c.project||'none'),'restart policy '+c.policy].filter(Boolean).join(' · ');
+   if(c.newer)fl.push(['info','newer image']);if(c.stale)fl.push(['warn','restart to update']);fl.sort((a,b)=>'cwi'.indexOf(a[0][0])-'cwi'.indexOf(b[0][0]));
+   const r1=c.restarts_1h>0,ttl=[k,c.image,c.version?'version '+c.version:'','compose project '+(c.project||'none'),'restart policy '+c.policy,c.health?'health check: '+c.health:'',...fl.map(f=>f[1])].filter(Boolean).join(' · ');
    return `<div class="tr" title="${esc(ttl)}"><span class="sq ${bad&&bad[0]==='crit'?'down':on?'on':''}"></span>
-    <div><code class="l">${esc(k)}</code><span class="l l2 cap">${esc(c.project||'no compose project')}</span></div>
-    <div class="m"><span class="l">${esc(repo)}</span><span class="l l2">${esc(tag||(repo.startsWith('binarystar/')?'built here':'latest'))}</span></div>
-    <div><span class="l state${on?' on':bad?' bad':''}">${on?'running':esc(c.state)+(c.state==='exited'?' '+c.exit:'')}</span>${c.health?`<span class="l l2 state${c.health==='unhealthy'?' bad':''}">${esc(c.health)}</span>`:''}</div>
+    <div><span class="l"><code>${esc(k)}</code><span class="l2 cap">${esc(c.project||'no compose project')}</span></span></div>
+    <div class="m"><span class="l">${esc(repo)}<span class="l2">${esc(tag||(repo.startsWith('binarystar/')?'built here':'latest'))}</span></span></div>
+    <div><span class="l state${c.health==='unhealthy'||!on&&bad?' bad':on?' on':''}">${on?esc(c.health||'running'):esc(c.state)+(c.state==='exited'?' '+c.exit:'')}</span></div>
     <div class="m mute">${on?(c.started?upt(ST.time-c.started):'—'):c.finished?ago(ST.time-c.finished)+' ago':'—'}</div>
     <div class="r m${r1?' red':''}${!r1&&!c.restarts?' z':''}"${r1?` title="${Math.round(c.restarts_1h)} in the last hour"`:''}>${c.restarts??'—'}</div>
     <div class="r m">${on&&c.cpu!=null?(c.cpu*100).toFixed(c.cpu<.1?1:0)+'%':'<span class="faint">—</span>'}</div>
     <div class="r m">${on&&c.ram!=null?mib(c.ram):'<span class="faint">—</span>'}</div>
-    <div class="flags cap">${fl.length?fl.map(([s,t])=>`<span class="flag ${s}">${esc(t)}</span>`).join(''):'<span class="mute">current</span>'}</div></div>`};
+    <div class="flags cap">${fl.length?`<span class="flag ${fl[0][0]}">${esc(fl[0][1])}</span>${fl.length>1?`<span class="mute">+${fl.length-1}</span>`:''}`:'<span class="mute">current</span>'}</div></div>`};
  // One list: each box's heading, then its containers. On a large screen it goes in two halves side by
  // side, each with the column heads; a box whose list goes on in the second half gets its heading again.
  const items=groups.flatMap(g=>[{g},...g.rows.map(x=>({g,x}))]);
@@ -2194,7 +2194,7 @@ function drawContainers(){const groups=[];let all=0,run=0;
  const el=$('ctrs'),key=String(Math.round(innerWidth/40)),hs=[...el.children].map(c=>c.offsetHeight),
   h=el.classList.contains('two')?Math.max(0,...hs):hs.reduce((a,b)=>a+b,0);
  const full=groups.length===BOXES.length,keep=full?h:Math.max(h,CTH[key]||0);
- if(keep!==CTH[key]){CTH[key]=keep;try{localStorage.setItem('bstar-ctr-h2',JSON.stringify(CTH))}catch(e){}}
+ if(keep!==CTH[key]){CTH[key]=keep;try{localStorage.setItem('bstar-ctr-h3',JSON.stringify(CTH))}catch(e){}}
  el.style.minHeight=keep+'px'}
 
 // ---- Endpoints -----------------------------------------------------------------------------
