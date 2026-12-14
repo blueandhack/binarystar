@@ -253,7 +253,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM quay.io/jupyter/scipy-notebook:latest@sha256:144d6cecc8c870ac994c65afb28d46c6f63b71b151d063801380339b38ba27a2
+        FROM quay.io/jupyter/scipy-notebook:latest@sha256:b3c10962478a8f68171b20580828397181f4a3f8fae945d5c94f9f1eb9ac1b01
         # Every update Ubuntu has for the image's packages (Trivy, host/updates.py scan): glibc, dbus
         # and the rest the image was built before.
         USER root
