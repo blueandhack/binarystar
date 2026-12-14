@@ -1,0 +1,25 @@
+# Repository layout
+
+| Path | What it is | Runs on |
+| --- | --- | --- |
+| `host/` | [Phase 0](../start/hardware.md) setup: kernel GPU-memory limits, device access, Docker, Tailscale, private link, and the login welcome (`motd.py`) | both |
+| `llm/` | Model server: kyuz0's Strix Halo llama.cpp image plus llama-swap and Loom, on `:8080` | both |
+| `llm/halogen/` | `halogen-ctl`, which starts Halogen, Gufo and ComfyUI containers for llama-swap (see [Engines](../knowledge/engines.md)) | both |
+| `llm/config/` | Which models each box serves: `phase1.yaml`, `castor.yaml`, `pollux.yaml` | both |
+| `models/pull.sh` | Downloads the model files the configs expect | both |
+| `hub/hub.py` | The hub on port 80: every service, its address and status; serves the Models page at `/models/`, behind one password per box (`make password`) | both |
+| `models/fetcher.py` | The Models page, which the hub serves at `/models/`: the model library (NAS and both boxes, with model cards), downloads from any Hugging Face link, and on each box's card what its models are doing this second (writing, with the speed and tokens so far, or reading a prompt), from the hub's `/api/live`. It runs on `:8090`, which answers only the hub and the other box | both |
+| `models/nas.sh` | Copies models to and from the Synology NAS | both |
+| `host/uplink.sh` | Finds which port has the link and which the router, on any port, and shares a router cable between the boxes (`make uplink`) | both |
+| `host/firewall.sh` | Host firewall: the model servers, fetcher and Prometheus answer Tailscale and the link only; the home network gets ssh, the hub and the pages with a login (`make firewall`) | both |
+| `host/zram.sh` | Swap in compressed RAM (zram) instead of a swap file on disk | both |
+| `host/updates.py` | Hourly check for Ubuntu, firmware and image updates and version drift, weekly Trivy vulnerability scan; Grafana and the hub show the results (`make updates`) | both |
+| `host/upgrades.py` | The hub's Upgrades list: every upgrade waiting (newer image builds, Renovate's version updates, merged changes not deployed), a verdict from the release notes and the local helper model, and the Upgrade and Deploy buttons, which roll back by themselves (`make upgrades`) | both |
+| `host/cleanup.py` | Weekly: removes the images no container uses and no compose file, Dockerfile or `.env` pin names any more, the ones each pull and rebuild leaves behind (`make cleanup`) | both |
+| `host/memory.py` | Every 15 s: GPU memory each loaded model holds, and every container's state, health, uptime, restarts, CPU and RAM, for the hub (`make memory`) | both |
+| `host/status.py` | One command that shows everything: boxes, loaded models, downloads, NAS copies, jobs | Mac or either box |
+| `gateway/` | LiteLLM gateway (`:4000`, per-app keys, usage logs) and Open WebUI (`:3000`) | pollux |
+| `cluster/` | [Phase 3](../start/cluster.md): one huge model split across both boxes over llama.cpp RPC, on castor `:8081` | both |
+| `ops/` | node_exporter on both, Prometheus (`:9090`) and Grafana (`:3001`) on pollux | both / pollux |
+| `bench/` | Speed test of a model against your own prompts | anywhere |
+| `assets/logo/` | The logo as SVG: mark, lockups for light and dark backgrounds, favicon, and each box's own mark (`pollux-*.svg`: the disc split by the ring; `castor-*.svg`: the ring holding the sliver). `*-small-*` is drawn heavier for 32 px and below; `terminal/` holds the marks as terminal art; `animated/` the intro animation (pollux and castor orbit and lock into the Eclipse), once or looping, whose opening also plays in the hub's and Models page's headers; `model-icons/` each box's mark as the chat page shows it beside a model | |

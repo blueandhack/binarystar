@@ -1,0 +1,62 @@
+# Images
+
+The chat page makes and edits pictures with seven models on pollux, under llama-swap. Five run on stable-diffusion.cpp's `sd-server` (its upstream Vulkan build, pinned in `llm/Dockerfile`), and llama-swap passes on the OpenAI image routes (`/v1/images/generations`, `/v1/images/edits`). Qwen-Image 2.1 Turbo and Qwen-Image 2.1 NSFW run on [ComfyUI](../knowledge/image-tests.md#comfyui), which is twice as fast for it:
+
+- `z-image-turbo`: Tongyi's Z-Image Turbo (6B, Q8_0, Apache 2.0), with Qwen3 4B as its text encoder. Makes pictures from text: photographic, with lettering that comes out right. It cannot edit.
+- `qwen-image-2.1`: Qwen-Image 2.1 Turbo (7B, Apache 2.0) on ComfyUI, with Comfy-Org's int8 file of it, AtomicChat's uncensored Qwen3-VL 8B (refusal direction removed) as its text encoder, which also looks at the pictures it is given, and Qwen-Image 2.1's decoder, at the Turbo settings (8 steps, CFG 1, its own sigma list). Makes photographic pictures from text, with lettering that comes out right, in about 20 s; edits a picture in about 60 s and combines two in about 100. The chat page's default for new pictures and edits since 2026-12-12. Files: `./models/pull.sh images`.
+- `qwen-image-2.1-nsfw`: the same Qwen-Image 2.1, the full model rather than Turbo (Comfy-Org's int8), with tawsLoRa's FemaledVaginus-NSFW v1.3b LoRA (Civitai model 2986844, whose licence allows redistribution) and the uncensored text encoder, at the LoRA author's settings (`er_sde` with the `beta` scheduler, CFG 2.5, 50 steps). Explicit pictures from text, for admins only, and it cannot edit: it has no edit workflow, so it never works on a picture someone uploads. About 4 minutes a picture at 1024x1024. Files: `./models/pull.sh nsfw` (the LoRA from a Hugging Face copy, checked against the SHA-256 Civitai lists).
+- `chroma-uncanny`: dawncreates' UnCanny v1.3 Flash, a photorealism fine-tune of Lodestone's Chroma1-HD (Flux-based, 8.9B, Apache 2.0) with a rank-256 flash LoRA merged in, Q8_0 from the author's own GGUF repo, with T5-XXL (fp16) as its text encoder and Flux's decoder (the same `ae.safetensors` as Z-Image's). Makes the most photographic pictures of the three, like candid film photos, but takes about three times as long as Z-Image Turbo and cannot spell. It cannot edit.
+- `qwen-image-edit`: Qwen-Image-Edit 2511 (20B, Apache 2.0) with lightx2v's 4-step Lightning LoRA merged in, converted to Q8_0, and Qwen2.5-VL 7B as its text encoder, which also looks at the pictures it is given. Edits a picture from an instruction (add a scarf, change the season) and keeps the rest unchanged, or combines pictures (put the owl from one onto the fox in the other).
+- `qwen-rapid-sfw` and `qwen-rapid-nsfw`: Phr00t's Qwen-Image-Edit Rapid AIO v23 (Apache 2.0), two merges of the same 2511 model with both Lightning LoRAs (8-step at 0.75, 4-step at 0.25) and photo-realism LoRAs merged in, the NSFW one with adult-content LoRAs too. They make and edit pictures like `qwen-image-edit`, and look more photographed. Published as ComfyUI all-in-one FP8 checkpoints (28 GB each), whose text encoder is stock Qwen2.5-VL 7B rounded to FP8 (identical in both) and whose decoder is byte for byte Qwen-Image's; so `./models/pull.sh rapid` takes only the diffusion model out of each, converts it to Q8_0 (21.7 GB) and deletes the checkpoint, and both run with `qwen-image-edit`'s Q8_0 encoder and decoder. The author's sampler, `euler_a` with the `beta` scheduler at CFG 1, at 4 steps.
+
+None has a content filter: neither stable-diffusion.cpp nor ComfyUI runs a safety checker, community reports describe the first three as trained with little filtering, `qwen-rapid-nsfw` is merged for adult content, and `qwen-image-2.1`'s text encoder has its refusal direction removed (none tested here with explicit prompts; Rapid and Qwen-Image 2.1 only with animals).
+
+`make gateway` (`gateway/webui-models.py`) connects all seven to Open WebUI as image models, not chat models (`qwen-image-2.1-nsfw` and, since 2026-12-12, `qwen-rapid-nsfw` for admins only): a new picture and an edit both go to Qwen-Image 2.1 Turbo (since 2026-12-12; before, new pictures went to Z-Image Turbo) unless you pick another under **+** → **Image**.
+
+## Sizes and uploads
+
+The **Size** row under **Image** picks the shape of new pictures: Square 1:1 (1024x1024, what the models make otherwise), Landscape 3:2 (1216x832), Portrait 2:3 (832x1216), Wide 16:9 (1344x768) or Tall 9:16 (768x1344). The browser remembers it (`gateway/open-webui/brand/image-size.js` adds it to the Image feature of each message), and the server takes only these five sizes (`gateway/open-webui/patch.py`), whatever size the chat model asks for.
+
+An edit keeps the shape of the picture it starts from. A picture you attach to the message is the one the image tool changes: the chat model sees it but has no address to pass, so the tool takes the message's uploads when it is given none (`gateway/open-webui/references.py`, `given_images`).
+
+## Pose transfer
+
+The **Pose** row in the Image menu (since 2026-12-12, for everyone) opens a sheet of 194 poses, grey mannequins grouped Standing, Action, Sitting, Kneeling, Crouching and Lying, with a search (59 more for admins, behind its NSFW switch); its **Make a pose** button opens a 3D mannequin to pose by dragging (VNCCS Pose Studio's viewer, `gateway/open-webui/pose-editor.html`); the one chosen or made goes into the message as a chip, with a tag above the message box, and goes with that message only, with a note telling the chat model to use the image tool (`gateway/open-webui/brand/image-pose.js`).
+
+The image tool then moves the character in the picture it is given, or in the one it has just made, into that pose: Qwen-Image 2.1 with MIUProject's VNCCS Pose Studio LoRA, its mannequin as picture 1 and the character as picture 2, and a fixed prompt that keeps the character and its whole outfit (`gateway/open-webui/poses.py`, the connection `binarystar-qwen-image-21-pose`, which the Image menu does not list).
+
+About 100 s at 1024x1024, square whatever the picture's shape; a new picture in a pose takes about 2 minutes. Poses read clearly from the front transfer well (a fighting stance, sitting back on one hand); some seen straight on, like kneeling upright, came out standing in tests.
+
+How the poses are made: [models/poses/README.md](https://github.com/blueandhack/binarystar/blob/main/models/poses/README.md).
+
+## References
+
+The **References** row in the Image menu (since 2026-12-12) opens a sheet of PoseWear's reference pictures (outfits, anime outfits, historical dress, portraits, hair & eyes, expressions, scenes, lighting, props, furniture, and poses from the POSE & CHARACTER Atlas in five angles; about 4,400), with categories and a search.
+
+For admins, an **NSFW** switch in this sheet and the Pose sheet (off in every new tab) adds what is otherwise hidden, such as lingerie, swimwear and sexy poses (about 980 more). Admins can use these references and poses for new pictures and to edit uploads or earlier pictures.
+
+Outfits that read as school clothes for children, and two-person poses, are left out even then. **Put in message** puts one into the message as a chip, with its picture, where the cursor was (at most three), so a message reads "the fox in [pose] wearing [outfit]"; each also shows as a tag above the message box, which can be dragged into the text to move its chip, and the chat shows the chips in its history (`gateway/open-webui/brand/image-chips.js`).
+
+They go with that message while Image is on: the image tool adds their full pictures after the picture it is given, or uses them alone for a new picture, in one edit on Qwen-Image 2.1 Turbo whatever the Image menu says, and a note tells the chat model what each one is.
+
+With a picture given, the edit is asked to draw what it takes from the references in that picture's art style (outfits are photos; on a cartoon they came out photo-like). So "dress the fox in this outfit" is one combine edit, about 60–100 s; a pose reference chosen with others is applied in a second edit after them, by the Pose row's transfer (about 100 s more), as in one edit with an outfit it lost the arms and the turn of the head (`gateway/open-webui/brand/image-references.js`, `gateway/open-webui/references.py`).
+
+Where they come from, their terms, what is NSFW and what is left out: [models/references/README.md](https://github.com/blueandhack/binarystar/blob/main/models/references/README.md).
+
+## Looking at pictures
+
+Clicking a picture in a chat opens Binary Star's viewer instead of Open WebUI's bare preview (`gateway/open-webui/brand/image-viewer.js`, since 2026-12-14). It holds every picture in the chat, in order, as a strip along the bottom, with previous and next beside the picture, its number ("02 / 03"), who it came from (you or the model) and its size in pixels in the head. A picture sent back for an edit is listed once.
+
+- Zoom: the head's minus and plus buttons, the readout between them (click it to fit the picture again) and 1:1 for actual size; the mouse wheel or a trackpad pinch zooms at the pointer, two fingers on a phone; a double click or double tap switches between fit and actual size. Drag moves a zoomed picture. From 400% the pixels are drawn square.
+- Download names the file after the chat (`red-panda-bamboo-02.png`); Open shows the picture in a new tab; Copy puts it on the clipboard as a PNG, where the browser allows it (over HTTPS, not plain HTTP).
+- Keys: left and right, Home and End, `+` `-` `0` `1`, Ctrl/Cmd+C, Ctrl/Cmd+S, Esc. On a phone, swipe sideways for the next picture and down to close.
+
+## Model loading and downloads
+
+An image model unloads after 15 idle minutes. It stays loaded beside pollux's chat model and the other image models as long as they fit in pollux's memory (see [Sharing memory](../architecture/memory.md)): Qwen4 with any one image model, gpt-oss-120b with Z-Image or UnCanny.
+
+Otherwise it takes the place of what it doesn't fit beside, image models first. The hub's model list has **Load** and **Unload** buttons for the image models, so a picture can be ready before you ask for it, or its memory freed at once; the same buttons work from either box's hub.
+
+Files: `./models/pull.sh images` (~80 GB, and it draws the poses, which needs `make gateway` first, and fetches the references' thumbnails; it downloads lightx2v's FP8 file and converts it with the llm image's `sd-cli`, so run `make up` first).
+
+[Compare image quality and speed](../knowledge/image-tests.md).

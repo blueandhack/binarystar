@@ -1,0 +1,36 @@
+/* Paper, ink and the two colours of the hub mark. Use local fonts. */
+:root {
+  --md-text-font: system-ui;
+  --md-code-font: ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+[data-md-color-scheme="default"] {
+  --md-default-bg-color: #f2f1ec;
+  --md-default-fg-color: #111110;
+  --md-primary-fg-color: #111110;
+  --md-primary-bg-color: #f2f1ec;
+  --md-typeset-a-color: #135a87;
+  --md-accent-fg-color: #854400;
+  --md-code-bg-color: #e8e6df;
+}
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: #101217;
+  --md-primary-fg-color: #0b0d12;
+  --md-primary-bg-color: #f2f1ec;
+  --md-typeset-a-color: #8ccbff;
+  --md-accent-fg-color: #f5a742;
+}
+.md-typeset h1, .md-typeset h2 {
+  font-weight: 750;
+  letter-spacing: -.035em;
+  color: var(--md-default-fg-color);
+}
+.md-typeset h2 {
+  border-top: 1px solid var(--md-default-fg-color--lightest);
+  padding-top: .75em;
+}
+.md-typeset table:not([class]) th {
+  font: 700 .66rem var(--md-code-font);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.md-typeset table:not([class]) td { min-width: 7rem; }

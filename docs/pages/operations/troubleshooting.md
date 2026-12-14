@@ -1,0 +1,26 @@
+# Troubleshooting
+
+Start with `./host/status.py` from the Mac or either box. Check whether one host, one service or a single model is affected. The hub’s **Attention** list links to the affected service when more detail is available.
+
+## The hub opens but I cannot sign in
+
+Each box has its own password. An empty `HUB_PASSWORD_HASH` leaves sign-in disabled. [Set the password](../architecture/access.md#signing-in) on the affected box. This signs existing browsers out.
+
+## A model is missing or slow to start
+
+1. Check the [model library](../guides/models.md) for the weight files on the serving box.
+2. Check the hub’s **Connect** page for the exact ID. The [chat menu](../guides/choosing.md) shows only a subset.
+3. Compare the local model list with the [gateway response](../guides/clients.md#check-the-gateway). After changing `gateway/litellm.yaml`, run `make gateway` on pollux.
+4. Watch `make logs` on the serving box. A request may wait for another model to finish before the [memory pool](../architecture/memory.md) can accommodate it.
+
+## Chat still uses the first box
+
+Open WebUI persists its first connection. Check [the Phase 1 transition](../start/two-nodes.md#switch-open-webui-from-phase-1) before changing any volumes.
+
+## NAS metrics disappeared
+
+Check `./host/uplink.sh` on each box, then [the NFS mount](storage.md). The NAS exporter can wait on a stalled mount while other metrics continue to update. Once the NAS responds, check [exporter recovery](monitoring.md#exporters).
+
+## A model or GPU fills memory
+
+Run `make check` on that host and compare the TTM limit with [host setup](../start/hardware.md#checks). For Halogen, include locked weights when [measuring memory](../architecture/memory.md#measuring-memory). For an oversized model, check the [cluster measurements](../start/cluster.md#measured-performance) before loading it.

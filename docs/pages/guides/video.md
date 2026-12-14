@@ -1,0 +1,32 @@
+# Video
+
+The chat page makes short videos with sound with two models, run on pollux by the same `sd-server` as the image models: MiniMax H3 (the default) and LTX-2.3. Turn on **Video** in the **+** menu beside the message box, pick the model there if you want LTX-2.3, and ask for a video; a starting picture you attach is used as the first frame.
+
+A video is 5 s at 640x352 unless you ask for another length or size: up to 10 s, or with H3 5 s at up to 864x480 (LTX-2.3 stays at 640x352). Expect about 2.5 minutes for 5 s with H3 and about 100 s with LTX-2.3. Make one video at a time. Unloading a model while it is generating a clip loses the job.
+
+Pollux reserves 46 GiB for H3 and 42 GiB for LTX-2.3. Either model combined with Qwen4 exceeds the [90 GiB pool](../architecture/memory.md#pollux), so expect a reload when switching between video and chat on pollux.
+
+**License.** MiniMax H3's license (the MiniMax H3 Community License) covers use only outside its "Excluded Territories": the United States, the European Union, the United Kingdom and South Korea. In those it grants no right to use the model or what it makes, even privately; MiniMax offers separate licenses.
+
+Check where you are before running `pull.sh video`. Organizations making over $20M a year need MiniMax's written permission, and a commercial product must show "MiniMax H3". LTX-2.3 is under the LTX-2 Community License, which has no such country list (only the usual sanctions clause): free to use, also commercially, for organizations making under $10M a year; larger ones need a paid license from Lightricks.
+
+- `minimax-h3`: HyperFlow H3 Flash (VideoRebirthAI), H3 pruned to 14B and distilled to 4 steps, at Q8_0, with H3's own text encoder (Qwen3-VL 32B cut to 50 layers, Q4_K_M from leejet), the Sol video decoder (faster than H3's own) and H3's audio decoder. It makes picture and stereo sound together at 24 fps. Files: `./models/pull.sh video` (~37 GB). It holds about 33 GiB while loaded (the text encoder stays loaded between videos), needs 46 GiB at its peak ([Sharing memory](../architecture/memory.md)), unloads after 15 idle minutes, and has **Load** and **Unload** buttons on the hub.
+- `ltx-2.3`: LTX-2.3 Distilled 1.1 (Lightricks), 22B distilled to 8 steps, at Q8_0 (unsloth), with Gemma 3 12B (Q4_K_M) as its text encoder and the connectors, video decoder and audio decoder of the distilled release. It also makes picture and stereo sound together at 24 fps (48 kHz). Files: `./models/pull.sh ltx` (~34 GB). It holds about 32 GiB while loaded and needs 42 GiB at its peak, and has the same timeout and hub buttons. It decodes the video a few frames at a time (`--temporal-tiling`), which it cannot do without on pollux (see the [video tests](../knowledge/video-tests.md)), and stays at 640x352.
+
+Open WebUI's video button speaks OpenAI's video API (create a job, check it, download the MP4), which `sd-server` does not: it has its own job API and makes AVI (MJPEG with uncompressed sound), and this build has no FFmpeg for MP4. `gateway/videos.py`, the `videos` container started by `make gateway`, sits between them: it starts the job on `sd-server` through llama-swap, reports its progress, and turns the AVI into MP4 (H.264 and AAC) with the sound evened out (`loudnorm`; H3 makes quiet scenes very quiet and loud ones clip).
+
+It also keeps each model's limits (size, and frame counts: LTX-2.3 needs 8n+1), and before asking about a job it checks with llama-swap that the job's model is still loaded; otherwise asking would load that model again and end the other model's video. Only Open WebUI reaches it (no published port).
+
+Users other than admins also need Open WebUI's Video permission (Admin → Users → Groups), off by default because one video takes pollux for minutes. The chat model is not told that the video has sound and may say it is silent; it is not.
+
+## Long videos
+
+H3 makes up to about 15 s in one go, so a minute is made from clips: each new clip starts from the last 22 frames (0.9 s) of the one before (latent continuation with a mask, in a DGL script run by `sd-cli -M dgl`, after the continuation example in `stable-diffusion.cpp`'s DGL docs), with one prompt per clip telling the next part of the story. 14 clips at 640x352 made 60 s in 31 minutes (2.25 min per clip, each adding 4.25 s).
+
+The story came out in order (a fox trotting, pouncing into snow, following a frozen creek, sitting at sunset, curling up at dusk), and the sound carried across every join without clicks. But it plays like an edited documentary, not one shot: about half the joins cut to a new framing even when every prompt asks for a continuous single shot with no cut (each prompt's new action pulls H3 toward a new shot), the first 3 frames after each join are a double exposure (dropping them leaves a clean cut), and the fox's fur and the light drift a little over the minute.
+
+Neither of two changes made the joins smoother (scene-change score at the joins, ffmpeg's measure, averaged 0.30 for the first video): a 39-frame overlap (1.6 s) scored 0.31 and made 51 s in 30.5 minutes, and 8 steps instead of 4 for the follow-on clips scored 0.38 in 54.5 minutes, with fainter double exposures.
+
+Long videos are not on the chat page: Open WebUI gives up on a video after 15 minutes.
+
+[Compare video quality and speed](../knowledge/video-tests.md).

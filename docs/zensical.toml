@@ -1,0 +1,89 @@
+[project]
+site_url = "https://binarystarlab.com/"
+site_name = "Binary Star"
+site_description = "Build, operate and benchmark a two-node local inference lab."
+repo_url = "https://github.com/blueandhack/binarystar"
+repo_name = "binarystar"
+docs_dir = "pages"
+extra_css = ["assets/brand.css"]
+
+nav = [
+  { "Home" = "index.md" },
+  { "Get started" = [
+    { "Phase 0 · Hardware and OS" = "start/hardware.md" },
+    { "Phase 1 · One box" = "start/one-box.md" },
+    { "Phase 2 · Two nodes" = "start/two-nodes.md" },
+    { "Phase 3 · Cluster mode" = "start/cluster.md" },
+  ] },
+  { "Guides" = [
+    { "Using the hub" = "guides/hub.md" },
+    { "Getting more models" = "guides/models.md" },
+    { "Connecting a coding agent" = "guides/clients.md" },
+    { "Choosing a model" = "guides/choosing.md" },
+    { "Chat and tools" = "guides/chat.md" },
+    { "The models’ terminal" = "guides/terminal.md" },
+    { "VPN for the chat page’s tools" = "guides/vpn.md" },
+    { "Temporary chats" = "guides/temporary-chats.md" },
+    { "Images" = "guides/images.md" },
+    { "Video" = "guides/video.md" },
+  ] },
+  { "Architecture" = [
+    { "Repository layout" = "architecture/layout.md" },
+    { "Network and failover" = "architecture/network.md" },
+    { "Firewall and sign-in" = "architecture/access.md" },
+    { "Sharing memory" = "architecture/memory.md" },
+  ] },
+  { "Operations" = [
+    { "Checking on things" = "operations/status.md" },
+    { "Phase 4 · Monitoring" = "operations/monitoring.md" },
+    { "NAS storage" = "operations/storage.md" },
+    { "Backups" = "operations/backups.md" },
+    { "Updates and vulnerabilities" = "operations/updates.md" },
+    { "Troubleshooting" = "operations/troubleshooting.md" },
+  ] },
+  { "Reference" = [
+    { "Commands" = "reference/commands.md" },
+    { "Endpoints" = "reference/endpoints.md" },
+    { "Configuration" = "reference/settings.md" },
+  ] },
+  { "Engineering notes" = [
+    { "Design decisions" = "knowledge/decisions.md" },
+    { "Speed" = "knowledge/speed.md" },
+    { "Edits" = "knowledge/edits.md" },
+    { "Engines" = "knowledge/engines.md" },
+    { "Image benchmarks" = "knowledge/image-tests.md" },
+    { "Video benchmarks" = "knowledge/video-tests.md" },
+    { "Uncensored models" = "knowledge/uncensored.md" },
+    { "Pi-adapted Qwen4" = "knowledge/pi.md" },
+    { "Experiments" = "knowledge/experiments.md" },
+  ] },
+]
+
+[project.theme]
+logo = "assets/favicon.svg"
+favicon = "assets/favicon.svg"
+font = false
+features = [
+  "content.code.copy",
+  "navigation.tabs",
+  "navigation.footer",
+  "navigation.top",
+  "search.highlight",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"

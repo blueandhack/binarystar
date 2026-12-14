@@ -1,7 +1,7 @@
 # Notes for coding agents
 
-Binary Star is a two-box home lab (castor and pollux) that serves local LLMs. The README explains
-every part. These notes cover what an agent most needs: this repo is **public**, so nothing that
+Binary Star is a two-box home lab (castor and pollux) that serves local LLMs. The [docs](docs/pages/index.md)
+cover the lab. These notes cover what an agent most needs: this repo is **public**, so nothing that
 belongs to one home goes into it, and the boxes are changed by copying files, not by git.
 
 ## Keep home-specific values out of the repo
@@ -91,7 +91,7 @@ image button) rely on the config, and a value set there overrides the engine's e
   (`context_length`, `capabilities.function_calling`, `architecture.input_modalities`), then
   unload it (`curl -X POST localhost:8080/api/models/unload/<id>`).
 - Each model also declares its memory, `capacities.mem` in GiB, which decides what stays loaded
-  together (README, "Sharing memory"). Re-measure it in the same commit as any of the changes
+  together (see [Sharing memory](docs/pages/architecture/memory.md)). Re-measure it in the same commit as any of the changes
   above: load the model alone on an idle box (on pollux, beside only the always-on models), make it
   work, and take the rise in `mem_info_gtt_used` (`/sys/class/drm/card*/device/`) plus, on Halogen,
   the size of its weight files (not the `*-ngram.hgn` table). `free` undercounts Halogen, whose
@@ -103,6 +103,13 @@ image button) rely on the config, and a value set there overrides the engine's e
   `disableAuto: true`.
 - A copied config reloads llama-swap at once (`--watch-config`), and the reload unloads every
   model, so deploy one while the box is idle.
+
+## Documentation
+
+Keep the README short. Update the relevant guide under `docs/pages/` when behavior changes.
+Keep dated measurements and decision history in `docs/pages/knowledge/`. Link pages with relative
+Markdown paths and list new pages in `docs/zensical.toml`. See [Preview the docs](README.md#preview-the-docs)
+for the strict build. The generated site stays out of git.
 
 ## Commits
 

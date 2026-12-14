@@ -1,0 +1,16 @@
+# Endpoints
+
+These addresses use the Tailscale names of the two machines. On the home network, start with `http://pollux.local` or `http://castor.local`. See [access rules](../architecture/access.md) before changing how you connect.
+
+| Service | Address | Access |
+| --- | --- | --- |
+| [Hub](../guides/hub.md) | `http://pollux/` or `http://castor/` | Password for that box |
+| [Model library](../guides/models.md) | `/models/` on either hub | Same login as the hub |
+| [Chat](../guides/chat.md) | `http://pollux:3000` | Open WebUI account |
+| [LiteLLM](../guides/clients.md) | `http://pollux:4000/v1` | App key, Phase 2 onward |
+| Direct model server | `http://<box>:8080/v1` | Tailscale or private link, no key |
+| [Cluster](../start/cluster.md) | `http://castor:8081/v1` | While cluster mode is running |
+| [Grafana](../operations/monitoring.md) | `http://pollux:3001` | Grafana login |
+| Prometheus | `http://pollux:9090` | Tailscale or private link |
+
+Use **Connect** in the hub for examples with the exact model IDs. A browser reaches the model library through the hub. Port `8090` is reserved for the hub and peer fetcher.
