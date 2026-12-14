@@ -541,6 +541,18 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  .flex-wrap.gap-2>span.text-\[0\.6875rem\]{display:none}
  .flex-wrap.gap-2:has(>span.text-\[0\.6875rem\])>button.text-\[0\.6875rem\]{padding:0 12px;border:1px solid var(--bstar-hair);
   color:var(--bstar-ink)!important;font-size:14px}
+ /* A new automation's form: its schedule, action, model, destination and machine pickers and its
+    Cancel and Create were 18-32 px tall; 44 px like every other control (the Active toggle stays a toggle) */
+ .modal[aria-label=Automation] button:not([role=switch]){min-height:44px}
+ .modal[aria-label=Automation] button:has(>svg:only-child){min-width:44px}
+ .modal[aria-label=Automation] .flex.h-7{height:auto;min-height:44px}
+ /* Playground: Chat, Completions and Images were 23 px links pressed against the panel's tabs; and the
+    model picker shared its row with three buttons, so a name showed as "Everyday: Qwen4 35" */
+ #controls-container .scrollbar-none.overflow-x-auto:has(>a[href^="/playground"]){padding-block:0;gap:0}
+ #controls-container .scrollbar-none.overflow-x-auto>a[href^="/playground"]{display:inline-flex;align-items:center;min-height:44px;padding:0 12px}
+ #controls-container:has(a[href^="/playground"]) .justify-between.w-full:has(>.flex-1>select){flex-wrap:wrap}
+ #controls-container:has(a[href^="/playground"]) .justify-between.w-full>.flex-1:has(>select){flex-basis:100%}
+ #controls-container:has(a[href^="/playground"]) .justify-between.w-full:has(>.flex-1>select)>:last-child{margin-inline-start:auto}
 }
 @keyframes bstar-sheet{from{translate:0 100%}}
 @keyframes bstar-fade{from{opacity:0}}
