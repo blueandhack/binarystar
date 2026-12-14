@@ -2,6 +2,12 @@
 
 On each box: update the BIOS, set BIOS GPU memory (UMA) as low as it goes, and install headless Ubuntu or Fedora.
 
+## Optional desktop shelf
+
+The [shelf guide and print files](https://github.com/blueandhack/binarystar/tree/main/shelf) cover a two-tier rack for the MS-S1 MAX. Print the small joint test first. One rack uses two identical halves, two M3 × 10 mm or 12 mm screws and two nuts. It takes up 254 × 222 mm of desk space before cables.
+
+This is a prototype. Check the supports and compare cooling under load with the boxes apart and in the rack. Keep the front and top intakes and rear exhaust clear. Add racks side by side only.
+
 ## Prepare the installer
 
 **Back up anything you want to keep first.** The wizard overwrites the USB stick. Booting it erases the selected drive on the box, including Windows.
