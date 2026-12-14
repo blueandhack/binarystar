@@ -6,7 +6,7 @@
 # image needs no ROCm of its own. ComfyUI is pinned to a release; its other Python packages are what
 # its requirements.txt resolves to at build time. gguf is for models/qwen3vl_uncensored.py, which
 # models/pull.sh runs in this image.
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 ARG COMFYUI_VERSION=v0.48.0
 ARG TORCH_INDEX=https://rocm.nightlies.amd.com/v2/gfx1151/
 ARG TORCH_BUILD=rocm7.13.0a20260513

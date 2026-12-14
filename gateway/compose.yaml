@@ -170,7 +170,7 @@ services:
   # Open WebUI's DNS server (resolver.py): passes each lookup on to Docker's own resolver, or with the
   # VPN on (compose.vpn.yaml) to the page-reading tunnel's, with no fallback to the home network.
   resolver:
-    image: python:3.15-alpine
+    image: python:3.15-alpine@sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732
     container_name: resolver
     restart: unless-stopped
     command: ["python3", "-u", "/resolver.py"]
@@ -212,7 +212,7 @@ services:
   # LiteLLM key, which it passes on. Any error or slow answer makes the chat page ask. make gateway
   # puts the script's hash here, so a changed script recreates it.
   approvals:
-    image: python:3.15-alpine
+    image: python:3.15-alpine@sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732
     container_name: approvals
     restart: unless-stopped
     command: ["python3", "-u", "/app/approvals.py"]
@@ -226,7 +226,7 @@ services:
 
   # Web search for Open WebUI. No published port: only Open WebUI reaches it, by its compose name.
   searxng:
-    image: searxng/searxng:latest
+    image: searxng/searxng:latest@sha256:2c7656ab9a5f6d50783c9345174d126c070de859ac784045b603b90db7effcd0
     container_name: searxng
     restart: unless-stopped
     environment:
@@ -252,7 +252,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM quay.io/jupyter/scipy-notebook:latest@sha256:f0e5673fea90aeef9e25b8740bca9966cc9e773eed171ff5c4bb27c4eb640f21
+        FROM quay.io/jupyter/scipy-notebook:latest@sha256:144d6cecc8c870ac994c65afb28d46c6f63b71b151d063801380339b38ba27a2
         # Every update Ubuntu has for the image's packages (Trivy, host/updates.py scan): glibc, dbus
         # and the rest the image was built before.
         USER root
