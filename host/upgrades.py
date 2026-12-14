@@ -483,6 +483,10 @@ def deploys():
         for k, (old, new) in pins(c).items():
             old = old.split("@")[0]
             it["frm"] = it["frm"] or (old.rsplit(":", 1)[-1] if ":" in old else old)
+        if "docker digest" in subject:   # a new build of the same tag: from the old digest to the new
+            it["digest"], it["tag"] = True, (re.search(r":(\S+) docker digest", subject) or [None, ""])[1]
+            old = re.search(r"^-.*@sha256:([0-9a-f]{7})", git("show", "--format=", c)[1], re.M)
+            it["frm"] = old.group(1) if old else ""
         if not it["frm"]:          # a pin in a compose file or Dockerfile: the line the change removed
             name = it["name"]
             for line in git("show", "--format=", c)[1].splitlines():
