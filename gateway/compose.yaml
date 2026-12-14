@@ -293,7 +293,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM ghcr.io/open-webui/open-terminal:0.19.0@sha256:7573ee1240e3d175b768beeb5d93cd9448e55a3533739a3f12777d32e7b23fd3
+        FROM ghcr.io/open-webui/open-terminal:0.19.1@sha256:b3d522abeb4cf62a4cdbdc63575bb8631205b361bcfab9052131b1f951f7ba19
         # The fixes its image lacks (Trivy, host/updates.py scan): every update Debian has for its
         # packages (Chromium, glibc, dbus, the kernel headers), npm at its newest major, which brings
         # newer copies of the libraries it bundles (cross-spawn, brace-expansion; its tar waits for
