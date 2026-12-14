@@ -1284,9 +1284,9 @@ function draw(){const infos=Object.values(STATE).map(s=>s.info),all=Object.value
  all.sort((a,b)=>(ACTIVE.includes(b.status)-ACTIVE.includes(a.status))||(b.started||0)-(a.started||0));
  let h=NOTE?`<div class="msg ${NOTE.startsWith('Error')?'err':'ok'}" style="margin:0 0 16px">${esc(NOTE)} <button class="link" onclick="NOTE='';refresh()">Dismiss</button></div>`:'';
  if(!all.length){$('jobs').innerHTML=h+'<div class="empty">Nothing downloaded yet.</div>';return}
- // Downloads that finished (or were deleted) more than a day ago fold into one row, opened on a click;
+ // Downloads that finished (or were deleted; older records only say when they started) more than a day ago fold into one row, opened on a click;
  // the browser keeps the choice. Running, queued, failed and stopped ones always show.
- const old=j=>['done','deleted'].includes(j.status)&&j.finished&&Date.now()/1000-j.finished>86400,folded=all.filter(old);
+ const old=j=>['done','deleted'].includes(j.status)&&Date.now()/1000-(j.finished||j.started||Date.now()/1000)>86400,folded=all.filter(old);
  const fold=!folded.length?'':`<tr class="fold" onclick="JOBALL=!JOBALL;try{localStorage.setItem('fetcher-jobs-all',JOBALL?'1':'0')}catch(e){}draw()"><td colspan="4">
   <div class="name">${JOBALL?'Fold the '+folded.length+' earlier download'+(folded.length>1?'s':''):folded.length+' earlier download'+(folded.length>1?'s':'')}</div>
   <div class="sub">${JOBALL?'shown above':'finished more than a day ago · '+esc([...new Set(folded.map(j=>j.repo.split('/').pop()))].slice(0,4).join(' · '))+(folded.length>4?' …':'')}</div></td>
@@ -1345,18 +1345,27 @@ const fmtD=s=>s?new Date(s).toLocaleDateString([], {year:'numeric',month:'short'
 function where(e){const places=['NAS',...BOXES],t=[];places.forEach(p=>{const vs=Object.values(e.v),n=vs.filter(v=>full(v,p)).length,part=vs.some(v=>v.at[p]!=null&&!full(v,p));
   if(n||part)t.push(`<span class="tag ${p==='NAS'?'t-info':part&&!n?'t-warn':'t-ok'}">${esc(p)}${part&&!n?' partial':''}</span>`)});
  BOXES.forEach(b=>{if(e.served[b])t.push(`<span class="tag t-ok" title="In ${esc(b)}'s llama-swap model list">served on ${esc(b)}</span>`)});return t.join('')}
+let LIBALL=false;try{LIBALL=localStorage.getItem('fetcher-lib-all')==='1'}catch(e){}
 function drawLib(){const q=$('q').value.trim().toLowerCase(),all=libModels(),nas=(LIBS[SELF]||{}).nas;
  const list=all.filter(e=>!q||(e.repo+' '+((CARD[e.repo]||{}).architecture||'')).toLowerCase().includes(q));
+ // Models only on the NAS (on neither box) fold into one row, opened on a click and kept in this
+ // browser; a search always looks through every model.
+ const nasOnly=e=>!BOXES.some(b=>e.served[b]||Object.values(e.v).some(v=>v.at[b]!=null)),folded=q?[]:list.filter(nasOnly);
+ const shown=q||LIBALL?list:list.filter(e=>!nasOnly(e));
+ const fold=!folded.length?'':`<div class="lrow fold" onclick="LIBALL=!LIBALL;try{localStorage.setItem('fetcher-lib-all',LIBALL?'1':'0')}catch(e){}drawLib()"><div>
+  <div class="lname">${LIBALL?'Fold the '+folded.length+' model'+(folded.length>1?'s':'')+' only on the NAS':folded.length+' more model'+(folded.length>1?'s':'')+' only on the NAS'}</div>
+  <div class="sub">${LIBALL?'shown above':esc(folded.map(e=>e.repo.split('/')[1]).slice(0,4).join(' · '))+(folded.length>4?' …':'')}</div></div>
+  <div class="tags"></div><div class="size">${gb(folded.reduce((s,e)=>s+Math.max(...Object.values(e.v).map(v=>v.bytes)),0))}</div><span class="chev">${LIBALL?'−':'+'}</span></div>`;
  const onNas=all.reduce((s,e)=>s+Object.values(e.v).reduce((t,v)=>t+(v.at.NAS||0),0),0);
  $('libsum').textContent=`${all.length} models${nas?' · '+gb(onNas)+' on the NAS':(LIBS[SELF]||{}).nas_ok===false?' · NAS not reachable':' · reading the NAS'}`;
  $('libnote').innerHTML=LIBNOTE?`<div class="msg ${LIBNOTE.startsWith('Error')?'err':'ok'}">${esc(LIBNOTE)} <button class="link" onclick="LIBNOTE='';drawLib()">Dismiss</button></div>`:'';
  const down=BOXES.filter(b=>(LIBS[b]||{}).error);
  ACTS=[];$('lib').innerHTML=(down.length?`<div class="msg err">${down.map(b=>esc(b)+': '+esc(LIBS[b].error)).join('; ')}</div>`:'')+
-  (list.length?list.map(e=>{const c=CARD[e.repo]||{},[org,name]=e.repo.split('/'),vs=Object.values(e.v),open=OPEN.has(e.repo);
+  (list.length?shown.map(e=>{const c=CARD[e.repo]||{},[org,name]=e.repo.split('/'),vs=Object.values(e.v),open=OPEN.has(e.repo);
    const sub=[org,vs.length+' version'+(vs.length>1?'s':''),c.architecture,fmtP(c.params)&&fmtP(c.params)+' parameters',c.loom?'Loom':''].filter(Boolean).join(' · ');
    return `<div class="lrow ${open?'open':''}" onclick="toggle(${JSON.stringify(e.repo).replace(/"/g,'&quot;')})"><div><div class="lname">${esc(name)}</div><div class="sub">${esc(sub)}</div></div>
    <div class="tags">${where(e)}</div><div class="size">${gb(Math.max(...vs.map(v=>v.bytes)))}</div><span class="chev">${open?'−':'+'}</span></div>
-   ${open?`<div class="ldetail" data-repo="${esc(e.repo)}">${detail(e)}</div>`:''}`}).join(''):`<div class="empty">${q?'No model matches.':'No models yet.'}</div>`)}
+   ${open?`<div class="ldetail" data-repo="${esc(e.repo)}">${detail(e)}</div>`:''}`}).join('')+fold:`<div class="empty">${q?'No model matches.':'No models yet.'}</div>`)}
 // The card is read where the model is: this box if it or the NAS has it, else the box that does.
 function cardBox(repo){const e=libModels().find(x=>x.repo===repo);if(!e)return SELF;const vs=Object.values(e.v),has=p=>vs.some(v=>v.at[p]!=null);
  return has(SELF)||has('NAS')?SELF:BOXES.find(has)||SELF}
