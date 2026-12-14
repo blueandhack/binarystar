@@ -1039,11 +1039,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def send_page(self):
+    def send_page(self, view="status"):
         """The page with the latest status already in it, gzipped. The first paint then has the
-        final layout: drawn empty and filled by a later fetch, the page grew by ~900 px and jumped."""
+        final layout: drawn empty and filled by a later fetch, the page grew by ~900 px and jumped.
+        view (VIEWS) is marked in it, its tab and its title, so the first paint is that view alone."""
         snap = json.dumps(status()).replace("<", "\\u003c")    # no "</script>" inside the script
-        data = PAGE.replace("/*STATUS*/null", snap, 1).encode()
+        data = (PAGE.replace("/*STATUS*/null", snap, 1).replace('<html lang="en">', f'<html lang="en" data-page="{view}">', 1)
+                .replace(f'data-nav="{view}"', f'data-nav="{view}" aria-current="page"', 1)
+                .replace("<title>Binary Star</title>", f"<title>{VIEWS[view] + ' · ' if view != 'status' else ''}Binary Star</title>", 1)
+                .encode())
         gz = "gzip" in (self.headers.get("Accept-Encoding") or "")
         if gz:
             data = gzip.compress(data, 6)
@@ -1174,8 +1178,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(405, "use POST", "text/plain")
             if not self.signed_in():
                 return self.refuse(path)
-            if path in ("/", "/index.html"):
-                return self.send_page()
+            if path in VIEW_PATHS:
+                return self.send_page(VIEW_PATHS[path])
             if path == "/api/local":
                 return self.send(200, json.dumps(local_now()), "application/json")
             if path == "/api/status":
@@ -1262,6 +1266,9 @@ PAGE = r"""<!doctype html>
 *{box-sizing:border-box}
 html{-webkit-font-smoothing:antialiased;scrollbar-gutter:stable;background:var(--paper)}
 html:not(.drawn) main{visibility:hidden}
+/* The page's views (Pages, in the script): only the current one's sections show. */
+html[data-page=status] [data-pg]:not([data-pg=status]),html[data-page=connect] [data-pg]:not([data-pg=connect]),
+html[data-page=containers] [data-pg]:not([data-pg=containers]),html[data-page=upkeep] [data-pg]:not([data-pg=upkeep]){display:none}
 body{margin:0;background:var(--paper);color:var(--ink2);font:14px/1.45 var(--grot);font-variant-numeric:tabular-nums}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.55;
  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .07 0 0 0 0 .07 0 0 0 0 .06 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
@@ -1277,7 +1284,9 @@ main{position:relative;max-width:var(--page);margin:0 auto;padding:30px 36px 80p
 .bar a{display:flex;align-items:center;color:var(--mute);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
 .bar a:hover{color:var(--ink)}.bar a[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
 .bar .who{margin-left:auto;display:flex;align-items:center;gap:7px;color:var(--mute)}.bar .who::before{content:"";width:7px;height:7px;background:var(--%BOX%)}
-@media(max-width:720px){.bar>div{padding:0 16px}}
+.bar a{flex:none;white-space:nowrap}
+@media(max-width:720px){.bar>div{padding:0 16px;gap:18px;overflow-x:auto;scrollbar-width:none}.bar>div::-webkit-scrollbar{display:none}.bar .who{display:none}}
+a.flag{text-decoration:none}a.flag:hover{text-decoration:underline;text-underline-offset:3px}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .m{font-family:var(--mono);font-size:12px;letter-spacing:.01em}
@@ -1565,7 +1574,7 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
  .cmds .tr{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:11px 0}.cmds .tr>div:nth-child(2){grid-row:2;grid-column:1/-1}
  .cmds kbd{overflow-wrap:anywhere}}
 </style></head><body>
-<nav class="bar cap" aria-label="Binary Star pages"><div><a href="/" aria-current="page">Status</a><a href="/models/">Models</a><span class="who">%BOX%</span><a href="/logout">Sign out</a></div></nav>
+<nav class="bar cap" aria-label="Binary Star pages"><div><a href="/" data-nav="status">Status</a><a href="/connect" data-nav="connect">Connect</a><a href="/containers" data-nav="containers">Containers</a><a href="/upkeep" data-nav="upkeep">Upkeep</a><a href="/models/">Models</a><span class="who">%BOX%</span><a href="/logout">Sign out</a></div></nav>
 <main>
 <header class="mast">
  <div class="word"><svg class="bsl" viewBox="26 4 150 112" width="58" height="43" aria-hidden="true"><mask id="bsl-cut" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112"><rect x="26" y="4" width="150" height="112" fill="#fff"/><path class="mv" d="M122 16a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z" fill="none" stroke="#000" stroke-width="14" pathLength="100"/></mask><g mask="url(#bsl-cut)"><circle class="disc" cx="78" cy="60" r="46" fill="#D9821A"/></g><path class="mv" d="M122 16a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z" fill="none" stroke="#2E74C2" stroke-width="6" pathLength="100"/></svg><script>{const s=document.currentScript.previousElementSibling;try{if(!sessionStorage.getItem('bsl')){sessionStorage.setItem('bsl','1');requestAnimationFrame(()=>s.classList.add('bsl-play'))}}catch(e){}}</script><h1>Binary Star</h1></div>
@@ -1574,10 +1583,10 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
 </header>
 <div class="attn cap" id="attn"></div>
 
-<section class="sec"><div class="sh"><span class="no">01</span><h2>Readouts</h2><span class="note cap" id="clock"></span></div>
+<section class="sec" data-pg="status"><div class="sh"><span class="no">01</span><h2>Readouts</h2><span class="note cap" id="clock"></span></div>
  <div class="strip" id="kpis"></div></section>
 
-<div class="pair">
+<div class="pair" data-pg="status">
 <section class="sec"><div class="sh"><span class="no">02</span><h2>How it connects</h2><span class="note cap">every container, by network · a line moves while traffic crosses it</span></div>
  <div class="dgw" id="diagram"></div></section>
 
@@ -1585,25 +1594,25 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
  <div class="boxes" id="boxes"></div></section>
 </div>
 
-<section class="sec"><div class="sh"><span class="no">04</span><h2>Containers</h2><span class="note cap" id="cmeta"></span></div>
+<section class="sec" data-pg="containers"><div class="sh"><span class="no">01</span><h2>Containers</h2><span class="note cap" id="cmeta"></span></div>
  <div class="tbl ctrs" id="ctrs"></div></section>
 
-<section class="sec"><div class="sh"><span class="no">05</span><h2>Models</h2><span class="note cap" id="mmeta"></span></div>
+<section class="sec" data-pg="connect"><div class="sh"><span class="no">01</span><h2>Models</h2><span class="note cap" id="mmeta"></span></div>
  <div class="tbl models" id="models"></div>
  <div class="call"><div class="ci" id="callinfo"></div><div><div class="tabs" id="tabs"></div><pre class="code" id="code"></pre></div></div></section>
 
-<section class="sec"><div class="sh"><span class="no">06</span><h2>Endpoints</h2><span class="note cap">home network: pages with a login, the hub, ssh · the rest: Tailscale and the link</span></div>
+<section class="sec" data-pg="connect"><div class="sh"><span class="no">02</span><h2>Endpoints</h2><span class="note cap">home network: pages with a login, the hub, ssh · the rest: Tailscale and the link</span></div>
  <div class="tbl eps" id="eps"></div></section>
 
-<section class="sec cols">
- <div><div class="sh"><span class="no">07</span><h2>Upkeep</h2><span class="note cap" id="hymeta"></span></div><div class="tbl hy" id="hygiene"></div></div>
- <div><div class="sh"><span class="no">08</span><h2>Versions</h2><span class="note cap">red: the boxes differ</span></div><div class="tbl vs" id="versions"></div></div>
+<section class="sec cols" data-pg="upkeep">
+ <div><div class="sh"><span class="no">01</span><h2>Upkeep</h2><span class="note cap" id="hymeta"></span></div><div class="tbl hy" id="hygiene"></div></div>
+ <div><div class="sh"><span class="no">02</span><h2>Versions</h2><span class="note cap">red: the boxes differ</span></div><div class="tbl vs" id="versions"></div></div>
 </section>
 
-<section class="sec"><div class="sh"><span class="no">09</span><h2>Upgrades</h2><span class="note cap" id="upmeta"></span></div>
+<section class="sec" data-pg="upkeep"><div class="sh"><span class="no">03</span><h2>Upgrades</h2><span class="note cap" id="upmeta"></span></div>
  <div class="tbl ups" id="upgs"></div></section>
 
-<section class="sec"><div class="sh"><span class="no">10</span><h2>Runbook</h2><span class="note cap">click a command to copy it</span></div><div class="tbl cmds" id="cmds"></div></section>
+<section class="sec" data-pg="upkeep"><div class="sh"><span class="no">04</span><h2>Runbook</h2><span class="note cap">click a command to copy it</span></div><div class="tbl cmds" id="cmds"></div></section>
 
 <footer class="cap"><span>Never forward these ports to the internet. From outside, use Tailscale.</span><span id="foot"></span></footer>
 </main>
@@ -1683,32 +1692,34 @@ function epState(e){if(e[2]==='ext')return 'ext';if(e[2]==='nas')return ST.nas==
 const epReach=e=>e[2]==='ext'?'internet':(e[6]||{}).hub?'the box\'s containers':e[2]==='nas'?'home network':TAILNET_ONLY.includes(e[3])&&!(e[6]||{}).via?'tailscale · link':'home network · tailscale';
 
 // ---- What needs attention ------------------------------------------------------------------
-function issues(){const out=[],add=(sev,text)=>out.push({sev,text}),pm=PM();
+// Each issue names the view with its detail (pg), and links there from the other views.
+function issues(){const out=[],add=(sev,text,pg='status')=>out.push({sev,text,pg}),pm=PM();
  for(const n of BOXES){const b=B(n);
   if(b.down){add('crit',`${n} is not answering`);continue}
   if(!b.llm&&!b.cluster)add('crit',`${n}: model server down`);
   const g=gpu(n);if(g.total&&g.used/g.total>.97)add('warn',`${n}: GPU memory ${Math.round(100*g.used/g.total)}% full`);
   if(b.disk_size&&b.disk_free/b.disk_size<.08)add('warn',`${n}: drive ${Math.round(100*(1-b.disk_free/b.disk_size))}% full`);
-  const u=b.updates;if(u){if(u.critical)add('crit',`${n}: ${cnt(u.critical,'critical vulnerability','critical vulnerabilities')} with a fix`);
-   if(u.security)add('warn',`${n}: ${cnt(u.security,'security update')} waiting`);if(u.reboot)add('info',`${n}: reboot needed`);
-   if(u.checked&&ST.time-u.checked>3*3600)add('warn',`${n}: update check last ran ${ago(ST.time-u.checked)} ago`)}
+  const u=b.updates;if(u){if(u.critical)add('crit',`${n}: ${cnt(u.critical,'critical vulnerability','critical vulnerabilities')} with a fix`,'upkeep');
+   if(u.security)add('warn',`${n}: ${cnt(u.security,'security update')} waiting`,'upkeep');if(u.reboot)add('info',`${n}: reboot needed`,'upkeep');
+   if(u.checked&&ST.time-u.checked>3*3600)add('warn',`${n}: update check last ran ${ago(ST.time-u.checked)} ago`,'upkeep')}
   const q=PB(n).queued;if(q)add('info',`${n}: ${cnt(q,'request')} queued`);
   const ea=PB(n).exporter_age;if(ea!=null&&ea>300)add('warn',`${n}: exporter silent for ${ago(ea)}`)}
  for(const n of BOXES){if(B(n).down)continue;const ct=CT(n);if(!ct)continue;   // containers (drawContainers)
-  for(const [k,c] of Object.entries(ct)){const bad=ctBad(c);if(bad)add(bad[0],`${n}: ${k} ${bad[1]}`)}}
- for(const n of BOXES){const a=PB(n).mem_age;if(a!=null&&a>300&&!B(n).down)add('warn',`${n}: container readings ${ago(a)} old · make memory`)}
- for(const e of EP){const s=epState(e);if(s==='down'&&!(e[2]!=='nas'&&!isUp(e[2])))add(e[2]==='nas'?'warn':'crit',`${e[0]}${e[2]==='castor'||e[2]==='pollux'?' on '+e[2]:''} is down`)}
+  for(const [k,c] of Object.entries(ct)){const bad=ctBad(c);if(bad)add(bad[0],`${n}: ${k} ${bad[1]}`,'containers')}}
+ for(const n of BOXES){const a=PB(n).mem_age;if(a!=null&&a>300&&!B(n).down)add('warn',`${n}: container readings ${ago(a)} old · make memory`,'containers')}
+ for(const e of EP){const s=epState(e);if(s==='down'&&!(e[2]!=='nas'&&!isUp(e[2])))add(e[2]==='nas'?'warn':'crit',`${e[0]}${e[2]==='castor'||e[2]==='pollux'?' on '+e[2]:''} is down`,'connect')}
  for(const n of BOXES){const v=B(n).vpn;if(!v||B(n).down||VPNP)continue;   // the chat tools' VPN (vpnRow)
   if(v.want==='off')add('warn','VPN off: web search, page reading and code use the home connection');
   else if(v.up<v.tunnels.length)add('crit','VPN down: '+v.tunnels.filter(t=>!(t.status==='running'&&t.ip)).map(t=>t.tool).join(', ')+' stopped')}
  if(!pm.ok)add('warn','Prometheus not answering: live numbers are stale');
  else{for(const t of pm.targets||[])if(!t.up&&t.job!=='cluster')add('warn',`Prometheus can't scrape ${t.instance}`);
-  const bt=(pm.backup||{}).ts;if(bt&&ST.time-bt>36*3600)add('warn',`last backup ${ago(ST.time-bt)} ago`)}
+  const bt=(pm.backup||{}).ts;if(bt&&ST.time-bt>36*3600)add('warn',`last backup ${ago(ST.time-bt)} ago`,'upkeep')}
  const order={crit:0,warn:1,info:2};return out.sort((a,b)=>order[a.sev]-order[b.sev])}
 function drawAttention(){const is=issues(),real=is.filter(i=>i.sev!=='info'),crit=is.some(i=>i.sev==='crit');
  const v=$('verdict'),cls='verdict'+(crit?' bad':'');if(v.className!==cls)v.className=cls;
  setText('verdict-t',real.length?cnt(real.length,'issue'):'All clear');
- put('attn',`<span class="lbl">Attention</span>`+(is.length?is.map(i=>`<span class="flag ${i.sev}">${esc(i.text)}</span>`).join(''):
+ put('attn',`<span class="lbl">Attention</span>`+(is.length?is.map(i=>i.pg!==PAGE?`<a class="flag ${i.sev}" href="${PATH[i.pg]}" data-nav="${i.pg}" title="${esc(NAME[i.pg])}">${esc(i.text)} →</a>`
+  :`<span class="flag ${i.sev}">${esc(i.text)}</span>`).join(''):
   `<span class="flag ok">nothing needs you · both boxes, every endpoint and the backups are fine</span>`))}
 
 // ---- Sparklines: thin lines on one shared scale, no fill ------------------------------------
@@ -2283,15 +2294,35 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[d
  if(t.dataset.sel){SEL=t.dataset.sel;drawModels()}
  if(t.dataset.svc){SVC[t.dataset.svc]=!SVC[t.dataset.svc];drawBoxes()}});
 
-function draw(){drawAttention();drawKpis();drawDiagram();drawBoxes();drawContainers();drawModels();drawEndpoints();drawUpkeep();drawUpgrades();tick()}
+// ---- Pages: four views of this one page (VIEWS in hub.py), one status feed ----------------
+// Only the current view is drawn: the others are hidden, and some parts measure their text to fit
+// it (the diagram, the upgrades' height), which a hidden part would measure as nothing. A switch
+// draws the new view at once from the status already here, with no reload; the address, the tab,
+// the title and Back follow.
+const PATH={status:'/',connect:'/connect',containers:'/containers',upkeep:'/upkeep'};
+const NAME={status:'Status',connect:'Connect',containers:'Containers',upkeep:'Upkeep'};
+const VIEW={status:()=>{drawKpis();drawDiagram();drawBoxes()},connect:()=>{drawModels();drawEndpoints()},
+            containers:()=>drawContainers(),upkeep:()=>{drawUpkeep();drawUpgrades()}};
+let PAGE=VIEW[document.documentElement.dataset.page]?document.documentElement.dataset.page:'status';
+function draw(){drawAttention();VIEW[PAGE]();tick()}
+function go(pg,push){if(!VIEW[pg])pg='status';
+ if(pg!==PAGE){PAGE=pg;document.documentElement.dataset.page=pg;
+  document.title=(pg==='status'?'':NAME[pg]+' · ')+'Binary Star';
+  document.querySelectorAll('.bar [data-nav]').forEach(a=>a.dataset.nav===pg?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  for(const k in SEEN)delete SEEN[k];for(const k in FIT)delete FIT[k];   // drawn afresh, measured while shown
+  if(ST)draw()}
+ if(push){history.pushState(null,'',PATH[pg]);scrollTo(0,0)}}
+document.addEventListener('click',ev=>{const a=ev.target.closest('a[data-nav]');
+ if(!a||ev.button||ev.metaKey||ev.ctrlKey||ev.shiftKey||ev.altKey)return;ev.preventDefault();go(a.dataset.nav,true)});
+addEventListener('popstate',()=>go({'/':'status','/index.html':'status','/connect':'connect','/containers':'containers','/upkeep':'upkeep'}[location.pathname]||'status',false));
 // Signed out (the 30 days ran out, or a new password): back through the sign-in page to here.
 function signin(r){if(r.status!==401)return false;location.href='/login?next='+encodeURIComponent(location.pathname+location.search);return true}
 async function refresh(){try{const r=await fetch('/api/status',{cache:'no-store'});if(signin(r))return;ST=await r.json();SKEW=Date.now()/1000-ST.time}catch(e){}draw()}
 setText('foot','served by '+HOST);
 try{if(ST)SKEW=Date.now()/1000-ST.time;drawDiagramOnce();drawCmds();if(ST)draw()}finally{document.documentElement.classList.add('drawn')}
 if(!ST)refresh();
-WIDE.addEventListener('change',()=>{if(ST)drawContainers()});
-NARROW.addEventListener('change',()=>{drawDiagramOnce();for(const k in SEEN)if(/^d(sw|mem)-/.test(k))delete SEEN[k];if(ST)drawDiagram()});
+WIDE.addEventListener('change',()=>{if(ST&&PAGE==='containers')drawContainers()});
+NARROW.addEventListener('change',()=>{drawDiagramOnce();for(const k in SEEN)if(/^d(sw|mem)-/.test(k))delete SEEN[k];if(ST&&PAGE==='status')drawDiagram()});
 // every second while a box is answering (its live tokens change by the second), every 3 s otherwise
 (function poll(){setTimeout(()=>{if(!document.hidden)refresh();poll()},BOXES.some(n=>(OPEN(n)||[]).length)?1000:3000)})();setInterval(tick,1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
@@ -2300,6 +2331,11 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()}
 
 
 PAGE = PAGE.replace("%BOX%", BOX)
+# The page's four views (Pages, in its script): one page and one status feed, so switching is instant
+# and the live numbers keep running. Each path serves it with its view marked.
+VIEWS = {"status": "Status", "connect": "Connect", "containers": "Containers", "upkeep": "Upkeep"}
+VIEW_PATHS = {"/": "status", "/index.html": "status", "/connect": "connect", "/containers": "containers",
+              "/upkeep": "upkeep"}
 
 # The sign-in page: the hub's masthead, the form, and what the password covers. %BOX%, %NEXT%, %MSG%
 # and %OFF% are filled in per request (login_page).

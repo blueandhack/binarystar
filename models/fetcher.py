@@ -945,6 +945,8 @@ main{position:relative;max-width:var(--page);margin:0 auto;padding:30px 36px 80p
 .bar>div{display:flex;align-items:stretch;gap:24px;height:40px;max-width:var(--page);margin:0 auto;padding:0 36px}
 .bar a{display:flex;align-items:center;color:var(--mute);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
 .bar a:hover{color:var(--ink)}.bar a[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
+.bar a{flex:none;white-space:nowrap}
+@media(max-width:720px){.bar>div{padding:0 16px;gap:18px;overflow-x:auto;scrollbar-width:none}.bar>div::-webkit-scrollbar{display:none}.bar .who{display:none}}
 .bar .who{margin-left:auto;display:flex;align-items:center;gap:7px;color:var(--mute)}.bar .who::before{content:"";width:7px;height:7px;background:var(--%BOX%)}
 @media(max-width:600px){.bar>div{padding:0 16px}}
 a{color:var(--ink)}
@@ -1125,7 +1127,7 @@ ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;ma
  table.gt,table.gt tbody,table.gt tr,table.gt td{display:block}table.gt tr:first-child{display:none}
  table.gt tr{padding:12px 0;border-bottom:1px solid var(--hair)}table.gt td{padding:2px 0!important;border:0;width:auto!important}.gctl input{width:100%}.gctl label{flex:1 1 100%}}
 </style></head><body>
-<nav class="bar cap" aria-label="Binary Star pages"><div><a href="/">Status</a><a href="/models/" aria-current="page">Models</a><span class="who">%BOX%</span><a href="/logout">Sign out</a></div></nav>
+<nav class="bar cap" aria-label="Binary Star pages"><div><a href="/">Status</a><a href="/connect">Connect</a><a href="/containers">Containers</a><a href="/upkeep">Upkeep</a><a href="/models/" aria-current="page">Models</a><span class="who">%BOX%</span><a href="/logout">Sign out</a></div></nav>
 <main>
 <header class="mast">
  <h1><svg class="bsl mark" viewBox="26 4 150 112" width="58" height="43" aria-hidden="true"><mask id="bsl-cut" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112"><rect x="26" y="4" width="150" height="112" fill="#fff"/><path class="mv" d="M122 16a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z" fill="none" stroke="#000" stroke-width="14" pathLength="100"/></mask><g mask="url(#bsl-cut)"><circle class="disc" cx="78" cy="60" r="46" fill="#D9821A"/></g><path class="mv" d="M122 16a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z" fill="none" stroke="#2E74C2" stroke-width="6" pathLength="100"/></svg><script>{const s=document.currentScript.previousElementSibling;try{if(!sessionStorage.getItem('bsl')){sessionStorage.setItem('bsl','1');requestAnimationFrame(()=>s.classList.add('bsl-play'))}}catch(e){}}</script>Models</h1>
