@@ -11,7 +11,10 @@
    - Taps that answer at once: iOS only shows :active (custom.css) once a page listens for touches.
    - Menus as bottom sheets on a phone (custom.css places them): a dimmed scrim behind an open
      sheet, which closes it when tapped, and a sheet follows a finger dragging it down and closes
-     when let go far enough down (or flicked). */
+     when let go far enough down (or flicked).
+   - A message's buttons on every message, not only under the pointer (custom.css draws them); a
+     reply keeps Edit, Copy, Read Aloud and Regenerate, and More opens the rest as a sheet of named
+     rows, with the reply's token counts. */
 (() => {
   const PAPER = { light: '#F2F1EC', dark: '#151513' };    // custom.css --app-bg
   const root = document.documentElement;
@@ -36,7 +39,7 @@
   const MARK = 72;          // px of (damped) pull that arms the reload
   const MAX = 110;
   const SHEET = 'body>[data-dropdown],body>div:has(>* #model-selector-list)';    // custom.css
-  const SKIP = 'input,textarea,select,[contenteditable="true"],.ProseMirror,[role=dialog],[role=menu],[role=listbox],canvas,video,.cm-editor,#bstar-vpn,#bstar-scrim,' + SHEET;
+  const SKIP = 'input,textarea,select,[contenteditable="true"],.ProseMirror,[role=dialog],[role=menu],[role=listbox],canvas,video,.cm-editor,#bstar-vpn,#bstar-scrim,#bstar-actions,' + SHEET;
   let strip = null, text = null, bar = null;
   let y0 = 0, x0 = 0, pull = 0, state = 'idle';   // idle | maybe | pulling | done
 
@@ -202,4 +205,152 @@
   }
   document.addEventListener('touchend', letGo, { passive: true });
   document.addEventListener('touchcancel', letGo, { passive: true });
+
+  /* ---- a message's buttons ---- */
+  // Open WebUI shows a message's buttons only under the pointer (all but the newest reply's), and a
+  // reply has fifteen. On a touch screen custom.css shows them on every message, in a ruled strip;
+  // here a reply keeps its everyday ones (PRIMARY) and the rest go into a sheet behind More, as
+  // rows with their names, Info's token counts written out (it was a hover tooltip).
+  const PRIMARY = /^(edit|copy|read aloud|stop|pause|regenerate|previous|next)\b/i;
+  const EXPORT = /\((\.\w+)\)$|^(pdf|e-?mail|print)$/i;
+  const DOTS = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
+  const label = b => (b.getAttribute('aria-label') || '').trim();
+
+  function tidy(bar) {
+    if (bar.closest('.user-message') || bar.querySelector('[aria-label="Edit"]')?.closest('.user-message')) return;
+    let extra = 0;
+    for (const w of bar.children) {
+      if (w.id === 'bstar-more' || w.classList.contains('bstar-more')) continue;
+      const b = w.matches('button') ? w : w.querySelector('button');
+      if (!b || b.classList.contains('hidden') || !label(b)) continue;
+      const more = !PRIMARY.test(label(b));
+      if (more) extra++;
+      if (w.hasAttribute('data-bstar-more') !== more) w.toggleAttribute('data-bstar-more', more);
+    }
+    let m = bar.querySelector(':scope > .bstar-more');
+    if (!extra) { if (m) m.remove(); return; }
+    if (!m) {
+      m = document.createElement('button');
+      m.type = 'button';
+      m.className = 'bstar-more size-7';
+      m.setAttribute('aria-label', 'More actions');
+      m.setAttribute('aria-haspopup', 'dialog');
+      m.innerHTML = DOTS;
+      m.addEventListener('click', e => { e.stopPropagation(); sheetFor(bar); });
+    }
+    if (m !== bar.lastElementChild) bar.append(m);
+  }
+
+  // Info's token counts (llama.cpp's timings, or OpenAI's usage): the few that matter as figures,
+  // every one under "All figures".
+  function figures(text) {
+    const v = {};
+    for (const line of text.split('\n')) {
+      const m = line.match(/^(\w+): ([\d.,]+)$/);
+      if (m) v[m[1]] = Number(m[2].replace(/,/g, ''));
+    }
+    const n = x => Math.round(x).toLocaleString();
+    const has = (...k) => k.every(x => Number.isFinite(v[x]));
+    const tokIn = v.prompt_n ?? v.prompt_tokens, tokOut = v.predicted_n ?? v.completion_tokens;
+    const cells = [
+      has('predicted_per_second') && ['Speed', `${v.predicted_per_second.toFixed(1)} tok/s`],
+      has('prompt_per_second') && ['Reading', `${n(v.prompt_per_second)} tok/s`],
+      Number.isFinite(tokIn) && Number.isFinite(tokOut) && ['Tokens', `${n(tokIn)} in · ${n(tokOut)} out`],
+      has('prompt_ms', 'predicted_ms') && ['Time', `${((v.prompt_ms + v.predicted_ms) / 1000).toFixed(1)} s`],
+      v.cache_n > 0 && ['Cached', `${n(v.cache_n)} tok`],
+      v.draft_n > 0 && Number.isFinite(v.draft_n_accepted) && ['Draft', `${n(v.draft_n_accepted)} of ${n(v.draft_n)} kept`],
+    ].filter(Boolean);
+    const box = document.createElement('div');
+    box.className = 'ba-figures';
+    if (cells.length) {
+      const dl = document.createElement('dl');
+      for (const [k, val] of cells) {
+        const c = document.createElement('div');
+        c.innerHTML = '<dt></dt><dd></dd>';
+        c.firstChild.textContent = k;
+        c.lastChild.textContent = val;
+        dl.append(c);
+      }
+      box.append(dl);
+    }
+    const all = document.createElement('details');
+    all.innerHTML = '<summary>All figures</summary><pre></pre>';
+    all.querySelector('pre').textContent = text;
+    if (!cells.length) all.open = true;
+    box.append(all);
+    return box;
+  }
+
+  function sheetFor(bar) {
+    document.getElementById('bstar-actions')?.remove();
+    const items = [...bar.querySelectorAll(':scope > [data-bstar-more]')]
+      .map(w => w.matches('button') ? w : w.querySelector('button')).filter(Boolean);
+    const usage = items.find(b => label(b) === 'Info');
+    const usageText = usage && document.getElementById(usage.getAttribute('aria-describedby') || '')?.textContent.trim();
+    const root = document.createElement('div');
+    root.id = 'bstar-actions';
+    root.innerHTML = '<div class="ba-scrim"></div><section role="dialog" aria-modal="true" aria-label="Reply actions">' +
+      '<h2>This reply</h2></section>';
+    const sheet = root.querySelector('section');
+    if (usageText) sheet.append(figures(usageText));
+    const back = document.activeElement;
+    const close = () => {
+      root.remove();
+      document.removeEventListener('keydown', onKey, true);
+      if (back && back.isConnected) back.focus({ preventScroll: true });
+    };
+    const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+    document.addEventListener('keydown', onKey, true);
+    const group = name => { const h = document.createElement('h3'); h.textContent = name; sheet.append(h); };
+    const rows = items.filter(b => b !== usage);
+    const plain = rows.filter(b => !EXPORT.test(label(b))), exports = rows.filter(b => EXPORT.test(label(b)));
+    const row = b => {
+      const r = document.createElement('button');
+      r.type = 'button';
+      r.className = 'ba-row';
+      const icon = b.querySelector('svg,img');      // an action plugin's icon is an <img>
+      if (icon) r.append(icon.cloneNode(true));
+      const t = document.createElement('span');
+      t.textContent = label(b);
+      r.append(t);
+      if (b.getAttribute('aria-pressed') === 'true') {
+        const on = document.createElement('i');
+        on.textContent = 'Chosen';
+        r.append(on);
+      }
+      r.addEventListener('click', () => { close(); b.click(); });
+      sheet.append(r);
+    };
+    plain.forEach(row);
+    if (exports.length) { group('Export'); exports.forEach(row); }
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'ba-cancel';
+    cancel.textContent = 'Cancel';
+    cancel.onclick = close;
+    sheet.append(cancel);
+    root.querySelector('.ba-scrim').addEventListener('click', close);
+    // drag the sheet down to close it, as Open WebUI's menus above
+    let y0 = null, dy = 0;
+    sheet.addEventListener('touchstart', e => { y0 = sheet.scrollTop > 0 ? null : e.touches[0].clientY; dy = 0; }, { passive: true });
+    sheet.addEventListener('touchmove', e => {
+      if (y0 === null) return;
+      dy = Math.max(0, e.touches[0].clientY - y0 - 14);
+      if (dy > 0 && e.cancelable) e.preventDefault();
+      sheet.style.transition = 'none';
+      sheet.style.translate = `0 ${dy}px`;
+    }, { passive: false });
+    sheet.addEventListener('touchend', () => {
+      if (y0 === null) return;
+      y0 = null;
+      sheet.style.transition = 'translate .2s cubic-bezier(.2,.8,.2,1)';
+      if (dy > 110) { sheet.style.translate = '0 100%'; setTimeout(close, 180); } else sheet.style.translate = '';
+    }, { passive: true });
+    document.body.append(root);
+  }
+
+  let queued = false;
+  const tidyAll = () => { queued = false; document.querySelectorAll('#messages-container .buttons').forEach(tidy); };
+  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(tidyAll); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
 })();

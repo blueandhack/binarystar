@@ -229,8 +229,65 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  [aria-label="Scroll to bottom"]{min-width:44px;min-height:44px}
  #bstar-vpn{height:44px!important}
 
- /* Messages: the buttons under each, and the suggested follow-ups */
- .hover-reveal.size-7,[id^=message-] button.size-7{width:40px;height:44px}
+ /* Icons read as controls: in ink at 22 px in the top bar, ink in the message box (Open WebUI greys
+    them, thin, at 18-20 px), and a pressed one fills with ink at once, as the hub's tags do. */
+ [data-main-chat-pane]>nav button:has(>svg,>div>svg){color:var(--bstar-ink)!important}
+ [data-main-chat-pane]>nav button>svg,[data-main-chat-pane]>nav button>div>svg{width:22px!important;height:22px!important;stroke-width:1.6}
+ #message-input-container button:has(>svg:only-child,>div>svg:only-child):not([aria-label^="Selected model"],[class*=bg-base-1000]){color:var(--bstar-ink)!important}
+
+ /* Messages: the buttons under each, on every message (Open WebUI reveals them under the pointer,
+    which a finger never is), as a ruled strip of 44 px cells with 20 px icons in ink. A reply's
+    less used ones wait behind More (touch.js), so the strip stays one short row. */
+ #messages-container .buttons button.hover-reveal{opacity:1;pointer-events:auto}
+ #messages-container .buttons [data-bstar-more]{display:none!important}
+ /* the time a message was sent, which shows only under the pointer, would leave a gap in the strip */
+ #messages-container .buttons>div:has(>time.hover-reveal):not(:has(button)){display:none}
+ #messages-container .buttons:has(button.size-7){width:fit-content;max-width:100%;margin-top:6px;gap:0;
+  border:1px solid var(--bstar-hair);color:var(--bstar-ink)!important}
+ #messages-container .buttons.justify-end:has(button.size-7){margin-inline-start:auto}
+ #messages-container .buttons:has(button.size-7) :is(button.size-7,.bstar-more){width:44px;height:44px;padding:0;
+  display:inline-flex;align-items:center;justify-content:center;color:var(--bstar-ink)!important;border:0;background:none}
+ #messages-container .buttons :is(button.size-7,.bstar-more) svg{width:20px!important;height:20px!important}
+ #messages-container .buttons button.size-7[aria-pressed=true]{background:var(--bstar-paper2)!important;box-shadow:inset 0 -2px 0 var(--bstar-ink)}
+ .hover-reveal.size-7,[id^=message-] button.size-7{width:44px;height:44px}
+ /* pressed: filled with ink at once (after the rules above, which set these icons' ink) */
+ :is([data-main-chat-pane]>nav,#message-input-container) button:has(svg):active,
+ #message-input-container button:has(>svg:only-child,>div>svg:only-child):not([aria-label^="Selected model"],[class*=bg-base-1000]):active,
+ #messages-container .buttons:has(button.size-7) :is(button.size-7,.bstar-more):active{
+  opacity:1;background:var(--bstar-ink)!important;color:var(--app-bg)!important;transition:none!important}
+
+ /* More's sheet (touch.js): the reply's other actions as named rows, Info's token counts first */
+ #bstar-actions{position:fixed;inset:0;z-index:9999}
+ #bstar-actions .ba-scrim{position:absolute;inset:0;background:rgba(17,17,16,.42);animation:bstar-fade .2s}
+ #bstar-actions section{position:absolute;left:0;right:0;bottom:0;max-height:85dvh;overflow-y:auto;overscroll-behavior:contain;
+  margin-inline:auto;max-width:560px;background:var(--app-bg);color:var(--bstar-ink);border-top:1px solid var(--bstar-ink);
+  padding:0 0 max(24px,calc(env(safe-area-inset-bottom) + 12px));animation:bstar-sheet .26s cubic-bezier(.2,.8,.2,1)}
+ #bstar-actions section::before{content:"";display:block;width:40px;height:4px;margin:10px auto 6px;background:var(--bstar-mute)}
+ #bstar-actions :is(h2,h3){margin:0;padding:8px 16px;font:500 11.5px/1.2 var(--font-mono);letter-spacing:.09em;text-transform:uppercase}
+ #bstar-actions h2{border-bottom:1px solid var(--bstar-ink)}
+ #bstar-actions h3{padding-top:18px;color:var(--bstar-mute)}
+ #bstar-actions .ba-figures{border-bottom:1px solid var(--bstar-ink)}
+ #bstar-actions dl{display:grid;grid-template-columns:1fr 1fr;margin:0;gap:1px;background:var(--bstar-hair);border-bottom:1px solid var(--bstar-hair)}
+ #bstar-actions dl>div{padding:8px 16px;background:var(--app-bg)}
+ #bstar-actions dt{font:500 10.5px/1.2 var(--font-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--bstar-mute)}
+ #bstar-actions dd{margin:3px 0 0;font:500 15px/1.2 var(--font-mono);letter-spacing:.01em}
+ #bstar-actions summary{min-height:44px;display:flex;align-items:center;padding:0 16px;
+  font:500 10.5px/1 var(--font-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--bstar-mute)}
+ #bstar-actions summary::-webkit-details-marker{display:none}
+ #bstar-actions summary::after{content:"+";margin-inline-start:auto;font-size:16px}
+ #bstar-actions details[open] summary::after{content:"\2212"}
+ #bstar-actions pre{margin:0;padding:0 16px 12px;font:400 12px/1.5 var(--font-mono);color:var(--bstar-mute);
+  white-space:pre-wrap;max-height:30dvh;overflow:auto}
+ #bstar-actions .ba-row{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 16px;border:0;
+  border-bottom:1px solid var(--bstar-hair);background:none;color:inherit;font-size:16px;text-align:start}
+ #bstar-actions .ba-row :is(svg,img){width:20px;height:20px;flex:none}
+ #bstar-actions .ba-row span{flex:1}
+ #bstar-actions .ba-row i{font:500 10.5px/1 var(--font-mono);letter-spacing:.09em;text-transform:uppercase;font-style:normal;
+  padding:4px 6px;border:1px solid var(--bstar-ink)}
+ #bstar-actions .ba-cancel{display:block;width:calc(100% - 32px);min-height:48px;margin:16px auto 0;border:1px solid var(--bstar-ink);
+  background:none;color:inherit;font:500 11.5px/1 var(--font-mono);letter-spacing:.09em;text-transform:uppercase}
+ #bstar-actions :is(.ba-row,.ba-cancel):active{opacity:1;background:var(--bstar-ink);color:var(--app-bg)}
+ @media (prefers-reduced-motion:reduce){#bstar-actions :is(section,.ba-scrim){animation:none}}
  #messages-container button:has(>[class*=line-clamp]),#messages-container button.w-full,
  #messages-container [role=button]{min-height:44px}
  #messages-container [role=button]{display:flex;align-items:center}
