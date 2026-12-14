@@ -2255,8 +2255,11 @@ function upRows(){const rows=[],byId={};
   for(const it of u.items||[]){const mine=(it.make||[]).length>0;
    if(it.kind==='pending'){let r=byId[it.id];if(!r){r=byId[it.id]={it,boxes:[],rs:{},key:it.id};rows.push(r)}
     if(mine){r.boxes.push(n);r.rs[n]=it.restarts}
-    // One row for both boxes: approved on either wins; else the button goes to a box with the token.
-    if(it.wait==='approved'){r.it=it;r.done=1}else if(it.action&&!r.box&&!r.done){r.it=it;r.box=n}
+    // One row for both boxes, at the furthest stage either reports (a box's list can be hours old);
+    // at the same stage, the button goes to a box with the token.
+    const far=w=>({pr:3,approved:2}[w]||0);
+    if(far(it.wait)>far(r.it.wait)){r.it=it;r.box=it.action?n:undefined}
+    else if(far(it.wait)===far(r.it.wait)&&it.action&&!r.box){r.it=it;r.box=n}
     const ru=u.run||{};if(ru.id===it.id&&(!r.run||(ru.t||0)>(r.run.t||0)))r.run=ru}
    else rows.push({it,boxes:[n],box:n,key:n+'|'+it.id,run:(u.run||{}).id===it.id?u.run:null,rs:{[n]:it.restarts}})}}
  const rank=r=>({deploy:0,rebuild:1}[r.it.kind]??(/\/pull\//.test(r.it.url||'')?2:3))*10-({breaking:2,check:1,safe:0}[r.it.verdict]||0);

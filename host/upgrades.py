@@ -1088,7 +1088,8 @@ def run_approve(it):
     branch, path = it["id"].split(":", 1)[1], f"repos/{GITHUB}/issues/{it['issue']}"
     status(note="approving it on Renovate's dashboard")
     body = gh(path).get("body") or ""
-    line = re.compile(rf"^( - )\[([ x])\]( <!-- [a-z-]+-branch={re.escape(branch)} -->)", re.M)
+    # Only the approval and schedule boxes: an open pull request's box asks Renovate to rebase it.
+    line = re.compile(rf"^( - )\[([ x])\]( <!-- (?:approve|unschedule)-branch={re.escape(branch)} -->)", re.M)
     m = line.search(body)
     if not m:
         return ["it is no longer on Renovate's dashboard"], []
@@ -1152,6 +1153,19 @@ def poll():
         log("an approved update waits for its pull request: making the list")
         sh("systemctl", "start", "bstar-upgrades-scan.service", timeout=3600)
         return
+    issue = next((i["issue"] for i in lst.get("items", []) if i.get("issue")), None)
+    if token() and issue:       # with a token, one call: has Renovate's dashboard changed since the list?
+        try:
+            changed = gh(f"repos/{GITHUB}/issues/{issue}").get("updated_at", "")
+        except Exception:
+            changed = ""
+        seen = read_json(STATE / "dashboard.json", {}) or {}
+        if changed and changed != seen.get("updated_at"):
+            write_json(STATE / "dashboard.json", {"updated_at": changed})
+            if seen:
+                log("Renovate's dashboard changed: making the list")
+                sh("systemctl", "start", "bstar-upgrades-scan.service", timeout=3600)
+                return
     rc, out, _ = sh("git", "ls-remote", f"https://github.com/{GITHUB}.git", "refs/heads/main", timeout=60)
     new = out.split()[0] if rc == 0 and out.strip() else ""
     old = git("rev-parse", "-q", "--verify", "main")[1].strip() if (MIRROR / "HEAD").exists() else ""
