@@ -231,6 +231,25 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  #message-input-container [aria-label="Model controls"]{margin-inline-end:0}
  [aria-label="Scroll to bottom"]{min-width:44px;min-height:44px}
  #bstar-vpn{height:44px!important}
+ /* A list's options (the machine picker and the like) are 48 px rows in 16 px type. */
+ [role=listbox] [role=option]{min-height:48px;font-size:16px}
+
+ /* The split panel (terminal, files, browser): its tab bar as tall as its 44 px buttons, so the
+    toolbar under it starts below them, and its icons at 18 px in ink (Open WebUI draws them at
+    10-14 px in grey), in the mute on each row of a list; a disabled one (Back with nowhere to go)
+    stays faint. The terminal's text starts clear of the tab bar's rule, and under it sits the row
+    of keys a phone's keyboard lacks (touch.js): mono labels in 44 px cells, Ctrl inked while it
+    holds for the next key. */
+ #controls-container .h-9:has([role=tablist]){height:44px}
+ #controls-container button:has(>svg:only-child,>div>svg:only-child):not(:disabled){color:var(--bstar-ink)!important}
+ #controls-container button:has(>svg:only-child,>div>svg:only-child) svg{width:18px!important;height:18px!important}
+ #controls-container li [role=presentation] button:has(>svg:only-child,>div>svg:only-child){color:var(--bstar-mute)!important}
+ #controls-container .terminal-view .xterm{padding-top:6px}
+ .bstar-keys{display:flex;flex:none;overflow-x:auto;scrollbar-width:none;border-top:1px solid var(--bstar-ink);background:var(--app-bg)}
+ .bstar-keys::-webkit-scrollbar{display:none}
+ .bstar-keys button{flex:1 0 auto;min-width:44px;height:44px;padding:0 10px;border-inline-end:1px solid var(--bstar-hair);
+  color:var(--bstar-ink);font:500 14px/1 var(--font-mono);letter-spacing:.02em}
+ .bstar-keys button:is([aria-pressed=true],:active){opacity:1;background:var(--bstar-ink);color:var(--app-bg)}
 
  /* Icons read as controls: in ink at 22 px in the top bar, ink in the message box (Open WebUI greys
     them, thin, at 18-20 px), and a pressed one fills with ink at once, as the hub's tags do. */
@@ -429,6 +448,13 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
   border:solid var(--bstar-mute);border-width:1.5px 1.5px 0 0;rotate:45deg}
  [data-bstar-settings=list] #settings-tabs-container .tabs [role=tab][aria-selected=true]{box-shadow:inset 2px 0 0 var(--bstar-ink);font-weight:500}
  [data-bstar-settings=page]>#settings-tabs-container>:not(:first-child){display:none}
+
+ /* The split panel covers the screen on a phone and ends where the keyboard begins (touch.js
+    measures it), so a terminal's prompt and its row of keys stay in sight while you type. The VPN
+    badge, which docks on the message box behind it, steps aside. */
+ body>.modal:has(#controls-container){top:var(--bstar-vt,0px)!important;bottom:auto!important;height:var(--bstar-vh,100dvh)!important;max-height:none!important}
+ body>.modal:has(#controls-container) :is(.h-\[100dvh\],.min-h-\[100dvh\]):has(#controls-container){height:100%!important;min-height:0!important}
+ body:has(>.modal #controls-container) #bstar-vpn{display:none!important}
 }
 @keyframes bstar-sheet{from{translate:0 100%}}
 @keyframes bstar-fade{from{opacity:0}}

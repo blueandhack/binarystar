@@ -17,8 +17,11 @@
      rows, with the reply's token counts.
    - Settings on a phone as a list of its sections; one opens as a page, and Back returns to the
      list.
-   - The height the keyboard leaves (--bstar-vh on <html>): a phone's keyboard covers the page
-     without shrinking 100dvh, so custom.css caps the message box by this instead. */
+   - The height the keyboard leaves (--bstar-vh on <html>, and --bstar-vt, how far iOS has
+     scrolled the page to show the field): a phone's keyboard covers the page without shrinking
+     100dvh, so custom.css caps the message box by this, and ends the split panel above it.
+   - A row of the keys a phone's keyboard lacks under a terminal: Esc, Tab, Ctrl, the arrows and
+     | ~ / -. Ctrl holds for the next key, from the row or the keyboard (Ctrl, then c, is ^C). */
 (() => {
   const PAPER = { light: '#F2F1EC', dark: '#151513' };    // custom.css --app-bg
   const root = document.documentElement;
@@ -42,16 +45,20 @@
   /* ---- the height the keyboard leaves ---- */
   const vv = window.visualViewport;
   if (vv) {
-    const fit = () => root.style.setProperty('--bstar-vh', Math.round(vv.height) + 'px');
+    const fit = () => {
+      root.style.setProperty('--bstar-vh', Math.round(vv.height) + 'px');
+      root.style.setProperty('--bstar-vt', Math.round(vv.offsetTop) + 'px');
+    };
     fit();
     vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
   }
 
   /* ---- pull to refresh ---- */
   const MARK = 72;          // px of (damped) pull that arms the reload
   const MAX = 110;
   const SHEET = 'body>[data-dropdown],body>div:has(>* #model-selector-list)';    // custom.css
-  const SKIP = 'input,textarea,select,[contenteditable="true"],.ProseMirror,[role=dialog],[role=menu],[role=listbox],canvas,video,.cm-editor,#bstar-vpn,#bstar-scrim,#bstar-actions,' + SHEET;
+  const SKIP = 'input,textarea,select,[contenteditable="true"],.ProseMirror,[role=dialog],[role=menu],[role=listbox],canvas,video,.cm-editor,#bstar-vpn,#bstar-scrim,#bstar-actions,.bstar-keys,' + SHEET;
   let strip = null, text = null, bar = null;
   let y0 = 0, x0 = 0, pull = 0, state = 'idle';   // idle | maybe | pulling | done
 
@@ -385,10 +392,63 @@
     }
   }, true);
 
+  /* ---- a terminal's missing keys ---- */
+  // xterm.js reads keydown events from its hidden textarea, so a key here is sent as one: the
+  // terminal then writes the right bytes for its mode (the arrows differ inside vim or less).
+  // keyCode as well as key, because xterm.js decides by it.
+  const KEYS = [['Esc', 'Escape', 27], ['Tab', 'Tab', 9], ['Ctrl'], ['↑', 'ArrowUp', 38], ['↓', 'ArrowDown', 40],
+    ['←', 'ArrowLeft', 37], ['→', 'ArrowRight', 39], ['|', '|', 220], ['~', '~', 192], ['/', '/', 191], ['-', '-', 189]];
+  let ctrl = null;                                   // the Ctrl key while it holds for the next key
+  const disarm = () => { ctrl?.setAttribute('aria-pressed', 'false'); ctrl = null; };
+  const press = (ta, key, code, withCtrl) => ta.dispatchEvent(new KeyboardEvent('keydown',
+    { key, code: '', keyCode: code, which: code, ctrlKey: withCtrl, bubbles: true, cancelable: true }));
+  function keys(view) {
+    if (view.querySelector(':scope>.bstar-keys')) return;
+    const bar = document.createElement('div');
+    bar.className = 'bstar-keys';
+    bar.setAttribute('role', 'toolbar');
+    bar.setAttribute('aria-label', 'Terminal keys');
+    for (const [label, key, code] of KEYS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.setAttribute('aria-label', key || 'Control');
+      if (!key) b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('mousedown', e => e.preventDefault());       // keep the keyboard up
+      b.addEventListener('click', () => {
+        const ta = view.querySelector('.xterm-helper-textarea');
+        if (!ta) return;
+        if (!key) {
+          if (ctrl === b) disarm(); else { disarm(); ctrl = b; b.setAttribute('aria-pressed', 'true'); }
+        } else {
+          press(ta, key, code, !!ctrl);
+          disarm();
+        }
+        ta.focus({ preventScroll: true });
+      });
+      bar.append(b);
+    }
+    view.append(bar);
+  }
+  // with Ctrl held, the keyboard's next letter goes as Ctrl and that letter: iOS sends it as a
+  // keydown, Android as text (beforeinput)
+  function ctrlNext(e, ch) {
+    if (!ctrl || !ch || ch.length !== 1 || !e.target.classList?.contains('xterm-helper-textarea')) return;
+    const code = ch.toUpperCase().charCodeAt(0);
+    if (code < 64 || code > 95) return;               // @ A-Z [ \ ] ^ _
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    press(e.target, ch, code, true);
+    disarm();
+  }
+  document.addEventListener('keydown', e => { if (e.isTrusted) ctrlNext(e, e.key); }, true);
+  document.addEventListener('beforeinput', e => ctrlNext(e, e.data), true);
+
   let queued = false;
   const tidyAll = () => {
     queued = false;
     document.querySelectorAll('#messages-container .buttons').forEach(tidy);
+    document.querySelectorAll('#controls-container .terminal-view').forEach(keys);
     settings();
   };
   new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(tidyAll); } })

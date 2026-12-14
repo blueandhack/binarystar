@@ -12,6 +12,8 @@ Turn on **Settings → Preferences → Machine File Display → Inline** to see 
 
 It runs with no published port, no host folders and no Docker socket, capped at 16 GB, 8 CPUs and 2048 processes.
 
+On a phone or tablet, a row of keys under the terminal adds Esc, Tab, Ctrl and the arrows, which a touch keyboard lacks: see [On a phone](chat.md#on-a-phone).
+
 ## Browser and desktop
 
 Its browser is on: the model opens pages in a Chromium inside the container, reads them, clicks and types, and takes screenshots, and you watch it in the side panel's Browser tab. The image runs Chromium without its own sandbox (`OPEN_TERMINAL_BROWSER_NO_SANDBOX=true`): an unprivileged container can't make the namespaces it needs, so the container is the browser's only wall.

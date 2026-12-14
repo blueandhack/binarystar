@@ -12,6 +12,8 @@ To refresh, pull down wherever the list or chat under your finger is at its top 
 
 The message box sits at the bottom of the screen on a phone, on a new chat too (since 2026-12-14; Open WebUI centres it there, as on a desktop), so it is under the thumb and doesn't move once the chat starts; the greeting and Activity sit above it. The model it talks to has the box's top line to itself, named in full, and opens the model sheet when tapped, so the row under the text holds only the icons and the send button. While you type, the box grows to at most 40% of the height the keyboard leaves (`touch.js` measures it) and then scrolls, so the send button stays in sight.
 
+The split panel (the top bar's right-hand button: Files, terminals, Browser, Desktop) covers the screen on a phone and ends where the keyboard begins, so a terminal's prompt stays in sight while you type; its icons are 18 px in ink, and the VPN badge steps aside while it is open (since 2026-12-14). Under a terminal on any touch screen sits a row of the keys a phone's keyboard lacks (`touch.js`): **Esc**, **Tab**, **Ctrl**, the four arrows, and `|` `~` `/` `-` (swipe the row for the last ones). **Ctrl** stays inked until the next key, from the row or the keyboard: **Ctrl** then **c** stops a command, **Ctrl** then **d** ends the shell, **Ctrl** then **r** searches the history. Closing a live terminal's tab asks first (Open WebUI's own question), because it stops the shell.
+
 ## Web search in the chat page
 
 Turn on **Web Search** in the chat box's **+** menu. Models with tool calling (the Qwen ones) then decide for themselves when to search and which pages to read, and cite them. The searches go through SearXNG, a self-hosted search engine in the `searxng` container.
