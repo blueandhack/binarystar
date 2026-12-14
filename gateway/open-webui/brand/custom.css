@@ -380,6 +380,10 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  .text-xs.w-full:has(>.max-w-40>button>.sr-only){flex-wrap:wrap}
  .text-xs.w-full>.max-w-40:has(>button>.sr-only){flex:none;min-width:44px}
  .tiptap .relative:has(>button.not-prose)>pre{padding-top:44px}
+ /* Admin, Models: a toggle's tap area reaches past the list's edge, which made it scroll sideways.
+    A list row's name button truncates within its column instead of spilling over its neighbours */
+ .overflow-y-auto:has(>.group\/setting-row){overflow-x:hidden}
+ .min-w-0>button.focus-ring.block.truncate{max-width:100%}
  [id^=settings-tabs] button{min-width:44px}
  input:is([type=text],[type=search],[type=email],[type=password],[type=url],[type=number],[type=date],[type=time],[type=datetime-local],:not([type])),select,textarea{font-size:16px!important}
  input:is([type=text],[type=search],[type=email],[type=password],[type=url],[type=number],[type=date],[type=time],[type=datetime-local],:not([type])):not(#chat-input *){min-height:44px}
@@ -471,6 +475,10 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
   border:solid var(--bstar-mute);border-width:1.5px 1.5px 0 0;rotate:45deg}
  [data-bstar-settings=list] #settings-tabs-container .tabs [role=tab][aria-selected=true]{box-shadow:inset 2px 0 0 var(--bstar-ink);font-weight:500}
  [data-bstar-settings=page]>#settings-tabs-container>:not(:first-child){display:none}
+ /* Admin, Models: a model's name takes two lines rather than a few letters; Functions: a row keeps
+    its type and name, and leaves the version and age, which left the name no room, to wider screens */
+ .group\/setting-row button .truncate{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+ .overflow-hidden:has(>.min-w-0>button.focus-ring.block.truncate)>:is(.shrink-0.truncate,.flex:last-child){display:none}
 
  /* The split panel covers the screen on a phone and ends where the keyboard begins (touch.js
     measures it), so a terminal's prompt and its row of keys stay in sight while you type. The VPN

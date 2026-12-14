@@ -16,7 +16,8 @@
      reply keeps Edit, Copy, Read Aloud and Regenerate, and More opens the rest as a sheet of named
      rows, with the reply's token counts.
    - Settings on a phone as a list of its sections; one opens as a page, and Back returns to the
-     list.
+     list. Opened on a later group's section (Admin Panel opens on Users), the list starts at that
+     group.
    - The height the keyboard leaves (--bstar-vh on <html>, and --bstar-vt, how far iOS has
      scrolled the page to show the field): a phone's keyboard covers the page without shrinking
      100dvh, so custom.css caps the message box by this, and ends the split panel above it.
@@ -378,7 +379,14 @@
   const NAV = 'settings-tabs-container';
   function settings() {
     const nav = document.getElementById(NAV);
-    if (nav && !nav.parentElement.dataset.bstarSettings) nav.parentElement.dataset.bstarSettings = 'list';
+    if (!nav || nav.parentElement.dataset.bstarSettings) return;
+    nav.parentElement.dataset.bstarSettings = 'list';
+    // the list starts at the group of the section Settings opened on, so the user menu's Admin
+    // Panel (which opens on Users) lands on the admin's groups rather than on Personal
+    const cur = nav.querySelector('[role=tab][aria-selected=true]');
+    const head = cur && [...nav.querySelectorAll('.tabs span.hidden')]
+      .filter(h => h.compareDocumentPosition(cur) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
+    if (PHONE.matches && head) requestAnimationFrame(() => head.scrollIntoView({ block: 'start' }));
   }
   document.addEventListener('click', e => {
     const nav = document.getElementById(NAV);
