@@ -367,6 +367,31 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  /* A long model name fits: smaller, and over two lines if it must. */
  #chat-pane .text-3xl h2{font-size:24px;line-height:1.05}
  #chat-pane .text-3xl h2,#chat-pane .text-3xl h2 .line-clamp-1{-webkit-line-clamp:2;line-clamp:2}
+
+ /* The message box, an app's. On a new chat it waits at the bottom, under the thumb and where it
+    stays once the chat begins, with the greeting and Activity above it (Open WebUI centres it on
+    the page, as on a desktop). The model it talks to gets the box's top line, named in full in
+    the mono, so the row under the text keeps its width for the icons. */
+ #chat-pane div.text-center:has(>div #message-input-container){display:flex;flex-direction:column;align-self:stretch;
+  min-height:100%;margin:0;padding:16px 4px 0}
+ #chat-pane div.text-center:has(>div #message-input-container)>:first-child{margin-top:auto}
+ #chat-pane div.text-center:has(>div #message-input-container)>:not(:first-child,:has(#message-input-container)){order:2;margin-bottom:auto;width:100%}
+ #chat-pane div.text-center:has(>div #message-input-container)>:has(#message-input-container){order:3;position:sticky;bottom:0;z-index:20;
+  margin-top:16px;padding:0 0 max(.5rem,calc(env(safe-area-inset-bottom)/2));background:var(--app-bg)}
+ #message-input-container{padding-top:44px}
+ #message-input-container .max-w-\[10rem\]:has(#model-selector-model-button){position:absolute;top:0;left:0;right:0;height:44px;
+  max-width:none;padding:0 6px;border-bottom:1px solid var(--bstar-hair)}
+ #message-input-container .max-w-\[10rem\]:has(#model-selector-model-button) :is(div,button):has(#model-selector-model-button,>span.truncate),
+ #message-input-container #model-selector-model-button{width:100%;max-width:none;align-items:stretch}
+ #message-input-container #model-selector-model-button>div{min-height:44px;padding:0 8px!important;align-items:center!important;
+  color:var(--bstar-ink)!important;background:none!important}
+ #message-input-container #model-selector-model-button span.truncate{font:500 12px/1 var(--font-mono)!important;letter-spacing:.07em;text-transform:uppercase}
+ #message-input-container #model-selector-model-button svg{width:12px;height:12px}
+ /* The text never drops under 16 px, or iOS zooms the page when the box gets the focus, and the
+    box never grows past 40% of what the keyboard leaves (touch.js measures it), so the icons and
+    the send button stay in sight. */
+ #chat-input{font-size:max(16px,1em)!important}
+ #chat-input-container{max-height:calc(var(--bstar-vh,100dvh) * .4)}
 }
 @keyframes bstar-sheet{from{translate:0 100%}}
 @keyframes bstar-fade{from{opacity:0}}

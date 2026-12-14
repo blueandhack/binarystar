@@ -14,7 +14,9 @@
      when let go far enough down (or flicked).
    - A message's buttons on every message, not only under the pointer (custom.css draws them); a
      reply keeps Edit, Copy, Read Aloud and Regenerate, and More opens the rest as a sheet of named
-     rows, with the reply's token counts. */
+     rows, with the reply's token counts.
+   - The height the keyboard leaves (--bstar-vh on <html>): a phone's keyboard covers the page
+     without shrinking 100dvh, so custom.css caps the message box by this instead. */
 (() => {
   const PAPER = { light: '#F2F1EC', dark: '#151513' };    // custom.css --app-bg
   const root = document.documentElement;
@@ -34,6 +36,14 @@
 
   if (!matchMedia('(pointer: coarse)').matches) return;
   document.addEventListener('touchstart', () => {}, { passive: true });
+
+  /* ---- the height the keyboard leaves ---- */
+  const vv = window.visualViewport;
+  if (vv) {
+    const fit = () => root.style.setProperty('--bstar-vh', Math.round(vv.height) + 'px');
+    fit();
+    vv.addEventListener('resize', fit);
+  }
 
   /* ---- pull to refresh ---- */
   const MARK = 72;          // px of (damped) pull that arms the reload

@@ -10,7 +10,7 @@ On a phone every menu, the model picker included, opens as a bottom sheet over a
 
 To refresh, pull down wherever the list or chat under your finger is at its top (`touch.js`): a tag in the hub's style follows the finger and reloads once its meter is full. The status bar takes the page's paper or carbon, the top bar is solid with the ink rule, an icon button fills with ink (any other control dims) the moment a finger lands, a long press on one opens no menu, and the VPN badge shortens to VPN and sits on the message box's top edge (hidden while the side panel or a sheet is open).
 
-Tap a message to show its buttons; the newest answer always shows them.
+The message box sits at the bottom of the screen on a phone, on a new chat too (since 2026-12-14; Open WebUI centres it there, as on a desktop), so it is under the thumb and doesn't move once the chat starts; the greeting and Activity sit above it. The model it talks to has the box's top line to itself, named in full, and opens the model sheet when tapped, so the row under the text holds only the icons and the send button. While you type, the box grows to at most 40% of the height the keyboard leaves (`touch.js` measures it) and then scrolls, so the send button stays in sight.
 
 ## Web search in the chat page
 
