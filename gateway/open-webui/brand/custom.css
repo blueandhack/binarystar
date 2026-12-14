@@ -73,6 +73,9 @@ a{text-decoration-thickness:1px;text-underline-offset:2px}
 #response-message-model-name,
 .markdown-prose thead{
  font:500 10.5px/1.2 var(--font-mono)!important;letter-spacing:.09em;text-transform:uppercase}
+/* the side panel's Folders and Chats heads are buttons inside their h2, which Tailwind sets back to
+   mixed case */
+[aria-label="Chat history"] h2 button{text-transform:inherit}
 /* Figures that change (ages, counts, shortcuts) in the mono. */
 [aria-label="Chat history"] [role=listitem] .shrink-0.text-\[0\.625rem\],
 #activity-heading~* .tabular-nums,
@@ -304,6 +307,17 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  [aria-label="Chat history"] #sidebar-chat-item{min-height:48px;padding-block:0;align-items:center}
  [aria-label="Chat history"] #sidebar-chat-item a{align-self:stretch}
  [aria-label="Chat history"] #sidebar-chat-item-menu button{min-width:44px;min-height:44px}
+ /* and read at arm's length: names and icons in ink at 20 px (Open WebUI greys them at 15), the
+    arrow that folds Folders and Chats always shown (elsewhere it waits for the pointer), the ⋯ and +
+    in the mute at 18 px, and the open chat marked as the hub marks a choice: a 2px ink bar and
+    medium weight, where Open WebUI gives it a 4% tint that reads as greyed out. */
+ [aria-label="Chat history"] :is(#sidebar-webui-name,[aria-label=Notifications],[aria-label="Close Sidebar"],#sidebar-new-chat-button,#sidebar-search-button,#sidebar-notes-button,#sidebar-workspace-button){color:var(--bstar-ink)!important}
+ [aria-label="Chat history"] :is(#sidebar-new-chat-button,#sidebar-search-button,#sidebar-notes-button,#sidebar-workspace-button) :is(.size-4,svg){width:20px;height:20px}
+ [aria-label="Chat history"] h2 button>span.opacity-0{opacity:1;color:var(--bstar-mute)}
+ [aria-label="Chat history"] div:has(>h2) :is(button[aria-label=More],button[aria-label="New Folder"]),#sidebar-chat-item-menu button{color:var(--bstar-mute)!important}
+ [aria-label="Chat history"] div:has(>h2) :is(button[aria-label=More],button[aria-label="New Folder"]) svg,#sidebar-chat-item-menu button svg{width:18px;height:18px}
+ [aria-label="Chat history"] #sidebar-chat-item{color:var(--bstar-ink)}
+ [aria-label="Chat history"] #sidebar-chat-item.selected{background:var(--bstar-paper2)!important;box-shadow:inset 2px 0 0 var(--bstar-ink);font-weight:500}
 
  /* Menus and the model picker: 48 px rows in 16 px type, 44 px buttons inside them */
  [role=menu] [role^=menuitem]{min-height:48px;min-width:44px;font-size:16px}
@@ -364,6 +378,8 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  [data-main-chat-pane]>nav{background:var(--app-bg);border-bottom:1px solid var(--bstar-ink);padding-top:max(6px,env(safe-area-inset-top))}
  /* The drawer covers the page, so the VPN badge (loader.js) steps aside while it is open. */
  body:has([aria-label="Chat history"][data-state=true]) #bstar-vpn{display:none!important}
+ /* and, like the top bar, starts below the status bar when the page runs edge to edge */
+ [role=navigation][aria-label="Chat history"]{padding-top:env(safe-area-inset-top)}
  /* A long model name fits: smaller, and over two lines if it must. */
  #chat-pane .text-3xl h2{font-size:24px;line-height:1.05}
  #chat-pane .text-3xl h2,#chat-pane .text-3xl h2 .line-clamp-1{-webkit-line-clamp:2;line-clamp:2}
