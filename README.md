@@ -21,7 +21,7 @@ Speed is limited by memory bandwidth (about 215 GB/s measured), so the lab runs 
 | `llm/config/` | Which models each box serves: `phase1.yaml`, `castor.yaml`, `pollux.yaml` | both |
 | `models/pull.sh` | Downloads the model files the configs expect | both |
 | `hub/hub.py` | The hub on port 80: every service, its address and status; serves the Models page at `/models/`, behind one password per box (`make password`) | both |
-| `models/fetcher.py` | The Models page, which the hub serves at `/models/`: the model library (NAS and both boxes, with model cards), and downloads from any Hugging Face link. It runs on `:8090`, which answers only the hub and the other box | both |
+| `models/fetcher.py` | The Models page, which the hub serves at `/models/`: the model library (NAS and both boxes, with model cards), downloads from any Hugging Face link, and on each box's card what its models are doing this second (writing, with the speed and tokens so far, or reading a prompt), from the hub's `/api/live`. It runs on `:8090`, which answers only the hub and the other box | both |
 | `models/nas.sh` | Copies models to and from the Synology NAS | both |
 | `host/uplink.sh` | Finds which port has the link and which the router, on any port, and shares a router cable between the boxes (`make uplink`) | both |
 | `host/firewall.sh` | Host firewall: the model servers, fetcher and Prometheus answer Tailscale and the link only; the home network gets ssh, the hub and the pages with a login (`make firewall`) | both |

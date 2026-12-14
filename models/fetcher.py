@@ -1020,6 +1020,7 @@ input[type=checkbox]:checked::before{content:"";width:8px;height:8px;background:
 .boxcard{display:flex;justify-content:space-between;align-items:center;height:62px}
 .boxcard h3{font:800 26px/1 var(--grot);letter-spacing:-.04em;text-transform:uppercase;margin:0;color:var(--ink);display:flex;align-items:center;gap:12px}
 .boxcard .meta{color:var(--ink)}
+.live{height:18px;margin-top:6px;font:12px/18px var(--mono);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.live b{color:var(--ink);font-weight:600}
 .mk{flex:none}.mk.pollux{color:var(--pollux)}.mk.castor{color:var(--castor)}.mk.idle{opacity:.4}.mk.down,.mk.off{color:var(--faint)}
 
 /* Meters: an ink outline with quarter ticks */
@@ -1221,7 +1222,7 @@ function signin(r){if(r.status!==401)return false;location.href='/login?next='+e
 async function api(box,path,body,ms){const o=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
  if(ms)o.signal=AbortSignal.timeout(ms);let r;try{r=await fetch(`api/box/${box}${path}`,o)}catch(e){throw new Error(e.name==='TimeoutError'?`${box} did not answer in ${ms/1000}s`:e.message)}
  if(signin(r))throw new Error('signed out');const j=await r.json().catch(()=>({error:r.statusText}));if(!r.ok)throw new Error(j.error||r.statusText);return j}
-async function init(){const br=await fetch('api/boxes');if(signin(br))return;const b=await br.json();BOXES=b.boxes;TARGET=SELF=b.self;drawSeg();loop();loadLib();
+async function init(){const br=await fetch('api/boxes');if(signin(br))return;const b=await br.json();BOXES=b.boxes;TARGET=SELF=b.self;drawSeg();loop();liveLoop();loadLib();
  $('q').addEventListener('input',drawLib);setInterval(()=>{if(!document.hidden&&!OPEN.size)loadLib()},60000);
  $('url').addEventListener('keydown',e=>{if(e.key==='Enter')doCheck()})}
 function drawSeg(){$('boxSeg').innerHTML=BOXES.map(b=>`<button class="${b===TARGET?'on':''}" onclick="pick('${b}')">${b}</button>`).join('')}
@@ -1273,7 +1274,8 @@ function draw(){const infos=Object.values(STATE).map(s=>s.info),all=Object.value
  $('boxes').innerHTML=infos.sort((a,b)=>a.box.localeCompare(b.box)).map(i=>`<section class="card">${i.error?`<div class="boxcard"><h3>${mark(i.box,'down',24)}${esc(i.box)}</h3><span class="tag t-bad">unreachable</span></div><div class="sub">${esc(i.error)}</div>`:
   `<div class="boxcard"><h3>${mark(i.box,'ready',24)}${esc(i.box)}</h3><span class="meta">${gb(i.free)} free of ${gb(i.size)}</span></div>
   <div class="meter done"><i style="width:${(100*(1-i.free/i.size)).toFixed(1)}%"></i></div>
-  <div class="sub" style="margin-top:10px">${i.nas?'NAS connected':'NAS not reachable'} · ${i.token?'Hugging Face token set':'No Hugging Face token'}</div>`}</section>`).join('');
+  <div class="sub" style="margin-top:10px">${i.nas?'NAS connected':'NAS not reachable'} · ${i.token?'Hugging Face token set':'No Hugging Face token'}</div>
+  <div class="live" data-live="${esc(i.box)}">${liveLine(i.box)}</div>`}</section>`).join('');
  all.sort((a,b)=>(ACTIVE.includes(b.status)-ACTIVE.includes(a.status))||(b.started||0)-(a.started||0));
  let h=NOTE?`<div class="msg ${NOTE.startsWith('Error')?'err':'ok'}" style="margin:0 0 16px">${esc(NOTE)} <button class="link" onclick="NOTE='';refresh()">Dismiss</button></div>`:'';
  if(!all.length){$('jobs').innerHTML=h+'<div class="empty">Nothing downloaded yet.</div>';return}
@@ -1291,6 +1293,27 @@ function draw(){const infos=Object.values(STATE).map(s=>s.info),all=Object.value
   ${mine&&['done','failed','cancelled','deleted'].includes(j.status)?`<button class="link" title="Remove from this list. The files stay." onclick="act('${esc(j.box)}','forget','${esc(j.repo)}','${esc(j.pattern)}')">Remove</button>`:''}
   </td></tr>`}).join('')+'</table>';$('jobs').innerHTML=h;
  $('updated').textContent='Updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+// ---------------------------------------------------------------- live
+// What each box's models are doing this second, from the hub (/api/live: the engines' own token
+// counts, read every second while a request is open): asked every second while a box is answering,
+// every 3 s otherwise. Nothing shows when the page is opened without the hub (no /api/live).
+const LIVE={},fmtN=v=>v>=1e5?Math.round(v/1e3)+'k':Math.round(v).toLocaleString('en-US'),tps=v=>v>=100?Math.round(v)+'':v.toFixed(1);
+function liveLine(b){const l=LIVE[b];if(!l)return '';if(l.down)return 'Live: no answer';
+ if(l.cluster&&!l.llm)return '<b>Cluster mode</b> · lent to the cluster';
+ const ms=Object.entries(l.live||{}),more=a=>a.length>1?` · +${a.length-1}`:'';
+ const wr=ms.filter(([,m])=>m.written).sort((a,b)=>(b[1].tps||0)-(a[1].tps||0));
+ if(wr.length){const sp=wr.reduce((a,[,m])=>a+(m.tps||0),0),n=wr.reduce((a,[,m])=>a+m.written,0);
+  return `<b>Writing</b> · ${esc(wr[0][0])}${more(wr)} · <b>${tps(sp)} tok/s</b> · ${fmtN(n)} tokens`}
+ const rd=ms.filter(([,m])=>m.reading);
+ if(rd.length){const n=rd.reduce((a,[,m])=>a+(m.read||0),0),sp=rd.some(([,m])=>m.read_tps!=null)?rd.reduce((a,[,m])=>a+(m.read_tps||0),0):null,c=rd.reduce((a,[,m])=>a+(m.cached||0),0);
+  return `<b>Reading</b> · ${esc(rd[0][0])}${more(rd)} · ${fmtN(n)} read${sp!=null?` · <b>${tps(sp)}/s</b>`:''}${c?` · ${fmtN(c)} cached`:''}`}
+ const open=[...new Set(l.open||[])];
+ if(open.length)return `<b>Working</b> · ${esc(open[0])}${more(open)}`;
+ const ld=(l.loaded||[]).length;return `Idle · ${ld} model${ld===1?'':'s'} in memory`}
+function paintLive(){document.querySelectorAll('[data-live]').forEach(el=>{const h=liveLine(el.dataset.live);if(el.innerHTML!==h)el.innerHTML=h})}
+async function liveLoop(){let busy=false;
+ try{const r=await fetch('/api/live',{cache:'no-store'});if(r.ok){Object.assign(LIVE,await r.json());paintLive();busy=Object.values(LIVE).some(l=>(l.open||[]).length)}}catch(e){}
+ setTimeout(liveLoop,document.hidden?15000:busy?1000:3000)}
 // ---------------------------------------------------------------- library
 // Each box lists its own models; this box also lists the NAS. A version counts as "on" a place
 // when that place holds all of its bytes; a smaller copy is still being downloaded or copied.

@@ -461,6 +461,19 @@ def open_requests():
             for q in list(INFLIGHT.values()) if now - q["t"] < 3600 and now - q.get("end", now) <= LINGER]
 
 
+def live_status():
+    """What each box's models are doing this second, for the Models page (its box cards): the live
+    token counts, the models with a request open, and those loaded."""
+    def pick(b):
+        return {"live": b.get("live") or {}, "open": [q["model"] for q in b.get("inflight") or [] if not q.get("done")],
+                "loaded": b.get("loaded") or [], "llm": b.get("llm"), "cluster": b.get("cluster")}
+    out = {BOX: pick(local_now())}
+    if "=" in PEER:
+        name = PEER.split("=", 1)[0]
+        out[name] = pick(SNAP["peer"]) if SNAP["peer"] and time.time() - SNAP["peer_t"] < 20 else {"down": True}
+    return out
+
+
 def local_now():
     """The last snapshot of this box, with what changes by the second read now: open requests, live tokens."""
     return {**(SNAP["local"] or local()), "inflight": open_requests(), "live": dict(LIVE_TOK), "live_t": time.time()}
@@ -1141,6 +1154,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(200, json.dumps(local_now()), "application/json")
             if path == "/api/status":
                 return self.send(200, json.dumps(status()), "application/json")
+            if path == "/api/live":
+                return self.send(200, json.dumps(live_status()), "application/json")
             if path == "/models":
                 return self.redirect("/models/", code=301)
             if path.startswith("/models/"):
