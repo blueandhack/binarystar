@@ -46,6 +46,7 @@ From the Mac or either box, run `./host/status.py --watch` to check both hosts e
 
 | Topic | Pages |
 | --- | --- |
+| Hardware | [3D-printable two-tier shelf for the MS-S1 MAX](shelf/README.md) |
 | Architecture | [Layout](docs/pages/architecture/layout.md) · [Network](docs/pages/architecture/network.md) · [Firewall](docs/pages/architecture/access.md) · [Sharing memory](docs/pages/architecture/memory.md) |
 | Chat | [Choosing a model](docs/pages/guides/choosing.md) · [Chat page settings](docs/pages/guides/chat.md) · [The models’ terminal](docs/pages/guides/terminal.md) · [Temporary chats](docs/pages/guides/temporary-chats.md) · [VPN for the chat page’s tools](docs/pages/guides/vpn.md) |
 | Media | [Images](docs/pages/guides/images.md) · [Video](docs/pages/guides/video.md) |

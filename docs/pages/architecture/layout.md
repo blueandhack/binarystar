@@ -22,4 +22,5 @@
 | `cluster/` | [Phase 3](../start/cluster.md): one huge model split across both boxes over llama.cpp RPC, on castor `:8081` | both |
 | `ops/` | node_exporter on both, Prometheus (`:9090`) and Grafana (`:3001`) on pollux | both / pollux |
 | `bench/` | Speed test of a model against your own prompts | anywhere |
+| `shelf/` | OpenSCAD source, printable parts and assembly guide for the [two-tier shelf](../start/hardware.md#optional-desktop-shelf) | |
 | `assets/logo/` | The logo as SVG: mark, lockups for light and dark backgrounds, favicon, and each box's own mark (`pollux-*.svg`: the disc split by the ring; `castor-*.svg`: the ring holding the sliver). `*-small-*` is drawn heavier for 32 px and below; `terminal/` holds the marks as terminal art; `animated/` the intro animation (pollux and castor orbit and lock into the Eclipse), once or looping, whose opening also plays in the hub's and Models page's headers; `model-icons/` each box's mark as the chat page shows it beside a model | |
