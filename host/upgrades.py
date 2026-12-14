@@ -361,9 +361,9 @@ def dashboard():
         m = re.match(r"^ - \[([ x])\] <!-- [a-z-]+-branch=(\S+) -->(.*)$", line)
         if m:
             title, pr = m.group(3), None
-            p = re.match(r"^\[(.*)\]\(\.\./pull/(\d+)\)$", title)
+            p = re.match(r"^\[(.*?)\]\(\.\./pull/(\d+)\)(.*)$", title)   # a group lists its images after the link
             if p:
-                title, pr = p.group(1), int(p.group(2))
+                title, pr = p.group(1) + p.group(3), int(p.group(2))
             items.setdefault(section, []).append((m.group(2), title, pr, m.group(1) == "x"))
             continue
         f = re.match(r"^<details><summary>(\S+) \(\d+\)</summary>", line)
