@@ -17,7 +17,7 @@ None has a content filter: neither stable-diffusion.cpp nor ComfyUI runs a safet
 
 | Heading | Name in the menu | Model | Pick it for |
 |---|---|---|---|
-| Everyday | Qwen-Image 2.1 Turbo (default) | `qwen-image-2.1` | Nearly everything: new pictures in about 20 s, lettering that comes out right, edits and combinations. What **Default** uses. |
+| Everyday | Qwen-Image 2.1 (default) | `qwen-image-2.1` | Nearly everything: new pictures in about 20 s, lettering that comes out right, edits and combinations. What **Default** uses. |
 | Photo looks | Z-Image Turbo: photo, spells | `z-image-turbo` | A second photographic look for new pictures, with correct lettering. |
 | Photo looks | Qwen Rapid: photo edits | `qwen-rapid-sfw` | Edits that should look more photographed. |
 | Photo looks | UnCanny Chroma: film photo | `chroma-uncanny` | Candid film-photo pictures. About 100 s, no lettering. |

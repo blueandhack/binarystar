@@ -98,7 +98,7 @@ IMAGE_CONNECTIONS = [
     # Photo looks, Older, Adults only), each model by its model_names entry (patch.py; else its id).
     {"id": "binarystar-qwen-image-21", "name": "Everyday", "type": "comfyui",
      "url": "http://host.docker.internal:8080/upstream/qwen-image-2.1", "key": "",
-     "config": {"enable": True, "model_ids": ["qwen-image-2.1"], "model_names": {"qwen-image-2.1": "Qwen-Image 2.1 Turbo (default)"}, "auth_type": "none", "size": "1024x1024",
+     "config": {"enable": True, "model_ids": ["qwen-image-2.1"], "model_names": {"qwen-image-2.1": "Qwen-Image 2.1 (default)"}, "auth_type": "none", "size": "1024x1024",
                 "workflow": (COMFYUI / "qwen-image-2.1.json").read_text(),
                 "nodes": COMFYUI_NODES + [{"type": "width", "key": "width", "node_ids": ["6"]},
                           {"type": "height", "key": "height", "node_ids": ["6"]}],
@@ -182,7 +182,7 @@ ARENA = {"id": "arena", "box": "cluster", "name": "Compare: blind pick",
          "description": "Answers with a random chat model and hides which one until you rate it. Pick it twice "
                         "side by side to compare two. Loading a model can add 10-60 s.",
          "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "gpt-oss-120b"]}
-SETTINGS_VERSION = 23
+SETTINGS_VERSION = 24
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button
