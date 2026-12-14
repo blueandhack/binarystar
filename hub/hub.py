@@ -1285,7 +1285,19 @@ main{position:relative;max-width:var(--page);margin:0 auto;padding:30px 36px 80p
 .bar a:hover{color:var(--ink)}.bar a[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
 .bar .who{margin-left:auto;display:flex;align-items:center;gap:7px;color:var(--mute)}.bar .who::before{content:"";width:7px;height:7px;background:var(--%BOX%)}
 .bar a{flex:none;white-space:nowrap}
-@media(max-width:720px){.bar>div{padding:0 16px;gap:18px;overflow-x:auto;scrollbar-width:none}.bar>div::-webkit-scrollbar{display:none}.bar .who{display:none}}
+/* The pages' tabs. On a phone they leave the top bar for a tab bar fixed at the bottom of the screen,
+   in thumb's reach: five equal tabs, the current one under a heavy rule. A tab whose page has an
+   Attention item carries its mark (the hub sets data-sev). */
+.bar .pgs{display:contents}
+.bar .pgs a[data-sev]::after{content:"";width:6px;height:6px;margin-left:7px;flex:none;background:var(--red)}
+.bar .pgs a[data-sev=warn]::after{background:none;border:1.5px solid var(--ink);width:4px;height:4px}
+@media(max-width:720px){.bar>div{padding:0 16px;gap:18px}
+ .bar .pgs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--paper);border-top:1px solid var(--ink);padding-bottom:env(safe-area-inset-bottom)}
+ .bar .pgs a{justify-content:center;height:56px;min-width:0;margin:0;border:0;font-size:9.5px;letter-spacing:.04em;color:var(--mute)}
+ .bar .pgs a[aria-current]{color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 var(--ink)}
+ .bar .pgs a[data-sev]::after{margin-left:4px}
+ body{padding-bottom:calc(57px + env(safe-area-inset-bottom))}}
+@media(max-width:360px){.bar .pgs a{font-size:8.5px;letter-spacing:.02em}}
 a.flag{text-decoration:none}a.flag:hover{text-decoration:underline;text-underline-offset:3px}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -1587,7 +1599,7 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
  .cmds .tr{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:11px 0}.cmds .tr>div:nth-child(2){grid-row:2;grid-column:1/-1}
  .cmds kbd{overflow-wrap:anywhere}}
 </style></head><body>
-<nav class="bar cap" aria-label="Binary Star pages"><div><a href="/" data-nav="status">Status</a><a href="/connect" data-nav="connect">Connect</a><a href="/containers" data-nav="containers">Containers</a><a href="/upkeep" data-nav="upkeep">Upkeep</a><a href="/models/">Models</a><span class="who">%BOX%</span><a href="/logout">Sign out</a></div></nav>
+<nav class="bar cap" aria-label="Binary Star pages"><div><div class="pgs"><a href="/" data-nav="status">Status</a><a href="/connect" data-nav="connect">Connect</a><a href="/containers" data-nav="containers">Containers</a><a href="/upkeep" data-nav="upkeep">Upkeep</a><a href="/models/">Models</a></div><span class="who">%BOX%</span><a href="/logout">Sign out</a></div></nav>
 <main>
 <header class="mast">
  <div class="word"><svg class="bsl" viewBox="26 4 150 112" width="58" height="43" aria-hidden="true"><mask id="bsl-cut" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112"><rect x="26" y="4" width="150" height="112" fill="#fff"/><path class="mv" d="M122 16a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z" fill="none" stroke="#000" stroke-width="14" pathLength="100"/></mask><g mask="url(#bsl-cut)"><circle class="disc" cx="78" cy="60" r="46" fill="#D9821A"/></g><path class="mv" d="M122 16a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z" fill="none" stroke="#2E74C2" stroke-width="6" pathLength="100"/></svg><script>{const s=document.currentScript.previousElementSibling;try{if(!sessionStorage.getItem('bsl')){sessionStorage.setItem('bsl','1');requestAnimationFrame(()=>s.classList.add('bsl-play'))}}catch(e){}}</script><h1>Binary Star</h1></div>
@@ -1734,7 +1746,10 @@ function drawAttention(){const is=issues(),real=is.filter(i=>i.sev!=='info'),cri
  setText('verdict-t',real.length?cnt(real.length,'issue'):'All clear');
  put('attn',`<span class="lbl">Attention</span>`+(is.length?is.map(i=>i.pg!==PAGE?`<a class="flag ${i.sev}" href="${PATH[i.pg]}" data-nav="${i.pg}" title="${esc(NAME[i.pg])}">${esc(i.text)} →</a>`
   :`<span class="flag ${i.sev}">${esc(i.text)}</span>`).join(''):
-  `<span class="flag ok">nothing needs you · both boxes, every endpoint and the backups are fine</span>`))}
+  `<span class="flag ok">nothing needs you · both boxes, every endpoint and the backups are fine</span>`));
+ // each page's tab carries the mark of its worst Attention item
+ const worst={};for(const i of is)if(i.sev==='crit'||i.sev==='warn'&&worst[i.pg]!=='crit')worst[i.pg]=i.sev;
+ document.querySelectorAll('.bar .pgs [data-nav]').forEach(a=>{const s=worst[a.dataset.nav];if((a.dataset.sev||'')!==(s||''))s?a.dataset.sev=s:delete a.dataset.sev})}
 
 // ---- Sparklines: thin lines on one shared scale, no fill ------------------------------------
 function spark(lines,w,h,max){const all=lines.flatMap(([,v])=>v||[]).filter(x=>x!=null);
