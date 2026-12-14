@@ -60,7 +60,7 @@
   /* ---- pull to refresh ---- */
   const MARK = 72;          // px of (damped) pull that arms the reload
   const MAX = 110;
-  const SHEET = 'body>[data-dropdown],body>div:has(>* #model-selector-list)';    // custom.css
+  const SHEET = 'body>[data-dropdown],body>div:has(>.app-dropdown-menu),body>div:has(>* #model-selector-list)';    // custom.css
   const SKIP = 'input,textarea,select,[contenteditable="true"],.ProseMirror,[role=dialog],[role=menu],[role=listbox],canvas,video,.cm-editor,#bstar-vpn,#bstar-scrim,#bstar-actions,.bstar-keys,' + SHEET;
   let strip = null, text = null, bar = null;
   let y0 = 0, x0 = 0, pull = 0, state = 'idle';   // idle | maybe | pulling | done

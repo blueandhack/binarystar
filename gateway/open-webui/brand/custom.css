@@ -35,6 +35,10 @@ html.dark{--app-bg:#151513;--app-fg:#F2F1EC}
 /* In the dark, Open WebUI darkens --app-bg by 60% for the page and 20% for panels, which turns the
    carbon to black. Keep the carbon, with panels a shade lighter, as paper2 is on the hub. */
 html.dark{--app-base-1000:var(--app-bg);--app-base-950:color-mix(in oklab,var(--app-fg) 4%,var(--app-bg))}
+/* White text on a blue or green that the palette above turned to ink (the calendar's today) takes
+   the paper, or it vanishes in the dark theme */
+:is(.bg-blue-300,.bg-blue-400,.bg-blue-500,.bg-blue-600,.bg-blue-700,.bg-blue-800,.bg-blue-900,.bg-blue-950,
+ .bg-green-400,.bg-green-500,.bg-green-600,.bg-emerald-400,.bg-emerald-500,.bg-emerald-600).text-white{color:var(--app-bg)}
 
 /* Paper grain, as on the hub: a faint noise over the whole sheet (light theme only). */
 html:not(.dark) body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:2147483646;opacity:.55;
@@ -57,7 +61,7 @@ html:not(.dark) body::after{content:"";position:fixed;inset:0;pointer-events:non
  .markdown-prose th{border-bottom:1px solid var(--bstar-ink)!important}
  .markdown-prose td{border-bottom:1px solid var(--bstar-hair)!important}
  /* on a phone the model picker is a bottom sheet (below), whose panel needs no frame of its own */
- @media (pointer:coarse) and (max-width:767px){:is(body>div:has(>* #model-selector-list)>*,body>[data-dropdown] .app-dropdown-menu){border:0!important}}
+ @media (pointer:coarse) and (max-width:767px){:is(body>div:has(>* #model-selector-list)>*,body>[data-dropdown] .app-dropdown-menu,body>div>.app-dropdown-menu){border:0!important}}
 }
 /* Open WebUI's own keyboard focus ring, in ink instead of the blue it writes as a fixed colour. */
 :focus-visible{outline-color:var(--bstar-ink)!important}
@@ -380,6 +384,9 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  .text-xs.w-full:has(>.max-w-40>button>.sr-only){flex-wrap:wrap}
  .text-xs.w-full>.max-w-40:has(>button>.sr-only){flex:none;min-width:44px}
  .tiptap .relative:has(>button.not-prose)>pre{padding-top:44px}
+ /* Calendar: its toolbar holds its 44px buttons (it was 32px), and its round chips are ink */
+ nav.h-8:has(button[aria-label=Next]){height:auto;min-height:44px}
+ nav.h-8:has(button[aria-label=Next]) button:is(.size-6\.5,.h-6\.5){background:none!important;border:0!important;color:var(--bstar-ink)!important}
  /* Admin, Models: a toggle's tap area reaches past the list's edge, which made it scroll sideways.
     A list row's name button truncates within its column instead of spilling over its neighbours */
  .overflow-y-auto:has(>.group\/setting-row){overflow-x:hidden}
@@ -399,16 +406,19 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
     the scrim, closes a sheet on a tap outside it or a swipe down, and moves it with the finger).
     The bottom padding keeps the last row out of the edge where a phone takes taps for itself
     (Safari's collapsed toolbar, the home indicator, Android's gesture bar). */
- :is(body>[data-dropdown],body>div:has(>* #model-selector-list)){
+ :is(body>[data-dropdown],body>div:has(>.app-dropdown-menu),body>div:has(>* #model-selector-list)){
   position:fixed!important;inset:auto 0 0 0!important;width:auto!important;max-width:none!important;
   transform:none!important;max-height:85dvh!important;padding:0 0 max(24px,calc(env(safe-area-inset-bottom) + 12px))!important;
   background:var(--app-bg)!important;border:0!important;border-top:1px solid var(--bstar-ink)!important;
   animation:bstar-sheet .26s cubic-bezier(.2,.8,.2,1)}
- :is(body>[data-dropdown],body>div:has(>* #model-selector-list))::before{content:"";display:block;flex:none;
+ :is(body>[data-dropdown],body>div:has(>.app-dropdown-menu),body>div:has(>* #model-selector-list))::before{content:"";display:block;flex:none;
   width:40px;height:4px;margin:10px auto 6px;background:var(--bstar-mute)}
- :is(body>div:has(>* #model-selector-list)>*,body>[data-dropdown] .app-dropdown-menu){width:auto!important;
+ :is(body>div:has(>* #model-selector-list)>*,body>[data-dropdown] .app-dropdown-menu,body>div>.app-dropdown-menu){width:auto!important;
   max-width:none!important;max-height:none!important;border:0!important;background:none!important}
  #model-selector-list{max-height:62dvh!important}
+ /* the other kind of dropdown (no data-dropdown: the calendar's views) is a sheet too, its plain
+    buttons rows like a menu's */
+ body>div:not([data-dropdown])>.app-dropdown-menu>button{height:auto;min-height:48px;font-size:16px}
  /* a reply's buttons (15 with the export ones) wrap instead of hiding past the right edge: the
     newest reply's (.visible), and an older one's while it is tapped */
  #messages-container .buttons.overflow-x-auto:is(:has(button.visible),.group:hover *){flex-wrap:wrap;overflow:visible}
@@ -479,6 +489,13 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
     its type and name, and leaves the version and age, which left the name no room, to wider screens */
  .group\/setting-row button .truncate{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
  .overflow-hidden:has(>.min-w-0>button.focus-ring.block.truncate)>:is(.shrink-0.truncate,.flex:last-child){display:none}
+ /* Calendar: the month and its arrows on one row, its controls on the next (in one row the month
+    shrank to "Dece…"), and Today, which Open WebUI hides on a narrow screen */
+ nav.h-8:has(button[aria-label=Next]){flex-wrap:wrap}
+ nav.h-8:has(button[aria-label=Next])>div{flex:1 0 100%}
+ nav.h-8:has(button[aria-label=Next])>div:last-child{justify-content:flex-end;border-top:1px solid var(--bstar-hair)}
+ nav.h-8:has(button[aria-label=Next])>div:first-child>span>button{font-size:18px;font-weight:500;margin-inline-end:auto}
+ nav.h-8:has(button[aria-label=Next]) button.hidden.h-6\.5{display:flex}
 
  /* The split panel covers the screen on a phone and ends where the keyboard begins (touch.js
     measures it), so a terminal's prompt and its row of keys stay in sight while you type. The VPN
