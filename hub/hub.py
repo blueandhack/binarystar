@@ -40,6 +40,7 @@ import urllib.request
 
 BOX = os.environ.get("BOX", "box")
 PEER = os.environ.get("PEER", "")            # e.g. pollux=http://10.77.0.2:80
+OTHER = (PEER.split("=", 1)[0] if "=" in PEER else "") or ("castor" if BOX == "pollux" else "pollux")   # the other box
 PORT = int(os.environ.get("PORT", "80"))
 NAS_HOST = os.environ.get("NAS_HOST", "")    # the NAS's address, from NAS_HOST in .env; empty: no NAS card status
 GiB = 2**30
@@ -1283,7 +1284,12 @@ main{position:relative;max-width:var(--page);margin:0 auto;padding:30px 36px 80p
 .bar>div{display:flex;align-items:stretch;gap:24px;height:40px;max-width:var(--page);margin:0 auto;padding:0 36px}
 .bar a{display:flex;align-items:center;color:var(--mute);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
 .bar a:hover{color:var(--ink)}.bar a[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
-.bar .who{margin-left:auto;display:flex;align-items:center;gap:7px;color:var(--mute)}.bar .who::before{content:"";width:7px;height:7px;background:var(--%BOX%)}
+/* The two boxes, right of the tabs: this one in ink, the other a link to the same page on it. */
+.bar .who{margin-left:auto;display:flex;align-items:stretch;gap:18px}
+.bar .who>*{display:flex;align-items:center;gap:7px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.bar .who>*::before{content:"";width:7px;height:7px;flex:none}
+.bar .who .cur{color:var(--ink);border-bottom-color:var(--ink)}.bar .who .cur::before{background:var(--%BOX%)}
+.bar .who a::before{background:var(--%PEER%)}
 .bar a{flex:none;white-space:nowrap}
 /* The pages' tabs. On a phone they leave the top bar for a tab bar fixed at the bottom of the screen,
    in thumb's reach: five equal tabs, the current one under a heavy rule. A tab whose page has an
@@ -1607,7 +1613,10 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
  .cmds .tr{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:11px 0}.cmds .tr>div:nth-child(2){grid-row:2;grid-column:1/-1}
  .cmds kbd{overflow-wrap:anywhere}}
 </style></head><body>
-<nav class="bar cap" aria-label="Binary Star pages"><div><div class="pgs"><a href="/" data-nav="status">Status</a><a href="/connect" data-nav="connect">Connect</a><a href="/containers" data-nav="containers">Containers</a><a href="/upkeep" data-nav="upkeep">Upkeep</a><a href="/models/">Models</a></div><span class="who">%BOX%</span><a href="/logout">Sign out</a></div></nav>
+<nav class="bar cap" aria-label="Binary Star pages"><div><div class="pgs"><a href="/" data-nav="status">Status</a><a href="/connect" data-nav="connect">Connect</a><a href="/containers" data-nav="containers">Containers</a><a href="/upkeep" data-nav="upkeep">Upkeep</a><a href="/models/">Models</a></div><span class="who"><span class="cur" title="This page is served by %BOX%">%BOX%</span><a data-peer="%PEER%" href="/" title="The same page on %PEER%">%PEER%</a></span><a href="/logout">Sign out</a></div></nav>
+<script>document.querySelectorAll('[data-peer]').forEach(a=>{const set=()=>{const m=location.hostname.match(/^(castor|pollux)(.*)$/);
+ a.href=location.protocol+'//'+a.dataset.peer+(m?m[2]:'.local')+(location.port?':'+location.port:'')+location.pathname+location.search};
+ set();a.addEventListener('pointerdown',set);a.addEventListener('focus',set)})</script>
 <main>
 <header class="mast">
  <div class="word"><svg class="bsl" viewBox="26 4 150 112" width="58" height="43" aria-hidden="true"><mask id="bsl-cut" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112"><rect x="26" y="4" width="150" height="112" fill="#fff"/><path class="mv" d="M122 16a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z" fill="none" stroke="#000" stroke-width="14" pathLength="100"/></mask><g mask="url(#bsl-cut)"><circle class="disc" cx="78" cy="60" r="46" fill="#D9821A"/></g><path class="mv" d="M122 16a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z" fill="none" stroke="#2E74C2" stroke-width="6" pathLength="100"/></svg><script>{const s=document.currentScript.previousElementSibling;try{if(!sessionStorage.getItem('bsl')){sessionStorage.setItem('bsl','1');requestAnimationFrame(()=>s.classList.add('bsl-play'))}}catch(e){}}</script><h1>Binary Star</h1></div>
@@ -2416,7 +2425,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()}
 """
 
 
-PAGE = PAGE.replace("%BOX%", BOX)
+PAGE = PAGE.replace("%BOX%", BOX).replace("%PEER%", OTHER)
 # The page's four views (Pages, in its script): one page and one status feed, so switching is instant
 # and the live numbers keep running. Each path serves it with its view marked.
 VIEWS = {"status": "Status", "connect": "Connect", "containers": "Containers", "upkeep": "Upkeep"}
