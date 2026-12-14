@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Binary Star Lab | Local AI on two mini PCs</title>
+  <meta name="description" content="Build a two-node home lab for local AI. Explore the hardware, model routing and inference benchmarks from two Ryzen AI Max+ 395 mini PCs.">
+  <link rel="canonical" href="https://binarystarlab.com/">
+  <meta property="og:title" content="Binary Star Lab">
+  <meta property="og:description" content="Two mini PCs, one local AI endpoint. Hardware, setup guides and measured inference speeds.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://binarystarlab.com/">
+  <meta property="og:image" content="https://binarystarlab.com/static/binary-star.webp">
+  <meta property="og:image:alt" content="Two stars in orbit, one orange and one blue">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/docs/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/lab.css">
+  <script defer src="/static/lab.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <a class="brand" href="/" aria-label="Binary Star Lab home">
+      <img src="/static/mark-on-light.svg" alt="" width="43" height="32">Binary Star Lab
+    </a>
+    <nav aria-label="Main">
+      <a href="#system">System</a>
+      <a href="#benchmarks">Benchmarks</a>
+      <a href="/docs/">Docs <span aria-hidden="true">↗</span></a>
+    </nav>
+    <button id="theme" hidden aria-label="Dark mode" aria-pressed="false" title="Toggle dark mode"></button>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="project">
+      <div class="intro">
+        <p class="label kicker">Open source &nbsp;/&nbsp; Local inference</p>
+        <h1 id="project">Binary Star</h1>
+        <p class="lead">A home lab that runs large language models on two mini PCs through one OpenAI-compatible endpoint.</p>
+        <div class="actions">
+          <a class="button primary" href="/docs/">Read the docs <span aria-hidden="true">→</span></a>
+          <a class="button" href="https://github.com/blueandhack/binarystar">
+            <img src="/static/github.svg" width="19" height="19" alt="">View on GitHub
+          </a>
+        </div>
+      </div>
+      <div class="orbit">
+        <img src="/static/binary-star.webp" width="1402" height="1122" alt="Blue Castor and orange Pollux orbit each other." fetchpriority="high">
+        <a class="label castor" href="/docs/architecture/memory/#castor" aria-label="Castor memory budget">Castor</a>
+        <a class="label pollux" href="/docs/architecture/memory/#pollux" aria-label="Pollux memory budget">Pollux</a>
+      </div>
+    </section>
+
+    <dl class="specs" aria-label="Lab hardware">
+      <div><dt class="label">Hardware</dt><dd>2 × MS-S1 MAX</dd></div>
+      <div><dt class="label">Processor per node</dt><dd>Ryzen AI Max+ 395</dd></div>
+      <div><dt class="label">Unified memory</dt><dd>2 × 128 GB</dd></div>
+      <div><dt class="label">Direct link</dt><dd>10 GbE</dd></div>
+    </dl>
+
+    <section class="chapter" id="system" aria-labelledby="system-title">
+      <h2 id="system-title">How it works</h2>
+      <div>
+        <p class="summary">Most requests run on one machine. For a model too large to fit, the two work together.</p>
+        <div role="group" aria-label="Serving mode" class="switch" hidden>
+          <button aria-pressed="true" aria-controls="independent">Independent</button>
+          <button aria-pressed="false" aria-controls="cluster">Cluster</button>
+        </div>
+        <article id="independent">
+          <h3>Independent mode</h3>
+          <p>Pollux runs Open WebUI and the LiteLLM gateway. When both machines have the same model, the gateway can send a second request to pollux while castor is busy.</p>
+          <a class="more" href="/docs/start/two-nodes/">Set up both nodes <span aria-hidden="true">→</span></a>
+        </article>
+        <article id="cluster">
+          <h3>Cluster mode</h3>
+          <p>Castor runs the model server and hands part of the model to a worker on pollux over the private link. Together they ran Qwen3.5 397B at 14 tokens per second with UD-IQ4_XS weights.</p>
+          <a class="more" href="/docs/start/cluster/">Explore cluster mode <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    </section>
+
+    <section class="chapter" id="benchmarks" aria-labelledby="bench-title">
+      <h2 id="bench-title">Benchmarks</h2>
+      <div>
+        <p class="summary">Which engine is fastest depends on what you ask it to write.</p>
+        <table>
+          <caption>Qwen4 on castor · Tokens per second</caption>
+          <thead><tr><th scope="col">Engine</th><th scope="col">Code</th><th scope="col">Prose</th><th scope="col">File edit</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Halogen</th><td><strong>137–140</strong></td><td><strong>109</strong></td><td>231–241</td></tr>
+            <tr><th scope="row">Loom</th><td>105–111</td><td>91–94</td><td>167</td></tr>
+            <tr><th scope="row">Gufo</th><td>100</td><td>92</td><td>282</td></tr>
+            <tr><th scope="row">llama.cpp</th><td>65</td><td>69</td><td><strong>354</strong></td></tr>
+          </tbody>
+        </table>
+        <p class="note">Measured December 6, 2026 with thinking off. Halogen used ht4 weights. The other engines used UD-Q4_K_XL. All four reproduced the file edit exactly.</p>
+        <a class="more" href="/docs/knowledge/engines/">See the tests and results <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+
+    <section class="chapter" aria-labelledby="build-title">
+      <h2 id="build-title">Build your own</h2>
+      <div class="guides">
+        <a href="/docs/start/hardware/">Prepare the hardware and OS <span aria-hidden="true">↗</span></a>
+        <a href="/docs/start/one-box/">Run your first model on one box <span aria-hidden="true">↗</span></a>
+        <a href="/docs/guides/clients/">Connect a coding agent <span aria-hidden="true">↗</span></a>
+        <a href="/docs/knowledge/speed/">Benchmark your setup <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <a class="brand" href="#main"><img src="/static/mark-on-light.svg" width="34" height="26" alt="">Binary Star Lab</a>
+    <a href="/docs/">Documentation</a>
+    <a href="https://github.com/blueandhack/binarystar">GitHub ↗</a>
+    <a href="https://github.com/blueandhack/binarystar/blob/main/LICENSE">MIT license</a>
+  </footer>
+</body>
+</html>

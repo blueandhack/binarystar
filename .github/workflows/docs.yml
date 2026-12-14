@@ -3,10 +3,10 @@ name: Documentation
 on:
   workflow_dispatch:
   pull_request:
-    paths: ["docs/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "assets/logo/mark-on-light.svg", ".github/workflows/docs.yml"]
   push:
     branches: [main]
-    paths: ["docs/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "assets/logo/mark-on-light.svg", ".github/workflows/docs.yml"]
 
 permissions:
   contents: read
@@ -23,12 +23,12 @@ jobs:
         run: |
           python3 -m venv .venv
           .venv/bin/python -m pip install -r requirements.txt
-          .venv/bin/zensical build --clean --strict
+          .venv/bin/python build.py
       - name: Upload the static site
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: docs/site
+          path: docs/public
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

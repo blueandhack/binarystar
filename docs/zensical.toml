@@ -1,5 +1,6 @@
 [project]
-site_url = "https://binarystarlab.com/"
+site_url = "https://binarystarlab.com/docs/"
+extra.homepage = "/"
 site_name = "Binary Star"
 site_description = "Build, operate and benchmark a two-node local inference lab."
 repo_url = "https://github.com/blueandhack/binarystar"
@@ -8,7 +9,7 @@ docs_dir = "pages"
 extra_css = ["assets/brand.css"]
 
 nav = [
-  { "Home" = "index.md" },
+  { "Handbook" = "index.md" },
   { "Get started" = [
     { "Phase 0 · Hardware and OS" = "start/hardware.md" },
     { "Phase 1 · One box" = "start/one-box.md" },

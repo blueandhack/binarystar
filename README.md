@@ -7,7 +7,7 @@
 
 Binary Star serves local language models through one OpenAI-compatible endpoint. Two MINISFORUM MS-S1 MAX boxes, **castor** and **pollux**, each have a Ryzen AI Max+ 395 and 128 GB of unified memory.
 
-**[Read the documentation](https://binarystarlab.com/)** · [Install](docs/pages/start/hardware.md) · [Connect an app](docs/pages/guides/clients.md) · [Troubleshoot](docs/pages/operations/troubleshooting.md)
+[Project home](https://binarystarlab.com/) · **[Read the documentation](https://binarystarlab.com/docs/)** · [Install](docs/pages/start/hardware.md) · [Connect an app](docs/pages/guides/clients.md) · [Troubleshoot](docs/pages/operations/troubleshooting.md)
 
 ## How it works
 
@@ -62,10 +62,11 @@ With Python 3.11 or newer, run these commands from the repository root. No lab h
 cd docs
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/zensical serve
+.venv/bin/python build.py
+.venv/bin/python -m http.server --bind 127.0.0.1 --directory public 8000
 ```
 
-Open [localhost:8000](http://localhost:8000/). Edit Markdown in [docs/pages](docs/pages/) and add new pages to [the navigation](docs/zensical.toml). From `docs/`, run `.venv/bin/zensical build --clean --strict` to check links and generate `docs/site/`.
+Open the [homepage](http://127.0.0.1:8000/) or [handbook](http://127.0.0.1:8000/docs/). Edit the homepage in [docs/home](docs/home/), Markdown in [docs/pages](docs/pages/) and navigation in [docs/zensical.toml](docs/zensical.toml). Run `.venv/bin/python build.py` from `docs/` again to check links and rebuild `docs/public/`. For a live preview of just the handbook, use `.venv/bin/zensical serve`.
 
 ## License
 
