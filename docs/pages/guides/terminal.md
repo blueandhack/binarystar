@@ -12,7 +12,7 @@ Turn on **Settings → Preferences → Machine File Display → Inline** to see 
 
 It runs with no published port, no host folders and no Docker socket, capped at 16 GB, 8 CPUs and 2048 processes.
 
-On a phone or tablet, a row of keys under the terminal adds Esc, Tab, Ctrl and the arrows, which a touch keyboard lacks: see [On a phone](chat.md#on-a-phone).
+On a phone or tablet, a row of keys under the terminal, the Browser tab and the Desktop tab adds Esc, Tab, Ctrl and the arrows, which a touch keyboard lacks, and on the Browser and Desktop tabs a Type key that opens the keyboard; the Desktop's row also shows it at its own size and pans it: see [On a phone](chat.md#on-a-phone).
 
 ## Browser and desktop
 

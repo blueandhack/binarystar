@@ -250,6 +250,20 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  .bstar-keys button{flex:1 0 auto;min-width:44px;height:44px;padding:0 10px;border-inline-end:1px solid var(--bstar-hair);
   color:var(--bstar-ink);font:500 14px/1 var(--font-mono);letter-spacing:.02em}
  .bstar-keys button:is([aria-pressed=true],:active){opacity:1;background:var(--bstar-ink);color:var(--app-bg)}
+ .bstar-keys button:disabled{opacity:.35;background:none;color:var(--bstar-ink)}
+ /* The Browser and Desktop tabs get the row too, led by Type (the keyboard) and, on the Desktop,
+    1:1 and Move. The desktop's own text box for the keyboard is out of sight; the Desktop tab is a
+    column so the row sits under the desktop, which is drawn on the paper (noVNC greys the bands
+    beside it). At 1:1 the desktop takes its own size and the tab scrolls; Move lays a clear sheet
+    over it that the finger scrolls. The Browser tab's address is a ruled field, not loose text. */
+ .bstar-type{position:absolute;left:0;bottom:0;width:1px;height:1px;padding:0;border:0;opacity:0;resize:none;font-size:16px;pointer-events:none}
+ #controls-container div:has(>[aria-label=Desktop]):has(>.bstar-keys){display:flex;flex-direction:column}
+ #controls-container div:has(>.bstar-keys)>[aria-label=Desktop]{flex:1;min-height:0;height:auto}
+ #controls-container [aria-label=Desktop]>div:first-child{background:var(--app-bg)!important}
+ [data-bstar-zoom]>[aria-label=Desktop]{position:relative;overflow:auto!important}
+ [data-bstar-zoom]>[aria-label=Desktop]>div:first-child{width:var(--bstar-dw)!important;height:var(--bstar-dh)!important}
+ .bstar-pan{position:absolute;left:0;top:0;z-index:2;width:var(--bstar-dw);height:var(--bstar-dh);touch-action:pan-x pan-y}
+ [data-bstar-keys=browser] input{border:1px solid var(--bstar-hair)!important;background:var(--bstar-paper2)!important}
 
  /* Icons read as controls: in ink at 22 px in the top bar, ink in the message box (Open WebUI greys
     them, thin, at 18-20 px), and a pressed one fills with ink at once, as the hub's tags do. */

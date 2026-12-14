@@ -20,8 +20,10 @@
    - The height the keyboard leaves (--bstar-vh on <html>, and --bstar-vt, how far iOS has
      scrolled the page to show the field): a phone's keyboard covers the page without shrinking
      100dvh, so custom.css caps the message box by this, and ends the split panel above it.
-   - A row of the keys a phone's keyboard lacks under a terminal: Esc, Tab, Ctrl, the arrows and
-     | ~ / -. Ctrl holds for the next key, from the row or the keyboard (Ctrl, then c, is ^C). */
+   - A row of the keys a phone's keyboard lacks under a terminal, the Browser tab and the Desktop
+     tab: Esc, Tab, Ctrl, the arrows and | ~ / -. Ctrl holds for the next key, from the row or the
+     keyboard (Ctrl, then c, is ^C). The Browser and Desktop rows open the keyboard (Type), and
+     the Desktop's shows the desktop at its own size (1:1) and pans it (Move). */
 (() => {
   const PAPER = { light: '#F2F1EC', dark: '#151513' };    // custom.css --app-bg
   const root = document.documentElement;
@@ -392,63 +394,187 @@
     }
   }, true);
 
-  /* ---- a terminal's missing keys ---- */
-  // xterm.js reads keydown events from its hidden textarea, so a key here is sent as one: the
-  // terminal then writes the right bytes for its mode (the arrows differ inside vim or less).
-  // keyCode as well as key, because xterm.js decides by it.
+  /* ---- the keys a phone's keyboard lacks: terminal, Browser and Desktop tabs ---- */
+  // A row of keys under each. A key goes as a keyboard event to what reads keys there: xterm.js's
+  // hidden textarea (it then writes the right bytes for its mode, so the arrows work inside vim or
+  // less), the Browser tab's own text box (Open WebUI passes its keys on to the remote Chrome), or
+  // the desktop's canvas (noVNC turns them into the desktop's keys). keyCode as well as key,
+  // because xterm.js decides by it. Ctrl holds for the next key, from the row or the keyboard.
+  // The Browser and Desktop tabs keep the phone's keyboard shut, as their page is no text field,
+  // so their row starts with Type, which opens it and sends what you type. The Desktop's also has
+  // 1:1, the desktop at its own size instead of shrunk to the screen, and Move, which pans it
+  // with a finger instead of moving the desktop's pointer.
   const KEYS = [['Esc', 'Escape', 27], ['Tab', 'Tab', 9], ['Ctrl'], ['↑', 'ArrowUp', 38], ['↓', 'ArrowDown', 40],
     ['←', 'ArrowLeft', 37], ['→', 'ArrowRight', 39], ['|', '|', 220], ['~', '~', 192], ['/', '/', 191], ['-', '-', 189]];
+  const NAMED = { Backspace: 8, Tab: 9, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+  const ev = (type, key, keyCode, ctrlKey, code = '') => new KeyboardEvent(type,
+    { key, code, keyCode, which: keyCode, ctrlKey, bubbles: true, cancelable: true });
+  const KINDS = {
+    terminal: {
+      input: v => v.querySelector('.xterm-helper-textarea'),
+      send: (v, key, code, c) => KINDS.terminal.input(v)?.dispatchEvent(ev('keydown', key, code, c))
+    },
+    browser: {
+      input: v => v.querySelector('[role=application] textarea'),
+      send: (v, key, code, c) => {
+        const t = KINDS.browser.input(v);
+        t?.dispatchEvent(ev('keydown', key, code, c));
+        t?.dispatchEvent(ev('keyup', key, code, c));
+      }
+    },
+    desktop: {
+      input: v => v.querySelector(':scope>.bstar-type'),
+      send: (v, key, code, c) => {
+        const cv = v.querySelector('[aria-label=Desktop] canvas');
+        if (!cv) return;
+        if (c) cv.dispatchEvent(ev('keydown', 'Control', 17, true, 'ControlLeft'));
+        cv.dispatchEvent(ev('keydown', key, code, c));
+        cv.dispatchEvent(ev('keyup', key, code, c));
+        if (c) cv.dispatchEvent(ev('keyup', 'Control', 17, false, 'ControlLeft'));
+      }
+    }
+  };
   let ctrl = null;                                   // the Ctrl key while it holds for the next key
   const disarm = () => { ctrl?.setAttribute('aria-pressed', 'false'); ctrl = null; };
-  const press = (ta, key, code, withCtrl) => ta.dispatchEvent(new KeyboardEvent('keydown',
-    { key, code: '', keyCode: code, which: code, ctrlKey: withCtrl, bubbles: true, cancelable: true }));
-  function keys(view) {
+  const button = (label, name, pressed) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.setAttribute('aria-label', name);
+    if (pressed !== undefined) b.setAttribute('aria-pressed', String(pressed));
+    b.addEventListener('mousedown', e => e.preventDefault());       // keep the keyboard up
+    return b;
+  };
+  function keys(view, kind) {
     if (view.querySelector(':scope>.bstar-keys')) return;
+    const K = KINDS[kind];
+    view.dataset.bstarKeys = kind;
     const bar = document.createElement('div');
     bar.className = 'bstar-keys';
     bar.setAttribute('role', 'toolbar');
-    bar.setAttribute('aria-label', 'Terminal keys');
+    bar.setAttribute('aria-label', 'Keys');
+    if (kind !== 'terminal') {
+      if (kind === 'desktop') typing(view);
+      const type = button('Type', 'Keyboard', false);
+      let want = false;                              // the keyboard asked for, kept through taps
+      type.addEventListener('click', () => {
+        const t = K.input(view);
+        want = !want;
+        if (want) t?.focus({ preventScroll: true }); else t?.blur();
+      });
+      view.addEventListener('focusin', () => type.setAttribute('aria-pressed', String(want && document.activeElement === K.input(view))));
+      view.addEventListener('focusout', () => setTimeout(() => type.setAttribute('aria-pressed', String(want && document.activeElement === K.input(view)))));
+      // a tap on the page moves the focus to it and shuts the keyboard: give it back
+      view.addEventListener('touchend', e => {
+        if (!want || bar.contains(e.target)) return;
+        const t = K.input(view);
+        t?.focus({ preventScroll: true });
+        setTimeout(() => want && t?.focus({ preventScroll: true }), 60);
+      }, true);
+      bar.append(type);
+    }
+    if (kind === 'desktop') {
+      const fit = button('1:1', 'Actual size', false), move = button('Move', 'Move', false);
+      move.disabled = true;
+      fit.addEventListener('click', () => {
+        const on = fit.getAttribute('aria-pressed') !== 'true';
+        const cv = view.querySelector('[aria-label=Desktop] canvas');
+        fit.setAttribute('aria-pressed', String(on));
+        if (on && cv) {
+          view.style.setProperty('--bstar-dw', cv.width + 'px');
+          view.style.setProperty('--bstar-dh', cv.height + 'px');
+          view.dataset.bstarZoom = '';
+        } else delete view.dataset.bstarZoom;
+        move.disabled = !on;
+        if (!on) pan(view, move, false);
+      });
+      move.addEventListener('click', () => pan(view, move, move.getAttribute('aria-pressed') !== 'true'));
+      bar.append(fit, move);
+    }
     for (const [label, key, code] of KEYS) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = label;
-      b.setAttribute('aria-label', key || 'Control');
-      if (!key) b.setAttribute('aria-pressed', 'false');
-      b.addEventListener('mousedown', e => e.preventDefault());       // keep the keyboard up
+      const b = button(label, key || 'Control', key ? undefined : false);
       b.addEventListener('click', () => {
-        const ta = view.querySelector('.xterm-helper-textarea');
-        if (!ta) return;
         if (!key) {
           if (ctrl === b) disarm(); else { disarm(); ctrl = b; b.setAttribute('aria-pressed', 'true'); }
-        } else {
-          press(ta, key, code, !!ctrl);
-          disarm();
+          return;
         }
-        ta.focus({ preventScroll: true });
+        K.send(view, key, code, !!ctrl);
+        disarm();
+        if (kind === 'terminal') K.input(view)?.focus({ preventScroll: true });
       });
       bar.append(b);
     }
     view.append(bar);
   }
+  // Move: a clear sheet over the desktop at 1:1 that takes the finger, so it scrolls the view
+  function pan(view, move, on) {
+    move.setAttribute('aria-pressed', String(on));
+    const box = view.querySelector('[aria-label=Desktop]');
+    box?.querySelector(':scope>.bstar-pan')?.remove();
+    if (on && box) box.append(Object.assign(document.createElement('div'), { className: 'bstar-pan' }));
+  }
+  // The desktop's text box: noVNC reads keys only from its canvas, which no phone keyboard opens
+  // for. This one keeps a run of filler so Backspace always has something to delete, and sends
+  // the difference after each change as keys (Android's keyboards send whole words as they change).
+  function typing(view) {
+    const t = Object.assign(document.createElement('textarea'), { className: 'bstar-type' });
+    t.setAttribute('aria-label', 'Type on the desktop');
+    t.autocapitalize = 'off';
+    t.setAttribute('autocorrect', 'off');
+    t.spellcheck = false;
+    const FILL = '_'.repeat(64);
+    let last = FILL;
+    const reset = () => { t.value = last = FILL; };
+    reset();
+    t.addEventListener('input', () => {
+      const now = t.value;
+      let i = 0;
+      while (i < last.length && i < now.length && last[i] === now[i]) i++;
+      for (let k = last.length; k > i; k--) KINDS.desktop.send(view, 'Backspace', 8, false);
+      for (const ch of now.slice(i)) {
+        if (ch === '\n') KINDS.desktop.send(view, 'Enter', 13, false);
+        else KINDS.desktop.send(view, ch, 0, false);
+      }
+      last = now;
+      if (!t.composing && (now.length < 16 || now.length > 128)) reset();
+    });
+    t.addEventListener('focus', () => t.setSelectionRange(t.value.length, t.value.length));
+    t.addEventListener('compositionstart', () => { t.composing = true; });
+    t.addEventListener('compositionend', () => { t.composing = false; });
+    t.addEventListener('keydown', e => {                // keys that change no text
+      if (!e.isTrusted || !(e.key in NAMED) || e.key === 'Backspace' || e.key === 'Enter') return;
+      e.preventDefault();
+      KINDS.desktop.send(view, e.key, NAMED[e.key], e.ctrlKey);
+    });
+    view.append(t);
+  }
   // with Ctrl held, the keyboard's next letter goes as Ctrl and that letter: iOS sends it as a
   // keydown, Android as text (beforeinput)
   function ctrlNext(e, ch) {
-    if (!ctrl || !ch || ch.length !== 1 || !e.target.classList?.contains('xterm-helper-textarea')) return;
+    const view = e.target.closest?.('[data-bstar-keys]');
+    if (!ctrl || !view || !ch || ch.length !== 1 || e.target !== KINDS[view.dataset.bstarKeys].input(view)) return;
     const code = ch.toUpperCase().charCodeAt(0);
     if (code < 64 || code > 95) return;               // @ A-Z [ \ ] ^ _
     e.preventDefault();
     e.stopImmediatePropagation();
-    press(e.target, ch, code, true);
+    KINDS[view.dataset.bstarKeys].send(view, ch, code, true);
     disarm();
   }
   document.addEventListener('keydown', e => { if (e.isTrusted) ctrlNext(e, e.key); }, true);
   document.addEventListener('beforeinput', e => ctrlNext(e, e.data), true);
+  function rows() {
+    document.querySelectorAll('#controls-container .terminal-view').forEach(v => keys(v, 'terminal'));
+    document.querySelectorAll('#controls-container [role=application][aria-label="Browser page"]')
+      .forEach(s => { const v = s.closest('.flex-col'); if (v) keys(v, 'browser'); });
+    document.querySelectorAll('#controls-container [aria-label=Desktop]')
+      .forEach(d => keys(d.parentElement, 'desktop'));
+  }
 
   let queued = false;
   const tidyAll = () => {
     queued = false;
     document.querySelectorAll('#messages-container .buttons').forEach(tidy);
-    document.querySelectorAll('#controls-container .terminal-view').forEach(keys);
+    rows();
     settings();
   };
   new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(tidyAll); } })
