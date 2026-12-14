@@ -29,7 +29,7 @@ import json, os, re, socket, socketserver, stat, subprocess, sys, threading
 SOCK = "/run/halogen/ctl.sock"
 INNER = 10000                     # the engine's inner port is the API port plus this
 IMAGE = os.environ.get("HALOGEN_IMAGE", "binarystar/halogen")   # make up builds it (halogen/engine)
-GUFO_IMAGE = os.environ.get("GUFO_IMAGE", "ghcr.io/gufo-org/toolboxes/gufo-runtime:0.41.0@sha256:d7dd91fb093320dd655deaf8bf8a6c58ae38e383aaf5272c774ccf6a6a0a15c3")
+GUFO_IMAGE = os.environ.get("GUFO_IMAGE", "ghcr.io/gufo-org/toolboxes/gufo-runtime:0.42.0@sha256:da68a18fa6e9253d8ca1f1543c1a64fbcb3163004b234aff6e08d902399368cc")
 COMFYUI_IMAGE = os.environ.get("COMFYUI_IMAGE", "binarystar/comfyui")   # make up builds it (comfyui/)
 MODELS_DIR = os.environ["MODELS_DIR"]          # the host path; Docker resolves the mounts
 LLM = os.environ.get("LLM_CONTAINER", "llm")
