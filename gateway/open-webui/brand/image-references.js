@@ -15,9 +15,8 @@
    build in gateway/compose.yaml).
 
    NSFW: for admins the sheet has an NSFW switch, off in every new tab (sessionStorage bstar-nsfw,
-   shared with the Pose sheet). On, it adds the outfits and poses the build calls NSFW; they make new
-   pictures only (the server refuses them on a picture given to the image tool), and turning it off
-   takes them off the next picture. */
+   shared with the Pose sheet). It shows the outfits and poses the build marks NSFW.
+   Turning it off removes any selected NSFW references. */
 (() => {
   const chips = window.bstarChips;          // the references are chips in the message (image-chips.js)
   const MAX = chips ? chips.MAX_REFS : 3;
@@ -144,7 +143,7 @@
       'hairstyle, expression, scene, light, prop, piece of furniture or pose) for your next picture, then say ' +
       'what to do with them: "dress the fox in this outfit", "draw the fox in this pose". Image must be on.</span>' +
       '<button type="button" data-nsfw class="br-tag" hidden aria-pressed="false" title="Admins: also show NSFW outfits and ' +
-      'poses, for new pictures only">NSFW</button><button type="button" data-close>Close</button></header>' +
+      'poses">NSFW</button><button type="button" data-close>Close</button></header>' +
       '<div class="br-row" role="toolbar" aria-label="Collections" data-colls></div>' +
       '<div class="br-row" role="toolbar" aria-label="Categories" data-cats></div>' +
       '<div class="br-body"><div class="br-grid" role="list"></div><aside hidden aria-live="polite"></aside></div>' +
@@ -213,9 +212,8 @@
           status.textContent = 'Open a chat first: the reference goes into its message box.'; return;
         }
         tags();
-        status.textContent = entry.x ? 'Put in your message: it makes a new picture, as NSFW never changes a picture ' +
-          'you give. Turn on Image, then describe it.' : 'Put in your message where the cursor was: drag its tag above ' +
-          'the message box to move it. Turn on Image, then say what to do with it.';
+        status.textContent = 'Put in your message where the cursor was. Drag its tag above the message box to move it. ' +
+          'Turn on Image, then say what to do with it.';
         attachedText();
       };
     }

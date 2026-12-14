@@ -16,8 +16,8 @@
    picture), used like any other.
 
    NSFW: for admins the sheet has an NSFW switch, off in every new tab (sessionStorage bstar-nsfw,
-   shared with the References sheet). On, it adds the poses poses.json calls NSFW; they make new
-   pictures only, and turning it off takes such a pose off the next picture. */
+   shared with the References sheet). It shows the poses marked NSFW in poses.json.
+   Turning it off removes any selected NSFW pose. */
 (() => {
   const chips = window.bstarChips;
   const NSFW = 'bstar-nsfw';                 // this tab only: "1" while an admin has NSFW on
@@ -106,7 +106,7 @@
       'or in the new one, into this pose. For the next picture only.</span>' +
       '<button type="button" data-make title="Pose a 3D mannequin yourself, starting from the pose chosen">Make a pose</button>' +
       '<button type="button" data-nsfw class="bp-tag" hidden aria-pressed="false" title="Admins: also show NSFW ' +
-      'poses, for new pictures only">NSFW</button>' +
+      'poses">NSFW</button>' +
       '<button type="button" data-close aria-label="Close">Close</button></header>' +
       '<div class="bp-bar" role="toolbar" aria-label="Groups"></div>' +
       '<div class="bp-grid" role="list"></div>' +

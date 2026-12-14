@@ -10,10 +10,8 @@ GET /api/binarystar/references/list/<collection>  its entries: id, name (n), cat
                                                   ?nsfw=1, for an admin, also the NSFW ones ("x": 1)
 GET /api/binarystar/references/files/<collection>/t/<file>   a thumbnail (x/<file>: an NSFW one, admins)
 
-NSFW (models/references/README.md, "NSFW"): the outfits references.json calls NSFW, and the poses
-poses.json does (poses.py), are only for admins, only for a new picture: never applied to a picture
-given to the image tool, an upload or an earlier picture, so no one's photo can be put in lingerie or
-a sexual pose (adult_refusal, which the image tool asks before it does anything).
+Only admins can use NSFW references and poses, for both new pictures and edits. The image tool
+checks the server's catalogs (adult_refusal), independent of the switches in the browser.
 
 The references chosen in the sheet (brand/image-references.js, at most 3) ride on the Image feature of
 the next message, features.image_generation.references = [{"c": collection, "id": entry, "v": view}],
@@ -172,21 +170,18 @@ def given_images(image_urls, metadata: dict | None) -> list | None:
     return kept or uploaded_images(metadata) or (list(image_urls) if image_urls else None)
 
 
-def adult_refusal(metadata: dict | None, user, has_picture: bool) -> str | None:
-    """Why this message's NSFW references or pose can't be used, or None when they can (or there are none)."""
+def adult_refusal(metadata: dict | None, user) -> str | None:
+    """Refuse NSFW references and poses for non-admins."""
+    if _is_admin(user):
+        return None
+
     from open_webui.utils.binarystar_poses import is_nsfw_pose, requested_pose
 
-    nsfw_refs = [r for r in _requested(metadata)
-                 if (_entry(str(r.get("c", "")), str(r.get("id", ""))) or {}).get("x")]
+    nsfw_refs = any((_entry(str(r.get("c", "")), str(r.get("id", ""))) or {}).get("x")
+                    for r in _requested(metadata))
     pose = requested_pose(metadata)
-    if not nsfw_refs and not (pose and is_nsfw_pose(pose)):
-        return None
-    if not _is_admin(user):
+    if nsfw_refs or (pose and is_nsfw_pose(pose)):
         return "NSFW references and poses are for admins only."
-    if has_picture:
-        return ("NSFW references and poses only make new pictures: they are never applied to a picture given "
-                "to the image tool (an upload or an earlier picture). Call the image tool again without a "
-                "picture, describing the new picture to make.")
     return None
 
 

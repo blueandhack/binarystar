@@ -228,7 +228,6 @@
       ...(mannequin ? (madePicture ? { pose: 'made', pose_image: madePicture } : { pose: mannequin.pose }) : {}),
     };
 
-    const x = refs.some(r => r.x) || (mannequin && mannequin.x);
     let note = '';
     if (refs.length) {
       note += `\n\n(References chosen in the + menu, placed in the message above; the image tool adds them by ` +
@@ -246,8 +245,6 @@
         'pass it the picture to change if there is one (one attached to this message is used by itself), otherwise ' +
         'describe the picture to make. ') + 'The tool puts the character into this pose itself, so do not describe the pose.)';
     }
-    if (x) note += '\n\n(Some of these are NSFW, which only make a new picture: do not pass the image tool any picture, ' +
-      'describe the new one instead.)';
     if (typeof last.content === 'string') last.content += note;
     else if (Array.isArray(last.content)) last.content.push({ type: 'text', text: note.trim() });
   }

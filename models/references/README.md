@@ -48,10 +48,8 @@ NSFW switch, which is off in every new tab.
   30 anime outfits, chosen by looking at every CharaDB outfit (405 after the categories): bunny
   suits, high-cut leotards and bodysuits, latex, racing swimsuits, bikini tops and others like them
   (`nsfw_ids`); and the atlas's sexy and cleavage poses (135 of its 233).
-- An NSFW reference only makes a new picture. The image tool refuses it, before it does anything,
-  when it is given a picture (an upload or an earlier picture), and so does the chat's older image
-  path when the message has one; so no one's photo is put in lingerie or a revealing pose. The
-  server also refuses it, and its thumbnails, to anyone who is not an admin.
+- Admins can use NSFW references for new pictures and to edit uploads or earlier pictures.
+  The server checks admin access to the references and their thumbnails.
 - Left out even with NSFW on: three anime outfits that read as school clothes for children (school
   swimsuit, gym uniform with bloomers, track uniform with bloomers: `exclude_ids`), and the
   atlas's 55 two-person poses (the edit puts one character in a pose).

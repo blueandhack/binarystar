@@ -7,8 +7,7 @@ box has none drawn); with ?nsfw=1, for an admin, also the NSFW poses ("nsfw": tr
 GET /api/binarystar/poses/<id>.webp: a pose's small picture, for the picker (brand/image-pose.js);
 an NSFW pose's only for an admin.
 
-An NSFW pose is only for admins and only for a new picture: references.adult_refusal, which the image
-tool asks first, refuses it for a picture given to the tool.
+references.adult_refusal checks admin access to NSFW poses for both new pictures and edits.
 
 The pose chosen in the + menu rides on the Image feature of each message, features.image_generation
 = {..., "pose": "<id>"}, beside the model pick and the size. The image tool then turns the picture

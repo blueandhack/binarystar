@@ -198,7 +198,8 @@ edit("utils/middleware.py",
      "\n    prompt = strip_notes(user_message)\n    strip_message_notes(form_data.get('messages'))\n")
 edit("utils/middleware.py",
      "    editing = len(input_images) > 0 and await Config.get('images.edit.enable')\n",
-     "    refs = await reference_images(metadata)\n"
+     "    refusal = adult_refusal(metadata, user)\n"
+     "    refs = [] if refusal else await reference_images(metadata)\n"
      "    editing = (len(input_images) > 0 or bool(refs)) and await Config.get('images.edit.enable')\n")
 edit("utils/middleware.py",
      "                form_data=pose_form(requested_pose(metadata), input_images[0]) if requested_pose(metadata)\n"
@@ -217,48 +218,30 @@ edit("utils/middleware.py",
      "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n",
      "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n"
      "from open_webui.utils.binarystar_references import reference_form, reference_images, strip_message_notes, strip_notes\n")
-# NSFW references and poses (references.adult_refusal) are for admins, and only for new pictures: the
-# image tool refuses them, before it does anything, when it is given a picture, and so does the older
-# path when the message has one; the chat model is told why.
+# Only admins can use NSFW references and poses on either image path. The tool takes the message's
+# uploads when the chat model leaves out the picture's address or invents one (references.given_images).
 edit("tools/builtin.py",
      "        refs = await reference_images(__metadata__)\n",
-     "        refs = await reference_images(__metadata__)\n"
-     "        refusal = adult_refusal(__metadata__, user, bool(image_urls))\n"
-     "        if refusal:\n            return JSONCodec.dumps({'error': refusal})\n")
+     "        refusal = adult_refusal(__metadata__, user)\n"
+     "        if refusal:\n            return JSONCodec.dumps({'error': refusal})\n"
+     "        image_urls = given_images(image_urls, __metadata__)\n"
+     "        refs = await reference_images(__metadata__)\n")
 edit("tools/builtin.py",
      "from open_webui.utils.binarystar_references import reference_form, reference_images\n",
      "from open_webui.utils.binarystar_references import reference_form, reference_images\n"
-     "from open_webui.utils.binarystar_references import adult_refusal\n")
+     "from open_webui.utils.binarystar_references import adult_refusal, given_images\n")
 edit("utils/middleware.py",
-     "    editing = (len(input_images) > 0 or bool(refs)) and await Config.get('images.edit.enable')\n",
-     "    editing = (len(input_images) > 0 or bool(refs)) and await Config.get('images.edit.enable')\n"
-     "    refusal = adult_refusal(metadata, user, len(input_images) > 0)\n")
-edit("utils/middleware.py",
-     "        try:\n            images = await image_edits(\n                request=request,\n"
-     "                form_data=reference_form(prompt, input_images, refs) if refs\n",
-     "        try:\n            if refusal:\n                raise Exception(refusal)\n"
-     "            images = await image_edits(\n                request=request,\n"
-     "                form_data=reference_form(prompt, input_images, refs) if refs\n")
+     "    if editing:\n        # Edit image(s)\n        try:\n",
+     "    if refusal or editing:\n        # Edit image(s)\n        try:\n"
+     "            if refusal:\n                raise HTTPException(status_code=403, detail=refusal)\n")
 edit("utils/middleware.py",
      "from open_webui.utils.binarystar_references import reference_form, reference_images, strip_message_notes, strip_notes\n",
      "from open_webui.utils.binarystar_references import reference_form, reference_images, strip_message_notes, strip_notes\n"
      "from open_webui.utils.binarystar_references import adult_refusal\n")
-# A picture uploaded with the message reaches the chat model only as its pixels, with no address to
-# pass, so the model calls the image tool without it, or with a made-up address (a file name, an
-# invented https:// address), and a new picture is drawn instead of an edit, or the call fails. The tool
-# drops addresses that cannot be real and takes the message's uploads instead (references.given_images);
-# they then count as given pictures for the NSFW rule above.
-edit("tools/builtin.py",
-     "        refusal = adult_refusal(__metadata__, user, bool(image_urls))\n",
-     "        image_urls = given_images(image_urls, __metadata__)\n"
-     "        refusal = adult_refusal(__metadata__, user, bool(image_urls))\n")
 edit("tools/builtin.py",
      "    :param image_urls: Source image URLs or absolute file paths to modify or use as composition inputs (optional)\n",
      "    :param image_urls: Source image URLs or absolute file paths to modify or use as composition inputs (optional;\n"
      "        leave it out for a picture the user attached to this message, which is then used; never invent an address)\n")
-edit("tools/builtin.py",
-     "from open_webui.utils.binarystar_references import adult_refusal\n",
-     "from open_webui.utils.binarystar_references import adult_refusal, given_images\n")
 # A pose reference that came with other references is applied in a second edit (references._split),
 # before a Pose picker mannequin, on the new picture or the edited one alike.
 edit("tools/builtin.py",

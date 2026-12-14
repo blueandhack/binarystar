@@ -1,5 +1,5 @@
 {
- "_": "The poses the chat page's Pose picker offers (models/poses/README.md): each is drawn from its file in one of two MIT-licensed VNCCS pose libraries on Hugging Face, or in PoseWear's own (Apache-2.0, on GitHub), at the revision named here. Poses marked nsfw show only to admins who turn NSFW on, and only make new pictures.",
+ "_": "The poses the chat page's Pose picker offers (models/poses/README.md): each is drawn from its file in one of two MIT-licensed VNCCS pose libraries on Hugging Face, or in PoseWear's own (Apache-2.0, on GitHub), at the revision named here. Poses marked nsfw show only to admins who turn NSFW on.",
  "sources": {"MIUProject/VNCCS_PoseLibrary_Main": "e591946084d7b2d45ab175acc755f118981de8f1", "Totemistyk/Ballet_PoseStudio": "14d658f5891ac752126f47fabc54993a48980f23"},
  "github_sources": {"Arekejoker/qwen21-nsfw-pose-skill": "c01e92c24d4a555cc6a4999baad2dcbbcf02f54f"},
  "groups": ["Standing", "Action", "Sitting", "Kneeling", "Crouching", "Lying"],

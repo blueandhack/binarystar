@@ -56,9 +56,9 @@ character (legs spread to the viewer, presenting from behind, bent over, hands b
 kneeling or squatting) or near copies of them; their names say little about them, so each was judged
 from its picture, not its name. PoseWear's own 55 are the same files as the libraries' but one,
 "Laying Back on Elbows". Those 59 are in `poses.json` marked `"nsfw": true`: the Pose sheet shows them
-only to an admin who turns on its NSFW switch (off in every new tab), and they only make new pictures.
-The image tool refuses an NSFW pose, before it does anything, when it is given a picture (an upload
-or an earlier picture), and the server refuses it, and its mannequin, to anyone who is not an admin.
+only to an admin who turns on its NSFW switch (off in every new tab). Admins can apply them to
+new pictures, uploads and earlier pictures. The server checks admin access to both the poses and
+their mannequins.
 
 The groups of the first 194 were given by looking at each pose; those of the 59 come from their names (the unnamed `1.json`, named "Reclining on elbow" here, by looking at it).
 
