@@ -1037,6 +1037,7 @@ td{padding:13px 10px 13px 0;border-bottom:1px solid var(--hair);vertical-align:t
 .num{font:12.5px var(--mono);color:var(--ink);text-align:right;white-space:nowrap}
 .empty{color:var(--mute);padding:18px 0;font:12px var(--mono)}
 #jobs td .name{font-weight:500}
+#jobs tr.fold{cursor:pointer}#jobs tr.fold:hover{background:rgba(17,17,16,.035)}#jobs tr.fold td{vertical-align:middle}
 .foot{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);color:var(--mute);font-size:13px;max-width:none;columns:2 360px;column-gap:40px}
 
 /* Library */
@@ -1044,7 +1045,7 @@ td{padding:13px 10px 13px 0;border-bottom:1px solid var(--hair);vertical-align:t
 .libhead input{flex:1}
 .libhead .meta{flex:none}
 .lib{margin-top:16px;border-top:1px solid var(--ink);min-height:57px}
-.lrow{display:grid;grid-template-columns:minmax(0,1fr) auto 96px 16px;gap:16px;align-items:center;min-height:60px;padding:9px 0;border-bottom:1px solid var(--hair);cursor:pointer;transition:background .15s}
+.lrow{display:grid;grid-template-columns:minmax(0,1fr) auto 96px 16px;gap:16px;align-items:center;min-height:48px;padding:6px 0;border-bottom:1px solid var(--hair);cursor:pointer;transition:background .15s}
 .lrow:hover{background:rgba(17,17,16,.035)}.lrow.open{background:var(--paper2);box-shadow:inset 3px 0 0 var(--ink);padding-left:14px}
 .lname{font:700 15px/1.3 var(--grot);letter-spacing:-.01em;color:var(--ink);word-break:break-word}
 .lrow .sub{font:11.5px var(--mono);margin-top:2px}
@@ -1273,6 +1274,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()}
 const STATE={};
 async function refresh(){await Promise.all(BOXES.map(async b=>{try{const [inf,jobs]=await Promise.all([api(b,'/api/info',null,6000),api(b,'/api/jobs',null,6000)]);STATE[b]={info:inf,jobs}}
  catch(e){STATE[b]={info:{box:b,error:e.message},jobs:(STATE[b]||{}).jobs||[]}}draw()}))}
+let JOBALL=false;try{JOBALL=localStorage.getItem('fetcher-jobs-all')==='1'}catch(e){}
 function draw(){const infos=Object.values(STATE).map(s=>s.info),all=Object.values(STATE).flatMap(s=>s.jobs);
  $('boxes').innerHTML=infos.sort((a,b)=>a.box.localeCompare(b.box)).map(i=>`<section class="card">${i.error?`<div class="boxcard"><h3>${mark(i.box,'down',24)}${esc(i.box)}</h3><span class="tag t-bad">unreachable</span></div><div class="sub">${esc(i.error)}</div>`:
   `<div class="boxcard"><h3>${mark(i.box,'ready',24)}${esc(i.box)}</h3><span class="meta">${gb(i.free)} free of ${gb(i.size)}</span></div>
@@ -1282,7 +1284,14 @@ function draw(){const infos=Object.values(STATE).map(s=>s.info),all=Object.value
  all.sort((a,b)=>(ACTIVE.includes(b.status)-ACTIVE.includes(a.status))||(b.started||0)-(a.started||0));
  let h=NOTE?`<div class="msg ${NOTE.startsWith('Error')?'err':'ok'}" style="margin:0 0 16px">${esc(NOTE)} <button class="link" onclick="NOTE='';refresh()">Dismiss</button></div>`:'';
  if(!all.length){$('jobs').innerHTML=h+'<div class="empty">Nothing downloaded yet.</div>';return}
- h+='<table><tr><th>Model</th><th style="width:32%">Progress</th><th style="text-align:right">Speed</th><th style="text-align:right">Left</th><th></th></tr>'+all.map(j=>{
+ // Downloads that finished (or were deleted) more than a day ago fold into one row, opened on a click;
+ // the browser keeps the choice. Running, queued, failed and stopped ones always show.
+ const old=j=>['done','deleted'].includes(j.status)&&j.finished&&Date.now()/1000-j.finished>86400,folded=all.filter(old);
+ const fold=!folded.length?'':`<tr class="fold" onclick="JOBALL=!JOBALL;try{localStorage.setItem('fetcher-jobs-all',JOBALL?'1':'0')}catch(e){}draw()"><td colspan="4">
+  <div class="name">${JOBALL?'Fold the '+folded.length+' earlier download'+(folded.length>1?'s':''):folded.length+' earlier download'+(folded.length>1?'s':'')}</div>
+  <div class="sub">${JOBALL?'shown above':'finished more than a day ago · '+esc([...new Set(folded.map(j=>j.repo.split('/').pop()))].slice(0,4).join(' · '))+(folded.length>4?' …':'')}</div></td>
+  <td style="text-align:right"><button class="quiet sm" type="button">${JOBALL?'Fold':'Show'}</button></td></tr>`;
+ h+='<table><tr><th>Model</th><th style="width:32%">Progress</th><th style="text-align:right">Speed</th><th style="text-align:right">Left</th><th></th></tr>'+(JOBALL?all:all.filter(j=>!old(j))).map(j=>{
   const pct=j.total?Math.min(100,100*j.have/j.total):0,cls=j.status==='done'?'done':j.status==='failed'?'failed':j.status==='queued'?'queued':'';
   const mine=j.by==='fetcher',a=(w,label,cls2,extra='')=>`<button class="${cls2} sm" onclick="act('${esc(j.box)}','${w}','${esc(j.repo)}','${esc(j.pattern)}'${extra})">${label}</button>`;
   return `<tr><td><div class="name">${esc(j.repo)}</div><div class="sub">${esc(j.pattern)} · ${esc(j.box)}${j.source==='nas'?' · from NAS':j.source==='box'?' · to NAS':''}${mine?'':' · pull.sh'}</div></td>
@@ -1294,7 +1303,7 @@ function draw(){const infos=Object.values(STATE).map(s=>s.info),all=Object.value
   ${j.status==='done'&&j.served?`<span class="tag t-ok" title="In ${esc(j.box)}'s llama-swap model list">served on ${esc(j.box)}</span>`:''}
   ${j.status==='done'&&!j.served&&j.total<=104*2**30?a('serve','Serve on '+esc(j.box),'quiet'):''}
   ${mine&&['done','failed','cancelled','deleted'].includes(j.status)?`<button class="link" title="Remove from this list. The files stay." onclick="act('${esc(j.box)}','forget','${esc(j.repo)}','${esc(j.pattern)}')">Remove</button>`:''}
-  </td></tr>`}).join('')+'</table>';$('jobs').innerHTML=h;
+  </td></tr>`}).join('')+fold+'</table>';$('jobs').innerHTML=h;
  $('updated').textContent='Updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
 // ---------------------------------------------------------------- live
 // What each box's models are doing this second, from the hub (/api/live: the engines' own token
