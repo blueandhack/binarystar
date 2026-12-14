@@ -1545,7 +1545,7 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
  .pair .bxh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:34px 28px;column-gap:12px;height:auto;padding:10px 0 8px}
  .pair .bxh .id{display:contents}.pair .bxh .role{grid-area:2/1/3/4;align-self:start;white-space:normal;line-height:13px;max-height:26px}}
 /* Very large screens: the two boxes side by side too, so the page is about one screen tall. */
-@media(min-width:2400px){.pair{grid-template-columns:minmax(0,1fr) 1210px}.pair .boxes{grid-template-columns:1fr 1fr;column-gap:40px}}
+@media(min-width:2400px){.pair{grid-template-columns:minmax(940px,1fr) minmax(0,1210px)}.pair .boxes{grid-template-columns:1fr 1fr;column-gap:40px}}
 @media(max-width:1180px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.cell:nth-child(3n+1){padding-left:0}.mast{grid-template-columns:auto 1fr;row-gap:12px}.spec{grid-column:1/-1;grid-row:2;padding-bottom:0}}
 @media(max-width:980px){.bxh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:34px 28px;column-gap:12px;height:auto;padding:10px 0 8px} .bxh .id{display:contents}.bxh .role{grid-area:2/1/3/4;align-self:start;white-space:normal;line-height:13px;max-height:26px}
  .boxes,.cols{grid-template-columns:1fr}.cols{row-gap:46px}.call{grid-template-columns:1fr;height:auto}.ci{border-right:0;border-bottom:1px solid var(--hair);height:150px}.tabs,pre.code{margin-left:0}
