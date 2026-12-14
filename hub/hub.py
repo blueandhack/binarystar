@@ -1360,6 +1360,12 @@ a{color:inherit}
    it shrinks with a short window, but never below 792 px (0.72 of its size), where its smallest labels
    are still 7 px. Drawn from the left edge; a short window leaves room on its right. */
 .dgw svg{display:block;width:100%;min-width:940px;height:auto;max-height:var(--dgh)}
+/* Full screen (fullDiagram): the live diagram over the whole page, fitted to the screen; on a phone,
+   the full-size wide diagram to pan and pinch. The page under it keeps its place (a spacer). */
+#dgsec.full{position:fixed;inset:0;z-index:60;margin:0;padding:18px 28px calc(18px + env(safe-area-inset-bottom));background:var(--paper);display:flex;flex-direction:column}
+#dgsec.full .dgw{flex:1;min-height:0;overflow:auto;border-bottom:0;margin-top:12px}
+#dgsec.full .dgw svg{width:100%;height:100%;min-width:0;max-width:none;max-height:none}
+@media(max-width:980px){#dgsec.full{padding:12px 14px calc(12px + env(safe-area-inset-bottom))}#dgsec.full .dgw svg{width:940px;height:auto}}
 .dg text{font-family:var(--grot)}
 .dg .lane{fill:none;stroke:var(--ink);stroke-width:1}
 .dg .lanetab.pollux{fill:var(--pollux)}.dg .lanetab.castor{fill:var(--castor)}
@@ -1612,7 +1618,7 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
  <div class="strip" id="kpis"></div></section>
 
 <div class="pair" data-pg="status">
-<section class="sec"><div class="sh"><span class="no">02</span><h2>How it connects</h2><span class="note cap">every container, by network · a line moves while traffic crosses it</span></div>
+<section class="sec" id="dgsec"><div class="sh"><span class="no">02</span><h2>How it connects</h2><span class="note cap">every container, by network · a line moves while traffic crosses it · <button class="lnk" type="button" data-full="1" id="dgfull" title="Show the diagram on the whole screen (Esc closes it)">Full screen</button></span></div>
  <div class="dgw" id="diagram"></div></section>
 
 <section class="sec"><div class="sh"><span class="no">03</span><h2>Boxes</h2><span class="note cap">the GPU may use 114 GiB of each box's 128 GB</span></div>
@@ -1868,9 +1874,11 @@ const E=[ // [id, wide path, narrow path (none: wide only), kind, what moves it 
 // What leaves home, and how (the panel beside the tunnels): wide lines, narrow lines.
 const OUT=[['Search, page reading and code','each leave by their own tunnel,','in a city of its own, moved','every 1–3 hours. A tunnel down','stops its tool: there is no','fallback to the home line.','',"Open WebUI's lookups go out",'through vpn-read too. The rest','(downloads, image pulls,','updates) uses the home line.'],
  ['Search, page reading and code each leave by their','own tunnel, in a city of its own, moved every 1–3','hours. A tunnel down stops its tool: no fallback','to the home line. Open WebUI\'s lookups go out','through vpn-read too. The rest (downloads, image','pulls, updates) uses the home line.']];
-const pos=n=>{if(!NARROW.matches)return n;const [x,y,w,h]=n.nx;return {...n,x,y,w,h,t:n.nt||n.t,s:n.ns||n.s}};
+// The one-column diagram is for narrow screens, but not in full screen, which shows the wide one.
+let FULL=false;const NAR=()=>NARROW.matches&&!FULL;
+const pos=n=>{if(!NAR())return n;const [x,y,w,h]=n.nx;return {...n,x,y,w,h,t:n.nt||n.t,s:n.ns||n.s}};
 // The In memory panel beside (wide) or under (narrow) each llama-swap: x, y, width, and the most rows it lists.
-const memBox=box=>{const sw=pos(N.find(n=>n.swap===box));return NARROW.matches?{X:22,Y:sw.y+240,W:356,max:5,two:1}:{X:656,Y:sw.y,W:514,max:5}};
+const memBox=box=>{const sw=pos(N.find(n=>n.swap===box));return NAR()?{X:22,Y:sw.y+240,W:356,max:5,two:1}:{X:656,Y:sw.y,W:514,max:5}};
 // The model containers halogen-ctl started: halogen-<model> (Halogen, Gufo) and comfyui-<model> (ComfyUI).
 const ENG=box=>Object.entries(CT(box)||{}).filter(([k,c])=>/^(halogen|comfyui)-/.test(k)&&!/^halogen-(ctl|quant)/.test(k)&&c.state==='running').map(([k])=>k.replace(/^(halogen|comfyui)-/,''));
 function ctUp(box,k){const c=CT(box);if(!c)return true;const x=c[k];return !!x&&x.state==='running'&&x.health!=='unhealthy'}
@@ -1883,7 +1891,7 @@ function nodeState(n){if(n.ext)return 'ext';
  if(n.port)return portUp(n.box,n.port)?'up':n.optional?'off':'down';
  return n.ct.every(k=>ctUp(n.box,k))?'up':'down'}
 function nodeUrl(n){if(n.ep!=null)return epUrl(EP[n.ep]);if(n.hub)return `http://${host(n.box)}/`;return ''}
-function drawDiagramOnce(){const nar=NARROW.matches;for(const k in FIT)delete FIT[k];   // its texts are new
+function drawDiagramOnce(){const nar=NAR();for(const k in FIT)delete FIT[k];   // its texts are new
  const node=n0=>{const n=pos(n0),u=nodeUrl(n),R=n.x+n.w;let tools='';
   if(n.tools){let r=R-30;tools=n.tools.slice().reverse().map(k=>{const w=Math.round(k.length*6.7+24);r-=w;const g=`<g class="tool" id="tool-${k}"><rect x="${r+.5}" y="${n.y+10.5}" width="${w}" height="29"/><text x="${r+w/2}" y="${n.y+29}" text-anchor="middle">${k}</text><rect class="verbg" id="ver-tool-${k}-bg" width="0" height="0"/><text class="ver" id="ver-tool-${k}" x="${r+w-5}" y="${n.y+14}" text-anchor="end"></text></g>`;r-=8;return g}).join('')}
   const inner=`<g class="n" id="n-${n.id}" data-st="${nodeState(n)}"><title id="tt-${n.id}">${esc(n.t)}${u?' · '+esc(u):''}</title>
@@ -1977,7 +1985,7 @@ function flows(){const f={},cl=!!B('castor').cluster,o=TR('pollux','open-webui')
   f[n+':start']=(b.starting||[]).some(hal)?1:0;f[n+':eng']=(LIVE(n)||[]).some(q=>hal(q.model))?f[n]||1:0}
  return f}
 function drawDiagram(){
- const v=B('pollux').vpn,nar=NARROW.matches;
+ const v=B('pollux').vpn,nar=NAR();
  for(const n of N){const el=$('n-'+n.id),s=nodeState(n);if(el&&el.getAttribute('data-st')!==s)el.setAttribute('data-st',s);
   if(n.tunnel){const t=v&&v.tunnels.find(t=>t.name===n.id),city=t&&t.ip?t.city||'connected':'';
    setText('s-'+n.id,!v?'no vpn set up':v.want==='off'?(nar?'off':`${n.tunnel} · off: home line`):city?(nar?city:`${n.tunnel} · ${city}`):(nar?'down':`${n.tunnel} · down: tool offline`));
@@ -2334,7 +2342,8 @@ function copy(t,el){const was=el.textContent,done=()=>{el.textContent='Copied';s
  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).then(done);
  const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();   // plain HTTP: no clipboard API
  try{document.execCommand('copy');done()}finally{ta.remove()}}
-document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-up],[data-tab],[data-copycode],[data-sel],[data-svc],[data-kind],[data-upall]');if(!t)return;
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-up],[data-tab],[data-copycode],[data-sel],[data-svc],[data-kind],[data-upall],[data-full]');if(!t)return;
+ if(t.dataset.full)return fullDiagram(!FULL);
  if(t.dataset.upall){UPALL=!UPALL;try{localStorage.setItem('bstar-upg-all',UPALL?'1':'0')}catch(e){}return drawUpgrades()}
  if(t.dataset.kind){KIND=t.dataset.kind;try{localStorage.setItem('bstar-kind',KIND)}catch(e){}return drawModels()}
  if(t.dataset.copy!=null){ev.stopPropagation();return copy(t.dataset.copy,t)}
@@ -2358,7 +2367,7 @@ const VIEW={status:()=>{drawKpis();drawDiagram();drawBoxes()},connect:()=>{drawM
             containers:()=>drawContainers(),upkeep:()=>{drawUpkeep();drawUpgrades()}};
 let PAGE=VIEW[document.documentElement.dataset.page]?document.documentElement.dataset.page:'status';
 function draw(){drawAttention();VIEW[PAGE]();tick()}
-function go(pg,push){if(!VIEW[pg])pg='status';
+function go(pg,push){if(!VIEW[pg])pg='status';if(FULL&&pg!=='status')fullDiagram(false);
  if(pg!==PAGE){PAGE=pg;document.documentElement.dataset.page=pg;
   document.title=(pg==='status'?'':NAME[pg]+' · ')+'Binary Star';
   document.querySelectorAll('.bar [data-nav]').forEach(a=>a.dataset.nav===pg?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
@@ -2375,7 +2384,20 @@ setText('foot','served by '+HOST);
 try{if(ST)SKEW=Date.now()/1000-ST.time;drawDiagramOnce();drawCmds();if(ST)draw()}finally{document.documentElement.classList.add('drawn')}
 if(!ST)refresh();
 WIDE.addEventListener('change',()=>{if(ST&&PAGE==='containers')drawContainers()});
-NARROW.addEventListener('change',()=>{drawDiagramOnce();for(const k in SEEN)if(/^d(sw|mem)-/.test(k))delete SEEN[k];if(ST&&PAGE==='status')drawDiagram()});
+function redrawDiagram(){drawDiagramOnce();for(const k in SEEN)if(/^d(sw|mem)-/.test(k))delete SEEN[k];if(ST&&PAGE==='status')drawDiagram()}
+NARROW.addEventListener('change',redrawDiagram);
+// Full screen: the section is lifted over the page (a spacer keeps its place), in the browser's own
+// full screen where it has one (not on an iPhone); Esc, Close, the browser leaving full screen, or
+// another page closes it.
+let DGSP=null;
+function fullDiagram(on){if(on===FULL)return;const sec=$('dgsec');
+ if(on){DGSP=document.createElement('div');DGSP.style.height=sec.offsetHeight+'px';sec.before(DGSP);FULL=true;sec.classList.add('full');
+  document.documentElement.style.overflow='hidden';try{const r=document.documentElement.requestFullscreen;if(r&&!document.fullscreenElement)r.call(document.documentElement).catch(()=>{})}catch(e){}}
+ else{FULL=false;sec.classList.remove('full');if(DGSP){DGSP.remove();DGSP=null}document.documentElement.style.overflow='';
+  if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{})}
+ $('dgfull').textContent=on?'Close':'Full screen';redrawDiagram()}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&FULL)fullDiagram(false)});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&FULL)fullDiagram(false)});
 // every second while a box is answering (its live tokens change by the second), every 3 s otherwise
 (function poll(){setTimeout(()=>{if(!document.hidden)refresh();poll()},BOXES.some(n=>(OPEN(n)||[]).length)?1000:3000)})();setInterval(tick,1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
