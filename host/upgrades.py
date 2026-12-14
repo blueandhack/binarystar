@@ -487,7 +487,8 @@ def deploys():
         out_items.append({"id": "deploy:" + c[:12], "kind": "deploy", "commit": c, "head": head, "box": BOX,
                           "dep": m.group(1) if m else subject, "name": (m.group(1) if m else subject).split("/")[-1],
                           "frm": "", "to": m.group(2) if m else "", "title": subject, "when": int(when),
-                          "files": missing, "env": env_todo, "also": sorted(set(also.values())), "blocked": blocked,
+                          "files": missing, "edited": edited, "env_bad": env_bad, "env": env_todo,
+                          "also": sorted(set(also.values())), "blocked": blocked,
                           "stage": "merged on GitHub, not deployed here",
                           "url": f"https://github.com/{GITHUB}/pull/{pr.group(1)}" if pr else f"https://github.com/{GITHUB}/commit/{c}",
                           "action": None if blocked else "deploy"})
@@ -868,6 +869,12 @@ def scan():
             t = targets(it["files"], env_keys)
             it["make"] = [x for x, _ in t]
             it["restarts"] = ", ".join(w for _, w in t) or "nothing on this box"
+            mine = it.get("files", []) + it.get("edited", [])
+            if it["kind"] == "deploy" and mine and not t and not it.get("env") and not it.get("env_bad") and \
+                    all(f.split("/")[0] in PROJECTS + ("llm",) and not here(f.split("/")[0]) for f in mine):
+                it["drop"] = True     # files of a part this box doesn't run (the chat page on castor)
+    items = [it for it in items if not it.pop("drop", False)]
+    for it in items:
         try:
             judge(it, cache)
         except Exception as e:
