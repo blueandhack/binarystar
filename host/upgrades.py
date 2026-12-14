@@ -348,9 +348,11 @@ def rebuilds(cache):
 def dashboard():
     """The Dependency Dashboard issue: {section: [(branch, title, pr, ticked)]}, {dep: [(file, current,
     [the versions Renovate offers for it])]}, its link and its number."""
+    # Known by its sections: the header is this repo's own text, and once every update has a pull
+    # request no approve- or unschedule-branch box is left.
     issue = next((i for i in gh(f"repos/{GITHUB}/issues?state=open&creator=github-actions%5Bbot%5D&per_page=20")
-                  if "Dependency Dashboard" in (i.get("body") or "") or "approve-branch" in (i.get("body") or "")
-                  or "unschedule-branch" in (i.get("body") or "")), None)
+                  if any(k in (i.get("body") or "") for k in ("Dependency Dashboard", "## Detected Dependencies",
+                                                               "approve-branch", "unschedule-branch"))), None)
     if not issue:
         return {}, {}, "", 0
     body, section, items, deps, file = issue["body"], "", {}, {}, ""
