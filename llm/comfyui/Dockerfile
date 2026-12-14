@@ -21,6 +21,18 @@ RUN git clone --depth 1 --branch ${COMFYUI_VERSION} https://github.com/Comfy-Org
  && pip install --no-cache-dir --root-user-action=ignore -r /opt/comfyui/requirements.txt \
  && pip install --no-cache-dir --root-user-action=ignore "gguf==0.19.0" \
  && pip check
+# Fixes for vulnerabilities the weekly scan finds (host/updates.py scan), after the steps above so
+# PyTorch's layers stay cached. Pillow comes with torchvision from AMD's index, whose copy stops at
+# 12.2, and ComfyUI's Pillow>=10.1 accepts it, so take it from PyPI: a floor, the next major as a
+# ceiling, pip check stops the build if anything no longer fits. System packages: every update
+# Debian has for them.
+RUN pip install --no-cache-dir --root-user-action=ignore \
+      "pillow>=13.0.0,<14" "fsspec>=2026.6.0,<2027" "filelock>=4.2.1,<5" \
+ && pip check \
+ && apt-get update \
+ && apt-get install -y --only-upgrade --no-install-recommends \
+      $(apt-get -s upgrade | awk '/^Inst / && / \([^ ]+ (Debian|Ubuntu)[-:]/ {print $2}') \
+ && rm -rf /var/lib/apt/lists/*
 COPY extra_model_paths.yaml /opt/comfyui/extra_model_paths.yaml
 COPY binarystar_nodes /opt/comfyui/custom_nodes/binarystar_nodes
 RUN useradd -m -u 1000 comfy
