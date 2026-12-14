@@ -61,7 +61,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM prom/prometheus:v3.16.0
+        FROM prom/prometheus:v3.17.0
         USER root
         RUN rm /bin/promtool
         USER nobody
