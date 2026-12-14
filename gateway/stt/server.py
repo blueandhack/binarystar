@@ -69,14 +69,40 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.error(404, "not found")
 
+    def body(self) -> bytes:
+        """The request body, sent whole (Content-Length) or in chunks, as Open WebUI streams a file."""
+        if "chunked" not in self.headers.get("Transfer-Encoding", "").lower():
+            size = int(self.headers.get("Content-Length") or 0)
+            if size > MAX_BYTES:
+                raise OverflowError
+            return self.rfile.read(size)
+        parts, total = [], 0
+        while True:
+            size = int(self.rfile.readline().split(b";")[0].strip() or b"0", 16)
+            if size == 0:
+                while self.rfile.readline() not in (b"\r\n", b"\n", b""):   # trailers
+                    pass
+                return b"".join(parts)
+            total += size
+            if total > MAX_BYTES:
+                raise OverflowError
+            parts.append(self.rfile.read(size))
+            self.rfile.readline()                                             # the CRLF after each chunk
+
     def do_POST(self):
         if self.path.rstrip("/") not in ("/v1/audio/transcriptions", "/audio/transcriptions"):
             return self.error(404, "not found")
-        size = int(self.headers.get("Content-Length") or 0)
-        if not 0 < size <= MAX_BYTES:
-            return self.error(413, f"the upload must be between 1 byte and {MAX_BYTES >> 20} MB")
         try:
-            fields = form(self.headers, self.rfile.read(size))
+            raw = self.body()
+        except (OverflowError, ValueError) as e:
+            self.close_connection = True
+            if isinstance(e, ValueError):
+                return self.error(400, "malformed request body")
+            return self.error(413, f"the upload must be at most {MAX_BYTES >> 20} MB")
+        if not raw:
+            return self.error(400, "empty request")
+        try:
+            fields = form(self.headers, raw)
             audio = fields.get("file")
             if not audio:
                 return self.error(400, "no file")
