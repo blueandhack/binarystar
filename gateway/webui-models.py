@@ -37,12 +37,30 @@ EXTRA = [{"id": "cluster", "box": "cluster", "name": "Cluster: one huge model on
           "description": "Answers only while cluster mode is on (README, Phase 3): Qwen3.5 397B or MiniMax "
                          "REAP 139B across both boxes. Slow (~14 tok/s for the 397B)."}]
 HIDDEN = {"qwen3-embedding-0.6b", "qwen3-reranker-0.6b", "qwen3.5-4b"}
+# The chat menu is short and sorted by task (README, "Choosing a model"): six models whose names say when to
+# pick them (llm/config: "Everyday: ...", "Think harder: ...") and the blind comparison. The rest are chat
+# models too, but kept out of the menu (MORE): the pollux copies of the two Qwen4s on the menu, which the
+# gateway uses by itself while castor is busy (gateway/litellm.yaml), the Pi-tuned ones (for Pi in the
+# models' terminal, which lists its own: gateway/pi-models.json), and the rarely needed ones. An admin can
+# show any of them again under Admin -> Settings -> Models; apps reach all of them through the API.
+MORE = {"qwen4-35b-a3b-pollux", "qwen4-35b-pollux", "qwen4-35b-pi", "qwen4-35b-pi-uncensored", "qwen4-35b-pi-pollux",
+        "qwen4-35b-pi-uncensored-pollux", "qwen3.8-flash-next-1m", "minimax-m2.5", "cluster"}
+# MORE is applied when MENU_VERSION goes up (and to a model seen for the first time); in between, a model
+# shown or hidden in the admin page stays so.
+MENU_VERSION = 1
+# The menu's filter (the "All" button at the top of the model list) offers these tags.
+TAGS = {"qwen4-35b-a3b": "Everyday", "qwen3.8-flash-next": "Everyday", "gpt-oss-120b": "Everyday",
+        "qwen4-35b-a3b-pollux": "Everyday", "qwen3.8-flash-next-1m": "Everyday", "cluster": "Everyday",
+        "qwen4-35b": "No refusals", "qwen3.8-flash-next-uncensored": "No refusals", "qwen4-35b-pollux": "No refusals",
+        "qwen4-35b-cyber": "Specialists", "qwen4-35b-pi": "Specialists", "qwen4-35b-pi-uncensored": "Specialists",
+        "qwen4-35b-pi-pollux": "Specialists", "qwen4-35b-pi-uncensored-pollux": "Specialists", "minimax-m2.5": "Specialists"}
 # The chat menu's order: the usual first choice first. The hub lists models in the same order (hub/hub.py, ORDER),
 # with the image models (IMAGE_MODELS) before the hidden ones.
-ORDER = ["qwen4-35b-a3b", "qwen3.8-flash-next", "qwen3.8-flash-next-1m", "qwen4-35b-a3b-pollux", "gpt-oss-120b",
-         "qwen4-35b", "qwen4-35b-pollux", "qwen3.8-flash-next-uncensored", "qwen4-35b-cyber", "qwen4-35b-pi", "qwen4-35b-pi-uncensored", "qwen4-35b-pi-pollux",
-         "qwen4-35b-pi-uncensored-pollux", "minimax-m2.5", "cluster", "arena", "qwen3-embedding-0.6b", "qwen3-reranker-0.6b",
-         "qwen3.5-4b"]
+ORDER = ["qwen4-35b-a3b", "qwen3.8-flash-next", "gpt-oss-120b", "qwen4-35b", "qwen3.8-flash-next-uncensored",
+         "qwen4-35b-cyber", "arena",
+         "qwen4-35b-a3b-pollux", "qwen4-35b-pollux", "qwen4-35b-pi", "qwen4-35b-pi-uncensored", "qwen4-35b-pi-pollux",
+         "qwen4-35b-pi-uncensored-pollux", "qwen3.8-flash-next-1m", "minimax-m2.5", "cluster",
+         "qwen3-embedding-0.6b", "qwen3-reranker-0.6b", "qwen3.5-4b"]
 DEFAULT = "qwen4-35b-a3b"      # for new chats, unless a default was already chosen in the admin page
 WEB_SEARCH = {"web.search.enable": True, "web.search.engine": "searxng",
               "web.search.searxng_query_url": "http://searxng:8080/search?q=<query>"}
@@ -258,14 +276,16 @@ async def main():
     if not owner:
         sys.exit("open-webui has no users yet: sign up first, then run this again")
     upgrade = (await Config.get("binarystar.settings_version") or 0) < req["settings_version"]
+    new_menu = (await Config.get("binarystar.menu_version") or 0) < req["menu_version"]
     lab_tool = "server:mcp:" + req["lab_tools"]["info"]["id"]
     for m in data:
         current = await Models.get_model_by_id(m["id"])
         meta = dict((current.meta.model_dump() if current else {}) or {})
         meta.update(description=m["description"], profile_image_url=m["icon"])
         meta["capabilities"] = {**(meta.get("capabilities") or {}), "vision": m["vision"]}
-        if not current and m.get("hidden"):
-            meta["hidden"] = True                      # kept on later updates; change it in the admin page
+        if not current or new_menu:                # kept on later updates; change it in the admin page
+            meta["hidden"] = bool(m.get("hidden") or m.get("more"))
+        meta["tags"] = [{"name": t} for t in m["tags"]]
         if (upgrade or not current) and not m.get("hidden") and lab_tool not in (meta.get("toolIds") or []):
             meta["toolIds"] = [*(meta.get("toolIds") or []), lab_tool]
         params = dict((current.params.model_dump() if current else {}) or {})
@@ -278,10 +298,13 @@ async def main():
         else:
             await Models.insert_new_model(form, owner.id)
         notes = (["reads images"] * m["vision"] + ["hidden from chat"] * bool(m.get("hidden"))
+                 + ["not in the menu"] * bool(m.get("more") and meta.get("hidden"))
                  + ["lab tools"] * (lab_tool in (meta.get("toolIds") or [])))
         print(f"  {m['id']:<22} {m['name']}{'  (' + ', '.join(notes) + ')' if notes else ''}")
     ids = {m["id"] for m in data}
     settings = {"ui.model_order_list": [i for i in req["order"] if i in ids] + sorted(ids - set(req["order"]))}
+    if new_menu:
+        settings["binarystar.menu_version"] = req["menu_version"]
     if not await Config.get("ui.default_models"):
         settings["ui.default_models"] = req["default"]
     if not await Config.get("web.search.engine"):
@@ -420,6 +443,8 @@ def main():
     for m in models:
         m["icon"] = icon(m["box"])
         m["hidden"] = m["id"] in HIDDEN
+        m["more"] = m["id"] in MORE
+        m["tags"] = [TAGS[m["id"]]] if m["id"] in TAGS else []
         m["vision"] = bool(m.get("vision"))
         ctx = m.get("ctx") or CONTEXT.get(m["id"])
         m["compact_at"] = int(ctx * COMPACT_AT) if ctx and not m["hidden"] else None
@@ -429,7 +454,7 @@ def main():
     subprocess.run(["docker", "exec", "-i", "-w", "/app/backend", "open-webui", "sh", "-c",
                     'WEBUI_SECRET_KEY="${WEBUI_SECRET_KEY:-$(cat .webui_secret_key)}" exec python3 -c "$1"', "sh", INSIDE],
                    input=json.dumps({"models": models, "order": ORDER, "default": DEFAULT, "web_search": WEB_SEARCH,
-                                     "settings": SETTINGS, "settings_version": SETTINGS_VERSION,
+                                     "settings": SETTINGS, "settings_version": SETTINGS_VERSION, "menu_version": MENU_VERSION,
                                      "lab_tools": LAB_TOOLS, "image_connections": IMAGE_CONNECTIONS,
                                      "video_connection": VIDEO_CONNECTION,
                                      "arena": arena, "actions": ACTIONS, "terminal": TERMINAL,

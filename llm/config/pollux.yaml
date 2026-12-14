@@ -57,8 +57,8 @@ macros:
 # what the engine reported for each model when it was loaded on 2026-12-10.
 models:
   gpt-oss-120b:
-    name: "Reasoning: gpt-oss 120B"
-    description: "OpenAI's open model; thinks before answering. ~50 tok/s, 128k context."
+    name: "Second opinion: gpt-oss 120B"
+    description: "Pick it to check an answer with a different model family: OpenAI's open model, thinks before answering. ~50 tok/s, 128k context."
     capabilities:
       context: 131072
       in: [text]
@@ -72,7 +72,7 @@ models:
       ${fast}
 
   qwen4-35b-a3b-pollux:
-    name: "Fast: Qwen4 35B on pollux"
+    name: "Everyday: Qwen4 35B on pollux"
     description: "The same Qwen4 as castor's first choice, free while castor is busy. ~160 tok/s, answers start at once, 1M context, reads images."
     capabilities:
       context: 1048576
@@ -99,7 +99,7 @@ models:
     unloadTimeout: 60
 
   qwen4-35b-pollux:
-    name: "Uncensored: Qwen4 35B on pollux"
+    name: "No refusals: Qwen4 35B on pollux"
     description: "The same uncensored Qwen4 as castor's, free while castor is busy. ~150 tok/s, answers start at once, 1M context, reads images."
     capabilities:
       context: 1048576
@@ -117,7 +117,7 @@ models:
     unloadTimeout: 60
 
   qwen4-35b-pi-pollux:
-    name: "Agents: Qwen4 35B for pi on pollux"
+    name: "Pi agent: Qwen4 35B on pollux"
     description: "The same Pi-tuned Qwen4 as castor's qwen4-35b-pi, free while castor is busy. ~150 tok/s, 1M context, reads images."
     capabilities:
       context: 1048576
@@ -135,7 +135,7 @@ models:
     unloadTimeout: 60
 
   qwen4-35b-pi-uncensored-pollux:
-    name: "Uncensored: Qwen4 35B for pi on pollux"
+    name: "Pi agent, no refusals: Qwen4 35B on pollux"
     description: "The same Pi-tuned Qwen4 without refusals as castor's qwen4-35b-pi-uncensored, free while castor is busy. ~145 tok/s, 1M context, reads images."
     capabilities:
       context: 1048576
@@ -150,8 +150,8 @@ models:
     unloadTimeout: 60
 
   qwen3.8-flash-next-uncensored:
-    name: "Uncensored: Qwen3.8 Flash-Next"
-    description: "The smartest model without refusals (abliterated Flash-Next). ~55 tok/s, but slow to read long prompts (~550 tok/s). 256k context."
+    name: "No refusals, think harder: Qwen3.8 Flash-Next"
+    description: "Pick it for a hard question Everyday refuses: the smartest model without refusals. ~55 tok/s, and slow to read long prompts (~550 tok/s), so keep them short."
     capabilities:
       context: 262144
       in: [text]

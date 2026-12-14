@@ -43,6 +43,15 @@ model_list:
   - model_name: qwen3.5-4b
     litellm_params: { model: openai/qwen3.5-4b, api_base: "http://pollux:8080/v1", api_key: none }
 
+  # pollux's copies of the chat menu's two Qwen4s also answer under castor's names: with least-busy
+  # routing (router_settings) a request goes to castor, or to pollux while castor's copy is already
+  # answering one, so the chat page needs one entry for each (README, "Choosing a model"). Castor comes
+  # first above, so it wins a tie. The -pollux names above still reach pollux alone.
+  - model_name: qwen4-35b-a3b
+    litellm_params: { model: openai/qwen4-35b-a3b-pollux, api_base: "http://pollux:8080/v1", api_key: none }
+  - model_name: qwen4-35b
+    litellm_params: { model: openai/qwen4-35b-pollux, api_base: "http://pollux:8080/v1", api_key: none }
+
   # Phase 3 cluster mode: castor serves one huge model on :8081 while it is switched on.
   - model_name: cluster
     litellm_params: { model: openai/cluster, api_base: "http://castor:8081/v1", api_key: none }
@@ -50,6 +59,9 @@ model_list:
 litellm_settings:
   request_timeout: 1800        # first request after a swap waits for the model to load
   drop_params: true
+
+router_settings:
+  routing_strategy: least-busy  # the fewest requests in flight; a tie goes to the first listed
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

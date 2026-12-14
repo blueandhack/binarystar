@@ -51,8 +51,8 @@ models:
   # (git show 4ecdfe2:llm/config/castor.yaml): context 262144, mem 56, evict_cost 2.
 
   qwen4-35b:
-    name: "Uncensored: Qwen4 35B"
-    description: "Qwen4 without refusals, as fast as the original: ~150 tok/s, answers start at once, 1M context, reads images."
+    name: "No refusals: Qwen4 35B"
+    description: "Pick it when Everyday refuses or hedges: the same Qwen4 with its refusals removed, just as fast. 1M context, reads images."
     capabilities:
       context: 1048576
       in: [text, image]
@@ -82,8 +82,8 @@ models:
     unloadTimeout: 60
 
   qwen4-35b-cyber:
-    name: "Security: Qwen4 35B Cyber"
-    description: "Qwen4 tuned for authorized security work (red-teaming, exploits, threat intel), with fewer refusals there. ~150 tok/s, 1M context, reads images."
+    name: "Security work: Qwen4 35B Cyber"
+    description: "Pick it for authorized security work: red-teaming, exploits, threat intel, with fewer refusals there. ~150 tok/s, 1M context, reads images."
     capabilities:
       context: 1048576
       in: [text, image]
@@ -106,7 +106,7 @@ models:
     unloadTimeout: 60
 
   qwen4-35b-pi:
-    name: "Agents: Qwen4 35B for pi"
+    name: "Pi agent: Qwen4 35B"
     description: "The official Qwen4 with harness-hub's adapter for the pi coding agent, trained to solve tasks in fewer tokens. ~150 tok/s, 1M context, reads images."
     capabilities:
       context: 1048576
@@ -125,7 +125,7 @@ models:
     unloadTimeout: 60
 
   qwen4-35b-pi-uncensored:
-    name: "Uncensored: Qwen4 35B for pi"
+    name: "Pi agent, no refusals: Qwen4 35B"
     description: "Qwen4 without refusals, with harness-hub's adapter for the pi coding agent. ~150 tok/s, 1M context, reads images."
     capabilities:
       context: 1048576
@@ -145,8 +145,8 @@ models:
     unloadTimeout: 60
 
   qwen4-35b-a3b:
-    name: "Fastest: Qwen4 35B"
-    description: "The first choice for chat and agents: ~165 tok/s on new text, ~280 when rewriting code, answers start at once, 1M context, reads images."
+    name: "Everyday: Qwen4 35B"
+    description: "Pick it first: chat, code, agents, pictures and files you attach, documents up to 1M tokens. The fastest here (~165 tok/s); answers start at once."
     capabilities:
       context: 1048576
       in: [text, image]
@@ -168,8 +168,8 @@ models:
     unloadTimeout: 60
 
   qwen3.8-flash-next:
-    name: "Big: Qwen3.8 Flash-Next"
-    description: "A bigger model, still ~100 tok/s, 256k context. Takes all of castor: the first request waits ~45 s while it loads."
+    name: "Think harder: Qwen3.8 Flash-Next"
+    description: "Pick it when Everyday gets a hard problem wrong: a bigger, smarter model, ~100 tok/s, 256k context. The first answer waits ~45 s while it loads."
     capabilities:
       context: 262144
       in: [text]
