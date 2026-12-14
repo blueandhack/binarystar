@@ -1472,7 +1472,9 @@ pre.code{margin:0 0 0 22px;height:180px;overflow:auto;padding:12px 0 14px;font:1
 .ctrs .tr>div{min-width:0}.ctrs .l{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:17px}
 .ctrs .l2{font-size:12px;color:var(--mute)}.ctrs .l2.cap{font-size:10.5px}
 .ups .tr{grid-template-columns:10px minmax(0,1.5fr) 92px minmax(0,1.3fr) minmax(0,2fr) minmax(0,1.6fr) 88px}
-.ups .tr:not(.th){height:52px}
+.ups .tr:not(.th){height:46px}
+/* the upgrades that need nothing from you, folded into one row (drawUpgrades) */
+.ups .tr.more{cursor:pointer;transition:background .15s}.ups .tr.more:hover{background:rgba(17,17,16,.035)}.ups .tr.more .act{pointer-events:none}
 .ups .tr>div{min-width:0}.ups .l{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:17px}
 .ups .l2{font-size:12px;color:var(--mute)}.ups .l2.cap{font-size:10.5px}.ups .r{text-align:right}
 .ups .two{font-size:12px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:17px}
@@ -1493,6 +1495,7 @@ pre.code{margin:0 0 0 22px;height:180px;overflow:auto;padding:12px 0 14px;font:1
 .hy .bad{color:var(--red);font-weight:600}.hy .hm{color:var(--ink);font-weight:700}.hy .good{color:var(--mute)}
 .vs .diff{color:var(--red)}
 .cmds .tr{min-width:0;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) 96px;min-height:44px;padding:7px 0}
+@media(min-width:1800px){.cmds{display:grid;grid-template-columns:1fr 1fr;column-gap:56px}}
 .cmds kbd{font:12.5px var(--mono);color:var(--ink);cursor:pointer;border-bottom:1px solid var(--hair);padding-bottom:1px;transition:border-color .15s}
 .cmds kbd:hover{border-bottom-color:var(--ink)}
 .cmds kbd::before{content:"$ ";color:var(--faint)}
@@ -2218,6 +2221,11 @@ function drawEndpoints(){put('eps',`<div class="tr th cap"><span></span><span>Se
 const UPP={};   // box+id -> when its button was pressed, until the box reports the run
 const UPW={looking:'starting',starting:'starting',pulling:'pulling',waiting:'waiting',writing:'writing',running:'make',restarting:'restarting',checking:'checking',rolling:'rolling back'};
 const VSEV={breaking:'crit',check:'warn',safe:'ok'};
+// An upgrade that needs nothing from you: Renovate brings it by itself (on its schedule, or once its
+// checks finish), nothing in its notes breaks what the lab uses, and nothing is running for it. These
+// fold into one row, opened on a click; the browser keeps the choice.
+const quiet=r=>!r.it.action&&['schedule','checks'].includes(r.it.wait)&&r.it.verdict!=='breaking'&&!r.run&&!UPP[r.key];
+let UPALL=false;try{UPALL=localStorage.getItem('bstar-upg-all')==='1'}catch(e){}
 let UPH={};try{UPH=JSON.parse(localStorage.getItem('bstar-upg-h')||'{}')}catch(e){}
 function upRows(){const rows=[],byId={};
  for(const n of BOXES){const u=B(n).upgrades;if(!u)continue;
@@ -2242,7 +2250,12 @@ function drawUpgrades(){const rows=upRows(),now=ST.time;
  let html;
  if(!ts.length)html=head+`<div class="tr"><span></span><div class="mute" style="grid-column:2/-1">No list yet: make upgrades, on each box.</div></div>`;
  else if(!rows.length)html=head+`<div class="tr"><span></span><div class="mute" style="grid-column:2/-1">Nothing waiting: every image, pin and engine is current.</div></div>`;
- else html=head+rows.map(r=>{const it=r.it,run=r.run||{},sev=VSEV[it.verdict]||'warn';
+ else{const fold=rows.filter(quiet),names=fold.map(r=>r.it.name||r.it.dep),due=fold.map(r=>(/^due ([^;]+)/.exec(r.it.stage||'')||[])[1]).find(Boolean);
+  const more=!fold.length?'':`<div class="tr more" data-upall="1" title="${esc(names.join('\n'))}"><span class="sq"></span>
+   <div style="grid-column:2/6"><span class="l"><b class="ink">${UPALL?'Fold the '+cnt(fold.length,'upgrade')+' that need':cnt(fold.length,'more upgrade')+(fold.length>1?' need':' needs')} nothing from you</b></span>
+   <span class="l l2">${UPALL?'shown above':esc(names.join(' · '))} · Renovate brings ${fold.length>1?'them':'it'} by itself${due?', due '+esc(due):''}</span></div>
+   <div></div><div class="r"><button class="act" type="button">${UPALL?'Fold':'Show'}</button></div></div>`;
+  html=head+(UPALL?rows:rows.filter(r=>!quiet(r))).map(r=>{const it=r.it,run=r.run||{},sev=VSEV[it.verdict]||'warn';
   const failed=run.state==='failed'&&now-run.t<86400,done=run.state==='done'&&now-run.t<3600;
   const tip=[it.title||it.dep,'',...(it.why||[]).map(w=>'· '+w),it.affects?'· helper model: '+it.affects:'',
    ...(it.hits||[]).length?['','from the notes:',...it.hits.map(h=>'  '+h)]:[],
@@ -2259,9 +2272,9 @@ function drawUpgrades(){const rows=upRows(),now=ST.time;
    <div class="m"><span class="l">${ver}</span><span class="l l2">${esc(it.jump||'')}${it.notes_url?` · <a href="${esc(it.notes_url)}" target="_blank" rel="noopener">notes ↗</a>`:''}</span></div>
    <div><span class="l"><span class="flag ${sev} cap">${esc(it.verdict||'check')}</span></span><span class="l l2">${line2}</span></div>
    <div class="l2 two">${esc(rs)}</div>
-   <div class="r">${upAct(r)}</div></div>`}).join('');
+   <div class="r">${upAct(r)}</div></div>`}).join('')+more}
  put('upgs',html);
- const el=$('upgs'),key=String(Math.round(innerWidth/40)),h=[...el.children].reduce((a,c)=>a+c.offsetHeight,0),
+ const el=$('upgs'),key=String(Math.round(innerWidth/40))+(UPALL?'a':''),h=[...el.children].reduce((a,c)=>a+c.offsetHeight,0),
   full=BOXES.every(n=>B(n).upgrades),keep=full?h:Math.max(h,UPH[key]||0);
  if(keep!==UPH[key]){UPH[key]=keep;try{localStorage.setItem('bstar-upg-h',JSON.stringify(UPH))}catch(e){}}
  el.style.minHeight=keep+'px'}
@@ -2310,7 +2323,8 @@ function copy(t,el){const was=el.textContent,done=()=>{el.textContent='Copied';s
  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).then(done);
  const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();   // plain HTTP: no clipboard API
  try{document.execCommand('copy');done()}finally{ta.remove()}}
-document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-up],[data-tab],[data-copycode],[data-sel],[data-svc],[data-kind]');if(!t)return;
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-up],[data-tab],[data-copycode],[data-sel],[data-svc],[data-kind],[data-upall]');if(!t)return;
+ if(t.dataset.upall){UPALL=!UPALL;try{localStorage.setItem('bstar-upg-all',UPALL?'1':'0')}catch(e){}return drawUpgrades()}
  if(t.dataset.kind){KIND=t.dataset.kind;try{localStorage.setItem('bstar-kind',KIND)}catch(e){}return drawModels()}
  if(t.dataset.copy!=null){ev.stopPropagation();return copy(t.dataset.copy,t)}
  if(t.dataset.ctl){ev.stopPropagation();return ctl(t.dataset.ctl,t.dataset.id,t)}
