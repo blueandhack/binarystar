@@ -1,5 +1,6 @@
 """Build the public homepage and mount the Zensical handbook at /docs/."""
 
+from argparse import ArgumentParser
 from html.parser import HTMLParser
 from pathlib import Path
 import re
@@ -29,7 +30,17 @@ class HomeLinks(HTMLParser):
                 raise ValueError(f"Broken homepage link: {url}")
 
 
-def build():
+def add_analytics():
+    # Tag only the public pages. Legacy redirects count once at their destination.
+    tag = (ROOT / "google-tag.html").read_text(encoding="utf-8")
+    for page in [PUBLIC / "index.html", *(PUBLIC / "docs").rglob("*.html")]:
+        html = page.read_text(encoding="utf-8")
+        if html.count("<head>") != 1 or "googletagmanager.com/gtag/js" in html:
+            raise ValueError(f"Expected one untagged head in {page}")
+        page.write_text(html.replace("<head>", "<head>\n" + tag, 1), encoding="utf-8")
+
+
+def build(*, production=False):
     subprocess.run(
         [sys.executable, "-m", "zensical", "build", "--clean", "--strict"],
         cwd=ROOT, check=True,
@@ -37,6 +48,8 @@ def build():
     copytree(ROOT / "home", PUBLIC, dirs_exist_ok=True)
     copyfile(ROOT.parent / "assets/logo/mark-on-light.svg", PUBLIC / "static/mark-on-light.svg")
     copytree(ROOT / "site", PUBLIC / "docs", dirs_exist_ok=True)
+    if production:
+        add_analytics()
     copyfile(PUBLIC / "docs/404.html", PUBLIC / "404.html")
     HomeLinks().feed((PUBLIC / "index.html").read_text(encoding="utf-8"))
 
@@ -70,4 +83,6 @@ def build():
 
 
 if __name__ == "__main__":
-    build()
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--production", action="store_true", help="Include Google Analytics")
+    build(production=parser.parse_args().production)
