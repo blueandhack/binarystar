@@ -331,6 +331,18 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
   background:none;color:inherit;font:500 11.5px/1 var(--font-mono);letter-spacing:.09em;text-transform:uppercase}
  #bstar-actions :is(.ba-row,.ba-cancel):active{opacity:1;background:var(--bstar-ink);color:var(--app-bg)}
  @media (prefers-reduced-motion:reduce){#bstar-actions :is(section,.ba-scrim){animation:none}}
+ /* The VPN badge's sheet (loader.js) in the same frame: its state as a line in large type, a red
+    square and red text when the tools aren't covered, and each tool's exit city in More's grid */
+ #bstar-actions.bstar-vpn-sheet .bv-state{display:flex;align-items:center;gap:10px;margin:0;padding:16px 16px 4px;
+  font:500 20px/1.2 var(--font-mono);letter-spacing:.02em;text-transform:uppercase}
+ #bstar-actions.bstar-vpn-sheet .bv-state i{width:10px;height:10px;flex:none;background:currentColor}
+ #bstar-actions.bstar-vpn-sheet .bv-red{color:var(--bstar-red)}
+ #bstar-actions.bstar-vpn-sheet .bv-note{margin:0;padding:4px 16px 14px;font-size:14px;line-height:1.45;color:var(--bstar-mute)}
+ #bstar-actions.bstar-vpn-sheet dl{grid-template-columns:1fr;border-top:1px solid var(--bstar-hair)}
+ #bstar-actions.bstar-vpn-sheet dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-height:44px;padding:12px 16px}
+ #bstar-actions.bstar-vpn-sheet dd{margin:0;text-align:end}
+ #bstar-actions.bstar-vpn-sheet .ba-row{border-top:1px solid var(--bstar-hair)}
+ #bstar-actions.bstar-vpn-sheet dl+.ba-row{border-top:0}
  #messages-container button:has(>[class*=line-clamp]),#messages-container button.w-full,
  #messages-container [role=button]{min-height:44px}
  #messages-container [role=button]{display:flex;align-items:center}
