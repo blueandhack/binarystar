@@ -117,6 +117,15 @@ edit("utils/middleware.py",
      "from open_webui.utils.images.connections import get_requested_image_model\n",
      "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n")
 
+# Friendly names in the + menu's Image and Video lists: a connection's config may carry model_names
+# ({model id: name}, gateway/webui-models.py), shown in place of the bare model id. The id, and so a
+# chat's saved pick, stays the same.
+for rel in ("utils/images/connections.py", "utils/videos/connections.py"):
+    edit(rel,
+         "                    'name': model_id or connection.get('name') or connection['id'],\n",
+         "                    'name': (config.get('model_names') or {}).get(model_id) or model_id\n"
+         "                    or connection.get('name') or connection['id'],\n")
+
 # The Pose picker (poses.py; its + menu row is brand/image-pose.js): its routes, beside the VPN's.
 shutil.copy(HERE / "poses.py", APP / "utils" / "binarystar_poses.py")
 shutil.copy(HERE / "pose-editor.html", APP / "utils" / "binarystar_pose_editor.html")   # its pose editor

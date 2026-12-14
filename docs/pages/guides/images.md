@@ -13,6 +13,20 @@ None has a content filter: neither stable-diffusion.cpp nor ComfyUI runs a safet
 
 `make gateway` (`gateway/webui-models.py`) connects all seven to Open WebUI as image models, not chat models (`qwen-image-2.1-nsfw` and, since 2026-12-12, `qwen-rapid-nsfw` for admins only): a new picture and an edit both go to Qwen-Image 2.1 Turbo (since 2026-12-12; before, new pictures went to Z-Image Turbo) unless you pick another under **+** → **Image**.
 
+**Picking a model.** **+** → **Image** lists the models by what they are for, each under a heading and by a plain name (since 2026-12-14; `IMAGE_CONNECTIONS` in `gateway/webui-models.py`, the names shown through a small patch in `gateway/open-webui/patch.py`). Models marked "Generate and edit" can also change a picture you give them; the others only make new ones.
+
+| Heading | Name in the menu | Model | Pick it for |
+|---|---|---|---|
+| Everyday | Qwen-Image 2.1 Turbo (default) | `qwen-image-2.1` | Nearly everything: new pictures in about 20 s, lettering that comes out right, edits and combinations. What **Default** uses. |
+| Photo looks | Z-Image Turbo: photo, spells | `z-image-turbo` | A second photographic look for new pictures, with correct lettering. |
+| Photo looks | Qwen Rapid: photo edits | `qwen-rapid-sfw` | Edits that should look more photographed. |
+| Photo looks | UnCanny Chroma: film photo | `chroma-uncanny` | Candid film-photo pictures. About 100 s, no lettering. |
+| Older | Qwen-Image-Edit 2511 | `qwen-image-edit` | The edit model used before Qwen-Image 2.1, kept for comparison. |
+| Adults only | Qwen-Image 2.1 NSFW | `qwen-image-2.1-nsfw` | Admins only: explicit new pictures. About 4 minutes, never edits. |
+| Adults only | Qwen Rapid NSFW | `qwen-rapid-nsfw` | Admins only: explicit pictures from Phr00t's NSFW merge. |
+
+**+** → **Video** works the same way: MiniMax H3 (the default, about 2.5 minutes for 5 s) and LTX-2.3 (about 100 s).
+
 ## Sizes and uploads
 
 The **Size** row under **Image** picks the shape of new pictures: Square 1:1 (1024x1024, what the models make otherwise), Landscape 3:2 (1216x832), Portrait 2:3 (832x1216), Wide 16:9 (1344x768) or Tall 9:16 (768x1344). The browser remembers it (`gateway/open-webui/brand/image-size.js` adds it to the Image feature of each message), and the server takes only these five sizes (`gateway/open-webui/patch.py`), whatever size the chat model asks for.

@@ -94,34 +94,11 @@ COMFYUI_NODES = [{"type": "prompt", "key": "prompt", "node_ids": ["5"]},
                  {"type": "seed", "key": "noise_seed", "node_ids": ["8"]}]
 IMAGE_MODELS = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "qwen-image-2.1-nsfw", "chroma-uncanny", "minimax-h3", "ltx-2.3"}    # the last two make video
 IMAGE_CONNECTIONS = [
-    {"id": "binarystar-qwen-image", "name": "Qwen-Image-Edit (pollux)", "type": "openai",
-     "url": "http://host.docker.internal:8080/v1", "key": "",
-     "config": {"enable": True, "model_ids": ["qwen-image-edit"], "auth_type": "none", "size": "1024x1024",
-                "headers": {"Host": "localhost"},
-                "capabilities": {"image_generation": True, "image_edit": True},
-                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
-    {"id": "binarystar-qwen-rapid-sfw", "name": "Qwen Rapid AIO SFW (pollux)", "type": "openai",
-     "url": "http://host.docker.internal:8080/v1", "key": "",
-     "config": {"enable": True, "model_ids": ["qwen-rapid-sfw"], "auth_type": "none", "size": "1024x1024",
-                "headers": {"Host": "localhost"},
-                "capabilities": {"image_generation": True, "image_edit": True},
-                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
-    # Phr00t's NSFW merge edits uploaded pictures with adult-content LoRAs: admins only (no access grants).
-    {"id": "binarystar-qwen-rapid-nsfw", "name": "Qwen Rapid AIO NSFW (pollux, admins)", "type": "openai",
-     "url": "http://host.docker.internal:8080/v1", "key": "",
-     "config": {"enable": True, "model_ids": ["qwen-rapid-nsfw"], "auth_type": "none", "size": "1024x1024",
-                "headers": {"Host": "localhost"},
-                "capabilities": {"image_generation": True, "image_edit": True},
-                "access_grants": []}},
-    {"id": "binarystar-z-image", "name": "Z-Image Turbo (pollux)", "type": "openai",
-     "url": "http://host.docker.internal:8080/v1", "key": "",
-     "config": {"enable": True, "model_ids": ["z-image-turbo"], "auth_type": "none", "size": "1024x1024",
-                "headers": {"Host": "localhost"},
-                "capabilities": {"image_generation": True, "image_edit": False},
-                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
-    {"id": "binarystar-qwen-image-21", "name": "Qwen-Image 2.1 Turbo (pollux)", "type": "comfyui",
+    # The Image menu (+ -> Image) lists these in this order, under their names as headings (Everyday,
+    # Photo looks, Older, Adults only), each model by its model_names entry (patch.py; else its id).
+    {"id": "binarystar-qwen-image-21", "name": "Everyday", "type": "comfyui",
      "url": "http://host.docker.internal:8080/upstream/qwen-image-2.1", "key": "",
-     "config": {"enable": True, "model_ids": ["qwen-image-2.1"], "auth_type": "none", "size": "1024x1024",
+     "config": {"enable": True, "model_ids": ["qwen-image-2.1"], "model_names": {"qwen-image-2.1": "Qwen-Image 2.1 Turbo (default)"}, "auth_type": "none", "size": "1024x1024",
                 "workflow": (COMFYUI / "qwen-image-2.1.json").read_text(),
                 "nodes": COMFYUI_NODES + [{"type": "width", "key": "width", "node_ids": ["6"]},
                           {"type": "height", "key": "height", "node_ids": ["6"]}],
@@ -141,11 +118,35 @@ IMAGE_CONNECTIONS = [
                                {"type": "image", "key": "image", "node_ids": ["20", "21"]}],
                 "capabilities": {"image_generation": False, "image_edit": True},
                 "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
+    {"id": "binarystar-z-image", "name": "Photo looks", "type": "openai",
+     "url": "http://host.docker.internal:8080/v1", "key": "",
+     "config": {"enable": True, "model_ids": ["z-image-turbo"], "model_names": {"z-image-turbo": "Z-Image Turbo: photo, spells"}, "auth_type": "none", "size": "1024x1024",
+                "headers": {"Host": "localhost"},
+                "capabilities": {"image_generation": True, "image_edit": False},
+                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
+    {"id": "binarystar-qwen-rapid-sfw", "name": "Photo looks", "type": "openai",
+     "url": "http://host.docker.internal:8080/v1", "key": "",
+     "config": {"enable": True, "model_ids": ["qwen-rapid-sfw"], "model_names": {"qwen-rapid-sfw": "Qwen Rapid: photo edits"}, "auth_type": "none", "size": "1024x1024",
+                "headers": {"Host": "localhost"},
+                "capabilities": {"image_generation": True, "image_edit": True},
+                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
+    {"id": "binarystar-chroma", "name": "Photo looks", "type": "openai",
+     "url": "http://host.docker.internal:8080/v1", "key": "",
+     "config": {"enable": True, "model_ids": ["chroma-uncanny"], "model_names": {"chroma-uncanny": "UnCanny Chroma: film photo"}, "auth_type": "none", "size": "1024x1024",
+                "headers": {"Host": "localhost"},
+                "capabilities": {"image_generation": True, "image_edit": False},
+                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
+    {"id": "binarystar-qwen-image", "name": "Older", "type": "openai",
+     "url": "http://host.docker.internal:8080/v1", "key": "",
+     "config": {"enable": True, "model_ids": ["qwen-image-edit"], "model_names": {"qwen-image-edit": "Qwen-Image-Edit 2511"}, "auth_type": "none", "size": "1024x1024",
+                "headers": {"Host": "localhost"},
+                "capabilities": {"image_generation": True, "image_edit": True},
+                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
     # Qwen-Image 2.1 with tawsLoRa's NSFW LoRA (qwen-image-2.1-nsfw), for pictures from text only: no edit
     # workflow, so it never edits a picture someone uploads. No access grants: admins only.
-    {"id": "binarystar-qwen-image-21-nsfw", "name": "Qwen-Image 2.1 NSFW (pollux, admins)", "type": "comfyui",
+    {"id": "binarystar-qwen-image-21-nsfw", "name": "Adults only", "type": "comfyui",
      "url": "http://host.docker.internal:8080/upstream/qwen-image-2.1-nsfw", "key": "",
-     "config": {"enable": True, "model_ids": ["qwen-image-2.1-nsfw"], "auth_type": "none", "size": "1024x1024",
+     "config": {"enable": True, "model_ids": ["qwen-image-2.1-nsfw"], "model_names": {"qwen-image-2.1-nsfw": "Qwen-Image 2.1 NSFW"}, "auth_type": "none", "size": "1024x1024",
                 "workflow": (COMFYUI / "qwen-image-2.1-nsfw.json").read_text(),
                 "nodes": [{"type": "prompt", "key": "prompt", "node_ids": ["5"]},
                           {"type": "seed", "key": "seed", "node_ids": ["8"]},
@@ -153,20 +154,23 @@ IMAGE_CONNECTIONS = [
                           {"type": "height", "key": "height", "node_ids": ["6"]}],
                 "capabilities": {"image_generation": True, "image_edit": False},
                 "access_grants": []}},
-    {"id": "binarystar-chroma", "name": "UnCanny Chroma Flash (pollux)", "type": "openai",
+    # Phr00t's NSFW merge edits uploaded pictures with adult-content LoRAs: admins only (no access grants).
+    {"id": "binarystar-qwen-rapid-nsfw", "name": "Adults only", "type": "openai",
      "url": "http://host.docker.internal:8080/v1", "key": "",
-     "config": {"enable": True, "model_ids": ["chroma-uncanny"], "auth_type": "none", "size": "1024x1024",
+     "config": {"enable": True, "model_ids": ["qwen-rapid-nsfw"], "model_names": {"qwen-rapid-nsfw": "Qwen Rapid NSFW"}, "auth_type": "none", "size": "1024x1024",
                 "headers": {"Host": "localhost"},
-                "capabilities": {"image_generation": True, "image_edit": False},
-                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
+                "capabilities": {"image_generation": True, "image_edit": True},
+                "access_grants": []}},
 ]
 # Video (README, "Video"): MiniMax H3 and LTX-2.3 on pollux, reached through the videos container
 # (gateway/videos.py), which speaks OpenAI's video API and turns sd-server's AVI into MP4. 5 s at 640x352
 # by default (H3 about 2.5 min, LTX about 100 s); a chat can ask for up to 10 s, or with H3 5 s at up to
 # 864x480. H3 is the default; + -> Video lets a chat pick LTX. Written with SETTINGS.
-VIDEO_CONNECTION = {"id": "binarystar-video", "name": "Video (pollux)", "type": "openai",
+VIDEO_CONNECTION = {"id": "binarystar-video", "name": "Video", "type": "openai",
                     "url": "http://videos:8000/v1", "key": "",
                     "config": {"enable": True, "model_ids": ["minimax-h3", "ltx-2.3"], "auth_type": "none",
+                               "model_names": {"minimax-h3": "MiniMax H3 (default, ~2.5 min)",
+                                               "ltx-2.3": "LTX-2.3 (~100 s)"},
                                "size": "640x352", "seconds": 5,
                                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}}
 # Blind comparison: a router model that answers each turn with a random model from ROUTES and hides which
@@ -178,7 +182,7 @@ ARENA = {"id": "arena", "box": "cluster", "name": "Compare: blind pick",
          "description": "Answers with a random chat model and hides which one until you rate it. Pick it twice "
                         "side by side to compare two. Loading a model can add 10-60 s.",
          "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "gpt-oss-120b"]}
-SETTINGS_VERSION = 22
+SETTINGS_VERSION = 23
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button
