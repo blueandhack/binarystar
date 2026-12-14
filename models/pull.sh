@@ -4,6 +4,7 @@
 #   ./models/pull.sh phase1      # the three starter models (~140GB)
 #   ./models/pull.sh castor      # coding and agent models
 #   ./models/pull.sh pollux      # general chat, embeddings, reranking, the chat page's helper and images
+#   ./models/pull.sh stt         # only the chat page's speech to text, Cohere Transcribe 2 (2.4GB)
 #   ./models/pull.sh images      # only the image models (~80GB)
 #   ./models/pull.sh rapid       # Phr00t's Qwen-Image-Edit Rapid AIO, SFW and NSFW (~57GB down, ~41GB kept)
 #   ./models/pull.sh nsfw        # Qwen-Image 2.1 with an NSFW LoRA, admins only (~8GB, plus images' Qwen-Image 2.1)
@@ -148,6 +149,7 @@ flash_unc() { get SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF 'IQ3_S/*'
 minimax()   { get unsloth/MiniMax-M2.5-GGUF         'Q3_K_M/*'; }
 embedder()  { get Qwen/Qwen3-Embedding-0.6B-GGUF    'Qwen3-Embedding-0.6B-Q8_0.gguf'; }
 reranker()  { get ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF 'qwen3-reranker-0.6b-q8_0.gguf'; }
+stt()       { get handy-computer/cohere-transcribe-2.0-gguf 'cohere-transcribe-2.0-Q8_0.gguf'; }  # the chat page's speech to text
 helper()    { get ggml-org/Qwen3.5-4B-GGUF 'Qwen3.5-4B-Q8_0.gguf'
               get ggml-org/Qwen3.5-4B-GGUF 'mtp-Qwen3.5-4B-Q8_0.gguf'; }   # its MTP layer (pollux.yaml)
 # Image models for the chat page, run by stable-diffusion.cpp (README, "Images"). Qwen-Image-Edit
@@ -352,7 +354,8 @@ case "${1:-}" in
   phase1)  gpt_oss; coder; fast ;;
   fast)    fast ;;
   castor)  coder; qwen4; halogen_qwen4; minimax ;;
-  pollux)  gpt_oss; halogen_qwen4; flash_unc; embedder; reranker; helper; img_edit; img_fast; img_q21; img_photo ;;
+  pollux)  gpt_oss; halogen_qwen4; flash_unc; embedder; reranker; helper; stt; img_edit; img_fast; img_q21; img_photo ;;
+  stt)     stt ;;
   images)  img_edit; img_fast; img_q21; img_photo; img_poses || true; img_references || true ;;
   rapid)   img_rapid ;;
   nsfw)    img_q21; img_nsfw ;;

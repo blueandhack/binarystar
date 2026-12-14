@@ -216,10 +216,12 @@ SETTINGS = {
     "code_execution.jupyter.url": "http://jupyter:8888",
     "code_execution.jupyter.auth": "token",
     "code_execution.jupyter.timeout": 120,
-    # Voice: speech to text with Whisper large-v3-turbo inside Open WebUI, text to speech with
-    # Kokoro (the kokoro container).
-    "audio.stt.engine": "",
-    "audio.stt.whisper_model": "large-v3-turbo",
+    # Voice: speech to text with Cohere Transcribe 2 (the stt container; it finds the language itself),
+    # text to speech with Kokoro (the kokoro container).
+    "audio.stt.engine": "openai",
+    "audio.stt.openai.api_base_url": "http://stt:8000/v1",
+    "audio.stt.openai.api_key": "none",
+    "audio.stt.model": "cohere-transcribe-2",
     "audio.tts.engine": "openai",
     "audio.tts.openai.api_base_url": "http://kokoro:8880/v1",
     "audio.tts.openai.api_key": "none",

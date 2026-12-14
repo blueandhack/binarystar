@@ -1822,7 +1822,7 @@ const N=[
  {id:'vpn-read',x:470,y:LP+124,w:420,h:50,nx:[22,NP+252,356,50],t:'vpn-read',box:'pollux',tunnel:'page reading',tools:['playwright'],ct:['vpn-read','playwright']},
  {id:'vpn-code',x:470,y:LP+182,w:420,h:50,nx:[22,NP+310,356,50],t:'vpn-code',box:'pollux',tunnel:'code',tools:['jupyter','open-terminal'],ct:['vpn-code','jupyter','open-terminal']},
  {id:'docling',x:470,y:LP+256,w:99,h:48,nx:[22,NP+372,170,48],t:'Docling',s:'reads files',box:'pollux',ct:['docling']},
- {id:'kokoro',x:577,y:LP+256,w:99,h:48,nx:[208,NP+372,170,48],t:'Kokoro',s:'speech',box:'pollux',ct:['kokoro']},
+ {id:'kokoro',x:577,y:LP+256,w:99,h:48,nx:[208,NP+372,170,48],t:'Voice',s:'stt · kokoro',box:'pollux',ct:['kokoro','stt']},
  {id:'videos',x:684,y:LP+256,w:99,h:48,nx:[22,NP+428,170,48],t:'Videos',s:'makes video',box:'pollux',ct:['videos']},
  {id:'resolver',x:791,y:LP+256,w:99,h:48,nx:[208,NP+428,170,48],t:'Resolver',s:'dns → tunnel',box:'pollux',ct:['resolver']},
  // pollux: the model server
@@ -1994,7 +1994,7 @@ function flows(){const f={},cl=!!B('castor').cluster,o=TR('pollux','open-webui')
  // line; a model's open request is open through LiteLLM too, even while it moves no bytes (a long prompt)
  const raw=c=>((B('pollux').traffic||{})[c])||0,lb=raw('litellm')-raw('litellm-db'),l=(lb>3e3?lb:0)||(f.models?1:0);
  f.owui=o;f['owui-llm']=o&&l?Math.min(o,l):0;f.apps=l&&(!o||l>3*o)?l:0;f.db=TR('pollux','litellm-db');
- for(const k of TUN.concat(HELP))f[k]=TR('pollux',k);f.tools=mx(TUN.concat(HELP).map(k=>f[k]));
+ for(const k of TUN.concat(HELP))f[k]=TR('pollux',k);f.kokoro=Math.max(f.kokoro,TR('pollux','stt'));f.tools=mx(TUN.concat(HELP).map(k=>f[k]));
  for(const n of BOXES){const b=B(n),hal=m=>HAL.includes((b.engines||{})[m]);
   f[n+':start']=(b.starting||[]).some(hal)?1:0;f[n+':eng']=(LIVE(n)||[]).some(q=>hal(q.model))?f[n]||1:0}
  return f}

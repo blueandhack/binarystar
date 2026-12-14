@@ -56,7 +56,7 @@ Code the model writes (the code interpreter, and the Run button on code blocks) 
 
 ## Voice and HTTPS
 
-Voice: speech to text runs Whisper `large-v3-turbo` inside Open WebUI on the CPU (downloaded on first use), and read-aloud and voice calls speak with Kokoro (the `kokoro` container). Browsers allow the microphone only on HTTPS pages, so for voice input open the chat page over Tailscale HTTPS: turn on HTTPS certificates once in the Tailscale admin console (DNS page), then on pollux run `sudo tailscale serve --bg --https=443 http://127.0.0.1:3000`.
+Voice: speech to text runs Cohere Transcribe 2 on the CPU in the `stt` container (`gateway/stt/server.py`, about half a second for a 10-second message; it finds the language itself among the 14 it knows, see [why](../knowledge/decisions.md#transcribe-speech-with-cohere-transcribe-2)), with its model from `./models/pull.sh stt`, and read-aloud and voice calls speak with Kokoro (the `kokoro` container). Browsers allow the microphone only on HTTPS pages, so for voice input open the chat page over Tailscale HTTPS: turn on HTTPS certificates once in the Tailscale admin console (DNS page), then on pollux run `sudo tailscale serve --bg --https=443 http://127.0.0.1:3000`.
 
 Open the HTTPS address printed by Tailscale from a device on the tailnet. It is a different address, so sign in once more there. The hub notices within a minute (it asks Tailscale's resolver for the box's name) and its Chat link then opens that address.
 

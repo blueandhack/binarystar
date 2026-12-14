@@ -80,6 +80,7 @@ PROBES = {
     "open-terminal": (["python3", "-c", PY_VERSION, "open-terminal"], r"(\S+)"),
     "docling": (["python3", "-c", PY_VERSION, "docling-serve"], r"(\S+)"),
     "kokoro": (["cat", "/app/VERSION"], r"(\S+)"),
+    "stt": (["python3", "-c", PY_VERSION, "transcribe-cpp"], r"(\S+)"),
     "playwright": (["node", "-p", "require('/opt/playwright/node_modules/playwright/package.json').version"], r"(\S+)"),
     "tunnel-1": "label", "tunnel-2": "label", "tunnel-3": "label", "tunnel-4": "label",
     "vpn-search": (["sh", "-c", ". /etc/os-release; echo $VERSION_ID"], r"(\S+)"),   # the tools' networks: their Alpine
