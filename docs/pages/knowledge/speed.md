@@ -35,6 +35,8 @@ MiniMax M2.7, the successor of M2.5 with the same design and size, was tried on 
 
 M2.7 thinks longer (2,100 tokens per MMLU-Pro answer against 1,800) and ran out of room on 45 answers against M2.5's 21; its one gain is twice the context in the same memory.
 
+DeepSeek V4.1 Flash was tried on castor on 2026-12-14 in the only build that fits one box: ISTA-DASLab's GSQ-RCO Coder, which removes half of the experts (192 of 384 per layer, kept for code, tools, long context and images) and stores the rest in 67 GiB, plus a 103 GiB Engram table read from disk one row per token. It ran on the installed llama.cpp in a side container at 128k context and was not kept. It needs `--load-mode mmap --lazy-mode on`: without them llama.cpp copies the Engram table into memory and is killed for running out of it. Loaded, it holds 74 GiB of GPU memory, 84 with unsloth's DSpark draft. With thinking off (greedy, median of 3), code / prose / whole-file edit: 22.5 / 22.5 / 22.1 tok/s plain, 19 / 24 / 55 with `${fast}`, 29 / 21 / 55 with `${fast}` and the DSpark draft (`draft-dspark`). Edits re-wrapped one docstring line, so none were exact. Prompt reading: 378 tok/s at 8.7k tokens, 220 tok/s at 32.6k (2.5 minutes). Images work. Halogen Qwen4 on the same box: 163 / 105 / 282 tok/s, ~4,000 reading.
+
 ## Qwen3-Coder-Next
 
 Qwen3-Coder-Next has no MTP layer: Qwen's general Qwen3-Next has one, but Qwen published Coder-Next without it. Separate draft models made for it were tried on castor on 2026-12-11, each beside `${fast}`, with the method of the Engines tables (code 2,500 / 700 tokens, prose, edit; median of 3).
