@@ -39,6 +39,8 @@ html.dark{--app-base-1000:var(--app-bg);--app-base-950:color-mix(in oklab,var(--
    the paper, or it vanishes in the dark theme */
 :is(.bg-blue-300,.bg-blue-400,.bg-blue-500,.bg-blue-600,.bg-blue-700,.bg-blue-800,.bg-blue-900,.bg-blue-950,
  .bg-green-400,.bg-green-500,.bg-green-600,.bg-emerald-400,.bg-emerald-500,.bg-emerald-600).text-white{color:var(--app-bg)}
+/* A search's matches in ink, not the browser's default yellow */
+mark{background:var(--bstar-ink);color:var(--app-bg)}
 
 /* Paper grain, as on the hub: a faint noise over the whole sheet (light theme only). */
 html:not(.dark) body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:2147483646;opacity:.55;
@@ -376,16 +378,22 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  /* Workspace: its section tabs, and each item's name link (a taller hit area, same layout) */
  a[data-sveltekit-keepfocus][draggable=false]{min-height:44px}
  a.focus-ring.block.truncate{height:auto;padding-block:11px;margin-block:-11px}
+ /* Open WebUI's round grey icon chips (Filter, New, Actions beside a search field) are plain ink
+    icons, like every other icon button here: at 44px their grey filled a square */
+ button.size-6\.5.rounded-full.border{background:none!important;border:0!important;color:var(--bstar-ink)!important}
  /* Notes: the list's search row holds its 44px buttons (it was 32px, so they rode up over the
-    panel's tabs) as plain ink icons; a note's info line lets its pages button keep its width and
-    wraps, rather than drawing it over the date; a code block starts below its Copy button */
+    panel's tabs); a note's info line lets its pages button keep its width and wraps, rather than
+    drawing it over the date; a code block starts below its Copy button */
  .h-8:has(>label input[placeholder]){height:auto;min-height:44px}
- .h-8:has(>label input[placeholder]) button.size-6\.5{background:none!important;border:0!important;color:var(--bstar-ink)!important}
  .text-xs.w-full:has(>.max-w-40>button>.sr-only){flex-wrap:wrap}
  .text-xs.w-full>.max-w-40:has(>button>.sr-only){flex:none;min-width:44px}
  .tiptap .relative:has(>button.not-prose)>pre{padding-top:44px}
  /* Calendar: its toolbar holds its 44px buttons (it was 32px), and its round chips are ink */
  nav.h-8:has(button[aria-label=Next]){height:auto;min-height:44px}
+ /* Search: its Everything and Filters menus, rows like a menu's; Archived Chats: a chat's Unarchive
+    and Delete in ink (grey until hovered, and a finger doesn't hover) */
+ [data-search-panel] .app-dropdown-menu button{height:auto;min-height:44px;font-size:16px}
+ button:is([aria-label="Unarchive Chat"],[aria-label="Delete Chat"]){color:var(--bstar-ink)!important}
  nav.h-8:has(button[aria-label=Next]) button:is(.size-6\.5,.h-6\.5){background:none!important;border:0!important;color:var(--bstar-ink)!important}
  /* Admin, Models: a toggle's tap area reaches past the list's edge, which made it scroll sideways.
     A list row's name button truncates within its column instead of spilling over its neighbours */
@@ -496,6 +504,16 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  nav.h-8:has(button[aria-label=Next])>div:last-child{justify-content:flex-end;border-top:1px solid var(--bstar-hair)}
  nav.h-8:has(button[aria-label=Next])>div:first-child>span>button{font-size:18px;font-weight:500;margin-inline-end:auto}
  nav.h-8:has(button[aria-label=Next]) button.hidden.h-6\.5{display:flex}
+ /* Search fills the screen, as a phone's search does, instead of a box over the side panel: its
+    field under the ink rule, the results to the footer */
+ .modal[aria-label="Search workspace"]{padding:0!important;background:var(--app-bg)!important}
+ .modal[aria-label="Search workspace"]>div{margin:0!important;width:100%!important;max-width:none!important;height:100%;
+  border:0!important;box-shadow:none!important;background:var(--app-bg)!important}
+ .modal[aria-label="Search workspace"]>div>.relative.flex-col{height:100%;max-height:none!important}
+ .modal[aria-label="Search workspace"]>div>.relative.flex-col>div:first-child{height:auto;min-height:52px;
+  padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--bstar-ink)}
+ .modal[aria-label="Search workspace"]>div>.relative.flex-col>div.min-h-40{flex:1;height:auto!important;border-top:0}
+ .modal[aria-label="Search workspace"]>div>.relative.flex-col>div:last-child{height:auto;min-height:44px;padding-bottom:env(safe-area-inset-bottom)}
 
  /* The split panel covers the screen on a phone and ends where the keyboard begins (touch.js
     measures it), so a terminal's prompt and its row of keys stay in sight while you type. The VPN
