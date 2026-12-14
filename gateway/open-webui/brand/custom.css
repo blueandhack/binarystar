@@ -533,6 +533,14 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  body>.modal:has(#controls-container){top:var(--bstar-vt,0px)!important;bottom:auto!important;height:var(--bstar-vh,100dvh)!important;max-height:none!important}
  body>.modal:has(#controls-container) :is(.h-\[100dvh\],.min-h-\[100dvh\]):has(#controls-container){height:100%!important;min-height:0!important}
  body:has(>.modal #controls-container) #bstar-vpn{display:none!important}
+ /* So does it under Settings and any dialog (search, a status, a form): the message box it docks
+    on is still there behind them, so it floated over their text */
+ body:has(#settings-tabs-container) #bstar-vpn,body:has(>.modal) #bstar-vpn{display:none!important}
+ /* Profile: Upload Photo, Remove, Initials and Gravatar as ruled ink buttons instead of small grey
+    links between dots (grey until hovered, and they wrapped leaving a dot at a line's end) */
+ .flex-wrap.gap-2>span.text-\[0\.6875rem\]{display:none}
+ .flex-wrap.gap-2:has(>span.text-\[0\.6875rem\])>button.text-\[0\.6875rem\]{padding:0 12px;border:1px solid var(--bstar-hair);
+  color:var(--bstar-ink)!important;font-size:14px}
 }
 @keyframes bstar-sheet{from{translate:0 100%}}
 @keyframes bstar-fade{from{opacity:0}}
