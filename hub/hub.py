@@ -2240,19 +2240,24 @@ function drawEndpoints(){put('eps',`<div class="tr th cap"><span></span><span>Se
 // build of an image's tag is pulled here (Upgrade). Either rolls itself back if something that
 // worked before stops working.
 const UPP={};   // box+id -> when its button was pressed, until the box reports the run
-const UPW={looking:'starting',starting:'starting',pulling:'pulling',waiting:'waiting',writing:'writing',running:'make',restarting:'restarting',checking:'checking',rolling:'rolling back'};
+const UPW={approving:'approving',looking:'starting',starting:'starting',pulling:'pulling',waiting:'waiting',writing:'writing',running:'make',restarting:'restarting',checking:'checking',rolling:'rolling back'};
 const VSEV={breaking:'crit',check:'warn',safe:'ok'};
 // An upgrade that needs nothing from you: Renovate brings it by itself (on its schedule, or once its
 // checks finish), nothing in its notes breaks what the lab uses, and nothing is running for it. These
-// fold into one row, opened on a click; the browser keeps the choice.
-const quiet=r=>!r.it.action&&['schedule','checks'].includes(r.it.wait)&&r.it.verdict!=='breaking'&&!r.run&&!UPP[r.key];
+// fold into one row, opened on a click; the browser keeps the choice. So does one already approved,
+// whose pull request Renovate is opening; Get now stays a click away on the folded ones.
+const quiet=r=>(!r.it.action||r.it.action==='approve')&&['schedule','checks','approved'].includes(r.it.wait)
+ &&r.it.verdict!=='breaking'&&!(r.run&&ST.time-(r.run.t||0)<3600)&&!UPP[r.key];
 let UPALL=false;try{UPALL=localStorage.getItem('bstar-upg-all')==='1'}catch(e){}
 let UPH={};try{UPH=JSON.parse(localStorage.getItem('bstar-upg-h')||'{}')}catch(e){}
 function upRows(){const rows=[],byId={};
  for(const n of BOXES){const u=B(n).upgrades;if(!u)continue;
   for(const it of u.items||[]){const mine=(it.make||[]).length>0;
    if(it.kind==='pending'){let r=byId[it.id];if(!r){r=byId[it.id]={it,boxes:[],rs:{},key:it.id};rows.push(r)}
-    if(mine){r.boxes.push(n);r.rs[n]=it.restarts}}
+    if(mine){r.boxes.push(n);r.rs[n]=it.restarts}
+    // One row for both boxes: approved on either wins; else the button goes to a box with the token.
+    if(it.wait==='approved'){r.it=it;r.done=1}else if(it.action&&!r.box&&!r.done){r.it=it;r.box=n}
+    const ru=u.run||{};if(ru.id===it.id&&(!r.run||(ru.t||0)>(r.run.t||0)))r.run=ru}
    else rows.push({it,boxes:[n],box:n,key:n+'|'+it.id,run:(u.run||{}).id===it.id?u.run:null,rs:{[n]:it.restarts}})}}
  const rank=r=>({deploy:0,rebuild:1}[r.it.kind]??(/\/pull\//.test(r.it.url||'')?2:3))*10-({breaking:2,check:1,safe:0}[r.it.verdict]||0);
  return rows.sort((a,b)=>rank(a)-rank(b)||(a.it.name||'').localeCompare(b.it.name||''))}
@@ -2261,9 +2266,10 @@ function upAct(r){const it=r.it,run=r.run||{},p=UPP[r.key];
  if(UPP[r.key]||['starting','running'].includes(run.state))return `<span class="cap hm" title="${esc(run.note||'starting')}">${UPW[(run.note||'').split(' ')[0]]||'working'}…</span>`;
  if(it.action)return `<button class="act" data-up="${esc(r.box)}" data-uid="${esc(it.id)}" title="${esc(it.kind==='deploy'
    ?'Write the merged files here, set the pin in .env, run make '+(it.make||[]).join(', make ')+' at a quiet moment; rolls back if anything stops working'
-   :'Pull the newer build and restart '+(it.restarts||'')+' at a quiet moment; rolls back if anything stops working')}">${it.kind==='deploy'?'Deploy':'Upgrade'}</button>`;
+   :it.kind==='pending'?'Tick it on Renovate\'s dashboard and run Renovate now: its pull request opens in a few minutes. Then merge it on GitHub, and Deploy here. Nothing on the boxes changes yet.'
+   :'Pull the newer build and restart '+(it.restarts||'')+' at a quiet moment; rolls back if anything stops working')}">${it.kind==='deploy'?'Deploy':it.kind==='pending'?(it.wait==='schedule'?'Get now':'Approve'):'Upgrade'}</button>`;
  if(it.blocked)return `<span class="cap bad" title="${esc(it.blocked.join('\n'))}">by hand</span>`;
- return it.url?`<a class="cap" href="${esc(it.url)}" target="_blank" rel="noopener" title="${esc(it.wait==='pr'?'Review and merge the pull request; then Deploy here':'Tick its box on the dashboard: Renovate opens the pull request at its next run (daily, about 5 am), or at once if you run its workflow on GitHub (Actions, Renovate, Run workflow)')}">${{pr:'Review',approval:'Approve',schedule:'Get now',checks:'Checking'}[it.wait]||'Open'} ↗</a>`:''}
+ return it.url?`<a class="cap" href="${esc(it.url)}" target="_blank" rel="noopener" title="${esc(it.wait==='pr'?'Review and merge the pull request; then Deploy here':it.wait==='approved'?'Approved: Renovate is opening its pull request, and this row turns into Review within minutes':'Tick its box on the dashboard: Renovate opens the pull request at its next run (daily, about 5 am), or at once if you run its workflow on GitHub (Actions, Renovate, Run workflow)')}">${{pr:'Review',approval:'Approve',schedule:'Get now',checks:'Checking',approved:'Approved'}[it.wait]||'Open'} ↗</a>`:''}
 function drawUpgrades(){const rows=upRows(),now=ST.time;
  const ts=BOXES.map(n=>(B(n).upgrades||{}).t).filter(Boolean),errs=BOXES.flatMap(n=>((B(n).upgrades||{}).errors||[]).map(e=>n+': '+e));
  setText('upmeta',ts.length?`${cnt(rows.length,'upgrade')} · listed ${ago(now-Math.min(...ts))} ago · rolls back by itself`+(errs.length?' · '+errs[0]:''):'');

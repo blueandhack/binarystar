@@ -22,7 +22,7 @@ GATEWAY_SHAS = LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16
 	VIDEOS_SHA=$$(sha256sum gateway/videos.py | cut -c1-16) \
 	APPROVALS_SHA=$$(sha256sum gateway/approvals.py | cut -c1-16)
 
-.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades node recreate cleanup memory vpn-switch vpn-apply pi-terminal
+.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply pi-terminal
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -96,6 +96,8 @@ autoupdate:    ## install Docker and Tailscale updates at night while the boxes 
 upgrades:      ## the hub's Upgrades list and its buttons: a path unit and its timers (once per box), then the list
 	sudo ./host/upgrades.py install
 	@sudo ./host/upgrades.py scan >/dev/null; ./host/upgrades.py
+github-token:  ## keep a GitHub token for the hub's Approve button: asked for, kept encrypted (ARGS=--remove deletes it)
+	sudo ./host/upgrades.py token $(ARGS)
 
 node:          ## (re)start this box's metrics exporters (node-exporter and its helpers)
 	$(OPS) --profile node up -d

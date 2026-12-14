@@ -7,8 +7,10 @@ The hub's Upgrades section lists three kinds, each with the version it goes from
   rebuild   a newer build of an image's tag upstream, or a container still on an older image than
             the box has (host/updates.py's hourly check). Button: Upgrade.
   pending   a version update Renovate found (the Dependency Dashboard issue on GitHub): waiting for
-            approval, for its Monday schedule, or open as a pull request. Merge it on GitHub; the
-            hub links there. Nothing on the box changes.
+            approval, for its Monday schedule, or open as a pull request. Button, on a box with a
+            GitHub token (make github-token): Approve (Get now), which ticks it on the dashboard and
+            runs Renovate, so the pull request opens in minutes. Merge it on GitHub; the hub links
+            there. Nothing on the box changes.
   deploy    a Renovate change merged on GitHub that this box doesn't have yet. Button: Deploy.
 
 The verdict comes from three readings. The size of the jump: a major version, or a minor one before
@@ -49,9 +51,11 @@ progress goes to gateway/state/upgrade-run.json. Both are what the hub shows.
   sudo ./host/upgrades.py scan          # make the list now
   sudo ./host/upgrades.py run <id>      # what the button does, from here
   sudo ./host/upgrades.py poll          # what the 5-minute timer does: the list again if a Renovate change was merged
+  sudo ./host/upgrades.py token         # keep a GitHub token for Approve, read from stdin (make github-token)
   sudo ./host/upgrades.py install       # the path unit and the timers (make upgrades)
   sudo ./host/upgrades.py uninstall
 """
+import getpass
 import hashlib
 import json
 import os
@@ -81,6 +85,10 @@ LIST = REPO / "gateway" / "state" / "upgrades.json"     # what the hub shows
 RUN = REPO / "gateway" / "state" / "upgrade-run.json"
 FOUND = REPO / "ops" / "textfile" / "bstar_updates.prom"
 UPSTREAM = pathlib.Path("/var/lib/bstar-updates/upstream.json")   # host/updates.py's registry lookups
+# The GitHub token for Approve (make github-token): a fine-grained token for this repo only, Issues and
+# Actions. Kept encrypted, sealed to this box's TPM; systemd decrypts it for these services alone.
+CRED = "bstar-github-token"
+CRED_FILE = pathlib.Path("/etc/credstore.encrypted") / CRED
 BOX, PEER = autoupdate.BOX, autoupdate.PEER
 HELPER = f"http://{'127.0.0.1' if BOX == 'pollux' else 'pollux-link'}:8080/v1/chat/completions"
 HELPER_MODEL = "qwen3.5-4b"
@@ -145,9 +153,38 @@ def http(url, data=None, headers=None, timeout=20):
         return r.read().decode("utf-8", "replace")
 
 
-def gh(path):
-    """GitHub's API, without a token: 60 calls an hour for the home's address, so a scan makes few."""
-    return json.loads(http("https://api.github.com/" + path, headers={"Accept": "application/vnd.github+json"}))
+_TOKEN = None
+
+
+def token():
+    """The GitHub token, if this box has one: from systemd (ImportCredential in the units), else, as
+    root, decrypted from the credential store. Never written anywhere else, never printed."""
+    global _TOKEN
+    if _TOKEN is None:
+        _TOKEN = ""
+        d = os.environ.get("CREDENTIALS_DIRECTORY")
+        if d and (pathlib.Path(d) / CRED).is_file():
+            _TOKEN = (pathlib.Path(d) / CRED).read_text().strip()
+        elif os.geteuid() == 0 and CRED_FILE.is_file():
+            rc, out, _ = sh("systemd-creds", "decrypt", f"--name={CRED}", str(CRED_FILE), "-")
+            _TOKEN = out.strip() if rc == 0 else ""
+    return _TOKEN
+
+
+def gh(path, body=None, method=None):
+    """GitHub's API. With this box's token: 5,000 calls an hour, and the writes Approve makes. Without
+    one: 60 an hour for the home's address, so a scan makes few, and reads only."""
+    headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    if token():
+        headers["Authorization"] = "Bearer " + token()
+    data = json.dumps(body).encode() if body is not None else None
+    if data:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request("https://api.github.com/" + path, data=data, method=method,
+                                 headers={"User-Agent": "binarystar-upgrades", **headers})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        text = r.read().decode("utf-8", "replace")
+    return json.loads(text) if text.strip() else {}
 
 
 def owner():
@@ -309,25 +346,25 @@ def rebuilds(cache):
 # ------------------------------------------------------------------ what there is: Renovate
 
 def dashboard():
-    """The Dependency Dashboard issue: {section: [(branch, title, pr)]}, and {dep: [(file, current,
-    [the versions Renovate offers for it])]}."""
+    """The Dependency Dashboard issue: {section: [(branch, title, pr, ticked)]}, {dep: [(file, current,
+    [the versions Renovate offers for it])]}, its link and its number."""
     issue = next((i for i in gh(f"repos/{GITHUB}/issues?state=open&creator=github-actions%5Bbot%5D&per_page=20")
                   if "Dependency Dashboard" in (i.get("body") or "") or "approve-branch" in (i.get("body") or "")
                   or "unschedule-branch" in (i.get("body") or "")), None)
     if not issue:
-        return {}, {}, ""
+        return {}, {}, "", 0
     body, section, items, deps, file = issue["body"], "", {}, {}, ""
     for line in body.splitlines():
         if line.startswith("## "):
             section = line[3:].strip()
             continue
-        m = re.match(r"^ - \[[ x]\] <!-- [a-z-]+-branch=(\S+) -->(.*)$", line)
+        m = re.match(r"^ - \[([ x])\] <!-- [a-z-]+-branch=(\S+) -->(.*)$", line)
         if m:
-            title, pr = m.group(2), None
+            title, pr = m.group(3), None
             p = re.match(r"^\[(.*)\]\(\.\./pull/(\d+)\)$", title)
             if p:
                 title, pr = p.group(1), int(p.group(2))
-            items.setdefault(section, []).append((m.group(1), title, pr))
+            items.setdefault(section, []).append((m.group(2), title, pr, m.group(1) == "x"))
             continue
         f = re.match(r"^<details><summary>(\S+) \(\d+\)</summary>", line)
         if f:
@@ -336,7 +373,7 @@ def dashboard():
         d = re.match(r"^ - `(\S+) ([^`]+)`(?: → \[Updates: (.*)\])?", line)
         if d and section == "Detected Dependencies":
             deps.setdefault(d.group(1), []).append((file, d.group(2), re.findall(r"`([^`]+)`", d.group(3) or "")))
-    return items, deps, issue["html_url"]
+    return items, deps, issue["html_url"], issue["number"]
 
 
 STAGES = {"Pending Approval": ("approval", "waits for your approval on the dashboard"),
@@ -346,13 +383,13 @@ STAGES = {"Pending Approval": ("approval", "waits for your approval on the dashb
 
 
 def pending(dash):
-    items, deps, url = dash
+    items, deps, url, number = dash
     out = []
     for section, rows in items.items():
         if section not in STAGES:
             continue
         wait, stage = STAGES[section]
-        for branch, title, pr in rows:
+        for branch, title, pr, ticked in rows:
             m = re.search(r"update (?:dependency )?(\S+?)(?::\S+)? (?:docker tag |docker digest )?to v?(\S+)", title)
             names = re.findall(r"`([^`]+)`", title)
             dep, to = (m.group(1), m.group(2)) if m else ((names or [""])[0], "")
@@ -371,7 +408,13 @@ def pending(dash):
                         "tag": tag.group(1) if tag else "",
                         "frm": frm, "to": to, "stage": stage, "wait": wait, "files": files, "title": title,
                         "url": f"https://github.com/{GITHUB}/pull/{pr}" if pr else url, "pr": pr,
-                        "group": names if len(names) > 1 else [], "digest": "digest" in title or "pin dependencies" in title})
+                        "group": names if len(names) > 1 else [], "digest": "digest" in title or "pin dependencies" in title,
+                        "issue": number})
+            if wait in ("approval", "schedule"):
+                if ticked:      # approved: Renovate opens the pull request at its next run
+                    out[-1].update(wait="approved", stage="approved: Renovate is opening its pull request")
+                elif token():
+                    out[-1]["action"] = "approve"   # the hub's button ticks it and runs Renovate now
             if len(names) > 1 and not m:
                 out[-1].update(name="new builds of " + ", ".join(n.split("/")[-1] for n in names), frm="", to="")
     return out
@@ -879,6 +922,8 @@ def scan():
             judge(it, cache)
         except Exception as e:
             it.update(verdict="check", why=[f"couldn't judge it: {str(e)[:120]}"], jump=it.get("jump", "update"))
+        if it.get("action") == "approve" and it["verdict"] == "breaking":
+            it["action"] = None     # not one click away: tick it on the dashboard yourself, if at all
     write_json(CACHE, cache)
     write_json(LIST, {"t": int(time.time()), "box": BOX, "items": items, "errors": errors})
     return items, errors
@@ -1035,6 +1080,25 @@ def run_deploy(it):
     return [], [f"deployed; ran make {' '.join(it.get('make') or ['(nothing needed)'])}"]
 
 
+def run_approve(it):
+    """Tick the update on Renovate's dashboard, then run Renovate's workflow so it opens the pull
+    request in minutes, not at its next daily run. Nothing on the boxes changes."""
+    if not token():
+        return ["no GitHub token on this box: make github-token"], []
+    branch, path = it["id"].split(":", 1)[1], f"repos/{GITHUB}/issues/{it['issue']}"
+    status(note="approving it on Renovate's dashboard")
+    body = gh(path).get("body") or ""
+    line = re.compile(rf"^( - )\[([ x])\]( <!-- [a-z-]+-branch={re.escape(branch)} -->)", re.M)
+    m = line.search(body)
+    if not m:
+        return ["it is no longer on Renovate's dashboard"], []
+    if m.group(2) == " ":
+        gh(path, {"body": line.sub(r"\1[x]\3", body, count=1)}, "PATCH")
+    status(note="approving done; starting Renovate's workflow")
+    gh(f"repos/{GITHUB}/actions/workflows/renovate.yml/dispatches", {"ref": "main"}, "POST")
+    return [], ["approved; Renovate is running and opens the pull request in a few minutes"]
+
+
 def run_targets(ts):
     failed = []
     for t in ts:
@@ -1062,11 +1126,15 @@ def run(wanted=None):
                if not it else f"not a button: {it.get('stage')}")
         return
     try:
-        failed, did = run_rebuild(it) if it["kind"] == "rebuild" else run_deploy(it)
+        failed, did = {"rebuild": run_rebuild, "deploy": run_deploy, "pending": run_approve}[it["kind"]](it)
+    except urllib.error.HTTPError as e:
+        failed, did = [f"GitHub said {e.code} {e.reason}" + (": the token lacks Issues or Actions write"
+                                                            if e.code in (403, 404) else "")], []
     except Exception as e:
         failed, did = [f"stopped: {str(e)[:200]}"], []
-    status(note="checking again (host/updates.py)")
-    sh("systemctl", "start", "bstar-updates.service", timeout=1200)
+    if it["kind"] != "pending":
+        status(note="checking again (host/updates.py)")
+        sh("systemctl", "start", "bstar-updates.service", timeout=1200)
     scan()
     status(state="failed" if failed else "done", failed=failed, did=did,
            note="; ".join(did + (["failed: " + "; ".join(failed)] if failed else [])))
@@ -1079,6 +1147,11 @@ def poll():
     need_root()
     if sh("systemctl", "is-active", "--quiet", "bstar-upgrades.service")[0] == 0:
         return      # a button's run: it makes the list again when it ends
+    lst = read_json(LIST, {}) or {}
+    if any(i.get("wait") == "approved" for i in lst.get("items", [])) and time.time() - lst.get("t", 0) > 240:
+        log("an approved update waits for its pull request: making the list")
+        sh("systemctl", "start", "bstar-upgrades-scan.service", timeout=3600)
+        return
     rc, out, _ = sh("git", "ls-remote", f"https://github.com/{GITHUB}.git", "refs/heads/main", timeout=60)
     new = out.split()[0] if rc == 0 and out.strip() else ""
     old = git("rev-parse", "-q", "--verify", "main")[1].strip() if (MIRROR / "HEAD").exists() else ""
@@ -1102,6 +1175,7 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 TimeoutStartSec=3h
+ImportCredential=bstar-github-token
 ExecStart=/usr/bin/python3 {script} run
 """,
     "bstar-upgrades.path": """[Unit]
@@ -1123,6 +1197,7 @@ Wants=network-online.target
 Type=oneshot
 Nice=10
 TimeoutStartSec=1h
+ImportCredential=bstar-github-token
 ExecStart=/usr/bin/python3 {script} scan
 """,
     "bstar-upgrades-scan.timer": """[Unit]
@@ -1146,6 +1221,7 @@ Wants=network-online.target
 Type=oneshot
 Nice=10
 TimeoutStartSec=1h
+ImportCredential=bstar-github-token
 ExecStart=/usr/bin/python3 {script} poll
 """,
     "bstar-upgrades-poll.timer": """[Unit]
@@ -1180,6 +1256,37 @@ def install():
         " -u bstar-upgrades-poll")
 
 
+def save_token():
+    """make github-token: read the token from the terminal or stdin (never an argument, so it stays out
+    of the shell's history and the process list), check it with GitHub, and keep it encrypted with this
+    box's TPM and host key in /etc/credstore.encrypted (root only). --remove deletes it."""
+    need_root()
+    if "--remove" in sys.argv:
+        CRED_FILE.unlink(missing_ok=True)
+        return log("removed: Approve opens Renovate's dashboard again")
+    tok = (getpass.getpass("GitHub token (it isn't shown): ") if sys.stdin.isatty() else sys.stdin.readline()).strip()
+    if not re.fullmatch(r"github_pat_\w{40,}", tok):
+        sys.exit("that isn't a fine-grained GitHub token (github_pat_...): nothing saved")
+    global _TOKEN
+    _TOKEN = tok
+    try:
+        repo = gh(f"repos/{GITHUB}")
+        gh(f"repos/{GITHUB}/actions/workflows/renovate.yml")
+    except urllib.error.HTTPError as e:
+        sys.exit(f"GitHub refused it ({e.code} {e.reason}): it needs this repo, Issues and Actions: nothing saved")
+    if repo.get("full_name") != GITHUB:
+        sys.exit("the token doesn't reach this repo: nothing saved")
+    CRED_FILE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    r = subprocess.run(["systemd-creds", "encrypt", f"--name={CRED}", "--with-key=auto", "-", str(CRED_FILE)],
+                       input=tok.encode(), capture_output=True)
+    if r.returncode != 0:
+        sys.exit("systemd-creds encrypt failed: " + r.stderr.decode()[-200:])
+    CRED_FILE.chmod(0o600)
+    sealed = "this box's TPM and host key" if sh("systemd-analyze", "has-tpm2")[0] == 0 else "this box's host key"
+    log(f"saved, encrypted with {sealed}: {CRED_FILE} (root only). The Approve button works at the next list.")
+    sh("systemctl", "start", "--no-block", "bstar-upgrades-scan.service")
+
+
 def uninstall():
     need_root()
     subprocess.run(["systemctl", "disable", "--now", "bstar-upgrades.path", "bstar-upgrades-scan.timer", "bstar-upgrades-poll.timer"])
@@ -1193,7 +1300,8 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "list"
     if cmd == "run":
         run(sys.argv[2] if len(sys.argv) > 2 else None)
-    elif cmd in ("list", "scan", "poll", "install", "uninstall"):
-        {"list": show, "scan": lambda: scan() and None, "poll": poll, "install": install, "uninstall": uninstall}[cmd]()
+    elif cmd in ("list", "scan", "poll", "token", "install", "uninstall"):
+        {"list": show, "scan": lambda: scan() and None, "poll": poll, "token": save_token, "install": install,
+         "uninstall": uninstall}[cmd]()
     else:
         sys.exit(__doc__)

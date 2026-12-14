@@ -17,6 +17,7 @@ message or a code default.
 | Alert email address, mail server login (`ALERT_EMAIL`, `SMTP_*`) | `.env` on pollux | the empty lines in `.env.example`, `<who gets the alerts>` |
 | NordVPN key and country, the tunnels' control key (`NORDVPN_PRIVATE_KEY`, `NORDVPN_COUNTRY`, `VPN_CONTROL_KEY`) | `.env` on pollux | the empty lines in `.env.example`, `<access token>` |
 | Hugging Face token | `~/.cache/huggingface/token` on each box | nothing; read the file |
+| GitHub token for the hub's Approve button | `/etc/credstore.encrypted/bstar-github-token` on each box, encrypted with that box's TPM (`make github-token`) | nothing; never in `.env`, a file in the repo, a command line or a log |
 | NAS address | NFS line in each box's `/etc/fstab`, and `NAS_HOST` in `.env` | `<NAS address>`; scripts read `/etc/fstab` (`findmnt --fstab -t nfs,nfs4`) |
 | Other home-network addresses (a Mac, the router) | nowhere; found at run time | `<this Mac's address>`, or an obvious example like `192.168.1.50` |
 | Tailscale | the tailnet | the box names `castor` and `pollux` (MagicDNS), never `100.x` or `fd7a:` addresses or the tailnet's `*.ts.net` name |
@@ -33,7 +34,7 @@ but put placeholders in what you commit.
 Before each commit, check the staged changes:
 
 ```sh
-git diff --cached | grep -nE '^\+' | grep -nE '192\.168\.[0-9]+\.[0-9]+|\b100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+|fd7a:115c|\.ts\.net|\b(sk|hf|ghp|tskey)[-_][A-Za-z0-9]{12,}|BEGIN [A-Z ]*PRIVATE KEY|@[a-z0-9-]+\.(com|net|org)'
+git diff --cached | grep -nE '^\+' | grep -nE '192\.168\.[0-9]+\.[0-9]+|\b100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+|fd7a:115c|\.ts\.net|\b(sk|hf|ghp|tskey|github_pat)[-_][A-Za-z0-9]{12,}|BEGIN [A-Z ]*PRIVATE KEY|@[a-z0-9-]+\.(com|net|org)'
 ```
 
 An address in a placeholder such as `192.168.1.50` is fine; anything else this finds needs a look.
@@ -45,6 +46,7 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
 | NAS address | `/etc/fstab` NFS line, and `NAS_HOST` in `.env` | `sudo systemctl daemon-reload && sudo systemctl restart mnt-nas-models.automount`, `make hub`, `sudo ./host/firewall.sh install` |
 | LiteLLM master key, Open WebUI secret | `.env` | `make gateway` |
 | The hub's password (hub and Models page) | nothing: `make password` asks for it and writes the hash to `.env` | `make password` (it restarts the hub, which signs every browser out) |
+| The GitHub token for Approve: a new one, or none | nothing: `make github-token` asks for it (or reads it from stdin), checks it with GitHub and keeps it encrypted | `make github-token` on each box; `make github-token ARGS=--remove` deletes it. Revoke the old one on GitHub (Settings, Developer settings, Fine-grained tokens) |
 | Grafana admin password (pollux) | `GRAFANA_ADMIN_PASSWORD` in `.env`. Grafana reads it only on its first start, so `make monitor` alone changes nothing | `sed -n 's/^GRAFANA_ADMIN_PASSWORD=//p' .env \| tr -d '\n' \| docker exec -i grafana grafana cli admin reset-admin-password --password-from-stdin` |
 | Postgres password (pollux) | `POSTGRES_PASSWORD` in `.env`. Postgres reads it only on its first start | `docker exec litellm-db psql -U litellm -c "ALTER USER litellm PASSWORD '$(sed -n 's/^POSTGRES_PASSWORD=//p' .env)'"`, then `make gateway` |
 | Alert email: address, mail server, app password (pollux) | `ALERT_EMAIL`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` in `.env` | `make monitor`, then Test on Grafana's contact point |
