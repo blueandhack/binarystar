@@ -58,7 +58,7 @@ services:
       context: .
       dockerfile_inline: |
         FROM ghcr.io/open-webui/open-webui:main@sha256:e395a16445712837b23b3ac3a23b9c02040a06b0db9fb6a5b95e68893ee5ee6c
-        RUN pip install --no-cache-dir playwright==1.65.2
+        RUN pip install --no-cache-dir playwright==1.66.0
         # Fixes for vulnerabilities still in Open WebUI's own image (Trivy, host/updates.py scan): a
         # floor, so a newer Open WebUI that ships these already is left alone, and the next major as
         # a ceiling. pip check stops the build if anything no longer fits. Drop a line once Open
@@ -362,9 +362,9 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+        FROM mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
         RUN mkdir /opt/playwright && cd /opt/playwright \
-         && npm install --no-fund --no-audit playwright@1.65.2 \
+         && npm install --no-fund --no-audit playwright@1.66.0 \
          && rm -rf /root/.npm /usr/lib/node_modules/npm /usr/bin/npm /usr/bin/npx
         # Every update Ubuntu has for the image's packages (Trivy). Node.js comes from NodeSource's
         # repository and keeps the image's version.
