@@ -17,7 +17,7 @@ RUN apk add --no-cache curl tar \
 FROM alpine:3@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS sd
 ARG SD_CPP_VERSION=master-1243-999f489
 ARG SD_CPP_UBUNTU=24.04
-ARG SD_CPP_SHA256=293cd57321da3c84fe0e41cae289a72c21a32ab3eb530942a089c0de0ae26cbc
+ARG SD_CPP_SHA256=f6edff1c512b77f1a13d164b5a7f94417418e684f9cbc2c07cb6994058732eed
 RUN apk add --no-cache curl unzip \
  && curl -fsSL -o /sd.zip "https://github.com/leejet/stable-diffusion.cpp/releases/download/${SD_CPP_VERSION}/sd-master-${SD_CPP_VERSION##*-}-bin-Linux-Ubuntu-${SD_CPP_UBUNTU}-x86_64-vulkan.zip" \
  && echo "${SD_CPP_SHA256}  /sd.zip" | sha256sum -c - \
