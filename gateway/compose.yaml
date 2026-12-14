@@ -4,7 +4,7 @@
 # (a browser for reading web pages) and videos (making videos).
 services:
   litellm:
-    image: ghcr.io/berriai/litellm:main-stable@sha256:64fa7b0363586fbf7bb4498d602cc41fe1b9419d2dda0851a3ff269ff11a3dbb
+    image: ghcr.io/berriai/litellm:main-stable@sha256:81d3e9bd0f7f2009b8da0fcf2c047f8b83b1dabbd040e62db613cb43ea597bed
     container_name: litellm
     restart: unless-stopped
     command: ["--config", "/app/config.yaml", "--port", "4000"]
