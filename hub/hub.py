@@ -390,6 +390,7 @@ LIVE_TOK = {}       # model -> {"tps", "written", "reading": slots, "read", "cac
 LIVE_SEEN = {}      # (model, slot) -> (task, tokens written, prompt tokens read) at the last look
 LIVE_RATE = {}      # model -> [(time, tokens written, prompt tokens read: each counted since first seen)], ~3 s
 NO_SLOTS = {}       # model -> when its /slots last failed: not asked again for a minute
+LIVE_TOTAL = {}     # model -> [tokens written, prompt tokens read] since the hub started, for /metrics
 
 
 def slots(model):
@@ -437,6 +438,8 @@ def collect_live():
                     elif last:           # a new reply on this slot since the last look: all of it is new
                         new, new_read = new + n, new_read + rd
                     LIVE_SEEN[(m, sid)] = (task, n, rd)
+                tot = LIVE_TOTAL.setdefault(m, [0, 0])
+                tot[0], tot[1] = tot[0] + new, tot[1] + new_read
                 for k in [k for k in LIVE_SEEN if k[0] == m and k[1] not in {w[0] for w in working}]:
                     LIVE_SEEN.pop(k, None)
                 rate = LIVE_RATE.setdefault(m, [])
@@ -459,6 +462,27 @@ def open_requests():
     now = time.time()
     return [{"model": q["model"], "path": q["path"], "age": int(now - q["t"]), "done": "end" in q}
             for q in list(INFLIGHT.values()) if now - q["t"] < 3600 and now - q.get("end", now) <= LINGER]
+
+
+def live_metrics():
+    """The live counts for Prometheus (ops/prometheus.yml, job hub, every 2 s): tokens written and
+    prompt tokens read as the engines count them, so Grafana's rate of them is the speed of the last
+    seconds, not the minute-late average of the totals llama.cpp adds to only when a reply ends."""
+    q = lambda v: str(v).replace("\\", "\\\\").replace('"', '\\"')
+    out = ["# HELP bstar_live_tokens_written_total Tokens written, counted by the engine as it writes (hub, /slots).",
+           "# TYPE bstar_live_tokens_written_total counter"]
+    out += [f'bstar_live_tokens_written_total{{model="{q(m)}"}} {t[0]}' for m, t in sorted(LIVE_TOTAL.items())]
+    out += ["# HELP bstar_live_prompt_tokens_read_total Prompt tokens read, counted by the engine as it reads (hub, /slots).",
+            "# TYPE bstar_live_prompt_tokens_read_total counter"]
+    out += [f'bstar_live_prompt_tokens_read_total{{model="{q(m)}"}} {t[1]}' for m, t in sorted(LIVE_TOTAL.items())]
+    open_ = {}
+    for r in open_requests():
+        if not r["done"]:
+            open_[r["model"]] = open_.get(r["model"], 0) + 1
+    out += ["# HELP bstar_live_requests_open Requests llama-swap is passing to the model now.",
+            "# TYPE bstar_live_requests_open gauge"]
+    out += [f'bstar_live_requests_open{{model="{q(m)}"}} {open_.get(m, 0)}' for m in sorted(set(open_) | set(LIVE_TOTAL))]
+    return "\n".join(out) + "\n"
 
 
 def live_status():
@@ -1142,6 +1166,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.login_page(nxt=nxt if nxt.startswith("/") and not nxt.startswith("//") else "/")
             if path == "/logout":
                 return self.redirect("/login", cookie="")
+            if path == "/metrics" and self.source() in ("self", "peer", "container"):   # Prometheus, not people
+                return self.send(200, live_metrics(), "text/plain; version=0.0.4")
             if path == "/api/local" and self.source() in ("self", "peer"):
                 return self.send(200, json.dumps(local_now()), "application/json")
             if path == "/mcp":     # no server-sent event stream: every answer comes back on its POST

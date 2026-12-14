@@ -135,18 +135,24 @@ P.append(panel("gauge", "GPU temperature", (14, y, 3, 5), [target(B('node_hwmon_
                options={"reduceOptions": {"calcs": ["lastNotNull"]}}))
 P.append(stat("GPU power", (17, y, 3, 5), [target(B('node_hwmon_power_average_watt{chip=~"0000:00:08_1.*"}'))], "watt", graph="area",
               defaults={"color": {"mode": "fixed", "fixedColor": POLLUX}, "decimals": 0}))
-P.append(stat("Writing speed", (20, y, 4, 5),
-              [target(f'sum({B("rate(bstar_llm_tokens_predicted_total[1m])")}) / '
-                      f'sum({B("rate(bstar_llm_tokens_predicted_seconds_total[1m])")})')],
-              "none", "Tokens per second while a model is writing an answer, over the last minute.",
+P.append(stat("Writing now", (20, y, 4, 5),
+              [target(f'sum({B("rate(bstar_live_tokens_written_total[10s])")})')],
+              "none", "Tokens per second written over the last 10 seconds, as the engines count them "
+                      "(the hub reads them every second while a model works; Prometheus collects them every 2 s).",
               graph="area", defaults={"noValue": "idle", "decimals": 1, "unit": "suffix: tok/s",
+                                      "mappings": [{"type": "range", "options": {"from": 0, "to": 0.05, "result": {"text": "idle"}}}],
                                       "color": {"mode": "fixed", "fixedColor": CASTOR}}))
 y += 5
+# The hub's live counts (bstar_live_*, every 2 s) where it has them; before it did (and for models
+# it has no count for) the engines' totals, a minute's average that moves only when a reply ends.
+LIVE_OR = lambda live, old: (f'sum by (model) ({B(f"rate({live}[$__interval])")}) or '
+                             f'sum by (model) ({B(f"rate({old}[1m])")})')
 P.append(ts("Tokens per second", (0, y, 8, 8),
-            targets((B("rate(bstar_llm_tokens_predicted_total[1m])"), "{{model}} written"),
-                    (B("rate(bstar_llm_prompt_tokens_total[1m])"), "{{model}} read")),
-            "none", "Average over each minute, idle time included. Reading is the prompt; writing is the answer.",
-            defaults={"unit": "suffix: tok/s"}))
+            targets((LIVE_OR("bstar_live_tokens_written_total", "bstar_llm_tokens_predicted_total"), "{{model}} written"),
+                    (LIVE_OR("bstar_live_prompt_tokens_read_total", "bstar_llm_prompt_tokens_total"), "{{model}} read")),
+            "none", "As the engines count them, over a few seconds (over longer spans when the graph covers days), "
+                    "idle time included. Reading is the prompt; writing is the answer.",
+            defaults={"unit": "suffix: tok/s"}, interval="6s"))
 P.append(panel("state-timeline", "Which model was loaded", (8, y, 8, 8),
                [target(B("bstar_model_loaded"), "{{model}}"),
                 target(B("bstar_cluster_serving"), "cluster mode", ref="B")],
@@ -460,7 +466,7 @@ P.append(panel("table", "Versions a box's .env pins differently from the repo", 
 
 dash = {
     "uid": "binarystar", "title": "Binary Star", "tags": ["binarystar"], "schemaVersion": 39,
-    "refresh": "15s", "time": {"from": "now-3h", "to": "now"}, "graphTooltip": 1,
+    "refresh": "5s", "time": {"from": "now-3h", "to": "now"}, "graphTooltip": 1,
     "description": "Two MS-S1 MAX boxes serving local LLMs: what is loaded, how fast, downloads, storage, updates and vulnerabilities.",
     "templating": {"list": [
         {"name": "ds", "label": "Data source", "type": "datasource", "query": "prometheus", "hide": 2},

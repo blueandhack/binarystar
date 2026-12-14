@@ -12,6 +12,14 @@ scrape_configs:
     static_configs:
       - targets: ["castor:9100", "pollux:9100"]
 
+  # The hubs' live token counts (hub/hub.py, /metrics): the engines' own counts of tokens written and
+  # prompt tokens read, which the hub reads every second while a model works. Every 2 s, so Grafana's
+  # Writing now and Tokens per second show the last seconds, not a minute-late average.
+  - job_name: hub
+    scrape_interval: 2s
+    static_configs:
+      - targets: ["castor:80", "pollux:80"]
+
   # Cluster mode only: llama-server's own metrics on castor.
   - job_name: cluster
     static_configs:

@@ -5,7 +5,7 @@
   "binarystar"
  ],
  "schemaVersion": 39,
- "refresh": "15s",
+ "refresh": "5s",
  "time": {
   "from": "now-3h",
   "to": "now"
@@ -391,8 +391,8 @@
   {
    "id": 9,
    "type": "stat",
-   "title": "Writing speed",
-   "description": "Tokens per second while a model is writing an answer, over the last minute.",
+   "title": "Writing now",
+   "description": "Tokens per second written over the last 10 seconds, as the engines count them (the hub reads them every second while a model works; Prometheus collects them every 2 s).",
    "datasource": {
     "type": "prometheus",
     "uid": "${ds}"
@@ -406,7 +406,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum(rate(bstar_llm_tokens_predicted_total{instance=~\"$box:.*\"}[1m])) / sum(rate(bstar_llm_tokens_predicted_seconds_total{instance=~\"$box:.*\"}[1m]))",
+     "expr": "sum(rate(bstar_live_tokens_written_total{instance=~\"$box:.*\"}[10s]))",
      "legendFormat": ""
     }
    ],
@@ -415,6 +415,18 @@
      "unit": "suffix: tok/s",
      "noValue": "idle",
      "decimals": 1,
+     "mappings": [
+      {
+       "type": "range",
+       "options": {
+        "from": 0,
+        "to": 0.05,
+        "result": {
+         "text": "idle"
+        }
+       }
+      }
+     ],
      "color": {
       "mode": "fixed",
       "fixedColor": "#8CCBFF"
@@ -440,7 +452,7 @@
    "id": 10,
    "type": "timeseries",
    "title": "Tokens per second",
-   "description": "Average over each minute, idle time included. Reading is the prompt; writing is the answer.",
+   "description": "As the engines count them, over a few seconds (over longer spans when the graph covers days), idle time included. Reading is the prompt; writing is the answer.",
    "datasource": {
     "type": "prometheus",
     "uid": "${ds}"
@@ -454,12 +466,12 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "rate(bstar_llm_tokens_predicted_total{instance=~\"$box:.*\"}[1m])",
+     "expr": "sum by (model) (rate(bstar_live_tokens_written_total{instance=~\"$box:.*\"}[$__interval])) or sum by (model) (rate(bstar_llm_tokens_predicted_total{instance=~\"$box:.*\"}[1m]))",
      "legendFormat": "{{model}} written"
     },
     {
      "refId": "B",
-     "expr": "rate(bstar_llm_prompt_tokens_total{instance=~\"$box:.*\"}[1m])",
+     "expr": "sum by (model) (rate(bstar_live_prompt_tokens_read_total{instance=~\"$box:.*\"}[$__interval])) or sum by (model) (rate(bstar_llm_prompt_tokens_total{instance=~\"$box:.*\"}[1m]))",
      "legendFormat": "{{model}} read"
     }
    ],
@@ -487,7 +499,8 @@
      "mode": "multi",
      "sort": "desc"
     }
-   }
+   },
+   "interval": "6s"
   },
   {
    "id": 11,
