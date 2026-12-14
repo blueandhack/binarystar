@@ -1446,6 +1446,8 @@ button.act{font:600 10.5px var(--mono);letter-spacing:.09em;text-transform:upper
 button.act:hover{background:var(--ink);color:var(--paper)}button.act:active{transform:translateY(1px)}
 button.act:disabled{color:var(--faint);border-color:var(--faint);background:transparent;cursor:default;transform:none}
 .call{display:grid;grid-template-columns:300px minmax(0,1fr);height:220px;border-bottom:1px solid var(--ink)}
+/* under the chosen model's row (drawModels moves it there): one piece with it */
+.models .call{min-width:900px;background:var(--paper2);box-shadow:inset 3px 0 0 var(--ink);padding-left:21px;border-bottom:1px solid var(--hair)}
 .call>*{min-width:0;overflow:hidden}
 .ci{padding:16px 22px 0 0;border-right:1px solid var(--ink);font-size:13px;color:var(--ink2)}
 .ci b{display:block;font:800 17px/1.1 var(--grot);letter-spacing:-.02em;color:var(--ink);margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1541,6 +1543,7 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
  .dgw svg{min-width:0;max-width:440px;max-height:none}
  .sh{grid-template-columns:40px minmax(0,1fr);grid-template-rows:24px auto;row-gap:6px;height:auto}
  .sh .note{grid-column:1/-1;justify-self:start;white-space:normal;line-height:13px}
+ .models .call{min-width:0;padding-left:14px}
  .tbl.models,.tbl.eps{overflow-x:visible}.models .tr,.eps .tr{min-width:0}.models .tr.th,.eps .tr.th{display:none}
  .models .tr:not(.th){height:auto;grid-template-columns:10px auto auto minmax(0,1fr) auto;gap:5px 14px;padding:12px 0;align-items:center}
  .models .tr>.sq{grid-area:1/1;align-self:start;margin-top:5px}.models .tr>.nm2{grid-area:1/2/3/5}
@@ -1599,7 +1602,7 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
 
 <section class="sec" data-pg="connect"><div class="sh"><span class="no">01</span><h2>Models</h2><span class="note cap" id="mmeta"></span></div>
  <div class="tbl models" id="models"></div>
- <div class="call"><div class="ci" id="callinfo"></div><div><div class="tabs" id="tabs"></div><pre class="code" id="code"></pre></div></div></section>
+ <div class="call" id="call"><div class="ci" id="callinfo"></div><div><div class="tabs" id="tabs"></div><pre class="code" id="code"></pre></div></div></section>
 
 <section class="sec" data-pg="connect"><div class="sh"><span class="no">02</span><h2>Endpoints</h2><span class="note cap">home network: pages with a login, the hub, ssh · the rest: Tailscale and the link</span></div>
  <div class="tbl eps" id="eps"></div></section>
@@ -2086,9 +2089,9 @@ function allModels(){const out=[];for(const n of BOXES){const b=B(n),[list,stale
  return out.sort((a,b)=>rank(a.id)-rank(b.id)||a.id.localeCompare(b.id))}
 function drawModels(){const ms=allModels(),bench=PM().bench||{};
  if(!SEL||!ms.find(m=>m.id===SEL))SEL=(ms.find(m=>kind(m.id)==='chat')||ms[0]||{}).id;
- setText('mmeta',`${ms.length} models · ${ms.filter(m=>m.on).length} in memory · click one for how to call it`);
- put('models',`<div class="tr th cap"><span></span><span>Model</span><span>API id</span><span>Box</span><span class="r">Context</span><span class="r">tok/s</span><span>State</span><span></span></div>`+
-  ms.map(m=>{const p=PB(m.box),lt=liveOf(m.box,m.id),live=lt&&lt.tps!=null&&lt.written?lt.tps:m.on&&p.speed&&p.speed[m.id],bn=bench[m.id]&&bench[m.id].generation,c=CONTROL.includes(m.id);
+ setText('mmeta',`${ms.length} models · ${ms.filter(m=>m.on).length} in memory · click one for how to call it, under it`);
+ const head=`<div class="tr th cap"><span></span><span>Model</span><span>API id</span><span>Box</span><span class="r">Context</span><span class="r">tok/s</span><span>State</span><span></span></div>`;
+ const rows=ms.map(m=>{const p=PB(m.box),lt=liveOf(m.box,m.id),live=lt&&lt.tps!=null&&lt.written?lt.tps:m.on&&p.speed&&p.speed[m.id],bn=bench[m.id]&&bench[m.id].generation,c=CONTROL.includes(m.id);
   const spd=live?`<span class="ink" title="${lt&&lt.tps!=null&&lt.written?'writing now':'last request'}">${tps(live)}</span>`:bn?`<span class="mute" title="make bench">${tps(bn)}</span>`:'<span class="faint">—</span>';
   const caps=[m.tools?'tools':'',m.vision?'sees images':''].filter(Boolean).join(' · ');
   const st=m.gone?'<span class="state bad">unreachable</span>':m.on?'<span class="state on">in memory</span>':m.ld?'<span class="state on">loading…</span>':m.id==='cluster'?'<span class="state">cluster only</span>':'<span class="state">on disk</span>';
@@ -2098,8 +2101,17 @@ function drawModels(){const ms=allModels(),bench=PM().bench||{};
    <div class="idc"><code>${esc(m.id)}</code><button class="lnk" data-copy="${esc(m.id)}">Copy</button></div>
    <div class="boxc cap">${mark(m.box,m.on?'':'idle',13)}${m.box}</div>
    <div class="r m">${m.ctx?(m.ctx>=1048576?Math.round(m.ctx/1048576)+'M':Math.round(m.ctx/1024)+'k'):'<span class="faint">—</span>'}</div>
-   <div class="r m">${spd}</div><div>${st}</div><div class="r">${btn}</div></div>`}).join(''));
+   <div class="r m">${spd}</div><div>${st}</div><div class="r">${btn}</div></div>`});
+ // The rows are rebuilt only when the list itself changes; otherwise each row alone, when its own
+ // markup does (its speed, every second while it writes). The how-to-call panel (CALL) sits under the
+ // chosen row and is moved there, never rebuilt, so a selection in its code survives the live numbers.
+ const box=$('models'),key=ms.map(m=>m.id).join('\n');
+ if(box.dataset.key!==key){box.innerHTML=head+rows.join('');box.dataset.key=key;box.querySelectorAll(':scope>.tr[data-sel]').forEach((el,i)=>el._h=rows[i])}
+ else box.querySelectorAll(':scope>.tr[data-sel]').forEach((el,i)=>{if(el._h===rows[i])return;
+  const t=document.createElement('template');t.innerHTML=rows[i];const n=t.content.firstElementChild;n._h=rows[i];el.replaceWith(n)});
+ const sel=box.querySelector(':scope>.tr.sel');if(sel&&sel.nextElementSibling!==CALL)sel.after(CALL);
  drawCall(ms)}
+const CALL=$('call');
 function drawCall(ms){const m=(ms||allModels()).find(x=>x.id===SEL)||{id:'qwen4-35b-a3b',box:'castor'},k=kind(m.id),gw=`http://${host('pollux')}:4000`;
  const ep={chat:'/v1/chat/completions',embed:'/v1/embeddings',rerank:'/v1/rerank',image:'/v1/images/generations',video:'/v1/videos'}[k];
  const body={chat:`{"model": "${m.id}", "messages": [{"role": "user", "content": "Hello"}]}`,embed:`{"model": "${m.id}", "input": ["some text to embed"]}`,
@@ -2291,7 +2303,8 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[d
  if(t.dataset.up){ev.stopPropagation();return upGo(t.dataset.up,t.dataset.uid,t)}
  if(t.dataset.tab){TAB=t.dataset.tab;return drawCall()}
  if(t.dataset.copycode)return copy($('code').textContent,t);
- if(t.dataset.sel){SEL=t.dataset.sel;drawModels()}
+ if(t.dataset.sel){if(t.dataset.sel===SEL)return;const y=t.getBoundingClientRect().top;SEL=t.dataset.sel;drawModels();
+  const r=$('models').querySelector(`:scope>.tr[data-sel="${CSS.escape(SEL)}"]`);if(r)scrollBy(0,r.getBoundingClientRect().top-y)}
  if(t.dataset.svc){SVC[t.dataset.svc]=!SVC[t.dataset.svc];drawBoxes()}});
 
 // ---- Pages: four views of this one page (VIEWS in hub.py), one status feed ----------------
