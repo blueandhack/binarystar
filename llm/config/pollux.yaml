@@ -116,6 +116,39 @@ models:
     checkEndpoint: /v1/models
     unloadTimeout: 60
 
+  qwen4-35b-pi-pollux:
+    name: "Agents: Qwen4 35B for pi on pollux"
+    description: "The same Pi-tuned Qwen4 as castor's qwen4-35b-pi, free while castor is busy. ~150 tok/s, 1M context, reads images."
+    capabilities:
+      context: 1048576
+      in: [text, image]
+      tools: true
+    # castor's qwen4-35b-pi on pollux since 2026-12-13: the same Halogen checkpoint (copied from
+    # castor's /srv/models/local; built there, README "Pi-adapted Qwen4") and ctl.py settings, so
+    # thinking is on by default. Checked on pollux the same day: 155/101 tok/s code/prose (thinking
+    # off), tool calls, 1M context and images as the engine reports them. Like the other Qwen4s here
+    # it doesn't fit beside a second one.
+    capacities: {mem: 54}     # 35.2 GPU + 18.5 weights in the file cache, measured on pollux
+    evict_cost: 1
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-pi
+    checkEndpoint: /v1/models
+    unloadTimeout: 60
+
+  qwen4-35b-pi-uncensored-pollux:
+    name: "Uncensored: Qwen4 35B for pi on pollux"
+    description: "The same Pi-tuned Qwen4 without refusals as castor's qwen4-35b-pi-uncensored, free while castor is busy. ~145 tok/s, 1M context, reads images."
+    capabilities:
+      context: 1048576
+      in: [text, image]
+      tools: true
+    # castor's qwen4-35b-pi-uncensored on pollux since 2026-12-13, copied the same way; thinking on by
+    # default, as on castor (qwen4-35b-pollux has it off). Checked the same way: 148/105 tok/s.
+    capacities: {mem: 54}     # 35.2 GPU + 18.5 weights in the file cache, measured on pollux
+    evict_cost: 1
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-pi-abliterated
+    checkEndpoint: /v1/models
+    unloadTimeout: 60
+
   qwen3.8-flash-next-uncensored:
     name: "Uncensored: Qwen3.8 Flash-Next"
     description: "The smartest model without refusals (abliterated Flash-Next). ~55 tok/s, but slow to read long prompts (~550 tok/s). 256k context."
