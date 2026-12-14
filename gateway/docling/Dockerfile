@@ -4,7 +4,7 @@
 # raised to the fixed versions; Docling's own pip is raised too. pip check stops the build if
 # anything no longer fits.
 # The base is pinned by digest, so Renovate proposes each new Docling build.
-FROM quay.io/docling-project/docling-serve-cpu:latest@sha256:4aa5cf04cd973a27af3e220fdc3b2b13b673250faf3b7afa4712a839bd95c000
+FROM quay.io/docling-project/docling-serve-cpu:latest@sha256:a933b32a8a7560547e0f31c06083009fcb99839f793c0b7c96e25cdad38e5b27
 RUN R=$(python3 -c "import ray, os; print(os.path.dirname(ray.__file__))") \
  && T="$R/_private/runtime_env/agent/thirdparty_files" \
  && rm -rf "$R/jars" "$T"/aiohttp "$T"/aiohttp-*.dist-info "$T"/multidict "$T"/multidict-*.dist-info \

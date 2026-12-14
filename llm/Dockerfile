@@ -4,7 +4,7 @@
 # which some models use instead of llama.cpp: see README, "Engines".
 ARG LLM_IMAGE=docker.io/kyuz0/amd-strix-halo-toolboxes:vulkan-radv
 
-FROM alpine:3 AS swap
+FROM alpine:3@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS swap
 ARG LLAMA_SWAP_VERSION=282
 RUN apk add --no-cache curl tar \
  && curl -fsSL "https://github.com/mostlygeek/llama-swap/releases/download/v${LLAMA_SWAP_VERSION}/llama-swap_${LLAMA_SWAP_VERSION}_linux_amd64.tar.gz" \
@@ -14,7 +14,7 @@ RUN apk add --no-cache curl tar \
 # build, pinned to a release and its SHA-256. It runs on the same RADV driver as llama.cpp.
 # Upstream builds it on Ubuntu 24.04 since master-1217 (26.04 before); the image here is newer than
 # both, so either runs. A new SD_CPP_VERSION needs that release's SHA-256 (README, "Images").
-FROM alpine:3 AS sd
+FROM alpine:3@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS sd
 ARG SD_CPP_VERSION=master-1231-d813f43
 ARG SD_CPP_UBUNTU=24.04
 ARG SD_CPP_SHA256=293cd57321da3c84fe0e41cae289a72c21a32ab3eb530942a089c0de0ae26cbc
