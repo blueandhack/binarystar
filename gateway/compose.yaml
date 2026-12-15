@@ -305,6 +305,13 @@ services:
          && apt-get purge -y docker-ce-rootless-extras \
          && rm -rf /var/lib/apt/lists/*
         RUN npm install -g "npm@>=12.2.3 <13" && rm -rf /root/.npm /usr/libexec/docker/cli-plugins
+        # npm 12.2.3, the newest, still bundles tar 7.5.22 (Trivy: 22 high, with fixes in 7.5.24).
+        # tar 7.5.24 needs the same packages, so only tar is swapped, for the newest 7.x; drop this
+        # once npm bundles it. npm --version fails the build if npm no longer starts.
+        RUN d=$$(npm root -g)/npm/node_modules/tar && cd /tmp \
+         && npm pack --silent "tar@>=7.5.24 <8" \
+         && rm -rf $$d && mkdir $$d && tar -xzf /tmp/tar-*.tgz -C $$d --strip-components=1 \
+         && rm -rf /tmp/tar-*.tgz /root/.npm && npm --version
         # Pi, the coding agent, pinned; --ignore-scripts as its docs advise (it needs no install scripts).
         RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.10.0 && rm -rf /root/.npm
         USER user
@@ -377,9 +384,10 @@ services:
         FROM mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
         RUN mkdir /opt/playwright && cd /opt/playwright \
          && npm install --no-fund --no-audit playwright@1.66.0 \
-         && rm -rf /root/.npm /usr/lib/node_modules/npm /usr/bin/npm /usr/bin/npx
-        # Every update Ubuntu has for the image's packages (Trivy). Node.js comes from NodeSource's
-        # repository and keeps the image's version.
+         && rm -rf /root/.npm /usr/lib/node_modules/npm /usr/bin/npm /usr/bin/npx \
+                   /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+        # Every update Ubuntu has for the image's packages (Trivy). Node.js is the image's own, in
+        # /usr/local, and keeps its version.
         RUN apt-get update \
          && apt-get install -y --only-upgrade --no-install-recommends \
               $$(apt-get -s upgrade | awk '/^Inst / && / \([^ ]+ (Debian|Ubuntu)[-:]/ {print $$2}') \
