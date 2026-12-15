@@ -8,7 +8,7 @@ On castor the pool is 110 GiB; castor has 122 GiB free with nothing loaded, and 
 
 Since 2026-12-15 castor's five Qwen4s keep their context at 8 bits (`HALOGEN_KV8`, the `kv8` variant in `llm/halogen/ctl.py`), which takes each from 54 to 44 (24.9 GPU and 18.4 of weight files, measured on Halogen 0.23.4). So any two Qwen4s stay loaded together (88) but not three (132), while Flash-Next and MiniMax take the box to themselves. At full precision two Qwen4s (108) left castor too little memory for their lookup tables, and on 2026-12-14 the kernel stalled compacting memory until Halogen stopped answering (see [Design decisions](../knowledge/decisions.md#two-qwen4s-on-castor-with-an-8-bit-context)).
 
-Halogen reserves a model's whole context pool when it loads, in contiguous 2 MiB blocks, and its chats share it: a 1M pool serves one 1M-token prompt or eight shorter chats, but it doesn't grow or shrink while the model runs.
+Switching the second Qwen4 takes about 13 s with its files in the file cache (1 s to stop the old engine, 12 to start the new one) and about 23 s without them. Halogen reserves a model's whole context pool when it loads, in contiguous 2 MiB blocks, and its chats share it: a 1M pool serves one 1M-token prompt or eight shorter chats, but it doesn't grow or shrink while the model runs.
 
 ## Eviction and concurrency
 
