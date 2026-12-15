@@ -37,7 +37,7 @@ edit("main.py",
      "            ):\n"
      "                raise HTTPException(status_code=404, detail='Temporary chat expired or unavailable')\n"
      "            " + IMPORT + "TEMPORARY_CHAT_REQUEST\n\n"
-     "            TEMPORARY_CHAT_REQUEST.set(True)\n")
+     "            TEMPORARY_CHAT_REQUEST.set(metadata['chat_id'])\n")
 
 # Generated files of a temporary chat go to RAM, with no database row.
 edit("routers/files.py",
@@ -91,6 +91,13 @@ edit("main.py",
      "\nfrom open_webui.utils.binarystar_vpn import router as _binarystar_vpn_router\n\n"
      "app.include_router(_binarystar_vpn_router)\n\n\n"
      "@app.get('/health')\n")
+
+# The temporary chats' check-in route (private_chats.router; brand/temporary-chat.js calls it).
+edit("main.py",
+     "app.include_router(_binarystar_vpn_router)\n",
+     "app.include_router(_binarystar_vpn_router)\n"
+     "from open_webui.utils.private_chats import router as _binarystar_temporary_chats_router\n\n"
+     "app.include_router(_binarystar_temporary_chats_router())\n")
 
 # The picture size chosen in the chat page's + menu (brand/image-size.js) rides on the Image feature,
 # features.image_generation = {..., 'size': 'WxH'}, beside the model pick. Only these sizes are taken

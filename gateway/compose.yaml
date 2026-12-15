@@ -98,7 +98,8 @@ services:
         # points at the animated splash.svg / splash-dark.svg instead of Open WebUI's PNGs, which
         # the app still uses elsewhere. touch.js (pull to refresh, the status bar's colour) is loaded
         # right after loader.js, with the tags that let iOS open the page from the home screen
-        # full-screen, as "Binary Star", image-size.js (the + menu's picture size, README "Images"),
+        # full-screen, as "Binary Star", temporary-chat.js (keeps an open temporary chat's files,
+        # README "Temporary chats"), image-size.js (the + menu's picture size, README "Images"),
         # image-chips.js (references and poses as chips in the message), image-pose.js and
         # image-references.js (its Pose picker and References sheet), and image-viewer.js (the
         # picture viewer: the chat's pictures in a strip, previous and next, zoom, copy, download).
@@ -115,20 +116,20 @@ services:
             for p in splash splash-dark; do \
               [ "$$(grep -o "'/static/$$p.png'" index.html | wc -l)" -eq 2 ] || { echo "brand: index.html no longer loads /static/$$p.png twice" >&2; exit 1; }; \
               sed -i "s#'/static/$$p.png'#'/static/$$p.svg'#g" index.html; done; \
-            cp /tmp/brand/touch.js /tmp/brand/image-size.js /tmp/brand/image-chips.js /tmp/brand/image-pose.js /tmp/brand/image-references.js /tmp/brand/image-viewer.js static/; \
+            cp /tmp/brand/touch.js /tmp/brand/temporary-chat.js /tmp/brand/image-size.js /tmp/brand/image-chips.js /tmp/brand/image-pose.js /tmp/brand/image-references.js /tmp/brand/image-viewer.js static/; \
             loader='<script src="/static/loader.js" defer crossorigin="use-credentials"></script>'; \
             [ "$$(grep -cF "$$loader" index.html)" -eq 1 ] || { echo "brand: index.html no longer loads /static/loader.js once" >&2; exit 1; }; \
             v() { sha256sum "static/$$1" | cut -c1-12; }; \
             sed -i "s#href=\"/static/custom.css\"#href=\"/static/custom.css?v=$$(v custom.css)\"#" index.html; \
             grep -q '/static/custom.css?v=' index.html || { echo "brand: index.html no longer links /static/custom.css" >&2; exit 1; }; \
-            sed -i "s#$$loader#<script src=\"/static/loader.js?v=$$(v loader.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/touch.js?v=$$(v touch.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-size.js?v=$$(v image-size.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-chips.js?v=$$(v image-chips.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-pose.js?v=$$(v image-pose.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-references.js?v=$$(v image-references.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-viewer.js?v=$$(v image-viewer.js)\" defer crossorigin=\"use-credentials\"></script><meta name=\"apple-mobile-web-app-capable\" content=\"yes\" /><meta name=\"mobile-web-app-capable\" content=\"yes\" /><meta name=\"apple-mobile-web-app-status-bar-style\" content=\"default\" /><meta name=\"apple-mobile-web-app-title\" content=\"Binary Star\" />#" index.html; \
-            grep -q '/static/touch.js' index.html; grep -q '/static/image-size.js' index.html; grep -q '/static/image-chips.js' index.html; grep -q '/static/image-pose.js' index.html; grep -q '/static/image-references.js' index.html; grep -q '/static/image-viewer.js' index.html; \
+            sed -i "s#$$loader#<script src=\"/static/loader.js?v=$$(v loader.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/touch.js?v=$$(v touch.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/temporary-chat.js?v=$$(v temporary-chat.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-size.js?v=$$(v image-size.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-chips.js?v=$$(v image-chips.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-pose.js?v=$$(v image-pose.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-references.js?v=$$(v image-references.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-viewer.js?v=$$(v image-viewer.js)\" defer crossorigin=\"use-credentials\"></script><meta name=\"apple-mobile-web-app-capable\" content=\"yes\" /><meta name=\"mobile-web-app-capable\" content=\"yes\" /><meta name=\"apple-mobile-web-app-status-bar-style\" content=\"default\" /><meta name=\"apple-mobile-web-app-title\" content=\"Binary Star\" />#" index.html; \
+            grep -q '/static/touch.js' index.html; grep -q '/static/temporary-chat.js' index.html; grep -q '/static/image-size.js' index.html; grep -q '/static/image-chips.js' index.html; grep -q '/static/image-pose.js' index.html; grep -q '/static/image-references.js' index.html; grep -q '/static/image-viewer.js' index.html; \
             rm -rf /tmp/brand
     image: binarystar/open-webui
     container_name: open-webui
     restart: unless-stopped
-    # RAM, not disk: a temporary chat's pictures, videos and audio (private_chats.py refuses to save
-    # them if this isn't a tmpfs), and, for every chat, the read-aloud cache (each spoken text, as
+    # RAM, not disk: a temporary chat's pictures, videos and audio, kept while the chat is open
+    # (private_chats.py, which refuses to save them if this isn't a tmpfs), and, for every chat, the read-aloud cache (each spoken text, as
     # MP3 and JSON) and voice input's recordings. All gone when the container restarts.
     tmpfs:
       - /app/backend/data/temporary-chats:size=4g,mode=0700

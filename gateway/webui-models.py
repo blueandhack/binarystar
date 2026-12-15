@@ -428,7 +428,7 @@ def icon(box):
 ACTIONS = [
     {"id": "binarystar_clear_temporary", "name": "Clear temporary files",
      "description": "Deletes now the pictures, videos and audio your temporary chats made, and the "
-                    "read-aloud and voice-input caches. Otherwise they go an hour after they were made.",
+                    "read-aloud and voice-input caches. Otherwise they go when the chat ends.",
      "content": (REPO / "gateway" / "open-webui" / "clear_button.py").read_text()},
     # tovren's Response Export (MIT, from openwebui.com) with a CSV button added. The file is made in
     # Open WebUI's memory and handed to the browser; nothing is saved.

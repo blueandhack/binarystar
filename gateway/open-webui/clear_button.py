@@ -1,6 +1,6 @@
 """
 title: Clear temporary files
-description: Deletes now the pictures, videos and audio your temporary chats made, and the read-aloud and voice-input caches. Otherwise they go an hour after they were made.
+description: Deletes now the pictures, videos and audio your temporary chats made, and the read-aloud and voice-input caches. Otherwise they go when the chat ends.
 """
 # Binary Star (gateway/open-webui): an Action, so Open WebUI shows it as a button under each reply.
 # gateway/webui-models.py installs it, on for every model. The files are only ever in RAM

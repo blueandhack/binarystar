@@ -5,14 +5,24 @@ also wires it in. Open WebUI already keeps a temporary chat's messages only in t
 pictures, videos and audio made in one are saved like any other file: a row in webui.db with the
 prompt, and the file in data/uploads, kept for good. Here:
 
-- main.py sets TEMPORARY_CHAT_REQUEST for the request of a temporary chat (and every task it starts).
+- main.py sets TEMPORARY_CHAT_REQUEST to the chat's id for the request of a temporary chat (and
+  every task it starts).
 - Files made during such a request (upload_file_handler with process=False: generated pictures,
   videos and audio, code-interpreter plots) go to RAM_DIR, a tmpfs, and to the in-memory table
-  below instead of webui.db. If RAM_DIR is not a tmpfs, saving fails instead of writing to disk.
-- They, and the read-aloud and voice-input caches (also tmpfs, gateway/compose.yaml), are deleted an
-  hour after they were made (TTL, checked every minute), when the container restarts, or at once
-  with the "Clear temporary files" button under each reply (clear_button.py calls clear()).
-  Open WebUI runs one worker process here; with more, each would keep its own table.
+  below instead of webui.db, each under the chat that made it. If RAM_DIR is not a tmpfs, saving
+  fails instead of writing to disk.
+- They stay while their chat is open: the tab showing it checks in every two minutes
+  (brand/temporary-chat.js, POST /api/binarystar/temporary-chats), and each check-in keeps the
+  chat's files IDLE seconds more. Leaving the chat (New Chat, another chat, closing the tab) tells
+  the route at once, and the files go; if that word is lost (a crash, a phone asleep), they go
+  IDLE after the last check-in. Until a chat's first check-in, TTL applies instead, so a page
+  without the script still loses them only an hour on. None outlives MAX_AGE from when it was made.
+  A sweep every minute deletes what is due; a restart of the container deletes everything; the
+  "Clear temporary files" button under each reply (clear_button.py calls clear()) deletes a
+  person's files at once. Open WebUI runs one worker process here; with more, each would keep its
+  own table.
+- The read-aloud and voice-input caches (also tmpfs, gateway/compose.yaml) belong to no one chat:
+  each file goes TTL after it last changed, at a restart, or with the same button.
 - The Files table looks here first, so showing, downloading and editing those files still work.
 - A temporary chat gets only the built-in tools in TEMPORARY_CHAT_TOOLS, which read or make things
   without saving them. The others write something that lasts (a note, a memory, a calendar event,
@@ -35,10 +45,13 @@ import uuid
 
 log = logging.getLogger(__name__)
 
-TEMPORARY_CHAT_REQUEST = contextvars.ContextVar('binarystar_temporary_chat_request', default=False)
+TEMPORARY_CHAT_REQUEST = contextvars.ContextVar('binarystar_temporary_chat_request', default='')  # the chat's id
 RAM_DIR = os.environ.get('TEMPORARY_CHAT_FILES_DIR', '/app/backend/data/temporary-chats')
-TTL = int(os.environ.get('TEMPORARY_CHAT_TTL', 60 * 60))   # seconds
+TTL = int(os.environ.get('TEMPORARY_CHAT_TTL', 60 * 60))            # seconds, until the first check-in
+IDLE = int(os.environ.get('TEMPORARY_CHAT_IDLE', 10 * 60))          # seconds after the last check-in
+MAX_AGE = int(os.environ.get('TEMPORARY_CHAT_MAX_AGE', 12 * 60 * 60))  # seconds after a file was made
 SWEEP_EVERY = 60
+CHAT_ID_PREFIXES = ('temporary:', 'local:')                         # open_webui/utils/chat_id.py
 AUDIO_CACHES = ('/app/backend/data/cache/audio/speech', '/app/backend/data/cache/audio/transcriptions')
 
 # Built-in tools (open_webui/tools/builtin.py) that save nothing. Left out on purpose: update_memory,
@@ -61,14 +74,15 @@ TEMPORARY_CHAT_TOOLS = {
     'list_calendars', 'search_calendar_events',
 }
 
-_files = {}  # file id -> (expires at, FileModel)
+_files = {}   # file id -> (made at, chat id, FileModel)
+_chats = {}   # chat id -> (user id, kept until)
 _lock = threading.Lock()
 _FileModel = None
 _FileMetadataResponse = None
 
 
 def is_temporary_request() -> bool:
-    return TEMPORARY_CHAT_REQUEST.get()
+    return bool(TEMPORARY_CHAT_REQUEST.get())
 
 
 def _ram_dir_is_tmpfs() -> bool:
@@ -82,19 +96,50 @@ def _ram_dir_is_tmpfs() -> bool:
 def _drop(file_id):
     with _lock:
         hit = _files.pop(file_id, None)
-    if hit and hit[1].path:
+    if hit and hit[2].path:
         try:
-            os.unlink(hit[1].path)
+            os.unlink(hit[2].path)
         except OSError:
             pass
+
+
+def _expires(made, chat_id):
+    """When a file goes: when its chat stops being kept, and never later than MAX_AGE."""
+    chat = _chats.get(chat_id)
+    return min(made + MAX_AGE, chat[1] if chat else made + TTL)
 
 
 def _purge():
     now = time.time()
     with _lock:
-        old = [i for i, (expires, _) in _files.items() if expires < now]
+        old = [i for i, (made, chat_id, _) in _files.items() if _expires(made, chat_id) < now]
+        held = {chat_id for _, chat_id, _ in _files.values()}
+        for chat_id in [c for c, (_, until) in _chats.items() if until < now and c not in held]:
+            del _chats[chat_id]
     for file_id in old:
         _drop(file_id)
+
+
+def _chat_id(value):
+    return value if isinstance(value, str) and value.startswith(CHAT_ID_PREFIXES) and len(value) <= 200 else None
+
+
+def check_in(user_id, alive=(), ended=()):
+    """A tab's word on its temporary chats: alive ones are kept IDLE seconds more, ended ones'
+    files are deleted now. Only this person's chats count. Returns how many files are kept and gone."""
+    now, gone, kept = time.time(), [], 0
+    with _lock:
+        for chat_id in filter(None, map(_chat_id, ended)):
+            if _chats.get(chat_id, (user_id,))[0] == user_id:
+                _chats.pop(chat_id, None)
+                gone += [i for i, (_, c, item) in _files.items() if c == chat_id and item.user_id == user_id]
+        for chat_id in filter(None, map(_chat_id, alive)):
+            if _chats.get(chat_id, (user_id,))[0] == user_id:
+                _chats[chat_id] = (user_id, now + IDLE)
+                kept += sum(1 for _, c, item in _files.values() if c == chat_id and item.user_id == user_id)
+    for file_id in gone:
+        _drop(file_id)
+    return kept, len(gone)
 
 
 def _clear_audio_caches(older_than):
@@ -127,7 +172,7 @@ def clear(user_id):
     """Delete this person's temporary-chat files now, and the read-aloud and voice-input caches
     (shared by everyone, and only a cache; files younger than a minute may still be in use)."""
     with _lock:
-        mine = [i for i, (_, item) in _files.items() if item.user_id == user_id]
+        mine = [i for i, (_, _, item) in _files.items() if item.user_id == user_id]
     for file_id in mine:
         _drop(file_id)
     return len(mine), _clear_audio_caches(60)
@@ -137,7 +182,7 @@ def get(file_id):
     _purge()
     with _lock:
         hit = _files.get(file_id)
-    return hit[1] if hit else None
+    return hit[2] if hit else None
 
 
 async def save(file, metadata, user):
@@ -164,9 +209,32 @@ async def save(file, metadata, user):
         created_at=now,
         updated_at=now,
     )
+    chat_id = _chat_id(TEMPORARY_CHAT_REQUEST.get()) or f'temporary:none:{file_id}'
+    made = time.time()
     with _lock:
-        _files[file_id] = (time.time() + TTL, item)
+        owner, until = _chats.get(chat_id, (user.id, made + TTL))
+        _chats[chat_id] = (owner, max(until, made + IDLE))   # a new file outlasts the next check-in
+        _files[file_id] = (made, chat_id, item)
     return item
+
+
+def router():
+    """POST /api/binarystar/temporary-chats {"alive": [chat id...], "ended": [chat id...]}, for a
+    signed-in user: brand/temporary-chat.js's check-in. main.py includes it beside the VPN's route."""
+    from fastapi import APIRouter, Depends
+    from open_webui.utils.auth import get_verified_user
+
+    routes = APIRouter()
+
+    @routes.post('/api/binarystar/temporary-chats')
+    async def temporary_chats(form: dict, user=Depends(get_verified_user)):
+        alive, ended = form.get('alive') or [], form.get('ended') or []
+        if not isinstance(alive, list) or not isinstance(ended, list):
+            alive, ended = [], []
+        kept, gone = check_in(user.id, alive[:20], ended[:20])
+        return {'kept': kept, 'deleted': gone, 'idle': IDLE}
+
+    return routes
 
 
 def strip_png_text(data):
