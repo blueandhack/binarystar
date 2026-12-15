@@ -553,6 +553,22 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  #controls-container:has(a[href^="/playground"]) .justify-between.w-full:has(>.flex-1>select){flex-wrap:wrap}
  #controls-container:has(a[href^="/playground"]) .justify-between.w-full>.flex-1:has(>select){flex-basis:100%}
  #controls-container:has(a[href^="/playground"]) .justify-between.w-full:has(>.flex-1>select)>:last-child{margin-inline-start:auto}
+ /* The model picker: a model's description was only in the info icon's hover tooltip and its tags in
+    another, and the icons cut long names short ("No refusals, think harder:…"). The description
+    shows under the name instead (Open WebUI already writes it for screen readers), names take up to
+    two lines, and each row's More (Edit, Keep in Sidebar, Copy Link), shown only on hover, stays in
+    sight. Set as default was 10 px text */
+ #model-selector-list>button{height:auto;min-height:52px;padding-block:8px}
+ #model-selector-list>button>div:first-child>div:first-child{flex-wrap:wrap;row-gap:2px}
+ #model-selector-list>button>div:first-child>div:first-child>.min-w-0{flex:1 1 0}
+ #model-selector-list .line-clamp-1{-webkit-line-clamp:2;line-clamp:2;white-space:normal}
+ #model-selector-list>button>div:first-child>div:first-child>.shrink-0:has(>.sr-only){display:contents}
+ #model-selector-list>button>div:first-child>div:first-child>.shrink-0:has(>.sr-only)>div{display:none}
+ #model-selector-list>button>div:first-child>div:first-child>.shrink-0>.sr-only{position:static;width:auto;height:auto;margin:0;
+  overflow:hidden;clip:auto;clip-path:none;white-space:normal;flex-basis:100%;padding-inline-start:26px;font-size:12px;
+  line-height:1.35;color:var(--bstar-mute);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+ #model-selector-list [class*="group-hover/item:opacity-100"]{opacity:.55}
+ div:has(>.group>#model-selector-list)>.justify-end>button.text-\[0\.65rem\]{font-size:13px;padding-inline:12px}
 }
 @keyframes bstar-sheet{from{translate:0 100%}}
 @keyframes bstar-fade{from{opacity:0}}
