@@ -44,3 +44,14 @@ Its files are kept on the NAS only (`QuantStack/Wan2.2-TI2V-5B-GGUF` and `city96
 | Peak memory, a 10 s video | 41.7 GiB | 44.0 GiB |
 
 LTX-2.5 followed the prompts more closely: rain falling on a wet street where LTX-2.3's street stayed dry, the leap into the snowdrift that LTX-2.3's fox never made, the fox looking at the camera as asked where LTX-2.3's turned away, and the tracking shot at the fox's height (with more motion blur) where LTX-2.3 filmed it from a distance. Both spoke the woman's line; the chat page's speech to text heard "Oh, it's finally raining." from LTX-2.3 and "It's finally raining." from LTX-2.5. It took LTX-2.3's place the same day.
+
+**LTX-2.5 at the Size row's shapes** (2026-12-15, pollux, `sd-server` as above, the fox prompt, seed 42). Before this, LTX stayed at 640x352, as the 768x512 hang above was found with LTX-2.3. The chat page's Size row now offers four more shapes of about the same area, and each decoded cleanly with `--temporal-tiling` (no `device wedged` in `dmesg`, no grey or noise frames):
+
+| Size | 5 s | Peak memory, 5 s |
+|---|---|---|
+| 352x640 (9:16) | 105 s | 44.1 GiB |
+| 480x480 (1:1) | 93 s | 44.4 GiB |
+| 576x384 (3:2) | 90 s | 44.1 GiB |
+| 384x576 (2:3) | 90 s | (another model loaded) |
+
+10 s at 480x480 took 228 s, with other models loaded beside it, so its memory is not known. Peak memory is the rise in `mem_info_gtt_used` over the always-on models; the 0.1–0.4 GiB above the 44.0 measured on 2026-12-14 is within what one reading varies, so `ltx-2.5` keeps 44. A starting picture of another shape is cropped from its middle to the requested shape, then scaled (`fit_keyframe` in `sd-server`'s LTX template; H3's `fit_canvas` does the same).
