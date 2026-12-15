@@ -1,4 +1,4 @@
-"""Wire private_chats.py, vpn_status.py, poses.py, references.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
+"""Wire private_chats.py, chat_files.py, vpn_status.py, poses.py, references.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
 
 Each change finds its place by an exact piece of Open WebUI's code that must occur once. When a new
 Open WebUI moves one, the build stops here with the file and the text it looked for, and the
@@ -38,6 +38,22 @@ edit("main.py",
      "                raise HTTPException(status_code=404, detail='Temporary chat expired or unavailable')\n"
      "            " + IMPORT + "TEMPORARY_CHAT_REQUEST\n\n"
      "            TEMPORARY_CHAT_REQUEST.set(metadata['chat_id'])\n")
+
+# SQLite's foreign keys on, so the schema's ON DELETE CASCADE works as it does on Postgres (a deleted
+# chat left its chat_file rows behind). Migrations use their own engine (migrations/env.py), so a
+# table rebuilt by one doesn't cascade.
+edit("internal/db.py",
+     "        # Each PRAGMA is skipped when its env var is empty, allowing opt-out.\n",
+     "        cursor.execute('PRAGMA foreign_keys=ON')\n\n"
+     "        # Each PRAGMA is skipped when its env var is empty, allowing opt-out.\n")
+
+# Deleting a chat deletes the files only it used (chat_files.py).
+shutil.copy(HERE / "chat_files.py", APP / "utils" / "binarystar_chat_files.py")
+edit("models/chats.py",
+     "\nChats = ChatTable()  # singleton chats repository\n",
+     "\nfrom open_webui.utils.binarystar_chat_files import install as _binarystar_chat_files_install\n\n"
+     "_binarystar_chat_files_install(ChatTable)\n"
+     "Chats = ChatTable()  # singleton chats repository\n")
 
 # Save Chat keeps a temporary chat's files: they move from RAM to storage as the chat is saved.
 edit("routers/chats.py",

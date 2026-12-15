@@ -56,6 +56,8 @@ The **+** menu (since 2026-12-15) is in groups: Tool Permissions; Upload Files, 
 
 Code the model writes (the code interpreter, and the Run button on code blocks) runs in the `jupyter` container: Python with numpy, pandas, scipy, matplotlib and scikit-learn, capped at 16 GB and 8 CPUs, with internet access but no host folders, and `JUPYTER_TOKEN` in `.env`.
 
+Deleting a chat deletes its files too (since 2026-12-15, `gateway/open-webui/chat_files.py`): the pictures, videos and audio it made and the files attached to it, from `data/uploads`, the file library and the vector database. A file is kept if anything else in the database still names it: another chat (one forked or saved from it, say), a note, a memory, a knowledge base, a channel or a model. Stock Open WebUI keeps every file until you delete it in the file library. This covers deleting one chat, all chats, or a folder with its chats. On the same date the chat page's SQLite database began enforcing its foreign keys, so the links between a chat and its files go with the chat, as they always did on Postgres.
+
 ## Voice and HTTPS
 
 Voice: speech to text runs Cohere Transcribe 2 on the CPU in the `stt` container (`gateway/stt/server.py`, about half a second for a 10-second message; it finds the language itself among the 14 it knows, see [why](../knowledge/decisions.md#transcribe-speech-with-cohere-transcribe-2)), with its model from `./models/pull.sh stt`, and read-aloud and voice calls speak with Kokoro (the `kokoro` container). Browsers allow the microphone only on HTTPS pages, so for voice input open the chat page over Tailscale HTTPS: turn on HTTPS certificates once in the Tailscale admin console (DNS page), then on pollux run `sudo tailscale serve --bg --https=443 http://127.0.0.1:3000`.
