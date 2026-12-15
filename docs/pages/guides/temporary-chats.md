@@ -9,6 +9,7 @@ A kept chat has none of these. Stock Open WebUI still saved a good deal of what 
 - A temporary chat gets only the model tools that save nothing (`TEMPORARY_CHAT_TOOLS` in `private_chats.py`): it can read your memories, notes and chats, search the web and make pictures, but not save a memory or note, add a calendar event, task or automation, or change a skill, tool or model. A tool a new Open WebUI adds stays out until it is listed there.
 - A temporary chat never uses the models' terminal (`open-terminal`), even if one is picked in the chat box: the model gets no terminal tools, and the chat's pictures aren't copied there.
 - Web search in a temporary chat hands the pages to the model without storing them in the vector database.
+- Files you attach to a temporary chat never reach the server as files (checked 2026-12-15): the page reads a document's text in the browser and sends it with each message, and sends a picture inline in the message, so nothing is uploaded, saved or indexed. The model gets the document's whole text in its prompt (`inline_attachments` in `private_chats.py`); stock Open WebUI left it out for models with native tool calling, which are to read attachments with file tools that can't find these, so the model never saw them. A picked terminal set to take uploads on its disk (`chat_uploads: filesystem`) would still get them; ours is set to `default`.
 - For every chat, the read-aloud cache (each spoken text, as MP3 and JSON) and voice input's recordings are kept in RAM for an hour at most, and generated PNGs no longer carry their prompt (stable-diffusion.cpp writes it into the file). `gateway/videos.py` drops a video as soon as Open WebUI has fetched it.
 
 ## What remains
@@ -16,7 +17,6 @@ A kept chat has none of these. Stock Open WebUI still saved a good deal of what 
 What still remains, on purpose or out of reach:
 
 - LiteLLM's usage rows: one per request, with the time, model, token counts, key and caller address, never the text.
-- Files you attach to a temporary chat: the page uploads them without saying the chat is temporary, so they are saved and indexed like any upload. Attach nothing private to a temporary chat.
 - Code the model runs in the `jupyter` container can write files to its home folder there.
 - Swap is in compressed RAM (`host/zram.sh`), so memory isn't written to disk there either.
 

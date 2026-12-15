@@ -34,6 +34,13 @@ prompt, and the file in data/uploads, kept for good. Here:
 - A temporary chat's follow-ups, title and tags are written from what was said (task_messages), as for
   a saved chat: not from the request as the chat model got it, with its hidden memory recall, tool
   calls and the + menu's notes, which led the suggestions away to other chats' topics.
+- A temporary chat's attachments never reach the server as files: the page reads a document's text
+  in the browser and sends it with each message (a files item of type "text"), and a picture inline
+  in the message. But a model with native tool calling gets no attached text in its prompt (Open
+  WebUI's is_file_context_enabled): it is to read attachments with its file tools, which look them
+  up in the database, where these never are. So the model never saw a temporary chat's documents.
+  patch.py now puts them in the prompt whole (inline_attachments), as Open WebUI does for a model
+  without native tools; nothing is stored or indexed.
 - A temporary chat never uses a machine (the open-terminal container), even one picked in the chat
   box: patch.py drops it from the request, so the model gets no terminal tools and the chat's
   pictures are not copied there.
@@ -271,6 +278,16 @@ async def keep_saved(chat, chat_id, user):
             except Exception:
                 log.exception('private_chats: could not link kept files to chat %s', chat_id)
     return len(moved)
+
+
+def inline_attachments(metadata):
+    """A temporary chat's documents as sent with the message (type "text", their text inline), set to
+    go into the prompt whole. Empty for any other chat, or a temporary one with none."""
+    if not _chat_id((metadata or {}).get('chat_id')):
+        return []
+    return [{**item, 'context': 'full'} for item in (metadata.get('files') or [])
+            if isinstance(item, dict) and item.get('type') == 'text' and item.get('content')
+            and not item.get('file') and not item.get('collection_name')]
 
 
 def router():

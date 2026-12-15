@@ -55,6 +55,25 @@ edit("models/chats.py",
      "_binarystar_chat_files_install(ChatTable)\n"
      "Chats = ChatTable()  # singleton chats repository\n")
 
+# A temporary chat's documents reach the model: with native tool calling Open WebUI leaves attached
+# text out of the prompt for the file tools to read, but these are never in the database for those
+# tools to find. They go into the prompt whole instead (private_chats.inline_attachments).
+edit("utils/middleware.py",
+     "    file_context_enabled = is_file_context_enabled(model, metadata)\n\n",
+     "    file_context_enabled = is_file_context_enabled(model, metadata)\n"
+     "    " + IMPORT + "inline_attachments\n\n"
+     "    _bstar_texts = [] if file_context_enabled else inline_attachments(metadata)\n"
+     "    if _bstar_texts:\n"
+     "        _bstar_files = metadata.get('files')\n"
+     "        metadata['files'] = _bstar_texts\n"
+     "        try:\n"
+     "            form_data, flags = await chat_completion_files_handler(request, form_data, extra_params, user)\n"
+     "            sources.extend(flags.get('sources', []))\n"
+     "        except Exception as e:\n"
+     "            log.exception(e)\n"
+     "        finally:\n"
+     "            metadata['files'] = _bstar_files\n\n")
+
 # Save Chat keeps a temporary chat's files: they move from RAM to storage as the chat is saved.
 edit("routers/chats.py",
      "        chat = await Chats.insert_new_chat(str(uuid4()), user.id, form_data, db=db)\n",
