@@ -59,7 +59,7 @@ log = logging.getLogger(__name__)
 TEMPORARY_CHAT_REQUEST = contextvars.ContextVar('binarystar_temporary_chat_request', default='')  # the chat's id
 RAM_DIR = os.environ.get('TEMPORARY_CHAT_FILES_DIR', '/app/backend/data/temporary-chats')
 TTL = int(os.environ.get('TEMPORARY_CHAT_TTL', 60 * 60))            # seconds, until the first check-in
-IDLE = int(os.environ.get('TEMPORARY_CHAT_IDLE', 10 * 60))          # seconds after the last check-in
+IDLE = int(os.environ.get('TEMPORARY_CHAT_IDLE', 30 * 60))          # seconds after the last check-in
 MAX_AGE = int(os.environ.get('TEMPORARY_CHAT_MAX_AGE', 12 * 60 * 60))  # seconds after a file was made
 SWEEP_EVERY = 60
 CHAT_ID_PREFIXES = ('temporary:', 'local:')                         # open_webui/utils/chat_id.py

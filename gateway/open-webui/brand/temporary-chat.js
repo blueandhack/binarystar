@@ -5,11 +5,11 @@
    in this tab. So this tab tells it, at POST /api/binarystar/temporary-chats:
 
      alive   every two minutes while the chat is open, hidden tab included: the server keeps its
-             files ten minutes past each word (TEMPORARY_CHAT_IDLE)
+             files thirty minutes past each word (TEMPORARY_CHAT_IDLE)
      ended   when the chat is left: New Chat, another chat, a new temporary chat, the tab closed or
              reloaded. Its files are deleted at once.
 
-   A lost "ended" (a crash, a phone that put the tab to sleep) only means the files go ten minutes
+   A lost "ended" (a crash, a phone that put the tab to sleep) only means the files go thirty minutes
    after the last "alive".
 
    The chat's id ("temporary:<socket>:<uuid>") is never in the address bar: it is read from the
@@ -82,7 +82,7 @@
   }, LOOK);
 
   // A closed or reloaded tab loses the chat; one kept in the back-forward cache may come back, and
-  // its files then wait out the ten minutes instead.
+  // its files then wait out the thirty minutes instead.
   addEventListener('pagehide', e => { if (!e.persisted) end(true); });
   addEventListener('pageshow', e => { if (e.persisted && current) beat(); });
   // A tab that slept (a phone, a laptop) says alive as soon as it wakes.
