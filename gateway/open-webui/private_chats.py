@@ -21,6 +21,10 @@ prompt, and the file in data/uploads, kept for good. Here:
   "Clear temporary files" button under each reply (clear_button.py calls clear()) deletes a
   person's files at once. Open WebUI runs one worker process here; with more, each would keep its
   own table.
+- Save Chat keeps them: it sends the whole chat to POST /api/v1/chats/new, and keep_saved() (patched
+  in there) moves each of the person's files the chat names from RAM to Open WebUI's storage and
+  database under the same id, so the saved chat's links still work, and links it to the chat like a
+  picture made in a saved chat. Only that row holds no prompt (meta is name, type and size).
 - The read-aloud and voice-input caches (also tmpfs, gateway/compose.yaml) belong to no one chat:
   each file goes TTL after it last changed, at a restart, or with the same button.
 - The Files table looks here first, so showing, downloading and editing those files still work.
@@ -216,6 +220,57 @@ async def save(file, metadata, user):
         _chats[chat_id] = (owner, max(until, made + IDLE))   # a new file outlasts the next check-in
         _files[file_id] = (made, chat_id, item)
     return item
+
+
+UUID_RE = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+
+
+async def keep_saved(chat, chat_id, user):
+    """Save Chat: the files of this person's that the saved chat names leave RAM for good storage,
+    keeping their ids. Returns how many moved. A file that fails stays in RAM (and goes as before)."""
+    import asyncio
+    import json
+
+    from open_webui.models.chats import Chats
+    from open_webui.models.files import FileForm, Files
+    from open_webui.storage.provider import Storage
+
+    text = json.dumps(chat, default=str)
+    with _lock:
+        wanted = [i for i in set(UUID_RE.findall(text))
+                  if i in _files and _files[i][2].user_id == user.id]
+        held = {i: _files.pop(i) for i in wanted}       # out of the sweep's and "ended"'s reach
+    moved = []
+    for file_id, entry in held.items():
+        item = entry[2]
+        try:
+            with open(item.path, 'rb') as f:
+                _, path = await asyncio.to_thread(Storage.upload_file, f, f'{file_id}_{item.filename}', {
+                    'OpenWebUI-User-Id': user.id, 'OpenWebUI-File-Id': file_id})
+            if not await Files.insert_new_file(user.id, FileForm(
+                    id=file_id, filename=item.filename, path=path, data={}, meta=item.meta)):
+                await asyncio.to_thread(Storage.delete_file, path)
+                raise RuntimeError('no database row')
+        except Exception:
+            log.exception('private_chats: could not keep %s for a saved chat', file_id)
+            with _lock:
+                _files[file_id] = entry                 # back in RAM, kept as before
+            continue
+        try:
+            os.unlink(item.path)
+        except OSError:
+            pass
+        moved.append(file_id)
+    # Link each file to the message that shows it, as a picture made in a saved chat is.
+    messages = ((chat or {}).get('history') or {}).get('messages') or {}
+    for message_id, message in messages.items():
+        ids = [i for i in moved if i in json.dumps(message, default=str)]
+        if ids:
+            try:
+                await Chats.insert_chat_files(chat_id=chat_id, message_id=message_id, file_ids=ids, user_id=user.id)
+            except Exception:
+                log.exception('private_chats: could not link kept files to chat %s', chat_id)
+    return len(moved)
 
 
 def router():

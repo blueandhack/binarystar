@@ -39,6 +39,13 @@ edit("main.py",
      "            " + IMPORT + "TEMPORARY_CHAT_REQUEST\n\n"
      "            TEMPORARY_CHAT_REQUEST.set(metadata['chat_id'])\n")
 
+# Save Chat keeps a temporary chat's files: they move from RAM to storage as the chat is saved.
+edit("routers/chats.py",
+     "        chat = await Chats.insert_new_chat(str(uuid4()), user.id, form_data, db=db)\n",
+     "        chat = await Chats.insert_new_chat(str(uuid4()), user.id, form_data, db=db)\n"
+     "        " + IMPORT + "keep_saved\n\n"
+     "        await keep_saved(form_data.chat, chat.id, user)\n")
+
 # Generated files of a temporary chat go to RAM, with no database row.
 edit("routers/files.py",
      "    file_metadata = metadata if metadata else {}\n",
