@@ -16,7 +16,8 @@
    every 3 s while switching.
 
    On a phone (narrower than 768 px) it says less (■ VPN, ■ VPN OFF), and when the message box is
-   at the bottom of the screen it sits on the box's top edge instead of over its send button.
+   at the bottom of the screen it sits on the box's top edge instead of over its send button; with
+   no message box on screen (while dictating, or on a page without one) it hides.
 
    On a touch screen, where nothing hovers, the badge is one tag that opens a sheet (styled with
    More's, in custom.css): the state, the city each tool leaves from, what it means and, for an
@@ -205,10 +206,13 @@
   }
 
   // On a phone, keep clear of the message box: if it reaches the bottom corner, sit on its top edge.
+  // With no message box on screen (Dictate swaps it for its recording bar, whose OK button is in
+  // that corner; a page without one) the badge hides instead of covering whatever is there.
   function dock() {
     if (!el || el.style.display === 'none') return;
     let bottom = 10, right = 12;
     const box = PHONE.matches && document.getElementById('message-input-container');
+    el.style.visibility = PHONE.matches && !box ? 'hidden' : '';
     if (box) {
       const r = box.getBoundingClientRect(), top = innerHeight - 10 - el.offsetHeight;
       if (r.height && r.bottom > top && r.top < innerHeight - 10) {

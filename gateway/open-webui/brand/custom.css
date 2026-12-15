@@ -524,6 +524,8 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  [data-main-chat-pane]>nav{background:var(--app-bg);border-bottom:1px solid var(--bstar-ink);padding-top:max(6px,env(safe-area-inset-top))}
  /* The drawer covers the page, so the VPN badge (loader.js) steps aside while it is open. */
  body:has([aria-label="Chat history"][data-state=true]) #bstar-vpn{display:none!important}
+ /* and while dictating: the recording bar takes the message box's place, its OK in the corner */
+ body:has([id$=confirm-recording-button]) #bstar-vpn{display:none!important}
  /* and, like the top bar, starts below the status bar when the page runs edge to edge */
  [role=navigation][aria-label="Chat history"]{padding-top:env(safe-area-inset-top)}
  /* A long model name fits: smaller, and over two lines if it must. */
