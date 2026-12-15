@@ -24,3 +24,7 @@ Check `./host/uplink.sh` on each box, then [the NFS mount](storage.md). The NAS 
 ## A model or GPU fills memory
 
 Run `make check` on that host and compare the TTM limit with [host setup](../start/hardware.md#checks). For Halogen, include locked weights when [measuring memory](../architecture/memory.md#measuring-memory). For an oversized model, check the [cluster measurements](../start/cluster.md#measured-performance) before loading it.
+
+## A reply stops mid-sentence
+
+A model on llama.cpp (the `${server}` line in `llm/config/<box>.yaml`) stops a reply at 65,536 tokens unless the request asks for another `max_tokens`. The chat page then shows the reply cut short, with **Continue Response**. No real reply has come near it: the longest in LiteLLM's records is 30,973 tokens, and the cap is there for a model that loops (a replayed request to No refusals Flash-Next ran to 256,000 tokens in 15 minutes before it, 2026-12-15). Halogen models have no such cap. To change it, edit `-n` in that line on each box, copying the file while the box is idle.

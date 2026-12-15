@@ -15,9 +15,13 @@ globalTTL: 3600
 # the same, plus 2 tokens guessed by that layer on every step, so plain writing gets faster too
 # (Qwen4-35B: 46 -> 64 tok/s on code, 47 -> 57 on prose). 3 guesses was slower than 2.
 macros:
+  # -n caps a reply at 65536 tokens unless the request sets max_tokens: replayed requests to No
+  # refusals Flash-Next looped to 60,000-256,000 tokens (up to 44 min) with nothing to stop them.
+  # Twice the longest real reply in LiteLLM's records (30,973, Everyday Qwen4, 2026-12-13); about
+  # 20 min at 55 tok/s.
   server: >
     llama-server --host 127.0.0.1 --port ${PORT}
-    -ngl 999 -fa on --load-mode none --jinja --metrics
+    -ngl 999 -fa on --load-mode none --jinja --metrics -n 65536
   fast: >
     -ub 2048 -b 2048 --spec-type ngram-mod
     --spec-ngram-mod-n-match 12 --spec-ngram-mod-n-min 32 --spec-ngram-mod-n-max 256
