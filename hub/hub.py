@@ -2072,14 +2072,15 @@ function svc(n){const c=MEM(n).c,ks=Object.keys(c).sort((a,b)=>c[b]-c[a]),all=ks
  return `<div class="two m" title="${esc(all)}">${two}</div><div class="x cap mute">${gib(ks.reduce((a,k)=>a+c[k],0))} in all</div>`}
 // NordVPN for the chat page's tools (search, page reading, code), on the box that has it. A click
 // writes the switch (POST /api/vpn); host/vpn.py restarts the tools and Open WebUI's resolver, 10-30 s, so the
-// row says Switching until the tunnel matches the switch.
+// row says Switching until the tunnel matches the switch, and for at least 15 s: switching off is done in a
+// second, and a Turn on button in the same spot at once would catch a second click and switch straight back.
 let VPNP=null;
 const SVC={};   // box -> its Services row shows every container (a click toggles it)   // {want, t}: a click not yet carried out
 function vpnRow(n){const b=B(n),v=b.vpn,none=t=>`<div class="one m mute">${t}</div><div class="x"></div>`;
  if(b.down)return none('—');
  if(!v)return none(n==='pollux'?'not set up · NORDVPN_PRIVATE_KEY in .env':'none · the chat tools run on pollux');
  const done=v.want==='on'?v.up===v.tunnels.length:!v.any;
- if(VPNP&&(VPNP.want===v.want&&done||Date.now()-VPNP.t>180000))VPNP=null;
+ if(VPNP&&(VPNP.want===v.want&&done&&Date.now()-VPNP.t>15000||Date.now()-VPNP.t>180000))VPNP=null;
  const busy=VPNP||!done,ago=s=>{const m=Math.max(0,Math.round((Date.now()/1000-s)/60));return m<60?m+' min':Math.floor(m/60)+' h '+m%60+' min'};
  const cities=v.tunnels.map(t=>t.ip?esc(t.city||'connected'):'<span class="red">down</span>').join(' · ');
  const tip=v.tunnels.map(t=>`${t.tool}: ${t.ip?`${t.city||''}, ${t.country||''} · ${t.ip}${t.via?' · '+t.via:''}${t.since?' · since '+ago(t.since)+' ago':''}`:'not connected'}`)

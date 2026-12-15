@@ -10,7 +10,8 @@
 
    An admin also gets a button on the badge: TURN OFF (pressed twice: the first press asks CONFIRM
    OFF), or TURN ON. Switching restarts the tools (not this page) for 10-30 s; the badge says
-   SWITCHING until the new state shows, across a reload too.
+   SWITCHING until the new state shows, and for at least 15 s, across a reload too: switching off is
+   done in a second, and a TURN ON button in the same spot at once would catch a second press.
 
    Hidden when the box has no VPN or no one is signed in. Asks every 15 s while the tab is open,
    every 3 s while switching.
@@ -30,7 +31,8 @@
   };
   const TOOL = { search: 'Web search', 'page reading': 'Page reading', code: 'Code' };
   const place = e => [e.city, e.country === 'United States' ? 'US' : e.country].filter(Boolean).join(', ');
-  const KEY = 'bstar-vpn-switching';       // sessionStorage: {want, until}, so a reload keeps it
+  const KEY = 'bstar-vpn-switching';       // sessionStorage: {want, at, until}, so a reload keeps it
+  const SWITCH_MIN = 15 * 1000;            // say SWITCHING at least this long, so a quick second press can't switch back
   const SWITCH_MAX = 5 * 60 * 1000;        // stop saying SWITCHING after this; the state shows as it is
   const PHONE = matchMedia('(max-width: 767px)');
   const TOUCH = matchMedia('(pointer: coarse)');
@@ -243,7 +245,7 @@
         body: JSON.stringify({ want }),
       });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || 'HTTP ' + r.status);
-      sessionStorage.setItem(KEY, JSON.stringify({ want, until: Date.now() + SWITCH_MAX }));
+      sessionStorage.setItem(KEY, JSON.stringify({ want, at: Date.now(), until: Date.now() + SWITCH_MAX }));
       show();
       schedule();
     } catch (e) {
@@ -262,7 +264,7 @@
       const r = await fetch('/api/binarystar/vpn', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
       if (r.ok) {
         const s = await r.json(), p = pending();
-        if (p && s.state === p.want) sessionStorage.removeItem(KEY);    // the switch has taken
+        if (p && s.state === p.want && Date.now() - (p.at || 0) > SWITCH_MIN) sessionStorage.removeItem(KEY);    // the switch has taken
         show(s);
       } else if (r.status === 401 || r.status === 403) {
         show(null);
