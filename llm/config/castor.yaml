@@ -75,7 +75,7 @@ models:
     #     -md /models/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF/mtp-Qwen4-35B-A3B-Uncensored-Q8_0.gguf
     #     -c 262144
     #     ${fast-mtp}
-    capacities: {mem: 54}     # 35.1 GPU + 18.4 weights in the file cache (Halogen 0.23.2)
+    capacities: {mem: 60}     # 35.1 GPU + 18.4 weights (Halogen 0.23.2) + 6 for the lookup table: one 35B at a time
     evict_cost: 1
     cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-abliterated
     checkEndpoint: /v1/models
@@ -99,7 +99,7 @@ models:
     #     -m /models/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF/Qwen4-35B-A3B-Cyber-Q8_0-00001-of-00002.gguf
     #     -c 262144
     #     ${fast}
-    capacities: {mem: 54}     # 35.1 GPU + 18.4 weights in the file cache (Halogen 0.23.2)
+    capacities: {mem: 60}     # 35.1 GPU + 18.4 weights (Halogen 0.23.2) + 6 for the lookup table: one 35B at a time
     evict_cost: 1
     cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-cyber
     checkEndpoint: /v1/models
@@ -118,7 +118,7 @@ models:
     # Thinking on by default, 1M context, reads images (the stock vision tower). Tested 2026-12-13 under
     # Pi against qwen4-35b-a3b on 16 hidden-check coding tasks, 3 runs each: solved 41 against 40 of 48,
     # 0.89 times the output tokens a task (0.80-0.98), 53 against 72 s a task; 152/136 tok/s code/prose.
-    capacities: {mem: 54}     # 35.1 GPU + 18.4 weights in the file cache (Halogen 0.23.2)
+    capacities: {mem: 60}     # 35.1 GPU + 18.4 weights (Halogen 0.23.2) + 6 for the lookup table: one 35B at a time
     evict_cost: 1
     cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-pi
     checkEndpoint: /v1/models
@@ -138,7 +138,7 @@ models:
     # 2026-12-13: none of 36 grey-zone and harder requests refused (qwen4-35b-a3b refused 9); under Pi
     # 37 against qwen4-35b-pi's 40 of 48 tasks (2 misses were hung commands), 1.01x its output tokens;
     # 143/134 tok/s code/prose.
-    capacities: {mem: 54}     # 35.1 GPU + 18.4 weights in the file cache (Halogen 0.23.2)
+    capacities: {mem: 60}     # 35.1 GPU + 18.4 weights (Halogen 0.23.2) + 6 for the lookup table: one 35B at a time
     evict_cost: 1
     cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-pi-abliterated
     checkEndpoint: /v1/models
@@ -165,7 +165,7 @@ models:
     # Qwen4 tuned to think less, 21-36% fewer tokens with thinking on at the same accuracy and speed.
     # To go back to the stock Qwen4, point cmd at its folder (the files stay on the box):
     #   cmd: halogen-run ${MODEL_ID} ${PORT} /models/peonist-ai/halogen-qwen4-35b-a3b-ht4
-    capacities: {mem: 54}     # 35.1 GPU + 18.4 weights in the file cache (Halogen 0.23.2)
+    capacities: {mem: 60}     # 35.1 GPU + 18.4 weights (Halogen 0.23.2) + 6 for the lookup table: one 35B at a time
     evict_cost: 3              # the first choice: unloaded last
     cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-swift
     checkEndpoint: /v1/models
@@ -224,9 +224,11 @@ models:
 
 # Which models share castor is decided by memory (llama-swap's capacity router; README, "Sharing
 # memory"). Each model declares its size in GiB (capacities.mem). Any set of models whose sizes add
-# up to at most the pool stays loaded together: two Qwen4s (108). A model that doesn't fit unloads the cheapest set of idle models (lowest summed
+# up to at most the pool stays loaded together. A model that doesn't fit unloads the cheapest set of idle models (lowest summed
 # evict_cost, then the fewest); a request waits rather than unload a model that is still answering.
-# Flash-Next and MiniMax need castor to themselves.
+# Every model here needs castor to itself: a Qwen4 counts 60 (54 measured, plus 6 for the part of its
+# lookup table it reads), so two no longer fit. Two Qwen4s at 108 left too little memory: on 2026-12-14
+# the kernel stalled compacting memory and Halogen stopped answering (docs: Design decisions).
 #
 # The sizes were measured 2026-12-11 with each model loaded alone and warmed by one request: its GPU
 # memory (mem_info_gtt_used), plus on Halogen its weight files (checkpoint, vision tower, draft

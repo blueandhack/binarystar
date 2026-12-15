@@ -8,6 +8,12 @@ A model that fits on one machine avoids the cost of sending data across the link
 
 GPU allocations and locked weight files compete with the OS for the same physical memory. Halogen’s locked weights can appear available in the file cache. The [memory budget](../architecture/memory.md) uses measurements from a working model. Recheck it when the engine, checkpoint or context changes.
 
+## One 35B model at a time on castor
+
+Until 2026-12-15 castor's pool (110 GiB) held two Qwen4s (54 each, 108): their GPU memory and locked weights, measured. Each also reads a 19 GiB lookup table (`*-ngram.hgn`) through the file cache, which wasn't counted, and castor keeps only 12 GiB outside the pool. On 2026-12-14, with `qwen4-35b-cyber` loaded beside another Qwen4, the kernel stalled compacting memory, Halogen stopped answering its health check, and Cyber wrote about 2 tokens in 200 s; it stayed slow until memory was freed. Alone it writes 151 tok/s on code.
+
+Each Qwen4 on castor now counts as 60 (54 plus 6 for the part of the lookup table it reads), so two no longer fit and the second unloads the first; Flash-Next and MiniMax already took castor to themselves. Switching between two Qwen4s now costs a reload. Pollux keeps 54: its pool (90) never held two.
+
 ## Separate NAS monitoring
 
 A stalled NFS mount once stopped local metrics for an hour. A [dedicated exporter](../operations/monitoring.md#exporters) now collects NAS data so local GPU and download readings can continue during an outage.

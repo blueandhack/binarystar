@@ -6,11 +6,11 @@ Each box keeps as many models loaded as fit in its memory (llama-swap's capacity
 
 On castor the pool is 110 GiB; castor has 122 GiB free with nothing loaded, and the rest caches Halogen's lookup tables and runs the box. Measured 2026-12-11, each model alone after one request: `qwen4-35b-a3b`, `qwen4-35b` and `qwen4-35b-cyber` 54 each (on Halogen 0.23.1, and again on 0.23.2; `qwen4-35b-pi` and `qwen4-35b-pi-uncensored` too, measured 2026-12-13), `qwen3.8-flash-next` 91, `qwen3.8-flash-next-1m` 101, `minimax-m2.5` 108.
 
-So any Qwen4 stays loaded beside another Qwen4 (108), while Flash-Next and MiniMax take the box to themselves.
+Each Qwen4 is declared as 60, six more than measured, for the part of its 19 GiB lookup table it reads while it works. So every model takes castor to itself: two Qwen4s (108 as measured) left castor too little memory for their lookup tables, and on 2026-12-14 the kernel stalled compacting memory until Halogen stopped answering (see [Design decisions](../knowledge/decisions.md#one-35b-model-at-a-time-on-castor)).
 
 ## Eviction and concurrency
 
-A model that doesn't fit unloads the idle models that cost least to lose (`evict_cost`: the first-choice `qwen4-35b-a3b` 3, the other Qwen4s 1, the big ones 0), and a request waits rather than unload a model that is still answering. Two models answering at the same moment share the memory bandwidth: two Qwen4s wrote about 115 tok/s each (alone 155).
+A model that doesn't fit unloads the idle models that cost least to lose (`evict_cost`: the first-choice `qwen4-35b-a3b` 3, the other Qwen4s 1, the big ones 0), and a request waits rather than unload a model that is still answering. Two models answering at the same moment share the memory bandwidth: two Qwen4s wrote about 115 tok/s each (alone 155), when castor still loaded them together.
 
 ## Measuring memory
 
