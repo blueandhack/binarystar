@@ -93,7 +93,7 @@ All spelled the cat's sign and the poster right, as `qwen-image-2.1` did. Its pi
 
 The Magic Prompt rewrites the prompt into a 250–300-word JSON description with a LoRA on the text encoder, which is where its time goes. It made fuller scenes (the cat on a café windowsill with a mug) but invented things: more text on the sign ("OPEN", "$4.50"), birds, a second fox and an insect in the snow, and a dark disc for "a full moon". So the chat page sends the prompt as written. Given the same prompt, `sd-server` painted a transparency checkerboard behind the cat, and ComfyUI drew it in a café; ComfyUI was also faster, so the lab runs it there.
 
-In the same run `qwen-image-2.1`'s edits came out over-sharpened and grainy, and its autumn background smeared, where on 2026-12-12 (a golden retriever) they looked clean; not looked into yet.
+In that run `qwen-image-2.1`'s edits came out over-sharpened and grainy, and its autumn background smeared, but that was the test's doing: each edit used seed 42, the seed its picture had been made with. Edited with the seed that made it, a picture comes out over-sharpened, its snow tinted blue, with a third to two thirds of its pixels changed. That happened with two pictures and their own seeds (42 and 1234). Thirty other seeds on the same fox all came out clean, changing 11–14% of the pixels for a scarf. Redone with seed 7, the four edits were clean (57–60 s each, 96 s combining two), as on 2026-12-12. The chat page can't hit this: Open WebUI picks a new random seed (0 to 2^50) for every picture and every edit. A test that edits its own pictures must use a different seed for the edits.
 
 ## Qwen-Image 2.1 NSFW
 
