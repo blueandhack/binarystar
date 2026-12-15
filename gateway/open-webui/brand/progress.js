@@ -19,7 +19,7 @@
   const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
   function timeLeft(s) {
-    if (s < 10) return 'a few seconds left';
+    if (s < 5) return 'a few seconds left';
     if (s < 60) return `about ${Math.ceil(s / 5) * 5} s left`;
     let m = Math.floor(s / 60), r = Math.round((s % 60) / 10) * 10;
     if (r === 60) { m += 1; r = 0; }

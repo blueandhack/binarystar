@@ -9,11 +9,12 @@ or nothing at all for the image tool, until it is done. This follows each job wh
 - sd-server's pictures say nothing until they are done: only the time so far, and the estimate.
 
 Time left. While it samples: the time per step so far, times the steps left, plus how long the rest
-(decoding, saving) took the last few times for the same model and size. Before the first step (the
-model loading, the prompt being read): the usual total for the same model and size, less the time so
-far. Both come from the last five jobs of that kind, kept in DATA_DIR/binarystar-timings.json; with
-none yet, the time left shows once the steps start. The percent is the time so far over the time so
-far plus the time left, so it never goes back.
+(decoding, saving) took the last few times for the same model and size (never under a second: the
+first picture after Open WebUI starts got its last step message late, only once the picture was
+saved). Before the first step (the model loading, the prompt being read): the usual total for the
+same model and size, less the time so far. Both come from the last five jobs of that kind, kept in
+DATA_DIR/binarystar-timings.json; with none yet, the time left shows once the steps start. The
+percent is the time so far over the time so far plus the time left, so it never goes back.
 
 The chat gets two status lines per job, at its start ("Making the video") and its end ("Video made in
 2 min 3 s"). Open WebUI keeps every status line in the chat, so the running numbers are not status
@@ -39,7 +40,8 @@ JOB = contextvars.ContextVar("binarystar_progress_job", default=None)
 JOBS = {}               # the running jobs: id -> Job
 FILE = DATA_DIR / "binarystar-timings.json"
 KEEP = 5                # earlier jobs remembered per kind
-REST = {"picture": 3, "edit": 3, "video": 15}   # decoding and saving, until a job of that kind has run
+REST = {"picture": 4, "edit": 4, "video": 15}   # decoding and saving, until a job of that kind has run
+SHORTEST = 1.0          # a shorter rest is a late step message (a busy event loop), not a real one
 WORDS = {"picture": ("Making the picture", "Picture made in {}", "The picture stopped after {}"),
          "edit": ("Changing the picture", "Picture changed in {}", "The change stopped after {}"),
          "video": ("Making the video", "Video made in {}", "The video stopped after {}")}
@@ -92,7 +94,7 @@ class Job:
             self.stage, self.sampled = "finishing", self.sampled or now
 
     def usual(self, part):
-        seen = (TIMINGS.get(self.key) or {}).get(part) or []
+        seen = [s for s in (TIMINGS.get(self.key) or {}).get(part) or [] if part != "rest" or s >= SHORTEST]
         return statistics.median(seen) if seen else None
 
     def view(self):
@@ -130,7 +132,7 @@ class Job:
         end = time.monotonic()
         entry = TIMINGS.setdefault(self.key, {})
         entry["total"] = (entry.get("total") or [])[-(KEEP - 1):] + [round(end - self.start, 1)]
-        if self.sampled is not None:
+        if self.sampled is not None and end - self.sampled >= SHORTEST:
             entry["rest"] = (entry.get("rest") or [])[-(KEEP - 1):] + [round(end - self.sampled, 1)]
         try:
             tmp = FILE.with_suffix(".tmp")
