@@ -297,6 +297,14 @@ edit("utils/middleware.py",
      "async def convert_url_images_to_base64(form_data, user=None):\n    messages = form_data.get('messages', [])\n"
      "    from open_webui.utils.binarystar_references import label_pictures\n\n"
      "    label_pictures(messages)\n")
+# A text-only model gets a note in place of each picture (references.hide_pictures): after a chat
+# switched to it, the pictures sent earlier made its engine turn the whole request down.
+edit("routers/openai.py",
+     "    # Check model info and override the payload\n",
+     "    from open_webui.utils.binarystar_references import hide_pictures, reads_pictures\n\n"
+     "    if model_info and not reads_pictures(model_info) and isinstance(payload.get('messages'), list):\n"
+     "        payload['messages'] = hide_pictures(payload['messages'])\n\n"
+     "    # Check model info and override the payload\n")
 # A pose reference that came with other references is applied in a second edit (references._split),
 # before a Pose picker mannequin, on the new picture or the edited one alike.
 edit("tools/builtin.py",

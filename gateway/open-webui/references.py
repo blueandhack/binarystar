@@ -221,6 +221,42 @@ def label_pictures(messages) -> None:
         message["content"] = labelled
 
 
+HIDDEN_PICTURE = ("[A picture is here, but this model reads text only and cannot see it. To change it, pass "
+                  "the address written next to it to the image tool.]")
+
+
+def reads_pictures(model_info) -> bool:
+    """False for a model the chat page marks as text only (webui-models.py sets its vision from
+    llm/config's `in`); True for any other, and for a model the page knows nothing about."""
+    meta = (model_info.model_dump() if hasattr(model_info, "model_dump") else model_info or {}).get("meta") or {}
+    return bool((meta.get("capabilities") or {}).get("vision", True))
+
+
+def hide_pictures(messages):
+    """The messages for a text-only model: each picture swapped for a note (HIDDEN_PICTURE), its
+    [picture address: ...] label kept. The page will not attach a picture to such a model, but a chat
+    can switch to one after pictures were sent, and the engine then turned the whole request down
+    (Halogen: "this server does not accept images"). With the note the model still answers, and can
+    still pass the address to the image tool, which reads the picture on the server. A copy: the
+    messages given stay as they are, for the next model in the chat."""
+    messages = [dict(m) if isinstance(m, dict) else m for m in messages or []]
+    label_pictures(messages)    # gives each copied message a new content list
+    shown = []
+    for message in messages or []:
+        content = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(content, list) or not any(
+                isinstance(p, dict) and p.get("type") in ("image_url", "input_image") for p in content):
+            shown.append(message)
+            continue
+        parts = [{"type": "text", "text": HIDDEN_PICTURE}
+                 if isinstance(p, dict) and p.get("type") in ("image_url", "input_image") else p
+                 for p in content]
+        if all(isinstance(p, dict) and set(p) == {"type", "text"} and p["type"] == "text" for p in parts):
+            parts = "\n".join(p["text"] for p in parts)    # plain text, which every engine takes
+        shown.append({**message, "content": parts})
+    return shown
+
+
 ANY_FILE_ID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
 
