@@ -206,13 +206,13 @@
   }
 
   // On a phone, keep clear of the message box: if it reaches the bottom corner, sit on its top edge.
-  // With no message box on screen (Dictate swaps it for its recording bar, whose OK button is in
+  // With no message box on screen (Dictate hides it for its recording bar, whose OK button is in
   // that corner; a page without one) the badge hides instead of covering whatever is there.
   function dock() {
     if (!el || el.style.display === 'none') return;
     let bottom = 10, right = 12;
     const box = PHONE.matches && document.getElementById('message-input-container');
-    el.style.visibility = PHONE.matches && !box ? 'hidden' : '';
+    el.style.visibility = PHONE.matches && !(box && box.offsetHeight) ? 'hidden' : '';
     if (box) {
       const r = box.getBoundingClientRect(), top = innerHeight - 10 - el.offsetHeight;
       if (r.height && r.bottom > top && r.top < innerHeight - 10) {
