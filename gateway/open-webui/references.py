@@ -25,6 +25,8 @@ only from the catalogs' two image hosts and without following redirects, and kep
 WebUI's data volume (cache/binarystar-references).
 """
 import base64
+import collections
+import hashlib
 import json
 import mimetypes
 import os
@@ -145,72 +147,139 @@ def _message_text(metadata: dict | None) -> str:
 
 
 FILE_ADDRESS = re.compile(r"^/api/v1/files/([0-9a-fA-F-]{36})/content$")
+FILE_ID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+FILE_TAG = re.compile(r"<file [^>]*/>")
+
+
+def _file_address(url) -> str | None:
+    """A chat file's address, /api/v1/files/<id>/content, from that address (or a full one to it)
+    or from the bare file id the chat page gives an upload; else None."""
+    if not isinstance(url, str):
+        return None
+    if FILE_ID.match(url):
+        return f"/api/v1/files/{url}/content"
+    path = urllib.parse.urlsplit(url).path
+    return path if FILE_ADDRESS.match(path) else None
+
+
+def _address_picture_tag(match) -> str:
+    """One <file .../> tag of Open WebUI's <attached_files> list, with a picture's url as its address."""
+    tag = match.group(0)
+    if 'type="image"' not in tag and 'content_type="image/' not in tag:
+        return tag
+    return re.sub(r'url="([^"]*)"', lambda m: f'url="{_file_address(m.group(1)) or m.group(1)}"', tag, count=1)
+
+
+# A temporary chat's pictures reach the chat model as data, with no file id: the browser sends them
+# so, and nothing about them is stored. Each gets a short name from its content, kept here in RAM
+# (the newest PICTURE_NAMES), which the image tool turns back into the picture (_real_picture).
+PICTURE_NAMES: "collections.OrderedDict[str, str]" = collections.OrderedDict()
+PICTURE_NAMES_KEPT = 24
+PICTURE_NAME = re.compile(r"picture-[0-9a-f]{16}")
+
+
+def _picture_name(data_url: str) -> str:
+    name = "picture-" + hashlib.sha256(data_url.encode()).hexdigest()[:16]
+    PICTURE_NAMES[name] = data_url
+    PICTURE_NAMES.move_to_end(name)
+    while len(PICTURE_NAMES) > PICTURE_NAMES_KEPT:
+        PICTURE_NAMES.popitem(last=False)
+    return name
 
 
 def label_pictures(messages) -> None:
-    """Write each picture's address beside it in the user's messages, as the chat model gets them.
-    It sees the picture but not where it is, so it used to make one up for the image tool's
-    image_urls (an https:// address on some other site, a file name), which the guard below drops.
-    Run before the pictures become data URLs, so a message already sent on is not labelled twice."""
+    """Give the chat model each picture's address in the user's messages, as it gets them. It sees a
+    picture but used to have no usable address for it: a saved chat sends an upload as its bare file
+    id (also the url in the <attached_files> list written before the message), and a temporary chat
+    sends the picture itself. So the model made one up for the image tool's image_urls (an https://
+    address on some other site, a terminal path), or searched the terminal for the file. Each picture
+    is now followed by [picture address: /api/v1/files/<id>/content], or [picture address:
+    picture-<hash>] for one sent as data, and the list's url says the same. Runs again on a message
+    already sent on, so a picture already labelled is left as it is."""
     for message in messages or []:
         if not isinstance(message, dict) or message.get("role") != "user":
             continue
         if not isinstance(message.get("content"), list):
             continue
-        labelled = []
-        for part in message["content"]:
+        parts, labelled = message["content"], []
+        for i, part in enumerate(parts):
+            if isinstance(part, dict) and part.get("type") == "text" and "<attached_files>" in str(part.get("text")):
+                part = {**part, "text": FILE_TAG.sub(_address_picture_tag, part["text"])}
             labelled.append(part)
             if not isinstance(part, dict) or part.get("type") not in ("image_url", "input_image"):
                 continue
+            following = parts[i + 1] if i + 1 < len(parts) else None
+            if isinstance(following, dict) and str(following.get("text", "")).startswith("[picture address:"):
+                continue
             image = part.get("image_url")
             url = image.get("url") if isinstance(image, dict) else image
-            path = urllib.parse.urlsplit(url).path if isinstance(url, str) else ""
-            if FILE_ADDRESS.match(path):
-                labelled.append({"type": "text", "text": f"[picture address: {path}]"})
+            address = _file_address(url)
+            if not address and isinstance(url, str) and url.startswith("data:image/"):
+                address = _picture_name(url)
+            if address:
+                labelled.append({"type": "text", "text": f"[picture address: {address}]"})
         message["content"] = labelled
 
 
-async def _chat_file(path: str) -> str | None:
-    """path if it names a file this chat page holds (saved, or a temporary chat's in RAM), else None:
-    the chat model also gets a file's address wrong, by a character or two of its id."""
-    match = FILE_ADDRESS.match(path)
-    if not match:
-        return None
+ANY_FILE_ID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
+
+async def _chat_file(file_id: str) -> str | None:
+    """The address of file_id if this chat page holds it (saved, or a temporary chat's in RAM), else
+    None. Who may use it is checked by the edit itself (images.load_url_image), as for any address."""
     from open_webui.models.files import Files
 
     try:
-        return path if await Files.get_file_by_id(match.group(1)) else None
+        item = await Files.get_file_by_id(file_id)
     except Exception:
         return None
+    return f"/api/v1/files/{item.id}/content" if item else None
 
 
 async def _real_picture(url, metadata: dict | None):
-    """url if it can be a real picture, in the form the image tool takes, else None. Only a file this
-    chat page holds, a data URL, a web address the user wrote in the message, and a path on a terminal
-    the chat uses can be real. A full address to one of this page's files counts only when the user
-    wrote it: the chat model puts a real file's path on an invented site, often the previous picture's
-    when the user has just attached a new one."""
+    """url if it can be a real picture, in the form the image tool takes, else None.
+
+    The chat model gets each picture's file id and address, and mostly passes one of them. Sometimes
+    it wraps the right id in something it made up: a site (https://<invented>/proxy-att/..._<id>) or a
+    path on the terminal (/home/user/attachments/<id>, /home/user/<id>.jpg). So an address with the id
+    of a file this page holds in it is that file, whatever is around the id. Otherwise only a data
+    URL, a web address the user wrote in the message, and a path on a terminal the chat uses can be
+    real."""
     if not isinstance(url, str):
         return None
     if url.startswith("data:image/"):
         return url
-    if url.startswith("/api/v1/files/"):
-        return await _chat_file(url.split("?")[0])
-    if url.startswith(("http://", "https://")):
-        if url not in _message_text(metadata):
-            return None
+    named = PICTURE_NAME.search(url)
+    if named:
+        return PICTURE_NAMES.get(named.group(0))       # a temporary chat's picture, by its name
+    if url.startswith(("http://", "https://")) and url in _message_text(metadata):
         path = urllib.parse.urlsplit(url).path
-        return await _chat_file(path) if path.startswith("/api/v1/files/") else url
-    if url.startswith("/"):
+        match = ANY_FILE_ID.search(path) if path.startswith("/api/v1/files/") else None
+        return (await _chat_file(match.group(0))) if match else url
+    match = ANY_FILE_ID.search(url)
+    if match:
+        return await _chat_file(match.group(0).lower())
+    if url.startswith("/") and not url.startswith("/api/"):
         return url if (metadata or {}).get("machine_id") else None
     return None
 
 
+NO_PICTURE = ("No picture in this chat has that address. Pass the address written beside the picture as "
+              "[picture address: ...], or the url a tool gave for one it made; for a picture attached to this "
+              "message, leave image_urls out.")
+
+
 async def given_images(image_urls, metadata: dict | None) -> list | None:
     """The pictures for the image tool: those the chat model passed that can be real (_real_picture),
-    or else the message's uploads. With neither, what it passed is kept, so the tool's error tells it."""
+    or else the message's uploads. With neither, the tool answers with NO_PICTURE, so the model can
+    try again, rather than drawing a new picture or sending the image model a broken address."""
     kept = [u for u in [await _real_picture(x, metadata) for x in image_urls or []] if u]
-    return kept or uploaded_images(metadata) or (list(image_urls) if image_urls else None)
+    if kept or not image_urls:
+        return kept or uploaded_images(metadata) or None
+    uploads = uploaded_images(metadata)
+    if not uploads:
+        raise ValueError(NO_PICTURE)
+    return uploads
 
 
 def adult_refusal(metadata: dict | None, user) -> str | None:
