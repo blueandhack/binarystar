@@ -12,9 +12,11 @@ Time left. While it samples: the time per step so far, times the steps left, plu
 (decoding, saving) took the last few times for the same model and size (never under a second: the
 first picture after Open WebUI starts got its last step message late, only once the picture was
 saved). Before the first step (the model loading, the prompt being read): the usual total for the
-same model and size, less the time so far. Both come from the last five jobs of that kind, kept in
-DATA_DIR/binarystar-timings.json; with none yet, the time left shows once the steps start. The
-percent is the time so far over the time so far plus the time left, so it never goes back.
+same model and size, less the time so far; past the usual wait before the first step (a model that
+had to load first), no number until the steps start, so the percent stops at that wait's share. Both
+come from the last five jobs of that kind, kept in DATA_DIR/binarystar-timings.json; with none yet,
+the time left shows once the steps start. The percent is the time so far over the time so far plus
+the time left, so it never goes back.
 
 The chat gets two status lines per job, at its start ("Making the video") and its end ("Video made in
 2 min 3 s"). Open WebUI keeps every status line in the chat, so the running numbers are not status
@@ -74,6 +76,7 @@ class Job:
         self.first = None                 # (time, step) when the first step of this pass was seen
         self.seen = None                  # when the latest step was seen
         self.sampled = None               # when the first pass of sampling ended
+        self.stepped = None               # when the first step of all was seen
         self.shown = 0                    # the highest percent given, so it never goes back
 
     def update(self, stage, done=None, total=None):
@@ -86,6 +89,7 @@ class Job:
                 self.step, self.seen = done, now
                 if self.first is None:
                     self.first = (now, done)
+                    self.stepped = self.stepped or now
             if done and done >= total:
                 self.stage, self.sampled = "finishing", self.sampled or now
             else:
@@ -100,7 +104,7 @@ class Job:
     def view(self):
         now = time.monotonic()
         elapsed = now - self.start
-        total, rest = self.usual("total"), self.usual("rest")
+        total, rest, before = self.usual("total"), self.usual("rest"), self.usual("before")
         left = None
         if self.stage == "sampling" and self.sampled is not None and rest is not None:
             left = rest - (now - self.sampled)            # a later pass: part of the rest
@@ -111,6 +115,9 @@ class Job:
                 left = sampling + (REST[self.kind] if rest is None else rest)
         elif self.stage == "finishing":
             left = (REST[self.kind] if rest is None else rest) - (now - self.sampled)
+        elif total is not None and before is not None:
+            if elapsed < before:            # past the usual wait (a model loading): no number to give
+                left = before - elapsed + max(0.0, total - before)
         elif total is not None:
             left = total - elapsed
         if left is not None and left < 1:
@@ -133,6 +140,8 @@ class Job:
         end = time.monotonic()
         entry = TIMINGS.setdefault(self.key, {})
         entry["total"] = (entry.get("total") or [])[-(KEEP - 1):] + [round(end - self.start, 1)]
+        if self.stepped is not None:
+            entry["before"] = (entry.get("before") or [])[-(KEEP - 1):] + [round(self.stepped - self.start, 1)]
         if self.sampled is not None and end - self.sampled >= SHORTEST:
             entry["rest"] = (entry.get("rest") or [])[-(KEEP - 1):] + [round(end - self.sampled, 1)]
         try:

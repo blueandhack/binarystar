@@ -34,7 +34,7 @@
     else if (job.stage === 'finishing') out.push('finishing');
     else if (job.stage === 'starting') out.push('loading');
     out.push(`${clock(job.elapsed)} so far`);
-    return out.join(' · ');
+    return out;
   }
 
   // The status lines of jobs still running, each with the message it belongs to.
@@ -59,8 +59,14 @@
     }
     const known = job && job.percent != null;
     box.classList.toggle('bstar-progress-running', !known);
-    box.querySelector('span').style.width = known ? `${job.percent}%` : '';
-    box.querySelector('.bstar-progress-text').textContent = job ? words(job) : '';
+    box.querySelector('.bstar-progress-bar span').style.width = known ? `${job.percent}%` : '';
+    // Each part in its own span that never breaks, so a narrow phone wraps only between parts.
+    const text = box.querySelector('.bstar-progress-text');
+    text.replaceChildren(...(job ? words(job) : []).flatMap((w, i) => {
+      const part = document.createElement('span');
+      part.textContent = w;
+      return i ? [' · ', part] : [part];
+    }));
   }
 
   async function tick() {
