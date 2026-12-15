@@ -1,4 +1,4 @@
-"""Wire private_chats.py, vpn_status.py, poses.py, references.py and the picture size menu into Open WebUI (run by the image build in gateway/compose.yaml).
+"""Wire private_chats.py, vpn_status.py, poses.py, references.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
 
 Each change finds its place by an exact piece of Open WebUI's code that must occur once. When a new
 Open WebUI moves one, the build stops here with the file and the text it looked for, and the
@@ -126,6 +126,29 @@ for rel in ("utils/images/connections.py", "utils/videos/connections.py"):
          "                    'name': (config.get('model_names') or {}).get(model_id) or model_id\n"
          "                    or connection.get('name') or connection['id'],\n")
 
+# The video size chosen in the same menu rides on the Video feature the same way,
+# features.video_generation = {..., 'size': 'WxH'}, and wins over a size the chat model asks for. Only
+# these shapes are taken, all about the area of the standard 640x352 (multiples of 32), which LTX-2.5
+# decodes without hanging pollux's GPU (gateway/videos.py); anything else is ignored.
+edit("utils/videos/connections.py",
+     "def get_requested_video_model(metadata: dict | None) -> str | None:\n",
+     "BINARYSTAR_VIDEO_SIZES = {'640x352', '352x640', '480x480', '576x384', '384x576'}\n\n\n"
+     "def get_requested_video_size(metadata: dict | None) -> str | None:\n"
+     "    requested = ((metadata or {}).get('features') or {}).get('video_generation')\n"
+     "    size = requested.get('size') if isinstance(requested, dict) else None\n"
+     "    return size if size in BINARYSTAR_VIDEO_SIZES else None\n\n\n"
+     "def get_requested_video_model(metadata: dict | None) -> str | None:\n")
+edit("tools/builtin.py",
+     "                seconds=seconds,\n"
+     "                size=size,\n"
+     "                image=image_url,\n",
+     "                seconds=seconds,\n"
+     "                size=get_requested_video_size(__metadata__) or size,\n"
+     "                image=image_url,\n")
+edit("tools/builtin.py",
+     "from open_webui.utils.videos.connections import get_requested_video_model\n",
+     "from open_webui.utils.videos.connections import get_requested_video_model, get_requested_video_size\n")
+
 # The Pose picker (poses.py; its + menu row is brand/image-pose.js): its routes, beside the VPN's.
 shutil.copy(HERE / "poses.py", APP / "utils" / "binarystar_poses.py")
 shutil.copy(HERE / "pose-editor.html", APP / "utils" / "binarystar_pose_editor.html")   # its pose editor
@@ -233,7 +256,7 @@ edit("tools/builtin.py",
      "        refs = await reference_images(__metadata__)\n",
      "        refusal = adult_refusal(__metadata__, user)\n"
      "        if refusal:\n            return JSONCodec.dumps({'error': refusal})\n"
-     "        image_urls = given_images(image_urls, __metadata__)\n"
+     "        image_urls = await given_images(image_urls, __metadata__)\n"
      "        refs = await reference_images(__metadata__)\n")
 edit("tools/builtin.py",
      "from open_webui.utils.binarystar_references import reference_form, reference_images\n",
@@ -250,7 +273,16 @@ edit("utils/middleware.py",
 edit("tools/builtin.py",
      "    :param image_urls: Source image URLs or absolute file paths to modify or use as composition inputs (optional)\n",
      "    :param image_urls: Source image URLs or absolute file paths to modify or use as composition inputs (optional;\n"
-     "        leave it out for a picture the user attached to this message, which is then used; never invent an address)\n")
+     "        a picture in the chat has its address written beside it as [picture address: ...], and a picture a tool\n"
+     "        made has its url in the tool's result: copy one of those exactly. Leave it out for a picture the user\n"
+     "        attached to this message, which is then used. Never invent an address)\n")
+# The chat model gets each picture in the conversation with its address beside it (references.label_pictures),
+# so it can name the one to change instead of making an address up.
+edit("utils/middleware.py",
+     "async def convert_url_images_to_base64(form_data, user=None):\n    messages = form_data.get('messages', [])\n",
+     "async def convert_url_images_to_base64(form_data, user=None):\n    messages = form_data.get('messages', [])\n"
+     "    from open_webui.utils.binarystar_references import label_pictures\n\n"
+     "    label_pictures(messages)\n")
 # A pose reference that came with other references is applied in a second edit (references._split),
 # before a Pose picker mannequin, on the new picture or the edited one alike.
 edit("tools/builtin.py",

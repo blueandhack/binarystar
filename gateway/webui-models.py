@@ -184,7 +184,8 @@ IMAGE_CONNECTIONS = [
 # Video (README, "Video"): MiniMax H3 and LTX-2.5 on pollux, reached through the videos container
 # (gateway/videos.py), which speaks OpenAI's video API and turns sd-server's AVI into MP4. 5 s at 640x352
 # by default (H3 about 2.5 min, LTX about 100 s); a chat can ask for up to 10 s, or with H3 5 s at up to
-# 864x480. H3 is the default; + -> Video lets a chat pick LTX. Written with SETTINGS.
+# 864x480. + -> Video's Size row (brand/image-size.js) picks the shape: square, 3:2, 2:3, 16:9 or 9:16.
+# H3 is the default; + -> Video lets a chat pick LTX. Written with SETTINGS.
 VIDEO_CONNECTION = {"id": "binarystar-video", "name": "Video", "type": "openai",
                     "url": "http://videos:8000/v1", "key": "",
                     "config": {"enable": True, "model_ids": ["minimax-h3", "ltx-2.5"], "auth_type": "none",

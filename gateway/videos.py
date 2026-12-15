@@ -31,11 +31,14 @@ PORT = int(os.environ.get("PORT", "8000"))
 
 # What a request may ask for. Time grows faster than length or size (pollux, README "Video"): with H3,
 # 5 s at 640x352 takes ~2.5 min, 5 s at 864x480 ~6 min. Open WebUI gives up after 15 min, so bigger
-# videos are limited to 5 s. LTX-2.5 stays at 640x352: larger sizes hung pollux's GPU while decoding LTX-2.3.
+# videos are limited to 5 s. LTX-2.5 stays at about 640x352's area: larger sizes hung pollux's GPU while
+# decoding LTX-2.3 (768x512). SMALL_AREA holds the shapes of the chat page's Size row (brand/image-size.js:
+# 640x352, 352x640, 480x480, 576x384, 384x576), the largest 480x480; LTX-2.5 decodes each of them.
 # frames: how many frames a length takes (H3 rounds the count itself; LTX needs 8n+1).
+SMALL_AREA = 480 * 480
 MODELS = {
     "minimax-h3": {"max_area": 864 * 480, "frames": lambda s: s * 24},
-    "ltx-2.5": {"max_area": 640 * 352, "frames": lambda s: s * 24 + 1},
+    "ltx-2.5": {"max_area": SMALL_AREA, "frames": lambda s: s * 24 + 1},
 }
 DEFAULT_MODEL = "minimax-h3"
 DEFAULT_SIZE, DEFAULT_SECONDS = (640, 352), 5
@@ -83,7 +86,7 @@ def seconds_of(text, size):
         s = int(float(text))
     except (TypeError, ValueError):
         s = DEFAULT_SECONDS
-    limit = MAX_SECONDS if size[0] * size[1] <= DEFAULT_SIZE[0] * DEFAULT_SIZE[1] else MAX_SECONDS_LARGE
+    limit = MAX_SECONDS if size[0] * size[1] <= SMALL_AREA else MAX_SECONDS_LARGE
     return max(1, min(s, limit))
 
 
