@@ -27,6 +27,8 @@
      the Desktop's shows the desktop at its own size (1:1) and pans it (Move).
    - Voice mode's centre as an instrument: the model's picture in a ring that follows the
      microphone, and a dial a square orbits (listening, thinking, speaking, muted).
+   - The + menu's Image and Video rows name their model on the button that opens the list of
+     models ("Default >"), which on a phone is otherwise a bare chevron beside the switch.
    - Back (Android's gesture, Safari's edge swipe) closes the sheet, dialog, picture, split panel
      or side panel that is open, topmost first, before it leaves the page. */
 (() => {
@@ -684,6 +686,18 @@
   });
   for (const type of ['click', 'touchend', 'keyup']) document.addEventListener(type, () => setTimeout(schedule, 300), { passive: true });
 
+  /* ---- the + menu's Image and Video model ---- */
+  // On a phone the chevron that opens a row's list of models is a framed button that names the
+  // model (custom.css draws data-model there); the row's name, which turns the feature on and off,
+  // drops it.
+  function choosers() {
+    for (const b of document.querySelectorAll('[aria-label="Choose image model"],[aria-label="Choose video model"]')) {
+      const name = b.parentElement?.previousElementSibling?.querySelector('.truncate>span')?.textContent.trim();
+      if (name && b.dataset.model !== name) b.dataset.model = name;
+      else if (!name && b.dataset.model) delete b.dataset.model;
+    }
+  }
+
   let queued = false;
   const tidyAll = () => {
     queued = false;
@@ -691,6 +705,7 @@
     rows();
     settings();
     orb();
+    choosers();
     schedule();
   };
   new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(tidyAll); } })

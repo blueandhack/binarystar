@@ -522,6 +522,10 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  :is(body>div:has(>* #model-selector-list)>*,body>[data-dropdown] .app-dropdown-menu,body>div>.app-dropdown-menu){width:auto!important;
   max-width:none!important;max-height:none!important;border:0!important;background:none!important}
  #model-selector-list{max-height:62dvh!important}
+ /* the model picker's sheet goes higher than a menu's, so its list shows every model at once
+    (see its rows, below) */
+ body>div:has(>* #model-selector-list){max-height:92dvh!important}
+ body>div:has(>* #model-selector-list) #model-selector-list{max-height:calc(92dvh - 150px)!important}
  /* the other kind of dropdown (no data-dropdown: the calendar's views) is a sheet too, its plain
     buttons rows like a menu's */
  body>div:not([data-dropdown])>.app-dropdown-menu>button{height:auto;min-height:48px;font-size:16px}
@@ -659,6 +663,19 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
   line-height:1.35;color:var(--bstar-mute);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
  #model-selector-list [class*="group-hover/item:opacity-100"]{opacity:.55}
  div:has(>.group>#model-selector-list)>.justify-end>button.text-\[0\.65rem\]{font-size:13px;padding-inline:12px}
+ /* On a phone the description takes one line, not two: a row is 60 px instead of 74 to 150, and
+    with the taller sheet every model shows at once (five or six did, the rest a scroll away) */
+ #model-selector-list>button>div:first-child>div:first-child>.shrink-0>.sr-only{-webkit-line-clamp:1}
+ /* The + menu's Image and Video rows: tapping the name turns the feature on and off, and the only way
+    to the list of models was a bare 44 px chevron squeezed against the switch. The chevron is a
+    framed button that names the model it changes, "Default >" (touch.js copies the name from the
+    row, which then drops it), so the row reads: Image [Default >] [switch]. */
+ .app-dropdown-menu [role=menuitemcheckbox]:has(~div>:is([aria-label="Choose image model"],[aria-label="Choose video model"])[data-model]) .truncate>span{display:none}
+ .app-dropdown-menu :is([aria-label="Choose image model"],[aria-label="Choose video model"])[data-model]{gap:4px;max-width:168px;
+  min-height:36px!important;padding:0 4px 0 10px;border:1px solid var(--bstar-hair);color:var(--bstar-ink)!important;font-size:14px;white-space:nowrap}
+ .app-dropdown-menu :is([aria-label="Choose image model"],[aria-label="Choose video model"])[data-model]::before{content:attr(data-model);
+  min-width:0;overflow:hidden;text-overflow:ellipsis}
+ .app-dropdown-menu :is([aria-label="Choose image model"],[aria-label="Choose video model"])[data-model] svg{flex:none}
 }
 @keyframes bstar-sheet{from{translate:0 100%}}
 @keyframes bstar-fade{from{opacity:0}}
