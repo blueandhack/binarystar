@@ -207,6 +207,7 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
 #bstar-pull b{position:absolute;inset:0 auto 0 0;background:var(--bstar-ink)}
 #bstar-pull i.busy b{width:100%!important;animation:bstar-busy .8s linear infinite}
 @keyframes bstar-busy{50%{opacity:.35}}
+@keyframes bstar-live{50%{opacity:.15}}
 @media (prefers-reduced-motion:reduce){#bstar-pull.back{transition:none}#bstar-pull i.busy b{animation:none}}
 
 /* Touch screens: sized for a fingertip. Open WebUI sizes the page from html's font-size times its
@@ -343,6 +344,36 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  #bstar-actions.bstar-vpn-sheet dd{margin:0;text-align:end}
  #bstar-actions.bstar-vpn-sheet .ba-row{border-top:1px solid var(--bstar-hair)}
  #bstar-actions.bstar-vpn-sheet dl+.ba-row{border-top:0}
+ /* Voice mode (the split panel's Voice tab). Its controls were three bare icons with no names: End
+    call an x like any close button, Mute the same microphone muted or not. They are a ruled strip of
+    named 76 px cells across the bottom, End call in red, Unmute in ink while muted. The status is a
+    tag in the hub's type: its square blinks while listening, holds while thinking or speaking, and
+    turns red while muted. */
+ #chat-panel-voice-view>div{padding-inline:0;padding-bottom:env(safe-area-inset-bottom)}
+ #chat-panel-voice-view>div>div:last-child{gap:0;padding-bottom:0}
+ #chat-panel-voice-view [role=status]{margin-bottom:20px;font:500 15px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--bstar-ink)}
+ #chat-panel-voice-view [role=status]>button{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;font:inherit;
+  letter-spacing:inherit;text-transform:inherit}
+ #chat-panel-voice-view [role=status]>button::before{content:"";width:10px;height:10px;flex:none;background:currentColor;
+  animation:bstar-live 1.6s steps(2,jump-none) infinite}
+ #chat-panel-voice-view:has(svg .spinner_qM83) [role=status]>button::before,#chat-panel-voice-view:has(button[aria-label=Unmute]) [role=status]>button::before{animation:none}
+ #chat-panel-voice-view:has(button[aria-label=Unmute]) [role=status]{color:var(--bstar-red)}
+ #chat-panel-voice-view .z-10.gap-4:has(button[aria-label="End call"]){display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;width:100%;
+  border-top:1px solid var(--bstar-hair)}
+ #chat-panel-voice-view .z-10.gap-4:has(button[aria-label="End call"])>div,#chat-panel-voice-view .z-10.gap-4:has(button[aria-label="End call"]) div:has(>button){display:contents}
+ #chat-panel-voice-view .z-10.gap-4 button[aria-label]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;height:76px;
+  padding:0;border-radius:0!important;background:none!important;color:var(--bstar-ink)!important}
+ #chat-panel-voice-view .z-10.gap-4 button[aria-label]+button[aria-label],#chat-panel-voice-view .z-10.gap-4 :is(div,button)~:is(div,button) button[aria-label],#chat-panel-voice-view .z-10.gap-4>div~button[aria-label]{
+  border-inline-start:1px solid var(--bstar-hair)}
+ #chat-panel-voice-view .z-10.gap-4 button[aria-label] svg{width:24px;height:24px}
+ #chat-panel-voice-view .z-10.gap-4 button[aria-label]::after{content:attr(aria-label);font:500 11px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase}
+ #chat-panel-voice-view .z-10.gap-4 button[aria-label=Unmute]{background:var(--bstar-ink)!important;color:var(--app-bg)!important}
+ #chat-panel-voice-view .z-10.gap-4 button[aria-label="End call"]{background:var(--bstar-red)!important;color:#fff!important}
+ /* Hiding the panel leaves the call running, microphone open, with nothing on the chat to say so:
+    the message box's Voice mode button (which brings the call back) turns red and blinks meanwhile */
+ body:has(#chat-panel-voice-view button[aria-label="End call"]) button[aria-label="Voice mode"]{background:var(--bstar-red)!important;color:#fff!important}
+ body:has(#chat-panel-voice-view button[aria-label="End call"]) button[aria-label="Voice mode"] svg{animation:bstar-live 1.6s steps(2,jump-none) infinite}
+ @media (prefers-reduced-motion:reduce){#chat-panel-voice-view [role=status]>button::before,button[aria-label="Voice mode"] svg{animation:none!important}}
  #messages-container button:has(>[class*=line-clamp]),#messages-container button.w-full,
  #messages-container [role=button]{min-height:44px}
  #messages-container [role=button]{display:flex;align-items:center}
