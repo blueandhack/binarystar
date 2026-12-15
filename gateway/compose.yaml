@@ -103,7 +103,8 @@ services:
         # image-references.js (its Pose picker and References sheet), and image-viewer.js (the
         # picture viewer: the chat's pictures in a strip, previous and next, zoom, copy, download).
         # Open WebUI serves /static without Cache-Control, so a browser could keep running an old
-        # script for a while after a rebuild: these script tags carry the file's hash (?v=).
+        # script for a while after a rebuild: these script tags carry the file's hash (?v=), and so
+        # does custom.css's link (a phone kept the old styles after a deploy).
         COPY open-webui/brand/ /tmp/brand/
         RUN set -e; cd /app/build; \
             for f in custom.css loader.js favicon.png favicon-96x96.png favicon.ico favicon.svg apple-touch-icon.png; do \
@@ -118,6 +119,8 @@ services:
             loader='<script src="/static/loader.js" defer crossorigin="use-credentials"></script>'; \
             [ "$$(grep -cF "$$loader" index.html)" -eq 1 ] || { echo "brand: index.html no longer loads /static/loader.js once" >&2; exit 1; }; \
             v() { sha256sum "static/$$1" | cut -c1-12; }; \
+            sed -i "s#href=\"/static/custom.css\"#href=\"/static/custom.css?v=$$(v custom.css)\"#" index.html; \
+            grep -q '/static/custom.css?v=' index.html || { echo "brand: index.html no longer links /static/custom.css" >&2; exit 1; }; \
             sed -i "s#$$loader#<script src=\"/static/loader.js?v=$$(v loader.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/touch.js?v=$$(v touch.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-size.js?v=$$(v image-size.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-chips.js?v=$$(v image-chips.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-pose.js?v=$$(v image-pose.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-references.js?v=$$(v image-references.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-viewer.js?v=$$(v image-viewer.js)\" defer crossorigin=\"use-credentials\"></script><meta name=\"apple-mobile-web-app-capable\" content=\"yes\" /><meta name=\"mobile-web-app-capable\" content=\"yes\" /><meta name=\"apple-mobile-web-app-status-bar-style\" content=\"default\" /><meta name=\"apple-mobile-web-app-title\" content=\"Binary Star\" />#" index.html; \
             grep -q '/static/touch.js' index.html; grep -q '/static/image-size.js' index.html; grep -q '/static/image-chips.js' index.html; grep -q '/static/image-pose.js' index.html; grep -q '/static/image-references.js' index.html; grep -q '/static/image-viewer.js' index.html; \
             rm -rf /tmp/brand
