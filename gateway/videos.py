@@ -4,7 +4,7 @@
 Open WebUI's video button (+ -> Video) speaks OpenAI's video API: create a job with POST /v1/videos,
 check GET /v1/videos/{id} until it is done, then download GET /v1/videos/{id}/content. pollux's model
 server runs two video models with sd-server (llm/config/pollux.yaml, README "Video"): MiniMax H3 as
-"minimax-h3" and LTX-2.3 as "ltx-2.3". sd-server has its own job API (/sdcpp/v1/vid_gen) and makes
+"minimax-h3" and LTX-2.5 as "ltx-2.5". sd-server has its own job API (/sdcpp/v1/vid_gen) and makes
 AVI with uncompressed sound. This turns one into the other and makes the AVI an MP4 that browsers
 play, with the sound evened out (H3 makes quiet scenes very quiet and loud ones clip).
 
@@ -31,11 +31,11 @@ PORT = int(os.environ.get("PORT", "8000"))
 
 # What a request may ask for. Time grows faster than length or size (pollux, README "Video"): with H3,
 # 5 s at 640x352 takes ~2.5 min, 5 s at 864x480 ~6 min. Open WebUI gives up after 15 min, so bigger
-# videos are limited to 5 s. LTX-2.3 stays at 640x352: larger sizes hang pollux's GPU while decoding.
+# videos are limited to 5 s. LTX-2.5 stays at 640x352: larger sizes hung pollux's GPU while decoding LTX-2.3.
 # frames: how many frames a length takes (H3 rounds the count itself; LTX needs 8n+1).
 MODELS = {
     "minimax-h3": {"max_area": 864 * 480, "frames": lambda s: s * 24},
-    "ltx-2.3": {"max_area": 640 * 352, "frames": lambda s: s * 24 + 1},
+    "ltx-2.5": {"max_area": 640 * 352, "frames": lambda s: s * 24 + 1},
 }
 DEFAULT_MODEL = "minimax-h3"
 DEFAULT_SIZE, DEFAULT_SECONDS = (640, 352), 5

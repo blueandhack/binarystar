@@ -29,3 +29,18 @@ At 768x512 it still hangs unless the tiles are 2 frames (`--extra-tiling-args te
 Wan 2.2 TI2V 5B (Alibaba, Apache 2.0) has no sound, needs 20 steps with guidance (two passes each), and was slower than H3: 430 s at 640x352, where the fox only showed in a corner for the last second; at its own 1280x704 it sampled for 35 minutes and then hung the GPU in decoding.
 
 Its files are kept on the NAS only (`QuantStack/Wan2.2-TI2V-5B-GGUF` and `city96/umt5-xxl-encoder-gguf`; `./models/nas.sh pull` brings one back). Kandinsky 6 Video is not in this `sd-server` build (only Kandinsky's image upscaler is).
+
+## LTX-2.5
+
+**LTX-2.5 Distilled** against LTX-2.3 Distilled 1.1 (tested 2026-12-14 on pollux, both on `sd-server` master-1243 with the same flags: 8 steps, CFG 1, 640x352, 24 fps, `--temporal-tiling`, seed 42; the five requests the chat page sends, through `/sdcpp/v1/vid_gen`). LTX-2.5 ran at Q8_0 (unsloth) with LTX's Gemma 4 12B encoder converted to Q8_0, the "conv" video decoder and the audio decoder.
+
+| | LTX-2.3 | LTX-2.5 |
+|---|---|---|
+| A fox trotting through snow, tracking shot, 5 s | 104 s | 102 s |
+| A woman in a raincoat who says "It's finally raining!", 5 s | 88 s | 92 s |
+| Waves on volcanic rocks, drone shot, 5 s | 88 s | 90 s |
+| The fox picture turning to the camera and walking toward it, 5 s | 120 s | 122 s |
+| The fox stopping, sniffing, then leaping into a snowdrift, 10 s | 192 s | 196 s |
+| Peak memory, a 10 s video | 41.7 GiB | 44.0 GiB |
+
+LTX-2.5 followed the prompts more closely: rain falling on a wet street where LTX-2.3's street stayed dry, the leap into the snowdrift that LTX-2.3's fox never made, the fox looking at the camera as asked where LTX-2.3's turned away, and the tracking shot at the fox's height (with more motion blur) where LTX-2.3 filmed it from a distance. Both spoke the woman's line; the chat page's speech to text heard "Oh, it's finally raining." from LTX-2.3 and "It's finally raining." from LTX-2.5. It took LTX-2.3's place the same day.

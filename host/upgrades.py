@@ -398,10 +398,11 @@ def pending(dash):
             have = deps.get(dep) or next((v for k, v in deps.items() if k.endswith("/" + dep) or dep.endswith("/" + k)), [])
             # One name can be pinned at several versions (python 3.15-alpine in compose files, 3.12-slim
             # for ComfyUI): keep the places this update moves, those Renovate offers the new version.
-            moves = [h for h in have if to and any(u != h[1] and ver(u) == ver(to) for u in h[2])]
+            # A new build of the same tag (Updates: `3.15-alpine` for 3.15-alpine@sha256:...) moves nothing.
+            moves = [h for h in have if to and any(u != h[1].split("@")[0] and ver(u) == ver(to) for u in h[2])]
             if moves and "digest" not in title:
                 have = moves
-                to = next(u for u in moves[0][2] if u != moves[0][1] and ver(u) == ver(to))
+                to = next(u for u in moves[0][2] if u != moves[0][1].split("@")[0] and ver(u) == ver(to))
             files = sorted({f for f, *_ in have} | {f for n in names for f, *_ in deps.get(n, [])})
             frm = next((cur for _, cur, _ in have), "")
             frm = frm.split("@")[0] if "digest" not in title else (re.search(r"sha256:([0-9a-f]{7})", frm) or [None, ""])[1]

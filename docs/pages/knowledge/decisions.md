@@ -32,6 +32,22 @@ A 6 MB download (60 s at 100 KB/s) that started before the switch finished whole
 
 NordVPN took at most five connections at once from the one key: with seven, two never connected until two others stopped. A tunnel that reconnects while all five are in use is refused by server after server for about five minutes (290 s in one test, against 11 s with one free), so the lab uses four and leaves one free.
 
+## Transcribe speech with Cohere Transcribe 2
+
+Until 2026-12-14 the chat page's microphone went to Whisper `large-v3-turbo` inside Open WebUI (faster-whisper on the CPU, int8, beam size 5, voice-activity filter, language detected). Cohere Transcribe 2 (Q8_0, 2.35 GB, MIT-licensed [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) 0.6.0) replaced it after both transcribed the same 420 clips on pollux (62 min): 120 each from LibriSpeech test-clean and test-other, 60 each from FLEURS English, Spanish and Mandarin. Both were scored after Whisper's English text normalizer, Mandarin by character.
+
+| Error rate | Whisper large-v3-turbo | Cohere Transcribe 2 |
+|---|---|---|
+| LibriSpeech clean | 2.28% | 1.55% |
+| LibriSpeech other | 4.16% | 2.95% |
+| FLEURS English | 7.60% | 5.25% |
+| FLEURS Spanish | 3.02% | 2.16% |
+| FLEURS Mandarin (characters) | 5.40% | 3.94% |
+| All | 4.27% | 3.02% |
+| Time per clip, 8.9 s on average, CPU | 4.5 s (1.9× realtime) | 0.5 s (17.8× realtime) |
+
+On the GPU (Vulkan) Cohere wrote the same text in 0.16 s a clip (56× realtime), but the lab runs it on the CPU, so it takes neither GPU memory nor a llama-swap slot. Without a language it detected Mandarin, Spanish and English itself. It knows 14 languages (English, French, German, Italian, Spanish, Portuguese, Greek, Dutch, Polish, Chinese, Japanese, Korean, Vietnamese, Arabic) against Whisper's 99: speech in any other comes out wrong. To go back, set `audio.stt.engine` to `""` in `gateway/webui-models.py`, which turns Whisper on again.
+
 ## Record the next decision
 
 Keep the choice and its reason here. Link to a dated test with the box, model, engine version, settings, task, result and known limitations. Put current instructions in the relevant guide and keep proposed tests in [experiments](experiments.md).

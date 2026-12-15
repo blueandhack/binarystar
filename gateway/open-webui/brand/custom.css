@@ -35,6 +35,12 @@ html.dark{--app-bg:#151513;--app-fg:#F2F1EC}
 /* In the dark, Open WebUI darkens --app-bg by 60% for the page and 20% for panels, which turns the
    carbon to black. Keep the carbon, with panels a shade lighter, as paper2 is on the hub. */
 html.dark{--app-base-1000:var(--app-bg);--app-base-950:color-mix(in oklab,var(--app-fg) 4%,var(--app-bg))}
+/* White text on a blue or green that the palette above turned to ink (the calendar's today) takes
+   the paper, or it vanishes in the dark theme */
+:is(.bg-blue-300,.bg-blue-400,.bg-blue-500,.bg-blue-600,.bg-blue-700,.bg-blue-800,.bg-blue-900,.bg-blue-950,
+ .bg-green-400,.bg-green-500,.bg-green-600,.bg-emerald-400,.bg-emerald-500,.bg-emerald-600).text-white{color:var(--app-bg)}
+/* A search's matches in ink, not the browser's default yellow */
+mark{background:var(--bstar-ink);color:var(--app-bg)}
 
 /* Paper grain, as on the hub: a faint noise over the whole sheet (light theme only). */
 html:not(.dark) body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:2147483646;opacity:.55;
@@ -57,7 +63,7 @@ html:not(.dark) body::after{content:"";position:fixed;inset:0;pointer-events:non
  .markdown-prose th{border-bottom:1px solid var(--bstar-ink)!important}
  .markdown-prose td{border-bottom:1px solid var(--bstar-hair)!important}
  /* on a phone the model picker is a bottom sheet (below), whose panel needs no frame of its own */
- @media (pointer:coarse) and (max-width:767px){:is(body>div:has(>* #model-selector-list)>*,body>[data-dropdown] .app-dropdown-menu){border:0!important}}
+ @media (pointer:coarse) and (max-width:767px){:is(body>div:has(>* #model-selector-list)>*,body>[data-dropdown] .app-dropdown-menu,body>div>.app-dropdown-menu){border:0!important}}
 }
 /* Open WebUI's own keyboard focus ring, in ink instead of the blue it writes as a fixed colour. */
 :focus-visible{outline-color:var(--bstar-ink)!important}
@@ -73,6 +79,9 @@ a{text-decoration-thickness:1px;text-underline-offset:2px}
 #response-message-model-name,
 .markdown-prose thead{
  font:500 10.5px/1.2 var(--font-mono)!important;letter-spacing:.09em;text-transform:uppercase}
+/* the side panel's Folders and Chats heads are buttons inside their h2, which Tailwind sets back to
+   mixed case */
+[aria-label="Chat history"] h2 button{text-transform:inherit}
 /* Figures that change (ages, counts, shortcuts) in the mono. */
 [aria-label="Chat history"] [role=listitem] .shrink-0.text-\[0\.625rem\],
 #activity-heading~* .tabular-nums,
@@ -198,6 +207,9 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
 #bstar-pull b{position:absolute;inset:0 auto 0 0;background:var(--bstar-ink)}
 #bstar-pull i.busy b{width:100%!important;animation:bstar-busy .8s linear infinite}
 @keyframes bstar-busy{50%{opacity:.35}}
+@keyframes bstar-live{50%{opacity:.15}}
+@keyframes bstar-orbit{to{rotate:1turn}}
+@keyframes bstar-wave{from{opacity:.8;transform:scale(1)}to{opacity:0;transform:scale(1.42)}}
 @media (prefers-reduced-motion:reduce){#bstar-pull.back{transition:none}#bstar-pull i.busy b{animation:none}}
 
 /* Touch screens: sized for a fingertip. Open WebUI sizes the page from html's font-size times its
@@ -217,8 +229,9 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  :is(button,[role=button],[role=tab],[role^=menuitem],[role=option],[aria-label="Chat history"],[data-main-chat-pane]>nav){
   -webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 
- /* Top bar, message box, scroll-to-bottom, a dialog's close */
- [data-main-chat-pane]>nav button,#controls-container button,[role=dialog] button[aria-label=Close]{min-width:44px;min-height:44px}
+ /* Top bar, message box, scroll-to-bottom, a dialog's close; every button in the side panel but a
+    toggle, which has its own size (made 44px square, it drew as a block) */
+ [data-main-chat-pane]>nav button,#controls-container button:not([role=switch]),[role=dialog] button[aria-label=Close]{min-width:44px;min-height:44px}
  #message-input-container button{min-height:44px}
  /* the message box's own row is narrow on a phone: its icons give up width, not height */
  #message-input-container button:not([aria-label^="Selected model"]){min-width:38px}
@@ -228,9 +241,175 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  #message-input-container [aria-label="Model controls"]{margin-inline-end:0}
  [aria-label="Scroll to bottom"]{min-width:44px;min-height:44px}
  #bstar-vpn{height:44px!important}
+ /* A list's options (the machine picker and the like) are 48 px rows in 16 px type. */
+ [role=listbox] [role=option]{min-height:48px;font-size:16px}
 
- /* Messages: the buttons under each, and the suggested follow-ups */
- .hover-reveal.size-7,[id^=message-] button.size-7{width:40px;height:44px}
+ /* The split panel (terminal, files, browser): its tab bar as tall as its 44 px buttons, so the
+    toolbar under it starts below them, and its icons at 18 px in ink (Open WebUI draws them at
+    10-14 px in grey), in the mute on each row of a list; a disabled one (Back with nowhere to go)
+    stays faint. The terminal's text starts clear of the tab bar's rule, and under it sits the row
+    of keys a phone's keyboard lacks (touch.js): mono labels in 44 px cells, Ctrl inked while it
+    holds for the next key. */
+ #controls-container .h-9:has([role=tablist]){height:44px}
+ #controls-container button:has(>svg:only-child,>div>svg:only-child):not(:disabled){color:var(--bstar-ink)!important}
+ #controls-container button:has(>svg:only-child,>div>svg:only-child) svg{width:18px!important;height:18px!important}
+ #controls-container li [role=presentation] button:has(>svg:only-child,>div>svg:only-child){color:var(--bstar-mute)!important}
+ #controls-container .terminal-view .xterm{padding-top:6px}
+ .bstar-keys{display:flex;flex:none;overflow-x:auto;scrollbar-width:none;border-top:1px solid var(--bstar-ink);background:var(--app-bg)}
+ .bstar-keys::-webkit-scrollbar{display:none}
+ .bstar-keys button{flex:1 0 auto;min-width:44px;height:44px;padding:0 10px;border-inline-end:1px solid var(--bstar-hair);
+  color:var(--bstar-ink);font:500 14px/1 var(--font-mono);letter-spacing:.02em}
+ .bstar-keys button:is([aria-pressed=true],:active){opacity:1;background:var(--bstar-ink);color:var(--app-bg)}
+ .bstar-keys button:disabled{opacity:.35;background:none;color:var(--bstar-ink)}
+ /* The Browser and Desktop tabs get the row too, led by Type (the keyboard) and, on the Desktop,
+    1:1 and Move. The desktop's own text box for the keyboard is out of sight; the Desktop tab is a
+    column so the row sits under the desktop, which is drawn on the paper (noVNC greys the bands
+    beside it). At 1:1 the desktop takes its own size and the tab scrolls; Move lays a clear sheet
+    over it that the finger scrolls. The Browser tab's address is a ruled field, not loose text. */
+ .bstar-type{position:absolute;left:0;bottom:0;width:1px;height:1px;padding:0;border:0;opacity:0;resize:none;font-size:16px;pointer-events:none}
+ #controls-container div:has(>[aria-label=Desktop]):has(>.bstar-keys){display:flex;flex-direction:column}
+ #controls-container div:has(>.bstar-keys)>[aria-label=Desktop]{flex:1;min-height:0;height:auto}
+ #controls-container [aria-label=Desktop]>div:first-child{background:var(--app-bg)!important}
+ [data-bstar-zoom]>[aria-label=Desktop]{position:relative;overflow:auto!important}
+ [data-bstar-zoom]>[aria-label=Desktop]>div:first-child{width:var(--bstar-dw)!important;height:var(--bstar-dh)!important}
+ .bstar-pan{position:absolute;left:0;top:0;z-index:2;width:var(--bstar-dw);height:var(--bstar-dh);touch-action:pan-x pan-y}
+ [data-bstar-keys=browser] input{border:1px solid var(--bstar-hair)!important;background:var(--bstar-paper2)!important}
+
+ /* Icons read as controls: in ink at 22 px in the top bar, ink in the message box (Open WebUI greys
+    them, thin, at 18-20 px), and a pressed one fills with ink at once, as the hub's tags do. */
+ [data-main-chat-pane]>nav button:has(>svg,>div>svg){color:var(--bstar-ink)!important}
+ [data-main-chat-pane]>nav button>svg,[data-main-chat-pane]>nav button>div>svg{width:22px!important;height:22px!important;stroke-width:1.6}
+ #message-input-container button:has(>svg:only-child,>div>svg:only-child):not([aria-label^="Selected model"],[class*=bg-base-1000]){color:var(--bstar-ink)!important}
+
+ /* Messages: the buttons under each, on every message (Open WebUI reveals them under the pointer,
+    which a finger never is), as a ruled strip of 44 px cells with 20 px icons in ink. A reply's
+    less used ones wait behind More (touch.js), so the strip stays one short row. */
+ #messages-container .buttons button.hover-reveal{opacity:1;pointer-events:auto}
+ #messages-container .buttons [data-bstar-more]{display:none!important}
+ /* the time a message was sent, which shows only under the pointer, would leave a gap in the strip */
+ #messages-container .buttons>div:has(>time.hover-reveal):not(:has(button)){display:none}
+ #messages-container .buttons:has(button.size-7){width:fit-content;max-width:100%;margin-top:6px;gap:0;
+  border:1px solid var(--bstar-hair);color:var(--bstar-ink)!important}
+ #messages-container .buttons.justify-end:has(button.size-7){margin-inline-start:auto}
+ #messages-container .buttons:has(button.size-7) :is(button.size-7,.bstar-more){width:44px;height:44px;padding:0;
+  display:inline-flex;align-items:center;justify-content:center;color:var(--bstar-ink)!important;border:0;background:none}
+ #messages-container .buttons :is(button.size-7,.bstar-more) svg{width:20px!important;height:20px!important}
+ #messages-container .buttons button.size-7[aria-pressed=true]{background:var(--bstar-paper2)!important;box-shadow:inset 0 -2px 0 var(--bstar-ink)}
+ .hover-reveal.size-7,[id^=message-] button.size-7{width:44px;height:44px}
+ /* pressed: filled with ink at once (after the rules above, which set these icons' ink) */
+ :is([data-main-chat-pane]>nav,#message-input-container) button:has(svg):active,
+ #message-input-container button:has(>svg:only-child,>div>svg:only-child):not([aria-label^="Selected model"],[class*=bg-base-1000]):active,
+ #messages-container .buttons:has(button.size-7) :is(button.size-7,.bstar-more):active{
+  opacity:1;background:var(--bstar-ink)!important;color:var(--app-bg)!important;transition:none!important}
+
+ /* More's sheet (touch.js): the reply's other actions as named rows, Info's token counts first */
+ #bstar-actions{position:fixed;inset:0;z-index:9999}
+ #bstar-actions .ba-scrim{position:absolute;inset:0;background:rgba(17,17,16,.42);animation:bstar-fade .2s}
+ #bstar-actions section{position:absolute;left:0;right:0;bottom:0;max-height:85dvh;overflow-y:auto;overscroll-behavior:contain;
+  margin-inline:auto;max-width:560px;background:var(--app-bg);color:var(--bstar-ink);border-top:1px solid var(--bstar-ink);
+  padding:0 0 max(24px,calc(env(safe-area-inset-bottom) + 12px));animation:bstar-sheet .26s cubic-bezier(.2,.8,.2,1)}
+ #bstar-actions section::before{content:"";display:block;width:40px;height:4px;margin:10px auto 6px;background:var(--bstar-mute)}
+ #bstar-actions :is(h2,h3){margin:0;padding:8px 16px;font:500 11.5px/1.2 var(--font-mono);letter-spacing:.09em;text-transform:uppercase}
+ #bstar-actions h2{border-bottom:1px solid var(--bstar-ink)}
+ #bstar-actions h3{padding-top:18px;color:var(--bstar-mute)}
+ #bstar-actions .ba-figures{border-bottom:1px solid var(--bstar-ink)}
+ #bstar-actions dl{display:grid;grid-template-columns:1fr 1fr;margin:0;gap:1px;background:var(--bstar-hair);border-bottom:1px solid var(--bstar-hair)}
+ #bstar-actions dl>div{padding:8px 16px;background:var(--app-bg)}
+ #bstar-actions dt{font:500 10.5px/1.2 var(--font-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--bstar-mute)}
+ #bstar-actions dd{margin:3px 0 0;font:500 15px/1.2 var(--font-mono);letter-spacing:.01em}
+ #bstar-actions summary{min-height:44px;display:flex;align-items:center;padding:0 16px;
+  font:500 10.5px/1 var(--font-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--bstar-mute)}
+ #bstar-actions summary::-webkit-details-marker{display:none}
+ #bstar-actions summary::after{content:"+";margin-inline-start:auto;font-size:16px}
+ #bstar-actions details[open] summary::after{content:"\2212"}
+ #bstar-actions pre{margin:0;padding:0 16px 12px;font:400 12px/1.5 var(--font-mono);color:var(--bstar-mute);
+  white-space:pre-wrap;max-height:30dvh;overflow:auto}
+ #bstar-actions .ba-row{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 16px;border:0;
+  border-bottom:1px solid var(--bstar-hair);background:none;color:inherit;font-size:16px;text-align:start}
+ #bstar-actions .ba-row :is(svg,img){width:20px;height:20px;flex:none}
+ #bstar-actions .ba-row span{flex:1}
+ #bstar-actions .ba-row i{font:500 10.5px/1 var(--font-mono);letter-spacing:.09em;text-transform:uppercase;font-style:normal;
+  padding:4px 6px;border:1px solid var(--bstar-ink)}
+ #bstar-actions .ba-cancel{display:block;width:calc(100% - 32px);min-height:48px;margin:16px auto 0;border:1px solid var(--bstar-ink);
+  background:none;color:inherit;font:500 11.5px/1 var(--font-mono);letter-spacing:.09em;text-transform:uppercase}
+ #bstar-actions :is(.ba-row,.ba-cancel):active{opacity:1;background:var(--bstar-ink);color:var(--app-bg)}
+ @media (prefers-reduced-motion:reduce){#bstar-actions :is(section,.ba-scrim){animation:none}}
+ /* The VPN badge's sheet (loader.js) in the same frame: its state as a line in large type, a red
+    square and red text when the tools aren't covered, and each tool's exit city in More's grid */
+ #bstar-actions.bstar-vpn-sheet .bv-state{display:flex;align-items:center;gap:10px;margin:0;padding:16px 16px 4px;
+  font:500 20px/1.2 var(--font-mono);letter-spacing:.02em;text-transform:uppercase}
+ #bstar-actions.bstar-vpn-sheet .bv-state i{width:10px;height:10px;flex:none;background:currentColor}
+ #bstar-actions.bstar-vpn-sheet .bv-red{color:var(--bstar-red)}
+ #bstar-actions.bstar-vpn-sheet .bv-note{margin:0;padding:4px 16px 14px;font-size:14px;line-height:1.45;color:var(--bstar-mute)}
+ #bstar-actions.bstar-vpn-sheet dl{grid-template-columns:1fr;border-top:1px solid var(--bstar-hair)}
+ #bstar-actions.bstar-vpn-sheet dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-height:44px;padding:12px 16px}
+ #bstar-actions.bstar-vpn-sheet dd{margin:0;text-align:end}
+ #bstar-actions.bstar-vpn-sheet .ba-row{border-top:1px solid var(--bstar-hair)}
+ #bstar-actions.bstar-vpn-sheet dl+.ba-row{border-top:0}
+ /* Voice mode (the split panel's Voice tab). Its controls were three bare icons with no names: End
+    call an x like any close button, Mute the same microphone muted or not. They are a ruled strip of
+    named 76 px cells across the bottom, End call in red, Unmute in ink while muted. The status is a
+    tag in the hub's type: its square blinks while listening, holds while thinking or speaking, and
+    turns red while muted. */
+ #chat-panel-voice-view>div{padding-inline:0;padding-bottom:env(safe-area-inset-bottom)}
+ #chat-panel-voice-view>div>div:last-child{gap:0;padding-bottom:0}
+ #chat-panel-voice-view [role=status]{margin-bottom:20px;font:500 15px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--bstar-ink)}
+ #chat-panel-voice-view [role=status]>button{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;font:inherit;
+  letter-spacing:inherit;text-transform:inherit}
+ #chat-panel-voice-view [role=status]>button::before{content:"";width:10px;height:10px;flex:none;background:currentColor;
+  animation:bstar-live 1.6s steps(2,jump-none) infinite}
+ #chat-panel-voice-view:has(svg .spinner_qM83) [role=status]>button::before,#chat-panel-voice-view:has(button[aria-label=Unmute]) [role=status]>button::before{animation:none}
+ #chat-panel-voice-view:has(button[aria-label=Unmute]) [role=status]{color:var(--bstar-red)}
+ #chat-panel-voice-view .z-10.gap-4:has(button[aria-label="End call"]){display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;width:100%;
+  border-top:1px solid var(--bstar-hair)}
+ #chat-panel-voice-view .z-10.gap-4:has(button[aria-label="End call"])>div,#chat-panel-voice-view .z-10.gap-4:has(button[aria-label="End call"]) div:has(>button){display:contents}
+ #chat-panel-voice-view .z-10.gap-4 button[aria-label]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;height:76px;
+  padding:0;border-radius:0!important;background:none!important;color:var(--bstar-ink)!important}
+ #chat-panel-voice-view .z-10.gap-4 button[aria-label]+button[aria-label],#chat-panel-voice-view .z-10.gap-4 :is(div,button)~:is(div,button) button[aria-label],#chat-panel-voice-view .z-10.gap-4>div~button[aria-label]{
+  border-inline-start:1px solid var(--bstar-hair)}
+ #chat-panel-voice-view .z-10.gap-4 button[aria-label] svg{width:24px;height:24px}
+ #chat-panel-voice-view .z-10.gap-4 button[aria-label]::after{content:attr(aria-label);font:500 11px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase}
+ #chat-panel-voice-view .z-10.gap-4 button[aria-label=Unmute]{background:var(--bstar-ink)!important;color:var(--app-bg)!important}
+ #chat-panel-voice-view .z-10.gap-4 button[aria-label="End call"]{background:var(--bstar-red)!important;color:#fff!important}
+ /* Hiding the panel leaves the call running, microphone open, with nothing on the chat to say so:
+    the message box's Voice mode button (which brings the call back) turns red and blinks meanwhile */
+ body:has(#chat-panel-voice-view button[aria-label="End call"]) button[aria-label="Voice mode"]{background:var(--bstar-red)!important;color:#fff!important}
+ body:has(#chat-panel-voice-view button[aria-label="End call"]) button[aria-label="Voice mode"] svg{animation:bstar-live 1.6s steps(2,jump-none) infinite}
+ @media (prefers-reduced-motion:reduce){#chat-panel-voice-view [role=status]>button::before,button[aria-label="Voice mode"] svg{animation:none!important}}
+ /* Voice mode's centre (touch.js draws it in place of the model's picture and three dots): the
+    picture as a disc; a hairline ring that swells with the microphone's four levels; a dial of
+    ticks, quarters in ink; and a square orbiting the dial, the binary star. Listening: a slow
+    orbit. Thinking: a fast one. Speaking: rings go out from the disc. Muted: everything stops, the
+    square turns red and the picture dims. */
+ #chat-panel-voice-view button:has(>.bstar-orb){position:relative;display:grid;place-items:center;width:100%;height:100%;min-height:320px}
+ #chat-panel-voice-view button:has(>.bstar-orb)>:not(.bstar-orb){display:none!important}
+ .bstar-orb{position:relative;display:grid;place-items:center;width:264px;height:264px;--l:0}
+ .bstar-orb[data-lvl="1"]{--l:1}.bstar-orb[data-lvl="2"]{--l:2}.bstar-orb[data-lvl="3"]{--l:3}
+ .bstar-orb>i,.bo-dial::before{position:absolute;border-radius:50%!important;pointer-events:none}
+ .bo-dial{inset:0;background:repeating-conic-gradient(from -.4deg,var(--bstar-mute) 0 .8deg,transparent .8deg 7.5deg);
+  -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 8px),#000 calc(100% - 8px) calc(100% - .5px),transparent 100%);
+  mask:radial-gradient(closest-side,transparent calc(100% - 8px),#000 calc(100% - 8px) calc(100% - .5px),transparent 100%);opacity:.75}
+ .bo-dial::before{content:"";inset:0;
+  background:repeating-conic-gradient(from -1deg,var(--bstar-ink) 0 2deg,transparent 2deg 90deg)}
+ .bo-ring,.bo-wave{width:176px;height:176px;border:1px solid var(--bstar-ink)}
+ .bo-ring{transform:scale(calc(1 + var(--l) * .075));transition:transform .14s cubic-bezier(.2,.8,.2,1)}
+ .bo-wave{opacity:0}
+ .bo-orbit{inset:22px;animation:bstar-orbit 14s linear infinite}
+ .bo-orbit>b{position:absolute;top:-5px;left:calc(50% - 5px);width:10px;height:10px;background:var(--bstar-ink);
+  transition:background-color .2s}
+ .bo-pic{width:140px;height:140px;background:url(/static/favicon.png) center/cover no-repeat;transition:opacity .2s,filter .2s}
+ .bo-name{position:absolute;top:calc(100% + 18px);left:50%;translate:-50% 0;max-width:86vw;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;font:500 12px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--bstar-mute)}
+ .bstar-orb[data-state=thinking] .bo-orbit{animation-duration:1.6s}
+ .bstar-orb[data-state=thinking] .bo-ring{border-style:dashed}
+ .bstar-orb[data-state=speaking] .bo-orbit{animation-duration:6s}
+ .bstar-orb[data-state=speaking] .bo-wave{animation:bstar-wave 2.2s cubic-bezier(.2,.6,.3,1) infinite}
+ .bstar-orb[data-state=speaking] .bo-wave+.bo-wave{animation-delay:1.1s}
+ .bstar-orb[data-state=muted] .bo-orbit{animation-play-state:paused}
+ .bstar-orb[data-state=muted] .bo-orbit>b{background:var(--bstar-red)}
+ .bstar-orb[data-state=muted] .bo-ring{border-color:var(--bstar-red);transform:none}
+ .bstar-orb[data-state=muted] .bo-pic{opacity:.4;filter:grayscale(1)}
+ @media (prefers-reduced-motion:reduce){.bo-orbit,.bo-wave{animation:none!important}.bo-ring{transition:none}}
  #messages-container button:has(>[class*=line-clamp]),#messages-container button.w-full,
  #messages-container [role=button]{min-height:44px}
  #messages-container [role=button]{display:flex;align-items:center}
@@ -247,6 +426,17 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  [aria-label="Chat history"] #sidebar-chat-item{min-height:48px;padding-block:0;align-items:center}
  [aria-label="Chat history"] #sidebar-chat-item a{align-self:stretch}
  [aria-label="Chat history"] #sidebar-chat-item-menu button{min-width:44px;min-height:44px}
+ /* and read at arm's length: names and icons in ink at 20 px (Open WebUI greys them at 15), the
+    arrow that folds Folders and Chats always shown (elsewhere it waits for the pointer), the ⋯ and +
+    in the mute at 18 px, and the open chat marked as the hub marks a choice: a 2px ink bar and
+    medium weight, where Open WebUI gives it a 4% tint that reads as greyed out. */
+ [aria-label="Chat history"] :is(#sidebar-webui-name,[aria-label=Notifications],[aria-label="Close Sidebar"],#sidebar-new-chat-button,#sidebar-search-button,#sidebar-notes-button,#sidebar-workspace-button){color:var(--bstar-ink)!important}
+ [aria-label="Chat history"] :is(#sidebar-new-chat-button,#sidebar-search-button,#sidebar-notes-button,#sidebar-workspace-button) :is(.size-4,svg){width:20px;height:20px}
+ [aria-label="Chat history"] h2 button>span.opacity-0{opacity:1;color:var(--bstar-mute)}
+ [aria-label="Chat history"] div:has(>h2) :is(button[aria-label=More],button[aria-label="New Folder"]),#sidebar-chat-item-menu button{color:var(--bstar-mute)!important}
+ [aria-label="Chat history"] div:has(>h2) :is(button[aria-label=More],button[aria-label="New Folder"]) svg,#sidebar-chat-item-menu button svg{width:18px;height:18px}
+ [aria-label="Chat history"] #sidebar-chat-item{color:var(--bstar-ink)}
+ [aria-label="Chat history"] #sidebar-chat-item.selected{background:var(--bstar-paper2)!important;box-shadow:inset 2px 0 0 var(--bstar-ink);font-weight:500}
 
  /* Menus and the model picker: 48 px rows in 16 px type, 44 px buttons inside them */
  [role=menu] [role^=menuitem]{min-height:48px;min-width:44px;font-size:16px}
@@ -263,10 +453,31 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  [role=tab],select,[id^=tab-] button:not([role=switch]),[id^=settings-tabs] button{min-height:44px}
  [id^=tab-] :is(button:not([role=switch]),a:has(>svg:only-child)){min-width:44px}
  [id^=tab-] a:has(>svg:only-child){display:inline-flex;align-items:center;justify-content:center;min-height:44px}
- summary{padding-block:7px}
+ summary{min-height:44px;padding-block:7px}
  /* Workspace: its section tabs, and each item's name link (a taller hit area, same layout) */
  a[data-sveltekit-keepfocus][draggable=false]{min-height:44px}
- a.focus-ring.block.truncate{padding-block:11px;margin-block:-11px}
+ a.focus-ring.block.truncate{height:auto;padding-block:11px;margin-block:-11px}
+ /* Open WebUI's round grey icon chips (Filter, New, Actions beside a search field) are plain ink
+    icons, like every other icon button here: at 44px their grey filled a square */
+ button.size-6\.5.rounded-full.border{background:none!important;border:0!important;color:var(--bstar-ink)!important}
+ /* Notes: the list's search row holds its 44px buttons (it was 32px, so they rode up over the
+    panel's tabs); a note's info line lets its pages button keep its width and wraps, rather than
+    drawing it over the date; a code block starts below its Copy button */
+ .h-8:has(>label input[placeholder]){height:auto;min-height:44px}
+ .text-xs.w-full:has(>.max-w-40>button>.sr-only){flex-wrap:wrap}
+ .text-xs.w-full>.max-w-40:has(>button>.sr-only){flex:none;min-width:44px}
+ .tiptap .relative:has(>button.not-prose)>pre{padding-top:44px}
+ /* Calendar: its toolbar holds its 44px buttons (it was 32px), and its round chips are ink */
+ nav.h-8:has(button[aria-label=Next]){height:auto;min-height:44px}
+ /* Search: its Everything and Filters menus, rows like a menu's; Archived Chats: a chat's Unarchive
+    and Delete in ink (grey until hovered, and a finger doesn't hover) */
+ [data-search-panel] .app-dropdown-menu button{height:auto;min-height:44px;font-size:16px}
+ button:is([aria-label="Unarchive Chat"],[aria-label="Delete Chat"]){color:var(--bstar-ink)!important}
+ nav.h-8:has(button[aria-label=Next]) button:is(.size-6\.5,.h-6\.5){background:none!important;border:0!important;color:var(--bstar-ink)!important}
+ /* Admin, Models: a toggle's tap area reaches past the list's edge, which made it scroll sideways.
+    A list row's name button truncates within its column instead of spilling over its neighbours */
+ .overflow-y-auto:has(>.group\/setting-row){overflow-x:hidden}
+ .min-w-0>button.focus-ring.block.truncate{max-width:100%}
  [id^=settings-tabs] button{min-width:44px}
  input:is([type=text],[type=search],[type=email],[type=password],[type=url],[type=number],[type=date],[type=time],[type=datetime-local],:not([type])),select,textarea{font-size:16px!important}
  input:is([type=text],[type=search],[type=email],[type=password],[type=url],[type=number],[type=date],[type=time],[type=datetime-local],:not([type])):not(#chat-input *){min-height:44px}
@@ -282,16 +493,19 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
     the scrim, closes a sheet on a tap outside it or a swipe down, and moves it with the finger).
     The bottom padding keeps the last row out of the edge where a phone takes taps for itself
     (Safari's collapsed toolbar, the home indicator, Android's gesture bar). */
- :is(body>[data-dropdown],body>div:has(>* #model-selector-list)){
+ :is(body>[data-dropdown],body>div:has(>.app-dropdown-menu),body>div:has(>* #model-selector-list)){
   position:fixed!important;inset:auto 0 0 0!important;width:auto!important;max-width:none!important;
   transform:none!important;max-height:85dvh!important;padding:0 0 max(24px,calc(env(safe-area-inset-bottom) + 12px))!important;
   background:var(--app-bg)!important;border:0!important;border-top:1px solid var(--bstar-ink)!important;
   animation:bstar-sheet .26s cubic-bezier(.2,.8,.2,1)}
- :is(body>[data-dropdown],body>div:has(>* #model-selector-list))::before{content:"";display:block;flex:none;
+ :is(body>[data-dropdown],body>div:has(>.app-dropdown-menu),body>div:has(>* #model-selector-list))::before{content:"";display:block;flex:none;
   width:40px;height:4px;margin:10px auto 6px;background:var(--bstar-mute)}
- :is(body>div:has(>* #model-selector-list)>*,body>[data-dropdown] .app-dropdown-menu){width:auto!important;
+ :is(body>div:has(>* #model-selector-list)>*,body>[data-dropdown] .app-dropdown-menu,body>div>.app-dropdown-menu){width:auto!important;
   max-width:none!important;max-height:none!important;border:0!important;background:none!important}
  #model-selector-list{max-height:62dvh!important}
+ /* the other kind of dropdown (no data-dropdown: the calendar's views) is a sheet too, its plain
+    buttons rows like a menu's */
+ body>div:not([data-dropdown])>.app-dropdown-menu>button{height:auto;min-height:48px;font-size:16px}
  /* a reply's buttons (15 with the export ones) wrap instead of hiding past the right edge: the
     newest reply's (.visible), and an older one's while it is tapped */
  #messages-container .buttons.overflow-x-auto:is(:has(button.visible),.group:hover *){flex-wrap:wrap;overflow:visible}
@@ -307,9 +521,121 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  [data-main-chat-pane]>nav{background:var(--app-bg);border-bottom:1px solid var(--bstar-ink);padding-top:max(6px,env(safe-area-inset-top))}
  /* The drawer covers the page, so the VPN badge (loader.js) steps aside while it is open. */
  body:has([aria-label="Chat history"][data-state=true]) #bstar-vpn{display:none!important}
+ /* and, like the top bar, starts below the status bar when the page runs edge to edge */
+ [role=navigation][aria-label="Chat history"]{padding-top:env(safe-area-inset-top)}
  /* A long model name fits: smaller, and over two lines if it must. */
  #chat-pane .text-3xl h2{font-size:24px;line-height:1.05}
  #chat-pane .text-3xl h2,#chat-pane .text-3xl h2 .line-clamp-1{-webkit-line-clamp:2;line-clamp:2}
+
+ /* The message box, an app's. On a new chat it waits at the bottom, under the thumb and where it
+    stays once the chat begins, with the greeting and Activity above it (Open WebUI centres it on
+    the page, as on a desktop). The model it talks to gets the box's top line, named in full in
+    the mono, so the row under the text keeps its width for the icons. */
+ #chat-pane div.text-center:has(>div #message-input-container){display:flex;flex-direction:column;align-self:stretch;
+  min-height:100%;margin:0;padding:16px 4px 0}
+ #chat-pane div.text-center:has(>div #message-input-container)>:first-child{margin-top:auto}
+ #chat-pane div.text-center:has(>div #message-input-container)>:not(:first-child,:has(#message-input-container)){order:2;margin-bottom:auto;width:100%}
+ #chat-pane div.text-center:has(>div #message-input-container)>:has(#message-input-container){order:3;position:sticky;bottom:0;z-index:20;
+  margin-top:16px;padding:0 0 max(.5rem,calc(env(safe-area-inset-bottom)/2));background:var(--app-bg)}
+ #message-input-container{padding-top:44px}
+ #message-input-container .max-w-\[10rem\]:has(#model-selector-model-button){position:absolute;top:0;left:0;right:0;height:44px;
+  max-width:none;padding:0 6px;border-bottom:1px solid var(--bstar-hair)}
+ #message-input-container .max-w-\[10rem\]:has(#model-selector-model-button) :is(div,button):has(#model-selector-model-button,>span.truncate),
+ #message-input-container #model-selector-model-button{width:100%;max-width:none;align-items:stretch}
+ #message-input-container #model-selector-model-button>div{min-height:44px;padding:0 8px!important;align-items:center!important;
+  color:var(--bstar-ink)!important;background:none!important}
+ #message-input-container #model-selector-model-button span.truncate{font:500 12px/1 var(--font-mono)!important;letter-spacing:.07em;text-transform:uppercase}
+ #message-input-container #model-selector-model-button svg{width:12px;height:12px}
+ /* The text never drops under 16 px, or iOS zooms the page when the box gets the focus, and the
+    box never grows past 40% of what the keyboard leaves (touch.js measures it), so the icons and
+    the send button stay in sight. */
+ #chat-input{font-size:max(16px,1em)!important}
+ #chat-input-container{max-height:calc(var(--bstar-vh,100dvh) * .4)}
+
+ /* Settings, as a phone's settings app: its sections listed down the screen under their group
+    names (Open WebUI strings all of them, 29 for an admin, along one row that scrolls sideways and
+    hides the names), and one section at a time as a page, its breadcrumb for a title. touch.js
+    marks the panel "list" or "page" and makes Back return from a page to the list. */
+ #settings-tabs-container{padding-top:env(safe-area-inset-top)}
+ [data-bstar-settings=list]>#settings-tabs-container{flex:1;min-height:0;border-bottom:0}
+ [data-bstar-settings=list]>#settings-tabs-container~*{display:none}
+ [data-bstar-settings=list]>#settings-tabs-container>.relative{flex:1}
+ [data-bstar-settings=list] #settings-tabs-container .tabs{flex-direction:column;flex-wrap:nowrap;max-height:none;overflow:hidden auto;
+  padding:0 0 max(16px,env(safe-area-inset-bottom))}
+ [data-bstar-settings=list] #settings-tabs-container .tabs span.hidden{display:block;margin:0;padding:24px 16px 8px;
+  border-bottom:1px solid var(--bstar-ink);color:var(--bstar-ink)!important}
+ [data-bstar-settings=list] #settings-tabs-container .tabs [role=tab]{width:100%;height:auto;min-height:52px;margin:0;padding:0 16px;gap:14px;
+  font-size:16px;color:var(--bstar-ink)!important;background:none!important;border-bottom:1px solid var(--bstar-hair)}
+ [data-bstar-settings=list] #settings-tabs-container .tabs [role=tab] *{font-size:inherit}
+ [data-bstar-settings=list] #settings-tabs-container .tabs [role=tab] :is(svg,.size-4){width:20px;height:20px}
+ [data-bstar-settings=list] #settings-tabs-container .tabs [role=tab]::after{content:"";flex:none;margin-inline-start:auto;width:8px;height:8px;
+  border:solid var(--bstar-mute);border-width:1.5px 1.5px 0 0;rotate:45deg}
+ [data-bstar-settings=list] #settings-tabs-container .tabs [role=tab][aria-selected=true]{box-shadow:inset 2px 0 0 var(--bstar-ink);font-weight:500}
+ [data-bstar-settings=page]>#settings-tabs-container>:not(:first-child){display:none}
+ /* Admin, Models: a model's name takes two lines rather than a few letters; Functions: a row keeps
+    its type and name, and leaves the version and age, which left the name no room, to wider screens */
+ .group\/setting-row button .truncate{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+ .overflow-hidden:has(>.min-w-0>button.focus-ring.block.truncate)>:is(.shrink-0.truncate,.flex:last-child){display:none}
+ /* Calendar: the month and its arrows on one row, its controls on the next (in one row the month
+    shrank to "Dece…"), and Today, which Open WebUI hides on a narrow screen */
+ nav.h-8:has(button[aria-label=Next]){flex-wrap:wrap}
+ nav.h-8:has(button[aria-label=Next])>div{flex:1 0 100%}
+ nav.h-8:has(button[aria-label=Next])>div:last-child{justify-content:flex-end;border-top:1px solid var(--bstar-hair)}
+ nav.h-8:has(button[aria-label=Next])>div:first-child>span>button{font-size:18px;font-weight:500;margin-inline-end:auto}
+ nav.h-8:has(button[aria-label=Next]) button.hidden.h-6\.5{display:flex}
+ /* Search fills the screen, as a phone's search does, instead of a box over the side panel: its
+    field under the ink rule, the results to the footer */
+ .modal[aria-label="Search workspace"]{padding:0!important;background:var(--app-bg)!important}
+ .modal[aria-label="Search workspace"]>div{margin:0!important;width:100%!important;max-width:none!important;height:100%;
+  border:0!important;box-shadow:none!important;background:var(--app-bg)!important}
+ .modal[aria-label="Search workspace"]>div>.relative.flex-col{height:100%;max-height:none!important}
+ .modal[aria-label="Search workspace"]>div>.relative.flex-col>div:first-child{height:auto;min-height:52px;
+  padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--bstar-ink)}
+ .modal[aria-label="Search workspace"]>div>.relative.flex-col>div.min-h-40{flex:1;height:auto!important;border-top:0}
+ .modal[aria-label="Search workspace"]>div>.relative.flex-col>div:last-child{height:auto;min-height:44px;padding-bottom:env(safe-area-inset-bottom)}
+
+ /* The split panel covers the screen on a phone and ends where the keyboard begins (touch.js
+    measures it), so a terminal's prompt and its row of keys stay in sight while you type. The VPN
+    badge, which docks on the message box behind it, steps aside. */
+ body>.modal:has(#controls-container){top:var(--bstar-vt,0px)!important;bottom:auto!important;height:var(--bstar-vh,100dvh)!important;max-height:none!important}
+ body>.modal:has(#controls-container) :is(.h-\[100dvh\],.min-h-\[100dvh\]):has(#controls-container){height:100%!important;min-height:0!important}
+ body:has(>.modal #controls-container) #bstar-vpn{display:none!important}
+ /* So does it under Settings and any dialog (search, a status, a form): the message box it docks
+    on is still there behind them, so it floated over their text */
+ body:has(#settings-tabs-container) #bstar-vpn,body:has(>.modal) #bstar-vpn{display:none!important}
+ /* Profile: Upload Photo, Remove, Initials and Gravatar as ruled ink buttons instead of small grey
+    links between dots (grey until hovered, and they wrapped leaving a dot at a line's end) */
+ .flex-wrap.gap-2>span.text-\[0\.6875rem\]{display:none}
+ .flex-wrap.gap-2:has(>span.text-\[0\.6875rem\])>button.text-\[0\.6875rem\]{padding:0 12px;border:1px solid var(--bstar-hair);
+  color:var(--bstar-ink)!important;font-size:14px}
+ /* A new automation's form: its schedule, action, model, destination and machine pickers and its
+    Cancel and Create were 18-32 px tall; 44 px like every other control (the Active toggle stays a toggle) */
+ .modal[aria-label=Automation] button:not([role=switch]){min-height:44px}
+ .modal[aria-label=Automation] button:has(>svg:only-child){min-width:44px}
+ .modal[aria-label=Automation] .flex.h-7{height:auto;min-height:44px}
+ /* Playground: Chat, Completions and Images were 23 px links pressed against the panel's tabs; and the
+    model picker shared its row with three buttons, so a name showed as "Everyday: Qwen4 35" */
+ #controls-container .scrollbar-none.overflow-x-auto:has(>a[href^="/playground"]){padding-block:0;gap:0}
+ #controls-container .scrollbar-none.overflow-x-auto>a[href^="/playground"]{display:inline-flex;align-items:center;min-height:44px;padding:0 12px}
+ #controls-container:has(a[href^="/playground"]) .justify-between.w-full:has(>.flex-1>select){flex-wrap:wrap}
+ #controls-container:has(a[href^="/playground"]) .justify-between.w-full>.flex-1:has(>select){flex-basis:100%}
+ #controls-container:has(a[href^="/playground"]) .justify-between.w-full:has(>.flex-1>select)>:last-child{margin-inline-start:auto}
+ /* The model picker: a model's description was only in the info icon's hover tooltip and its tags in
+    another, and the icons cut long names short ("No refusals, think harder:…"). The description
+    shows under the name instead (Open WebUI already writes it for screen readers), names take up to
+    two lines, and each row's More (Edit, Keep in Sidebar, Copy Link), shown only on hover, stays in
+    sight. Set as default was 10 px text */
+ #model-selector-list>button{height:auto;min-height:52px;padding-block:8px}
+ #model-selector-list>button>div:first-child>div:first-child{flex-wrap:wrap;row-gap:2px}
+ #model-selector-list>button>div:first-child>div:first-child>.min-w-0{flex:1 1 0}
+ #model-selector-list .line-clamp-1{-webkit-line-clamp:2;line-clamp:2;white-space:normal}
+ #model-selector-list>button>div:first-child>div:first-child>.shrink-0:has(>.sr-only){display:contents}
+ #model-selector-list>button>div:first-child>div:first-child>.shrink-0:has(>.sr-only)>div{display:none}
+ #model-selector-list>button>div:first-child>div:first-child>.shrink-0>.sr-only{position:static;width:auto;height:auto;margin:0;
+  overflow:hidden;clip:auto;clip-path:none;white-space:normal;flex-basis:100%;padding-inline-start:26px;font-size:12px;
+  line-height:1.35;color:var(--bstar-mute);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+ #model-selector-list [class*="group-hover/item:opacity-100"]{opacity:.55}
+ div:has(>.group>#model-selector-list)>.justify-end>button.text-\[0\.65rem\]{font-size:13px;padding-inline:12px}
 }
 @keyframes bstar-sheet{from{translate:0 100%}}
 @keyframes bstar-fade{from{opacity:0}}

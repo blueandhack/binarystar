@@ -56,6 +56,7 @@ nav = [
     { "Video benchmarks" = "knowledge/video-tests.md" },
     { "Uncensored models" = "knowledge/uncensored.md" },
     { "Pi-adapted Qwen4" = "knowledge/pi.md" },
+    { "Swift-Qwen4" = "knowledge/swift.md" },
     { "Experiments" = "knowledge/experiments.md" },
   ] },
 ]

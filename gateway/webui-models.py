@@ -92,7 +92,7 @@ COMFYUI = REPO / "gateway" / "comfyui"
 # key), which for the width and height left every picture at the workflow's 1024x1024.
 COMFYUI_NODES = [{"type": "prompt", "key": "prompt", "node_ids": ["5"]},
                  {"type": "seed", "key": "noise_seed", "node_ids": ["8"]}]
-IMAGE_MODELS = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "qwen-image-2.1-nsfw", "chroma-uncanny", "minimax-h3", "ltx-2.3"}    # the last two make video
+IMAGE_MODELS = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "qwen-image-2.1-nsfw", "ideogram-4.6", "chroma-uncanny", "minimax-h3", "ltx-2.5"}    # the last two make video
 IMAGE_CONNECTIONS = [
     # The Image menu (+ -> Image) lists these in this order, under their names as headings (Everyday,
     # Photo looks, Older, Adults only), each model by its model_names entry (patch.py; else its id).
@@ -117,6 +117,25 @@ IMAGE_CONNECTIONS = [
                 "edit_nodes": [{"type": "seed", "key": "noise_seed", "node_ids": ["8"]},
                                {"type": "image", "key": "image", "node_ids": ["20", "21"]}],
                 "capabilities": {"image_generation": False, "image_edit": True},
+                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
+    # Ideogram 4.6 dev on ComfyUI (llm/config/pollux.yaml): the prompt as written (no Magic Prompt) into
+    # node 5, the size into the empty picture (6) and the scheduler (10), an edit's pictures (up to four)
+    # into its BinaryStarOptionalImage nodes; an edit puts back the pixels it wasn't asked to change.
+    # Listed under the heading "Everyday" with a plain name (patch.py's model_names, where that patch is).
+    {"id": "binarystar-ideogram-46", "name": "Everyday", "type": "comfyui",
+     "url": "http://host.docker.internal:8080/upstream/ideogram-4.6", "key": "",
+     "config": {"enable": True, "model_ids": ["ideogram-4.6"], "model_names": {"ideogram-4.6": "Ideogram 4.6: lettering, clean edits"},
+                "auth_type": "none", "size": "1024x1024",
+                "workflow": (COMFYUI / "ideogram-4.6.json").read_text(),
+                "nodes": [{"type": "prompt", "key": "text", "node_ids": ["5"]},
+                          {"type": "seed", "key": "noise_seed", "node_ids": ["8"]},
+                          {"type": "width", "key": "width", "node_ids": ["6", "10"]},
+                          {"type": "height", "key": "height", "node_ids": ["6", "10"]}],
+                "edit_workflow": (COMFYUI / "ideogram-4.6-edit.json").read_text(),
+                "edit_nodes": [{"type": "prompt", "key": "text", "node_ids": ["5"]},
+                               {"type": "seed", "key": "noise_seed", "node_ids": ["8"]},
+                               {"type": "image", "key": "image", "node_ids": ["20", "21", "22", "23"]}],
+                "capabilities": {"image_generation": True, "image_edit": True},
                 "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
     {"id": "binarystar-z-image", "name": "Photo looks", "type": "openai",
      "url": "http://host.docker.internal:8080/v1", "key": "",
@@ -162,15 +181,15 @@ IMAGE_CONNECTIONS = [
                 "capabilities": {"image_generation": True, "image_edit": True},
                 "access_grants": []}},
 ]
-# Video (README, "Video"): MiniMax H3 and LTX-2.3 on pollux, reached through the videos container
+# Video (README, "Video"): MiniMax H3 and LTX-2.5 on pollux, reached through the videos container
 # (gateway/videos.py), which speaks OpenAI's video API and turns sd-server's AVI into MP4. 5 s at 640x352
 # by default (H3 about 2.5 min, LTX about 100 s); a chat can ask for up to 10 s, or with H3 5 s at up to
 # 864x480. H3 is the default; + -> Video lets a chat pick LTX. Written with SETTINGS.
 VIDEO_CONNECTION = {"id": "binarystar-video", "name": "Video", "type": "openai",
                     "url": "http://videos:8000/v1", "key": "",
-                    "config": {"enable": True, "model_ids": ["minimax-h3", "ltx-2.3"], "auth_type": "none",
+                    "config": {"enable": True, "model_ids": ["minimax-h3", "ltx-2.5"], "auth_type": "none",
                                "model_names": {"minimax-h3": "MiniMax H3 (default, ~2.5 min)",
-                                               "ltx-2.3": "LTX-2.3 (~100 s)"},
+                                               "ltx-2.5": "LTX-2.5 (~100 s)"},
                                "size": "640x352", "seconds": 5,
                                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}}
 # Blind comparison: a router model that answers each turn with a random model from ROUTES and hides which
@@ -182,7 +201,7 @@ ARENA = {"id": "arena", "box": "cluster", "name": "Compare: blind pick",
          "description": "Answers with a random chat model and hides which one until you rate it. Pick it twice "
                         "side by side to compare two. Loading a model can add 10-60 s.",
          "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "gpt-oss-120b"]}
-SETTINGS_VERSION = 24
+SETTINGS_VERSION = 27
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button
@@ -220,10 +239,12 @@ SETTINGS = {
     "code_execution.jupyter.url": "http://jupyter:8888",
     "code_execution.jupyter.auth": "token",
     "code_execution.jupyter.timeout": 120,
-    # Voice: speech to text with Whisper large-v3-turbo inside Open WebUI, text to speech with
-    # Kokoro (the kokoro container).
-    "audio.stt.engine": "",
-    "audio.stt.whisper_model": "large-v3-turbo",
+    # Voice: speech to text with Cohere Transcribe 2 (the stt container; it finds the language itself),
+    # text to speech with Kokoro (the kokoro container).
+    "audio.stt.engine": "openai",
+    "audio.stt.openai.api_base_url": "http://stt:8000/v1",
+    "audio.stt.openai.api_key": "none",
+    "audio.stt.model": "cohere-transcribe-2",
     "audio.tts.engine": "openai",
     "audio.tts.openai.api_base_url": "http://kokoro:8880/v1",
     "audio.tts.openai.api_key": "none",

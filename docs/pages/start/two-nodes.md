@@ -5,7 +5,7 @@ Prepare [both hosts](hardware.md) and set `NODE` and `LLM_CONFIG` on each. The t
 | Node | `LLM_CONFIG` | Models |
 | --- | --- | --- |
 | castor | `castor.yaml` | `qwen4-35b`, `qwen4-35b-a3b`, `qwen4-35b-cyber`, `qwen4-35b-pi`, `qwen4-35b-pi-uncensored`, `qwen3.8-flash-next` and `qwen3.8-flash-next-1m` (on Halogen, see [Engines](../knowledge/engines.md)), `minimax-m2.5` (Q3_K_M, about 110GB); as many at once as fit in memory (see [Sharing memory](../architecture/memory.md)) |
-| pollux | `pollux.yaml` | `gpt-oss-120b`, `qwen4-35b-a3b-pollux`, `qwen4-35b-pollux`, `qwen4-35b-pi-pollux`, `qwen4-35b-pi-uncensored-pollux` or `qwen3.8-flash-next-uncensored`, plus `qwen3-embedding-0.6b`, `qwen3-reranker-0.6b` and the chat page's helper `qwen3.5-4b` kept loaded beside them; seven image models (see [Images](../guides/images.md)) and the video models `minimax-h3` and `ltx-2.3` (see [Video](../guides/video.md)) |
+| pollux | `pollux.yaml` | `gpt-oss-120b`, `qwen4-35b-a3b-pollux`, `qwen4-35b-pollux`, `qwen4-35b-pi-pollux`, `qwen4-35b-pi-uncensored-pollux` or `qwen3.8-flash-next-uncensored`, plus `qwen3-embedding-0.6b`, `qwen3-reranker-0.6b` and the chat page's helper `qwen3.5-4b` kept loaded beside them; eight image models (see [Images](../guides/images.md)) and the video models `minimax-h3` and `ltx-2.5` (see [Video](../guides/video.md)) |
 
 ## Start the services
 

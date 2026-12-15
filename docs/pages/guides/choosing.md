@@ -4,7 +4,7 @@ The chat page's menu (since 2026-12-13) lists six models by what they are for, a
 
 | Menu entry | Id | Pick it when |
 |---|---|---|
-| Everyday: Qwen4 35B | `qwen4-35b-a3b` | First, for nearly anything: chat, code, agents, pictures and files you attach, documents up to 1M tokens. The fastest. |
+| Everyday: Qwen4 35B | `qwen4-35b-a3b` | First, for nearly anything: chat, code, agents, pictures and files you attach, documents up to 1M tokens. The fastest. Since 2026-12-14 it is [Swift-Qwen4](../knowledge/swift.md), Qwen4 tuned to think less. |
 | Think harder: Qwen3.8 Flash-Next | `qwen3.8-flash-next` | Everyday got a hard problem wrong. The first answer waits ~45 s while it loads. |
 | Second opinion: gpt-oss 120B | `gpt-oss-120b` | To check an answer with a different model family. |
 | No refusals: Qwen4 35B | `qwen4-35b` | Everyday refused or hedged (see [Uncensored models](../knowledge/uncensored.md)). |

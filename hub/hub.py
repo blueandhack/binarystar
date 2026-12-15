@@ -50,7 +50,7 @@ NETDEV = TEXTFILE / "bstar_memory.prom"     # host/memory.py: each container's v
 # The models the page's Load and Unload buttons may switch: pollux's image and video models (README,
 # "Images" and "Video"), which hold up to ~33 GiB while loaded. Nothing else, even signed in. A button
 # on the other box's hub is passed on to this box's over the cable.
-CONTROL = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "qwen-image-2.1-nsfw", "chroma-uncanny", "minimax-h3", "ltx-2.3"}
+CONTROL = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "qwen-image-2.1-nsfw", "ideogram-4.6", "chroma-uncanny", "minimax-h3", "ltx-2.5"}
 # NordVPN for the chat page's tools (gateway/compose.vpn.yaml), on the box whose .env has its key. The
 # switch is one word in a file that host/vpn.py's path unit applies. Each tool has its own tunnel;
 # their state and exit addresses come from their Gluetun control servers, which allow those two reads
@@ -1822,7 +1822,7 @@ const N=[
  {id:'vpn-read',x:470,y:LP+124,w:420,h:50,nx:[22,NP+252,356,50],t:'vpn-read',box:'pollux',tunnel:'page reading',tools:['playwright'],ct:['vpn-read','playwright']},
  {id:'vpn-code',x:470,y:LP+182,w:420,h:50,nx:[22,NP+310,356,50],t:'vpn-code',box:'pollux',tunnel:'code',tools:['jupyter','open-terminal'],ct:['vpn-code','jupyter','open-terminal']},
  {id:'docling',x:470,y:LP+256,w:99,h:48,nx:[22,NP+372,170,48],t:'Docling',s:'reads files',box:'pollux',ct:['docling']},
- {id:'kokoro',x:577,y:LP+256,w:99,h:48,nx:[208,NP+372,170,48],t:'Kokoro',s:'speech',box:'pollux',ct:['kokoro']},
+ {id:'kokoro',x:577,y:LP+256,w:99,h:48,nx:[208,NP+372,170,48],t:'Voice',s:'stt · kokoro',box:'pollux',ct:['kokoro','stt']},
  {id:'videos',x:684,y:LP+256,w:99,h:48,nx:[22,NP+428,170,48],t:'Videos',s:'makes video',box:'pollux',ct:['videos']},
  {id:'resolver',x:791,y:LP+256,w:99,h:48,nx:[208,NP+428,170,48],t:'Resolver',s:'dns → tunnel',box:'pollux',ct:['resolver']},
  // pollux: the model server
@@ -1994,7 +1994,7 @@ function flows(){const f={},cl=!!B('castor').cluster,o=TR('pollux','open-webui')
  // line; a model's open request is open through LiteLLM too, even while it moves no bytes (a long prompt)
  const raw=c=>((B('pollux').traffic||{})[c])||0,lb=raw('litellm')-raw('litellm-db'),l=(lb>3e3?lb:0)||(f.models?1:0);
  f.owui=o;f['owui-llm']=o&&l?Math.min(o,l):0;f.apps=l&&(!o||l>3*o)?l:0;f.db=TR('pollux','litellm-db');
- for(const k of TUN.concat(HELP))f[k]=TR('pollux',k);f.tools=mx(TUN.concat(HELP).map(k=>f[k]));
+ for(const k of TUN.concat(HELP))f[k]=TR('pollux',k);f.kokoro=Math.max(f.kokoro,TR('pollux','stt'));f.tools=mx(TUN.concat(HELP).map(k=>f[k]));
  for(const n of BOXES){const b=B(n),hal=m=>HAL.includes((b.engines||{})[m]);
   f[n+':start']=(b.starting||[]).some(hal)?1:0;f[n+':eng']=(LIVE(n)||[]).some(q=>hal(q.model))?f[n]||1:0}
  return f}
@@ -2115,11 +2115,11 @@ function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),dow
 // ---- Models --------------------------------------------------------------------------------
 const CLUSTER={id:'cluster',ctx:65536,name:'Cluster: one huge model on both boxes',desc:'Answers only while cluster mode is on: Qwen3.5 397B or MiniMax REAP 139B across both boxes.'};
 // Same order as the chat menu (gateway/webui-models.py, ORDER): the usual first choice first.
-const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','gpt-oss-120b','qwen4-35b','qwen3.8-flash-next-uncensored','qwen4-35b-cyber','qwen4-35b-a3b-pollux','qwen4-35b-pollux','qwen4-35b-pi','qwen4-35b-pi-uncensored','qwen4-35b-pi-pollux','qwen4-35b-pi-uncensored-pollux','qwen3.8-flash-next-1m','minimax-m2.5','cluster','qwen-image-edit','qwen-rapid-sfw','qwen-rapid-nsfw','z-image-turbo','qwen-image-2.1','qwen-image-2.1-nsfw','chroma-uncanny','minimax-h3','ltx-2.3','qwen3-embedding-0.6b','qwen3-reranker-0.6b','qwen3.5-4b'];
+const ORDER=['qwen4-35b-a3b','qwen3.8-flash-next','gpt-oss-120b','qwen4-35b','qwen3.8-flash-next-uncensored','qwen4-35b-cyber','qwen4-35b-a3b-pollux','qwen4-35b-pollux','qwen4-35b-pi','qwen4-35b-pi-uncensored','qwen4-35b-pi-pollux','qwen4-35b-pi-uncensored-pollux','qwen3.8-flash-next-1m','minimax-m2.5','cluster','qwen-image-edit','qwen-rapid-sfw','qwen-rapid-nsfw','z-image-turbo','qwen-image-2.1','qwen-image-2.1-nsfw','ideogram-4.6','chroma-uncanny','minimax-h3','ltx-2.5','qwen3-embedding-0.6b','qwen3-reranker-0.6b','qwen3.5-4b'];
 const rank=id=>{const i=ORDER.indexOf(id);return i<0?ORDER.length:i};
 // Load and Unload buttons for the image and video models (CONTROL in hub.py).
-const CONTROL=['qwen-image-edit','qwen-rapid-sfw','qwen-rapid-nsfw','z-image-turbo','qwen-image-2.1','qwen-image-2.1-nsfw','chroma-uncanny','minimax-h3','ltx-2.3'];
-const kind=id=>/embedding/.test(id)?'embed':/rerank/.test(id)?'rerank':/image|chroma|rapid/.test(id)?'image':/minimax-h3|ltx/.test(id)?'video':'chat';
+const CONTROL=['qwen-image-edit','qwen-rapid-sfw','qwen-rapid-nsfw','z-image-turbo','qwen-image-2.1','qwen-image-2.1-nsfw','ideogram-4.6','chroma-uncanny','minimax-h3','ltx-2.5'];
+const kind=id=>/embedding/.test(id)?'embed':/rerank/.test(id)?'rerank':/image|chroma|rapid|ideogram/.test(id)?'image':/minimax-h3|ltx/.test(id)?'video':'chat';
 let SEL=null,TAB='curl';
 // Each box's model list as last seen, so a box that stops answering keeps its rows (marked unreachable)
 // instead of the table, and everything under it, shrinking.

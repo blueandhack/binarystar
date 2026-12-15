@@ -11,7 +11,24 @@
    - Taps that answer at once: iOS only shows :active (custom.css) once a page listens for touches.
    - Menus as bottom sheets on a phone (custom.css places them): a dimmed scrim behind an open
      sheet, which closes it when tapped, and a sheet follows a finger dragging it down and closes
-     when let go far enough down (or flicked). */
+     when let go far enough down (or flicked).
+   - A message's buttons on every message, not only under the pointer (custom.css draws them); a
+     reply keeps Edit, Copy, Read Aloud and Regenerate, and More opens the rest as a sheet of named
+     rows, with the reply's token counts.
+   - Settings on a phone as a list of its sections; one opens as a page, and Back returns to the
+     list. Opened on a later group's section (Admin Panel opens on Users), the list starts at that
+     group.
+   - The height the keyboard leaves (--bstar-vh on <html>, and --bstar-vt, how far iOS has
+     scrolled the page to show the field): a phone's keyboard covers the page without shrinking
+     100dvh, so custom.css caps the message box by this, and ends the split panel above it.
+   - A row of the keys a phone's keyboard lacks under a terminal, the Browser tab and the Desktop
+     tab: Esc, Tab, Ctrl, the arrows and | ~ / -. Ctrl holds for the next key, from the row or the
+     keyboard (Ctrl, then c, is ^C). The Browser and Desktop rows open the keyboard (Type), and
+     the Desktop's shows the desktop at its own size (1:1) and pans it (Move).
+   - Voice mode's centre as an instrument: the model's picture in a ring that follows the
+     microphone, and a dial a square orbits (listening, thinking, speaking, muted).
+   - Back (Android's gesture, Safari's edge swipe) closes the sheet, dialog, picture, split panel
+     or side panel that is open, topmost first, before it leaves the page. */
 (() => {
   const PAPER = { light: '#F2F1EC', dark: '#151513' };    // custom.css --app-bg
   const root = document.documentElement;
@@ -32,11 +49,23 @@
   if (!matchMedia('(pointer: coarse)').matches) return;
   document.addEventListener('touchstart', () => {}, { passive: true });
 
+  /* ---- the height the keyboard leaves ---- */
+  const vv = window.visualViewport;
+  if (vv) {
+    const fit = () => {
+      root.style.setProperty('--bstar-vh', Math.round(vv.height) + 'px');
+      root.style.setProperty('--bstar-vt', Math.round(vv.offsetTop) + 'px');
+    };
+    fit();
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+  }
+
   /* ---- pull to refresh ---- */
   const MARK = 72;          // px of (damped) pull that arms the reload
   const MAX = 110;
-  const SHEET = 'body>[data-dropdown],body>div:has(>* #model-selector-list)';    // custom.css
-  const SKIP = 'input,textarea,select,[contenteditable="true"],.ProseMirror,[role=dialog],[role=menu],[role=listbox],canvas,video,.cm-editor,#bstar-vpn,#bstar-scrim,' + SHEET;
+  const SHEET = 'body>[data-dropdown],body>div:has(>.app-dropdown-menu),body>div:has(>* #model-selector-list)';    // custom.css
+  const SKIP = 'input,textarea,select,[contenteditable="true"],.ProseMirror,[role=dialog],[role=menu],[role=listbox],canvas,video,.cm-editor,#bstar-vpn,#bstar-scrim,#bstar-actions,.bstar-keys,' + SHEET;
   let strip = null, text = null, bar = null;
   let y0 = 0, x0 = 0, pull = 0, state = 'idle';   // idle | maybe | pulling | done
 
@@ -202,4 +231,468 @@
   }
   document.addEventListener('touchend', letGo, { passive: true });
   document.addEventListener('touchcancel', letGo, { passive: true });
+
+  /* ---- a message's buttons ---- */
+  // Open WebUI shows a message's buttons only under the pointer (all but the newest reply's), and a
+  // reply has fifteen. On a touch screen custom.css shows them on every message, in a ruled strip;
+  // here a reply keeps its everyday ones (PRIMARY) and the rest go into a sheet behind More, as
+  // rows with their names, Info's token counts written out (it was a hover tooltip).
+  const PRIMARY = /^(edit|copy|read aloud|stop|pause|regenerate|previous|next)\b/i;
+  const EXPORT = /\((\.\w+)\)$|^(pdf|e-?mail|print)$/i;
+  const DOTS = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
+  const label = b => (b.getAttribute('aria-label') || '').trim();
+
+  function tidy(bar) {
+    if (bar.closest('.user-message') || bar.querySelector('[aria-label="Edit"]')?.closest('.user-message')) return;
+    let extra = 0;
+    for (const w of bar.children) {
+      if (w.id === 'bstar-more' || w.classList.contains('bstar-more')) continue;
+      const b = w.matches('button') ? w : w.querySelector('button');
+      if (!b || b.classList.contains('hidden') || !label(b)) continue;
+      const more = !PRIMARY.test(label(b));
+      if (more) extra++;
+      if (w.hasAttribute('data-bstar-more') !== more) w.toggleAttribute('data-bstar-more', more);
+    }
+    let m = bar.querySelector(':scope > .bstar-more');
+    if (!extra) { if (m) m.remove(); return; }
+    if (!m) {
+      m = document.createElement('button');
+      m.type = 'button';
+      m.className = 'bstar-more size-7';
+      m.setAttribute('aria-label', 'More actions');
+      m.setAttribute('aria-haspopup', 'dialog');
+      m.innerHTML = DOTS;
+      m.addEventListener('click', e => { e.stopPropagation(); sheetFor(bar); });
+    }
+    if (m !== bar.lastElementChild) bar.append(m);
+  }
+
+  // Info's token counts (llama.cpp's timings, or OpenAI's usage): the few that matter as figures,
+  // every one under "All figures".
+  function figures(text) {
+    const v = {};
+    for (const line of text.split('\n')) {
+      const m = line.match(/^(\w+): ([\d.,]+)$/);
+      if (m) v[m[1]] = Number(m[2].replace(/,/g, ''));
+    }
+    const n = x => Math.round(x).toLocaleString();
+    const has = (...k) => k.every(x => Number.isFinite(v[x]));
+    const tokIn = v.prompt_n ?? v.prompt_tokens, tokOut = v.predicted_n ?? v.completion_tokens;
+    const cells = [
+      has('predicted_per_second') && ['Speed', `${v.predicted_per_second.toFixed(1)} tok/s`],
+      has('prompt_per_second') && ['Reading', `${n(v.prompt_per_second)} tok/s`],
+      Number.isFinite(tokIn) && Number.isFinite(tokOut) && ['Tokens', `${n(tokIn)} in · ${n(tokOut)} out`],
+      has('prompt_ms', 'predicted_ms') && ['Time', `${((v.prompt_ms + v.predicted_ms) / 1000).toFixed(1)} s`],
+      v.cache_n > 0 && ['Cached', `${n(v.cache_n)} tok`],
+      v.draft_n > 0 && Number.isFinite(v.draft_n_accepted) && ['Draft', `${n(v.draft_n_accepted)} of ${n(v.draft_n)} kept`],
+    ].filter(Boolean);
+    const box = document.createElement('div');
+    box.className = 'ba-figures';
+    if (cells.length) {
+      const dl = document.createElement('dl');
+      for (const [k, val] of cells) {
+        const c = document.createElement('div');
+        c.innerHTML = '<dt></dt><dd></dd>';
+        c.firstChild.textContent = k;
+        c.lastChild.textContent = val;
+        dl.append(c);
+      }
+      box.append(dl);
+    }
+    const all = document.createElement('details');
+    all.innerHTML = '<summary>All figures</summary><pre></pre>';
+    all.querySelector('pre').textContent = text;
+    if (!cells.length) all.open = true;
+    box.append(all);
+    return box;
+  }
+
+  function sheetFor(bar) {
+    document.getElementById('bstar-actions')?.remove();
+    const items = [...bar.querySelectorAll(':scope > [data-bstar-more]')]
+      .map(w => w.matches('button') ? w : w.querySelector('button')).filter(Boolean);
+    const usage = items.find(b => label(b) === 'Info');
+    const usageText = usage && document.getElementById(usage.getAttribute('aria-describedby') || '')?.textContent.trim();
+    const root = document.createElement('div');
+    root.id = 'bstar-actions';
+    root.innerHTML = '<div class="ba-scrim"></div><section role="dialog" aria-modal="true" aria-label="Reply actions">' +
+      '<h2>This reply</h2></section>';
+    const sheet = root.querySelector('section');
+    if (usageText) sheet.append(figures(usageText));
+    const back = document.activeElement;
+    const close = () => {
+      root.remove();
+      document.removeEventListener('keydown', onKey, true);
+      if (back && back.isConnected) back.focus({ preventScroll: true });
+    };
+    const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+    document.addEventListener('keydown', onKey, true);
+    const group = name => { const h = document.createElement('h3'); h.textContent = name; sheet.append(h); };
+    const rows = items.filter(b => b !== usage);
+    const plain = rows.filter(b => !EXPORT.test(label(b))), exports = rows.filter(b => EXPORT.test(label(b)));
+    const row = b => {
+      const r = document.createElement('button');
+      r.type = 'button';
+      r.className = 'ba-row';
+      const icon = b.querySelector('svg,img');      // an action plugin's icon is an <img>
+      if (icon) r.append(icon.cloneNode(true));
+      const t = document.createElement('span');
+      t.textContent = label(b);
+      r.append(t);
+      if (b.getAttribute('aria-pressed') === 'true') {
+        const on = document.createElement('i');
+        on.textContent = 'Chosen';
+        r.append(on);
+      }
+      r.addEventListener('click', () => { close(); b.click(); });
+      sheet.append(r);
+    };
+    plain.forEach(row);
+    if (exports.length) { group('Export'); exports.forEach(row); }
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'ba-cancel';
+    cancel.textContent = 'Cancel';
+    cancel.onclick = close;
+    sheet.append(cancel);
+    root.querySelector('.ba-scrim').addEventListener('click', close);
+    // drag the sheet down to close it, as Open WebUI's menus above
+    let y0 = null, dy = 0;
+    sheet.addEventListener('touchstart', e => { y0 = sheet.scrollTop > 0 ? null : e.touches[0].clientY; dy = 0; }, { passive: true });
+    sheet.addEventListener('touchmove', e => {
+      if (y0 === null) return;
+      dy = Math.max(0, e.touches[0].clientY - y0 - 14);
+      if (dy > 0 && e.cancelable) e.preventDefault();
+      sheet.style.transition = 'none';
+      sheet.style.translate = `0 ${dy}px`;
+    }, { passive: false });
+    sheet.addEventListener('touchend', () => {
+      if (y0 === null) return;
+      y0 = null;
+      sheet.style.transition = 'translate .2s cubic-bezier(.2,.8,.2,1)';
+      if (dy > 110) { sheet.style.translate = '0 100%'; setTimeout(close, 180); } else sheet.style.translate = '';
+    }, { passive: true });
+    document.body.append(root);
+  }
+
+  /* ---- Settings: a list of its sections, then a section as a page (phones) ---- */
+  // Open WebUI strings all its sections (29 for an admin) along one row that scrolls sideways.
+  // custom.css lists them down the screen under their group names while the panel is marked
+  // "list", and gives a section the whole screen while it is marked "page"; Back then returns to
+  // the list instead of closing Settings.
+  const NAV = 'settings-tabs-container';
+  function settings() {
+    const nav = document.getElementById(NAV);
+    if (!nav || nav.parentElement.dataset.bstarSettings) return;
+    nav.parentElement.dataset.bstarSettings = 'list';
+    // the list starts at the group of the section Settings opened on, so the user menu's Admin
+    // Panel (which opens on Users) lands on the admin's groups rather than on Personal
+    const cur = nav.querySelector('[role=tab][aria-selected=true]');
+    const head = cur && [...nav.querySelectorAll('.tabs span.hidden')]
+      .filter(h => h.compareDocumentPosition(cur) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
+    if (PHONE.matches && head) requestAnimationFrame(() => head.scrollIntoView({ block: 'start' }));
+  }
+  document.addEventListener('click', e => {
+    const nav = document.getElementById(NAV);
+    if (!PHONE.matches || !nav || !nav.contains(e.target)) return;
+    const box = nav.parentElement;
+    if (e.target.closest('[role=tab]')) { box.dataset.bstarSettings = 'page'; return; }
+    if (e.target.closest('[aria-label=Search]')) { box.dataset.bstarSettings = 'list'; return; }
+    const back = nav.firstElementChild?.querySelector('button');      // Back: first in the top row
+    if (box.dataset.bstarSettings === 'page' && back && back.contains(e.target)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      box.dataset.bstarSettings = 'list';
+    }
+  }, true);
+
+  /* ---- the keys a phone's keyboard lacks: terminal, Browser and Desktop tabs ---- */
+  // A row of keys under each. A key goes as a keyboard event to what reads keys there: xterm.js's
+  // hidden textarea (it then writes the right bytes for its mode, so the arrows work inside vim or
+  // less), the Browser tab's own text box (Open WebUI passes its keys on to the remote Chrome), or
+  // the desktop's canvas (noVNC turns them into the desktop's keys). keyCode as well as key,
+  // because xterm.js decides by it. Ctrl holds for the next key, from the row or the keyboard.
+  // The Browser and Desktop tabs keep the phone's keyboard shut, as their page is no text field,
+  // so their row starts with Type, which opens it and sends what you type. The Desktop's also has
+  // 1:1, the desktop at its own size instead of shrunk to the screen, and Move, which pans it
+  // with a finger instead of moving the desktop's pointer.
+  const KEYS = [['Esc', 'Escape', 27], ['Tab', 'Tab', 9], ['Ctrl'], ['↑', 'ArrowUp', 38], ['↓', 'ArrowDown', 40],
+    ['←', 'ArrowLeft', 37], ['→', 'ArrowRight', 39], ['|', '|', 220], ['~', '~', 192], ['/', '/', 191], ['-', '-', 189]];
+  const NAMED = { Backspace: 8, Tab: 9, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+  const ev = (type, key, keyCode, ctrlKey, code = '') => new KeyboardEvent(type,
+    { key, code, keyCode, which: keyCode, ctrlKey, bubbles: true, cancelable: true });
+  const KINDS = {
+    terminal: {
+      input: v => v.querySelector('.xterm-helper-textarea'),
+      send: (v, key, code, c) => KINDS.terminal.input(v)?.dispatchEvent(ev('keydown', key, code, c))
+    },
+    browser: {
+      input: v => v.querySelector('[role=application] textarea'),
+      send: (v, key, code, c) => {
+        const t = KINDS.browser.input(v);
+        t?.dispatchEvent(ev('keydown', key, code, c));
+        t?.dispatchEvent(ev('keyup', key, code, c));
+      }
+    },
+    desktop: {
+      input: v => v.querySelector(':scope>.bstar-type'),
+      send: (v, key, code, c) => {
+        const cv = v.querySelector('[aria-label=Desktop] canvas');
+        if (!cv) return;
+        if (c) cv.dispatchEvent(ev('keydown', 'Control', 17, true, 'ControlLeft'));
+        cv.dispatchEvent(ev('keydown', key, code, c));
+        cv.dispatchEvent(ev('keyup', key, code, c));
+        if (c) cv.dispatchEvent(ev('keyup', 'Control', 17, false, 'ControlLeft'));
+      }
+    }
+  };
+  let ctrl = null;                                   // the Ctrl key while it holds for the next key
+  const disarm = () => { ctrl?.setAttribute('aria-pressed', 'false'); ctrl = null; };
+  const button = (label, name, pressed) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.setAttribute('aria-label', name);
+    if (pressed !== undefined) b.setAttribute('aria-pressed', String(pressed));
+    b.addEventListener('mousedown', e => e.preventDefault());       // keep the keyboard up
+    return b;
+  };
+  function keys(view, kind) {
+    if (view.querySelector(':scope>.bstar-keys')) return;
+    const K = KINDS[kind];
+    view.dataset.bstarKeys = kind;
+    const bar = document.createElement('div');
+    bar.className = 'bstar-keys';
+    bar.setAttribute('role', 'toolbar');
+    bar.setAttribute('aria-label', 'Keys');
+    if (kind !== 'terminal') {
+      if (kind === 'desktop') typing(view);
+      const type = button('Type', 'Keyboard', false);
+      let want = false;                              // the keyboard asked for, kept through taps
+      type.addEventListener('click', () => {
+        const t = K.input(view);
+        want = !want;
+        if (want) t?.focus({ preventScroll: true }); else t?.blur();
+      });
+      view.addEventListener('focusin', () => type.setAttribute('aria-pressed', String(want && document.activeElement === K.input(view))));
+      view.addEventListener('focusout', () => setTimeout(() => type.setAttribute('aria-pressed', String(want && document.activeElement === K.input(view)))));
+      // a tap on the page moves the focus to it and shuts the keyboard: give it back
+      view.addEventListener('touchend', e => {
+        if (!want || bar.contains(e.target)) return;
+        const t = K.input(view);
+        t?.focus({ preventScroll: true });
+        setTimeout(() => want && t?.focus({ preventScroll: true }), 60);
+      }, true);
+      bar.append(type);
+    }
+    if (kind === 'desktop') {
+      const fit = button('1:1', 'Actual size', false), move = button('Move', 'Move', false);
+      move.disabled = true;
+      fit.addEventListener('click', () => {
+        const on = fit.getAttribute('aria-pressed') !== 'true';
+        const cv = view.querySelector('[aria-label=Desktop] canvas');
+        fit.setAttribute('aria-pressed', String(on));
+        if (on && cv) {
+          view.style.setProperty('--bstar-dw', cv.width + 'px');
+          view.style.setProperty('--bstar-dh', cv.height + 'px');
+          view.dataset.bstarZoom = '';
+        } else delete view.dataset.bstarZoom;
+        move.disabled = !on;
+        if (!on) pan(view, move, false);
+      });
+      move.addEventListener('click', () => pan(view, move, move.getAttribute('aria-pressed') !== 'true'));
+      bar.append(fit, move);
+    }
+    for (const [label, key, code] of KEYS) {
+      const b = button(label, key || 'Control', key ? undefined : false);
+      b.addEventListener('click', () => {
+        if (!key) {
+          if (ctrl === b) disarm(); else { disarm(); ctrl = b; b.setAttribute('aria-pressed', 'true'); }
+          return;
+        }
+        K.send(view, key, code, !!ctrl);
+        disarm();
+        if (kind === 'terminal') K.input(view)?.focus({ preventScroll: true });
+      });
+      bar.append(b);
+    }
+    view.append(bar);
+  }
+  // Move: a clear sheet over the desktop at 1:1 that takes the finger, so it scrolls the view
+  function pan(view, move, on) {
+    move.setAttribute('aria-pressed', String(on));
+    const box = view.querySelector('[aria-label=Desktop]');
+    box?.querySelector(':scope>.bstar-pan')?.remove();
+    if (on && box) box.append(Object.assign(document.createElement('div'), { className: 'bstar-pan' }));
+  }
+  // The desktop's text box: noVNC reads keys only from its canvas, which no phone keyboard opens
+  // for. This one keeps a run of filler so Backspace always has something to delete, and sends
+  // the difference after each change as keys (Android's keyboards send whole words as they change).
+  function typing(view) {
+    const t = Object.assign(document.createElement('textarea'), { className: 'bstar-type' });
+    t.setAttribute('aria-label', 'Type on the desktop');
+    t.autocapitalize = 'off';
+    t.setAttribute('autocorrect', 'off');
+    t.spellcheck = false;
+    const FILL = '_'.repeat(64);
+    let last = FILL;
+    const reset = () => { t.value = last = FILL; };
+    reset();
+    t.addEventListener('input', () => {
+      const now = t.value;
+      let i = 0;
+      while (i < last.length && i < now.length && last[i] === now[i]) i++;
+      for (let k = last.length; k > i; k--) KINDS.desktop.send(view, 'Backspace', 8, false);
+      for (const ch of now.slice(i)) {
+        if (ch === '\n') KINDS.desktop.send(view, 'Enter', 13, false);
+        else KINDS.desktop.send(view, ch, 0, false);
+      }
+      last = now;
+      if (!t.composing && (now.length < 16 || now.length > 128)) reset();
+    });
+    t.addEventListener('focus', () => t.setSelectionRange(t.value.length, t.value.length));
+    t.addEventListener('compositionstart', () => { t.composing = true; });
+    t.addEventListener('compositionend', () => { t.composing = false; });
+    t.addEventListener('keydown', e => {                // keys that change no text
+      if (!e.isTrusted || !(e.key in NAMED) || e.key === 'Backspace' || e.key === 'Enter') return;
+      e.preventDefault();
+      KINDS.desktop.send(view, e.key, NAMED[e.key], e.ctrlKey);
+    });
+    view.append(t);
+  }
+  // with Ctrl held, the keyboard's next letter goes as Ctrl and that letter: iOS sends it as a
+  // keydown, Android as text (beforeinput)
+  function ctrlNext(e, ch) {
+    const view = e.target.closest?.('[data-bstar-keys]');
+    if (!ctrl || !view || !ch || ch.length !== 1 || e.target !== KINDS[view.dataset.bstarKeys].input(view)) return;
+    const code = ch.toUpperCase().charCodeAt(0);
+    if (code < 64 || code > 95) return;               // @ A-Z [ \ ] ^ _
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    KINDS[view.dataset.bstarKeys].send(view, ch, code, true);
+    disarm();
+  }
+  document.addEventListener('keydown', e => { if (e.isTrusted) ctrlNext(e, e.key); }, true);
+  document.addEventListener('beforeinput', e => ctrlNext(e, e.data), true);
+  function rows() {
+    document.querySelectorAll('#controls-container .terminal-view').forEach(v => keys(v, 'terminal'));
+    document.querySelectorAll('#controls-container [role=application][aria-label="Browser page"]')
+      .forEach(s => { const v = s.closest('.flex-col'); if (v) keys(v, 'browser'); });
+    document.querySelectorAll('#controls-container [aria-label=Desktop]')
+      .forEach(d => keys(d.parentElement, 'desktop'));
+  }
+
+  /* ---- voice mode's centre ---- */
+  // Open WebUI shows the model's picture there, a size larger at each of four microphone levels,
+  // and three dots in its place while it thinks or speaks. Instead, an instrument (custom.css): the
+  // picture as a disc, a ring that follows the microphone's level, and a dial a small square orbits,
+  // the binary star: slowly while listening, fast while thinking, sending out rings while the model
+  // speaks, still and red while muted. A model with an animated avatar of its own keeps it.
+  const ORB = '<i class="bo-dial"></i><i class="bo-wave"></i><i class="bo-wave"></i><i class="bo-ring"></i>' +
+    '<i class="bo-orbit"><b></b></i><i class="bo-pic"></i><span class="bo-name"></span>';
+  let orbWatch = null;
+  function orb() {
+    const view = document.getElementById('chat-panel-voice-view');
+    if (!view) { orbWatch?.disconnect(); orbWatch = null; return; }
+    if (orbWatch?.view !== view) {
+      orbWatch?.disconnect();
+      orbWatch = new MutationObserver(() => drawOrb(view));
+      orbWatch.view = view;
+      orbWatch.observe(view, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-label'] });
+    }
+    drawOrb(view);
+  }
+  function drawOrb(view) {
+    const stage = view.querySelector('button[aria-label="Voice call"],button[aria-label="Stop speaking"]');
+    if (!stage || stage.classList.contains('min-h-64')) return;      // the camera, or the model's own avatar
+    let o = stage.querySelector(':scope>.bstar-orb');
+    if (!o) {
+      o = document.createElement('span');
+      o.className = 'bstar-orb';
+      o.setAttribute('aria-hidden', 'true');
+      o.innerHTML = ORB;
+      stage.append(o);
+    }
+    const pic = stage.querySelector(':scope>div[style*="background-image"]');
+    const url = pic && pic.style.backgroundImage;
+    if (url && o.dataset.pic !== url) { o.dataset.pic = url; o.querySelector('.bo-pic').style.backgroundImage = url; }
+    const name = (document.getElementById('model-selector-model-button')?.textContent || '').trim();
+    const tag = o.querySelector('.bo-name');
+    if (tag.textContent !== name) tag.textContent = name;
+    const size = pic ? pic.className : '';
+    const lvl = /\bsize-52\b/.test(size) ? '3' : /\bsize-48\b/.test(size) ? '2' : /\bsize-44\b/.test(size) ? '1' : '0';
+    const state = view.querySelector('button[aria-label=Unmute]') ? 'muted'
+      : stage.getAttribute('aria-label') === 'Stop speaking' ? 'speaking'
+      : stage.querySelector(':scope>svg') ? 'thinking' : 'listening';
+    if (o.dataset.state !== state) o.dataset.state = state;
+    if (o.dataset.lvl !== lvl) o.dataset.lvl = lvl;
+  }
+
+  /* ---- Back closes what is open ---- */
+  // Open WebUI opens the side panel, the split panel, its menus, dialogs and the picture viewer
+  // without a step in the page's history, so Android's back gesture (or Safari's edge swipe) left
+  // the chat instead of closing them. Each one open gets a step here: the same address and a copy
+  // of the router's state, so SvelteKit sees no navigation. Back closes the topmost; closing one
+  // by hand takes its step away again. Settings has a step of its own already (Open WebUI), so it
+  // is left out. A step left behind by a page opened from a panel is skipped on the way back.
+  const SIDE = () => {
+    const s = PHONE.matches && document.getElementById('sidebar');
+    return s && s.getBoundingClientRect().left > -1 ? s : null;
+  };
+  const PANEL = () => PHONE.matches ? document.querySelector('body>.modal[data-swipe-panel]') : null;
+  const DIALOGS = () => [...document.querySelectorAll('body>.modal:not([data-swipe-panel])')]
+    .filter(m => !m.querySelector('#' + NAV));
+  const ACTIONS = () => document.getElementById('bstar-actions');
+  const layers = () => (ACTIONS() ? 1 : 0) + open().length + DIALOGS().length + (PANEL() ? 1 : 0) + (SIDE() ? 1 : 0);
+  function closeTop() {
+    const esc = () => document.body.dispatchEvent(new KeyboardEvent('keydown',
+      { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+    const sheets = open();
+    if (ACTIONS()) esc();                                        // More's sheet, the VPN sheet
+    else if (sheets.length) shut(sheets[sheets.length - 1]);
+    else if (DIALOGS().length) esc();                            // Open WebUI closes its top dialog
+    else if (PANEL()) PANEL().querySelector('button[aria-label="Hide tabs"]')?.click();
+    else if (SIDE()) SIDE().querySelector('button[aria-label="Close Sidebar"]')?.click();
+  }
+  const INDEX = 'sveltekit:history';
+  let pushed = 0, at = null, skip = 0, later = 0;
+  function step() {
+    later = 0;
+    if (skip) return;                                  // a step back of ours is still on its way
+    const s = history.state || {};
+    if (pushed && s.bstar !== pushed) {
+      if (s[INDEX] === at) history.replaceState({ ...s, bstar: pushed }, '');   // the router replaced our step
+      else pushed = 0;                                 // a navigation went on top: those steps are stale
+    }
+    const n = layers();
+    while (pushed < n) {
+      at = (history.state || {})[INDEX];
+      history.pushState({ ...history.state, bstar: ++pushed }, '');
+    }
+    if (n < pushed) { skip++; history.go(n - pushed); pushed = n; }
+  }
+  const schedule = () => { clearTimeout(later); later = setTimeout(step, 120); };
+  addEventListener('popstate', e => {
+    if (skip) { skip--; schedule(); return; }
+    const to = (e.state && e.state.bstar) || 0;
+    if (to < pushed) { pushed = to; closeTop(); }
+    else if (to > pushed) {
+      if (layers() >= to) pushed = to;                 // forward onto a step whose layer is open
+      else { skip++; history.go(pushed - to); }        // a stale step: go on past it
+    }
+    schedule();
+  });
+  for (const type of ['click', 'touchend', 'keyup']) document.addEventListener(type, () => setTimeout(schedule, 300), { passive: true });
+
+  let queued = false;
+  const tidyAll = () => {
+    queued = false;
+    document.querySelectorAll('#messages-container .buttons').forEach(tidy);
+    rows();
+    settings();
+    orb();
+    schedule();
+  };
+  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(tidyAll); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
 })();

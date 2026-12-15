@@ -4,13 +4,15 @@
 #   ./models/pull.sh phase1      # the three starter models (~140GB)
 #   ./models/pull.sh castor      # coding and agent models
 #   ./models/pull.sh pollux      # general chat, embeddings, reranking, the chat page's helper and images
+#   ./models/pull.sh stt         # only the chat page's speech to text, Cohere Transcribe 2 (2.4GB)
 #   ./models/pull.sh images      # only the image models (~80GB)
+#   ./models/pull.sh ideogram    # Ideogram 4.6 dev for the chat page (~19GB; accept its licence on Hugging Face first)
 #   ./models/pull.sh rapid       # Phr00t's Qwen-Image-Edit Rapid AIO, SFW and NSFW (~57GB down, ~41GB kept)
 #   ./models/pull.sh nsfw        # Qwen-Image 2.1 with an NSFW LoRA, admins only (~8GB, plus images' Qwen-Image 2.1)
 #   ./models/pull.sh poses       # draw the chat page's Pose picker again (models/poses; needs make gateway)
 #   ./models/pull.sh references  # the chat page's References sheet again (models/references)
 #   ./models/pull.sh video       # MiniMax H3, video with sound (~37GB; see its license, README "Video")
-#   ./models/pull.sh ltx         # LTX-2.3, the second video model, also with sound (~34GB)
+#   ./models/pull.sh ltx         # LTX-2.5, the second video model, also with sound (~47GB down, ~38GB kept)
 #   ./models/pull.sh cluster     # the two-box models for Phase 3 (~340GB)
 #   ./models/pull.sh reap        # or one of them: reap (148GB) | qwen397 (190GB)
 #   ./models/pull.sh fast        # Qwen3.6-35B-A3B and its DFlash2 draft (23GB), to go back to it (pollux.yaml)
@@ -148,6 +150,7 @@ flash_unc() { get SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF 'IQ3_S/*'
 minimax()   { get unsloth/MiniMax-M2.5-GGUF         'Q3_K_M/*'; }
 embedder()  { get Qwen/Qwen3-Embedding-0.6B-GGUF    'Qwen3-Embedding-0.6B-Q8_0.gguf'; }
 reranker()  { get ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF 'qwen3-reranker-0.6b-q8_0.gguf'; }
+stt()       { get handy-computer/cohere-transcribe-2.0-gguf 'cohere-transcribe-2.0-Q8_0.gguf'; }  # the chat page's speech to text
 helper()    { get ggml-org/Qwen3.5-4B-GGUF 'Qwen3.5-4B-Q8_0.gguf'
               get ggml-org/Qwen3.5-4B-GGUF 'mtp-Qwen3.5-4B-Q8_0.gguf'; }   # its MTP layer (pollux.yaml)
 # Image models for the chat page, run by stable-diffusion.cpp (README, "Images"). Qwen-Image-Edit
@@ -247,6 +250,15 @@ img_q21() {
 # Turbo, and tawsLoRa's FemaledVaginus-NSFW v1.3b LoRA. Its author publishes it on Civitai (model
 # 2986844), which asks for an account to download it; the copy on Hugging Face is checked against the
 # SHA-256 Civitai lists for it.
+# Ideogram 4.6 dev for the chat page (pollux.yaml's ideogram-4.6), on ComfyUI: its int8 model, the stock
+# Qwen3-VL 8B text encoder and FLUX.2's decoder, all from Ideogram's repository (~19 GB). It is gated:
+# accept Ideogram's non-commercial licence on its Hugging Face page once, with the account of the token.
+img_ideogram() {
+  local repo=ideogram-ai/Ideogram-4.6-dev-Comfy
+  get "$repo" 'diffusion_models/ideogram_4.6_int8_convrot.safetensors'
+  get "$repo" 'text_encoders/qwen3vl_8b_int8_convrot.safetensors'
+  get "$repo" 'vae/flux2-vae.safetensors'
+}
 img_nsfw() {
   local lora=qwen2_1-femaledVaginus-nsfw-v1_3-fine_L22-31.safetensors
   get Comfy-Org/Qwen-Image-2.1 'diffusion_models/qwen_image_2.1_int8_convrot.safetensors'
@@ -315,13 +327,23 @@ video()     { get VideoRebirthAI/hyperflow-h3-flash 'fl2va_gguf/minimax_h3_fl2va
               get leejet/MiniMax-H3-GGUF 'qwen3vl_32b_minimax_h3-Q4_K_M.gguf'
               get Comfy-Org/MiniMax-H3 'vae/minimax_h3_sol_vae_fp16.safetensors'
               get Comfy-Org/MiniMax-H3 'vae/minimax_h3_audio_vae_fp32.safetensors'; }
-# The second video model: LTX-2.3 Distilled 1.1 (Lightricks), 8 steps, with sound; Gemma 3 12B is its
-# text encoder, with the connectors, video decoder and audio decoder from the distilled release.
-ltx()       { get unsloth/LTX-2.3-GGUF 'distilled-1.1/ltx-2.3-22b-distilled-1.1-Q8_0.gguf'
-              get unsloth/gemma-3-12b-it-GGUF 'gemma-3-12b-it-Q4_K_M.gguf'
-              get unsloth/LTX-2.3-GGUF 'text_encoders/ltx-2.3-22b-distilled_embeddings_connectors.safetensors'
-              get unsloth/LTX-2.3-GGUF 'vae/ltx-2.3-22b-distilled_video_vae.safetensors'
-              get unsloth/LTX-2.3-GGUF 'vae/ltx-2.3-22b-distilled_audio_vae.safetensors'; }
+# The second video model: LTX-2.5 Distilled (Lightricks), 8 steps, with sound, from unsloth's copy (not
+# gated; Lightricks' own repo is). Its text encoder is LTX's Gemma 4 12B with the text projection built in,
+# converted here to Q8_0 (as sd-server's docs do), and its decoders are the "conv" video one and audio.
+ltx()       {
+  local repo=unsloth/LTX-2.5-GGUF enc=text_encoders/gemma4-12b-with-proj-ltx-2.5
+  get "$repo" 'distilled/ltx-2.5-22b-distilled-Q8_0.gguf'
+  get "$repo" 'vae/ltx-2.5-video-vae-conv-bf16.safetensors'
+  get "$repo" 'vae/ltx-2.5-audio-vae-bf16.safetensors'
+  if [[ -f "$dir/$repo/$enc-Q8_0.gguf" ]]; then echo "    already have $enc-Q8_0.gguf"; else
+    get "$repo" "$enc-bf16.safetensors"
+    echo "==> converting to $enc-Q8_0.gguf"
+    docker run --rm --user "$(id -u):$(id -g)" -e LD_LIBRARY_PATH=/opt/sd -v "$dir/$repo:/w" \
+      --entrypoint /opt/sd/sd-cli "binarystar/llm:${NODE:?set NODE in .env}" \
+      -M convert -m "/w/$enc-bf16.safetensors" -o "/w/$enc-Q8_0.gguf.part" --type q8_0 >/dev/null
+    mv "$dir/$repo/$enc-Q8_0.gguf.part" "$dir/$repo/$enc-Q8_0.gguf" && rm -f "$dir/$repo/$enc-bf16.safetensors"
+  fi
+}
 reap()      { get mradermacher/MiniMax-M2.5-REAP-139B-A10B-GGUF 'MiniMax-M2.5-REAP-139B-A10B.Q8_0.gguf'; }
 # The official Qwen4 (qwen4 above is an uncensored remake) as a Loom package, with its MTP layer.
 qwen4_loom() { loom_get Qwen4-35B-A3B-UD-Q4_K_XL-loom:vision-mtp Qwen4-35B-A3B-UD-Q4_K_XL-loom; }
@@ -352,8 +374,10 @@ case "${1:-}" in
   phase1)  gpt_oss; coder; fast ;;
   fast)    fast ;;
   castor)  coder; qwen4; halogen_qwen4; minimax ;;
-  pollux)  gpt_oss; halogen_qwen4; flash_unc; embedder; reranker; helper; img_edit; img_fast; img_q21; img_photo ;;
-  images)  img_edit; img_fast; img_q21; img_photo; img_poses || true; img_references || true ;;
+  pollux)  gpt_oss; halogen_qwen4; flash_unc; embedder; reranker; helper; stt; img_edit; img_fast; img_q21; img_ideogram; img_photo ;;
+  stt)     stt ;;
+  images)  img_edit; img_fast; img_q21; img_ideogram; img_photo; img_poses || true; img_references || true ;;
+  ideogram) img_ideogram ;;
   rapid)   img_rapid ;;
   nsfw)    img_q21; img_nsfw ;;
   poses)   img_poses ;;

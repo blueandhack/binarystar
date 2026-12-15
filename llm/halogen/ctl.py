@@ -94,6 +94,16 @@ MODELS = {
         "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-pi-abliterated.hgn", "HALOGEN_VISION_TOWER": "1",
                 "HALOGEN_CTX": "1048576"},
     },
+    # UkiSai's Swift-Qwen4 as a Halogen checkpoint (the default Qwen4 on both boxes since 2026-12-14;
+    # docs/pages/knowledge/swift.md): the official Qwen4 fine-tuned to think less before it answers,
+    # built here with `halogen quant` from the author's BF16 weights and calibrated on Qwen4 chats
+    # with thinking. Same settings and folder as the Pi variant above; the stock folder above stays
+    # for going back.
+    "local/halogen-qwen4-35b-a3b-swift": {
+        "tokenizer": True,
+        "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-swift.hgn", "HALOGEN_VISION_TOWER": "1",
+                "HALOGEN_CTX": "1048576"},
+    },
     # The same model on Gufo (qwen4-35b before 2026-12-09; castor.yaml has the line to go back).
     "SC117/Qwen4-35B-A3B-abliterated-UD-GGUF": {
         "engine": "gufo",
@@ -113,6 +123,9 @@ MODELS = {
     # at /models, "loras" the folder mounted at /loras.
     "comfyui/qwen-image-2.1-nsfw": {"engine": "comfyui", "folder": "Comfy-Org/Qwen-Image-2.1",
                                     "loras": "IMOON007/qwen2_1-femaledVaginus-nsfw"},
+    # Ideogram 4.6 dev on ComfyUI (pollux's ideogram-4.6): its int8 model, Qwen3-VL 8B and FLUX.2's
+    # decoder, all from Ideogram's own ComfyUI repository (models/pull.sh ideogram).
+    "ideogram-ai/Ideogram-4.6-dev-Comfy": {"engine": "comfyui"},
 }
 MODEL_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 

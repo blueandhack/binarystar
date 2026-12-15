@@ -4,7 +4,7 @@
 # (a browser for reading web pages) and videos (making videos).
 services:
   litellm:
-    image: ghcr.io/berriai/litellm:main-stable@sha256:81d3e9bd0f7f2009b8da0fcf2c047f8b83b1dabbd040e62db613cb43ea597bed
+    image: ghcr.io/berriai/litellm:main-stable@sha256:929120feb76d45552a9514f1b22a30a18d1ba1fbd0518a70dae63be5dc956759
     container_name: litellm
     restart: unless-stopped
     command: ["--config", "/app/config.yaml", "--port", "4000"]
@@ -150,8 +150,6 @@ services:
       CODE_INTERPRETER_JUPYTER_AUTH_TOKEN: ${JUPYTER_TOKEN:-}
       # The open-terminal container's key; make webui-models puts it in Open WebUI's machine connection.
       OPEN_TERMINAL_API_KEY: ${OPEN_TERMINAL_API_KEY:-}
-      # Speech to text runs in Open WebUI itself (Whisper large-v3-turbo on the CPU); skip silence first.
-      WHISPER_VAD_FILTER: "true"
       # The chat tools' VPN, for the badge on the chat page (open-webui/vpn_status.py): yes when
       # this box has one (never the key itself), and the hub's switch, read-only.
       BINARYSTAR_VPN: ${NORDVPN_PRIVATE_KEY:+yes}
@@ -171,7 +169,7 @@ services:
   # Open WebUI's DNS server (resolver.py): passes each lookup on to Docker's own resolver, or with the
   # VPN on (compose.vpn.yaml) through the page-reading tool's tunnel, with no fallback to the home network.
   resolver:
-    image: python:3.15-alpine@sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732
+    image: python:3.15-alpine@sha256:ea999940db7b53a00bca06859e4f9e029f432f6c9a30a5138ef3a6e74925d568
     container_name: resolver
     restart: unless-stopped
     command: ["python3", "-u", "/resolver.py"]
@@ -213,7 +211,7 @@ services:
   # LiteLLM key, which it passes on. Any error or slow answer makes the chat page ask. make gateway
   # puts the script's hash here, so a changed script recreates it.
   approvals:
-    image: python:3.15-alpine@sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732
+    image: python:3.15-alpine@sha256:ea999940db7b53a00bca06859e4f9e029f432f6c9a30a5138ef3a6e74925d568
     container_name: approvals
     restart: unless-stopped
     command: ["python3", "-u", "/app/approvals.py"]
@@ -253,7 +251,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM quay.io/jupyter/scipy-notebook:latest@sha256:b3c10962478a8f68171b20580828397181f4a3f8fae945d5c94f9f1eb9ac1b01
+        FROM quay.io/jupyter/scipy-notebook:latest@sha256:d443003a44969426baa8f7cd04e5fd3d653889dd594fbb4fdb7b45d5d13871f2
         # Every update Ubuntu has for the image's packages (Trivy, host/updates.py scan): glibc, dbus
         # and the rest the image was built before.
         USER root
@@ -294,7 +292,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM ghcr.io/open-webui/open-terminal:0.19.1@sha256:b3d522abeb4cf62a4cdbdc63575bb8631205b361bcfab9052131b1f951f7ba19
+        FROM ghcr.io/open-webui/open-terminal:0.19.2@sha256:edde57e1dc558e97d5585dc6ffa01a697fc4ed3f8dee49c097ef74979933bc5c
         # The fixes its image lacks (Trivy, host/updates.py scan): every update Debian has for its
         # packages (Chromium, glibc, dbus, the kernel headers), npm at its newest major, which brings
         # newer copies of the libraries it bundles (cross-spawn, brace-expansion; its tar waits for
@@ -307,6 +305,13 @@ services:
          && apt-get purge -y docker-ce-rootless-extras \
          && rm -rf /var/lib/apt/lists/*
         RUN npm install -g "npm@>=12.2.3 <13" && rm -rf /root/.npm /usr/libexec/docker/cli-plugins
+        # npm 12.2.3, the newest, still bundles tar 7.5.22 (Trivy: 22 high, with fixes in 7.5.24).
+        # tar 7.5.24 needs the same packages, so only tar is swapped, for the newest 7.x; drop this
+        # once npm bundles it. npm --version fails the build if npm no longer starts.
+        RUN d=$$(npm root -g)/npm/node_modules/tar && cd /tmp \
+         && npm pack --silent "tar@>=7.5.24 <8" \
+         && rm -rf $$d && mkdir $$d && tar -xzf /tmp/tar-*.tgz -C $$d --strip-components=1 \
+         && rm -rf /tmp/tar-*.tgz /root/.npm && npm --version
         # Pi, the coding agent, pinned; --ignore-scripts as its docs advise (it needs no install scripts).
         RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.10.0 && rm -rf /root/.npm
         USER user
@@ -353,6 +358,20 @@ services:
     container_name: kokoro
     restart: unless-stopped
 
+  # Speech to text for the chat page's microphone: Cohere Transcribe 2 on the CPU (stt/server.py), behind
+  # the OpenAI transcription API Open WebUI calls. Fewer errors than the Whisper large-v3-turbo it
+  # replaced and about 9 times faster (docs/pages/knowledge/decisions.md). The model is models/pull.sh stt.
+  stt:
+    build: ./stt
+    image: binarystar/stt
+    container_name: stt
+    restart: unless-stopped
+    volumes:
+      - ${MODELS_DIR}/handy-computer/cohere-transcribe-2.0-gguf:/models/handy-computer/cohere-transcribe-2.0-gguf:ro
+    mem_limit: 8g
+    cpus: 8
+    pids_limit: 256
+
   # A headless Chromium that Open WebUI drives to read web pages, so pages built by JavaScript come
   # back with their text instead of empty. Its version must match Open WebUI's Playwright client:
   # the image tag, the npm version here and the pip version in open-webui above move together
@@ -365,9 +384,10 @@ services:
         FROM mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
         RUN mkdir /opt/playwright && cd /opt/playwright \
          && npm install --no-fund --no-audit playwright@1.66.0 \
-         && rm -rf /root/.npm /usr/lib/node_modules/npm /usr/bin/npm /usr/bin/npx
-        # Every update Ubuntu has for the image's packages (Trivy). Node.js comes from NodeSource's
-        # repository and keeps the image's version.
+         && rm -rf /root/.npm /usr/lib/node_modules/npm /usr/bin/npm /usr/bin/npx \
+                   /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+        # Every update Ubuntu has for the image's packages (Trivy). Node.js is the image's own, in
+        # /usr/local, and keeps its version.
         RUN apt-get update \
          && apt-get install -y --only-upgrade --no-install-recommends \
               $$(apt-get -s upgrade | awk '/^Inst / && / \([^ ]+ (Debian|Ubuntu)[-:]/ {print $$2}') \

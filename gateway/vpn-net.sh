@@ -42,6 +42,10 @@ use() {
 
 start() {
   mkdir -p $D
+  # A restart keeps the container's files (after a reboot, Docker restarts it rather than making a new
+  # one), so dnsmasq's pid file from the last run is still here; use's kill -HUP would then hit a gone
+  # process, and set -e would end the container in a restart loop (2026-12-14). Nothing runs yet.
+  rm -f $D/dnsmasq.pid
   lan=$(dev_of "$LAN"); link=$(dev_of "$LINK")
   me=$(ip -o -4 addr show dev "$lan" | awk '{split($4, a, "/"); print a[1]; exit}')
 

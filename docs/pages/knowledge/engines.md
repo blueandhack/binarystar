@@ -46,6 +46,10 @@ Halogen 0.23.2 (since 2026-12-12) serves several chats at once faster, with the 
 
 `qwen3.8-flash-next` on castor runs on Halogen. It holds 89 GiB plus a 48 GiB lookup table in the file cache, so nothing else loads beside it; the first request waits about 45 s for it to load. 256k context, its native length. `qwen3.8-flash-next-1m` is the same model stretched to 1M (see [Long prompts](engines.md#long-prompts)).
 
+Inkling 2 Mini, Peonist's Halogen preview (`halogen-flash-server:0.20.7-inkling-preview` with `peonist-ai/halogen-inkling-2-mini`, 18 GB), was tried on castor on 2026-12-14 in a side container at 128k context and not kept. It always thinks first: `reasoning_effort` `none` still thinks about 200 tokens, and `enable_thinking` is ignored. With thinking, greedy, median of 3: code 83 tok/s, prose 53, whole-file edits 107 (exact), prompt reading 2,379 tok/s, a follow-up in a 25k-token chat 0.26 s; 20 GiB of GPU memory; images work. `HALOGEN_PLD=1` made it slower (code 74, edits 80). On Strata (2026-12-11) it ran 61 / 39 / 46; Halogen's Qwen4 with thinking runs 139 / 106, edits 274, reading ~4,050.
+
+Halogen also runs small models on the chip's NPU beside a GPU model (`HALOGEN_NPU_MODELS`, Peonist's `halogen-npu-*` files: embedders, rerankers, guards, speech). They do not start on these boxes: `amd_iommu=off` (see [Hardware](../start/hardware.md)) leaves the NPU driver unable to bind a program (`SVA bind device failed, ret -19`), and the NPU engine exits. The NPU stays off. Moving the embedder and reranker there would free about 1-2 GiB of GPU memory but be slower: castor's GPU (llama.cpp, pollux's settings) embeds a 100-token text in 19 ms and eight in 77 ms, where Peonist reports 52 and 182 ms on the NPU; reranking 10 passages of 200 tokens takes 246 ms on the GPU.
+
 ## Halogen on pollux
 
 `qwen4-35b-a3b-pollux` on pollux runs on Halogen since 2026-12-11: the same files and settings as castor's `qwen4-35b-a3b`, so a second Qwen4 is free while castor is busy. `qwen4-35b-pollux` is the same for castor's uncensored `qwen4-35b` (150 tok/s on code, the same 54 GiB).

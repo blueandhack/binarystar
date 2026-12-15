@@ -80,6 +80,7 @@ PROBES = {
     "open-terminal": (["python3", "-c", PY_VERSION, "open-terminal"], r"(\S+)"),
     "docling": (["python3", "-c", PY_VERSION, "docling-serve"], r"(\S+)"),
     "kokoro": (["cat", "/app/VERSION"], r"(\S+)"),
+    "stt": (["python3", "-c", PY_VERSION, "transcribe-cpp"], r"(\S+)"),
     "playwright": (["node", "-p", "require('/opt/playwright/node_modules/playwright/package.json').version"], r"(\S+)"),
     "tunnel-1": "label", "tunnel-2": "label", "tunnel-3": "label", "tunnel-4": "label",
     "vpn-search": (["sh", "-c", ". /etc/os-release; echo $VERSION_ID"], r"(\S+)"),   # the tools' networks: their Alpine
@@ -283,7 +284,9 @@ def containers(out):
                 "Each running container, its image and the version of the service in it (PROBES)")
         local = platform_id(ref, plat) if img else None
         if img:
-            runs = local if cid_image == img["Id"] else platform_id(cid_image, plat)
+            # A container records this platform's manifest, and a rebuild of the same layers moves the
+            # tag to a new index around that same manifest; Docker then can't look the old ID up.
+            runs = local if cid_image in (img["Id"], local) else platform_id(cid_image, plat)
             out.add("bstar_container_restart_needed", int(local != runs), {"container": name, "image": ref},
                     "1 when a newer image for this tag is already on the box but the container still runs the old one")
         if LOCAL_ONLY.match(ref) or not img:
