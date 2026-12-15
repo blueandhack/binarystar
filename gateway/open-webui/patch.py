@@ -1,4 +1,4 @@
-"""Wire private_chats.py, chat_files.py, vpn_status.py, poses.py, references.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
+"""Wire private_chats.py, chat_files.py, vpn_status.py, poses.py, references.py, progress.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
 
 Each change finds its place by an exact piece of Open WebUI's code that must occur once. When a new
 Open WebUI moves one, the build stops here with the file and the text it looked for, and the
@@ -415,4 +415,61 @@ edit("routers/images.py",
      "\n@router.get('/models')\n",
      "\nfrom open_webui.utils.binarystar_poses import is_pose_connection\n\n\n@router.get('/models')\n")
 
-print("patch.py: temporary chats (and their machine), the VPN badge's route, the picture size, poses and references patched")
+
+# How far along a picture or video is, and the time left (progress.py; brand/progress.js draws it).
+# Open WebUI's calls that make them become jobs while a chat is watching: the image and video tools,
+# and the older image path, say which chat; each job gets a status line at its start and its end.
+shutil.copy(HERE / "progress.py", APP / "utils" / "binarystar_progress.py")
+PROGRESS = "from open_webui.utils import binarystar_progress as _binarystar_progress\n"
+with open(APP / "routers/images.py", "a") as f:
+    f.write("\n\n" + PROGRESS +
+            "image_generations = _binarystar_progress.timed('picture', _binarystar_progress.picture_key)(image_generations)\n"
+            "image_edits = _binarystar_progress.timed('edit', _binarystar_progress.edit_key)(image_edits)\n")
+with open(APP / "routers/videos.py", "a") as f:
+    f.write("\n\n" + PROGRESS +
+            "video_generations = _binarystar_progress.timed('video', _binarystar_progress.video_key)(video_generations)\n")
+edit("main.py",
+     "app.include_router(_binarystar_temporary_chats_router())\n",
+     "app.include_router(_binarystar_temporary_chats_router())\n"
+     "from open_webui.utils.binarystar_progress import router as _binarystar_progress_router\n\n"
+     "app.include_router(_binarystar_progress_router())\n")
+edit("tools/builtin.py",
+     "from open_webui.routers.videos import CreateVideoForm, video_generations\n",
+     "from open_webui.routers.videos import CreateVideoForm, video_generations\n" + PROGRESS)
+edit("tools/builtin.py",
+     "        user = UserModel(**__user__) if __user__ else None\n        model = get_requested_image_model(__metadata__)\n",
+     "        user = UserModel(**__user__) if __user__ else None\n"
+     "        _binarystar_progress.watch(__event_emitter__, __user__, __message_id__)\n"
+     "        model = get_requested_image_model(__metadata__)\n")
+edit("tools/builtin.py",
+     "        user = UserModel(**__user__) if __user__ else None\n\n        if (\n            image_url\n",
+     "        user = UserModel(**__user__) if __user__ else None\n"
+     "        _binarystar_progress.watch(__event_emitter__, __user__, __message_id__)\n\n"
+     "        if (\n            image_url\n")
+edit("utils/middleware.py",
+     "    if is_saved_chat_id(chat_id):\n        await __event_emitter__(\n            {\n                'type': 'status',\n"
+     "                'data': {'description': 'Creating image', 'done': False},\n",
+     "    from open_webui.utils import binarystar_progress as _binarystar_progress\n\n"
+     "    _binarystar_progress.watch(__event_emitter__, user, metadata.get('message_id'))\n"
+     "    if is_saved_chat_id(chat_id):\n        await __event_emitter__(\n            {\n                'type': 'status',\n"
+     "                'data': {'description': 'Creating image', 'done': False},\n")
+# ComfyUI's sampler steps (one sampler in each workflow in gateway/comfyui), and a video job's stage
+# and step (gateway/videos.py), each time Open WebUI checks it.
+edit("utils/images/comfyui.py",
+     "            message = JSONCodec.loads(msg.data)\n            if message['type'] == 'executing':\n",
+     "            message = JSONCodec.loads(msg.data)\n"
+     "            data = message.get('data') or {}\n"
+     "            if message['type'] == 'progress' and data.get('prompt_id') in (None, prompt_id) and str(\n"
+     "                (workflow.get(str(data.get('node'))) or {}).get('class_type', '')\n"
+     "            ).startswith(('KSampler', 'SamplerCustom')):\n"
+     "                _binarystar_progress.sampling_step(data.get('value'), data.get('max'))\n"
+     "            if message['type'] == 'executing':\n")
+with open(APP / "utils/images/comfyui.py", "a") as f:
+    f.write("\n\n" + PROGRESS)
+edit("routers/videos.py",
+     "                job = await r.json(content_type=None)\n\n        if job.get('status') != 'completed':\n",
+     "                job = await r.json(content_type=None)\n"
+     "            _binarystar_progress.video_job(job)\n\n"
+     "        if job.get('status') != 'completed':\n")
+
+print("patch.py: temporary chats (and their machine), the VPN badge's route, the picture size, poses, references and progress patched")

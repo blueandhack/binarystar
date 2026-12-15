@@ -28,6 +28,12 @@ None has a content filter: neither stable-diffusion.cpp nor ComfyUI runs a safet
 
 **+** → **Video** works the same way: MiniMax H3 (the default, about 2.5 minutes for 5 s) and LTX-2.5 (about 100 s).
 
+## Progress and time left
+
+While a picture or video is being made, its message shows a status line (Making the picture, Changing the picture, Making the video) with a bar under it: the percent, the time left, the sampling step and the time so far, for example `54% · about 45 s left · step 4 of 8 · 0:50 so far`. When it is done the line says how long it took (Video made in 1 min 30 s). Each step of a pass gives the time per step, so the steps left give the rest; the end (decoding, saving) and, before the first step, the whole job are estimated from the last five of the same model and size (`binarystar-timings.json` in Open WebUI's data volume). The first job of a model and size has no estimate until its second step: the bar runs without a percent. Z-Image Turbo, UnCanny, Qwen-Image-Edit 2511 and the Qwen Rapid models (stable-diffusion.cpp's picture API) report no steps, so theirs comes only from earlier jobs. A model that has to load first makes that job take longer than the estimate.
+
+The numbers come from ComfyUI's step messages and from the video jobs (`gateway/videos.py` passes on stable-diffusion.cpp's stage and step), followed in `gateway/open-webui/progress.py`. Open WebUI keeps every status line in the chat, so only the start and end lines are status lines: `brand/progress.js` asks `/api/binarystar/progress` for the running numbers each second while a job's line is on the page.
+
 ## Sizes and uploads
 
 The **Size** row under **Image** (shown while Image is on) picks the shape of new pictures: Square 1:1 (1024x1024, what the models make otherwise), Landscape 3:2 (1216x832), Portrait 2:3 (832x1216), Wide 16:9 (1344x768) or Tall 9:16 (768x1344). The browser remembers it (`gateway/open-webui/brand/image-size.js` adds it to the Image feature of each message), and the server takes only these five sizes (`gateway/open-webui/patch.py`), whatever size the chat model asks for.

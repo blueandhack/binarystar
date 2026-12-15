@@ -146,10 +146,12 @@ def create(form):
     return 200, describe(vid, "queued", 0)
 
 
-def describe(vid, status, progress, error=None):
+def describe(vid, status, progress, error=None, **stage):
+    """A job as OpenAI's API gives it. Beside it, sd-server's stage and, while it samples, its step and
+    steps, which the chat page's progress bar reads (gateway/open-webui/progress.py)."""
     j = JOBS[vid]
     out = {"id": vid, "object": "video", "model": j["model"], "status": status, "progress": progress,
-           "created_at": j["created"], "seconds": str(j["seconds"]), "size": j["size"]}
+           "created_at": j["created"], "seconds": str(j["seconds"]), "size": j["size"], **stage}
     if error:
         out["error"] = {"message": error}
     return out
@@ -165,7 +167,7 @@ def check(vid):
     if j["error"]:
         return 200, describe(vid, "failed", 100, j["error"])
     if j.get("busy"):         # another check is making the MP4
-        return 200, describe(vid, "in_progress", 98)
+        return 200, describe(vid, "in_progress", 98, stage="encoding")
     if not loaded(j["model"]):
         j["error"] = (f"{j['model']} was unloaded before the video was done: another video or picture "
                       "model took its place on pollux. Make one video at a time.")
@@ -194,7 +196,8 @@ def check(vid):
         pct = int(90 * (done or 0) / total)
     elif stage in ("vae_decode", "audio_decode", "encoding"):
         pct = 95
-    return 200, describe(vid, "queued" if status == "queued" else "in_progress", pct)
+    return 200, describe(vid, "queued" if status == "queued" else "in_progress", pct,
+                         stage=stage, step=done, steps=total)
 
 
 def tidy():

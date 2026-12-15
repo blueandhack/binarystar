@@ -1,0 +1,213 @@
+"""How far along a picture or a video is, and when it will be done (brand/progress.js draws it).
+
+A picture takes 20 s to a minute on pollux, a video minutes; Open WebUI shows only "Creating image",
+or nothing at all for the image tool, until it is done. This follows each job while it runs:
+
+- ComfyUI's websocket sends each sampling step (utils/images/comfyui.py).
+- gateway/videos.py passes on sd-server's stage and step, read where Open WebUI checks a video job
+  (routers/videos.py).
+- sd-server's pictures say nothing until they are done: only the time so far, and the estimate.
+
+Time left. While it samples: the time per step so far, times the steps left, plus how long the rest
+(decoding, saving) took the last few times for the same model and size. Before the first step (the
+model loading, the prompt being read): the usual total for the same model and size, less the time so
+far. Both come from the last five jobs of that kind, kept in DATA_DIR/binarystar-timings.json; with
+none yet, the time left shows once the steps start. The percent is the time so far over the time so
+far plus the time left, so it never goes back.
+
+The chat gets two status lines per job, at its start ("Making the video") and its end ("Video made in
+2 min 3 s"). Open WebUI keeps every status line in the chat, so the running numbers are not status
+lines: GET /api/binarystar/progress gives them, and brand/progress.js asks for them each second while
+a job's line is on the page. Copied into Open WebUI as utils/binarystar_progress.py by patch.py.
+"""
+import contextvars
+import functools
+import json
+import logging
+import statistics
+import time
+import uuid
+
+from open_webui.env import DATA_DIR
+
+log = logging.getLogger(__name__)
+
+# The chat a picture or video is for: (event emitter, user id, message id). Set by the image and video
+# tools and the older image path (watch); read when a job starts (timed).
+CHAT = contextvars.ContextVar("binarystar_progress_chat", default=None)
+JOB = contextvars.ContextVar("binarystar_progress_job", default=None)
+JOBS = {}               # the running jobs: id -> Job
+FILE = DATA_DIR / "binarystar-timings.json"
+KEEP = 5                # earlier jobs remembered per kind
+REST = {"picture": 3, "edit": 3, "video": 15}   # decoding and saving, until a job of that kind has run
+WORDS = {"picture": ("Making the picture", "Picture made in {}", "The picture stopped after {}"),
+         "edit": ("Changing the picture", "Picture changed in {}", "The change stopped after {}"),
+         "video": ("Making the video", "Video made in {}", "The video stopped after {}")}
+
+try:
+    TIMINGS = json.loads(FILE.read_text())
+except (OSError, ValueError):
+    TIMINGS = {}
+
+
+def watch(emitter, user, message_id):
+    """Report the pictures and videos made from here on to this chat message."""
+    uid = user.get("id") if isinstance(user, dict) else getattr(user, "id", None)
+    if emitter and uid:
+        CHAT.set((emitter, uid, message_id))
+
+
+def duration(s):
+    s = round(s)
+    return f"{s} s" if s < 60 else f"{s // 60} min {s % 60} s" if s % 60 else f"{s // 60} min"
+
+
+class Job:
+    def __init__(self, kind, key, chat):
+        self.id, self.kind, self.key = uuid.uuid4().hex[:12], kind, key
+        self.emit, self.user, self.message = chat
+        self.start = time.monotonic()
+        self.stage = "starting"           # starting, sampling, finishing
+        self.step = self.steps = 0
+        self.first = None                 # (time, step) when the first step of this pass was seen
+        self.seen = None                  # when the latest step was seen
+        self.sampled = None               # when the first pass of sampling ended
+        self.shown = 0                    # the highest percent given, so it never goes back
+
+    def update(self, stage, done=None, total=None):
+        now = time.monotonic()
+        if stage == "sampling" and total:
+            if total != self.steps or (done or 0) < self.step:     # a new pass
+                self.first, self.step = None, 0
+            self.steps = total
+            if done and done > self.step:
+                self.step, self.seen = done, now
+                if self.first is None:
+                    self.first = (now, done)
+            if done and done >= total:
+                self.stage, self.sampled = "finishing", self.sampled or now
+            else:
+                self.stage = "sampling"
+        elif stage == "finishing" and self.stage != "finishing":
+            self.stage, self.sampled = "finishing", self.sampled or now
+
+    def usual(self, part):
+        seen = (TIMINGS.get(self.key) or {}).get(part) or []
+        return statistics.median(seen) if seen else None
+
+    def view(self):
+        now = time.monotonic()
+        elapsed = now - self.start
+        total, rest = self.usual("total"), self.usual("rest")
+        left = None
+        if self.stage == "sampling" and self.sampled is not None and rest is not None:
+            left = rest - (now - self.sampled)            # a later pass: part of the rest
+        elif self.stage == "sampling" and self.first and self.step > self.first[1]:
+            per = (self.seen - self.first[0]) / (self.step - self.first[1])
+            left = max(0.0, per * (self.steps - self.step) - (now - self.seen)) + (
+                REST[self.kind] if rest is None else rest)
+        elif self.stage == "finishing":
+            left = (REST[self.kind] if rest is None else rest) - (now - self.sampled)
+        elif total is not None:
+            left = total - elapsed
+        if left is not None and left < 1:
+            left = None                                   # past the estimate: no number to give
+        if left is not None:
+            self.shown = max(self.shown, min(99, int(100 * elapsed / (elapsed + left))))
+        return {"id": self.id, "kind": self.kind, "message": self.message, "stage": self.stage,
+                "step": self.step, "steps": self.steps, "elapsed": round(elapsed),
+                "left": None if left is None else round(left),
+                "percent": self.shown if left is not None or self.shown else None}
+
+    async def say(self, description, done):
+        try:
+            await self.emit({"type": "status", "data": {"action": "binarystar_progress",
+                                                        "description": description, "done": done}})
+        except Exception as e:
+            log.debug(f"progress status: {e}")
+
+    def remember(self):
+        end = time.monotonic()
+        entry = TIMINGS.setdefault(self.key, {})
+        entry["total"] = (entry.get("total") or [])[-(KEEP - 1):] + [round(end - self.start, 1)]
+        if self.sampled is not None:
+            entry["rest"] = (entry.get("rest") or [])[-(KEEP - 1):] + [round(end - self.sampled, 1)]
+        try:
+            tmp = FILE.with_suffix(".tmp")
+            tmp.write_text(json.dumps(TIMINGS, indent=1, sort_keys=True))
+            tmp.replace(FILE)
+        except OSError as e:
+            log.warning(f"progress: could not keep the timings: {e}")
+
+
+def timed(kind, key_of):
+    """Wrap Open WebUI's image_generations, image_edits or video_generations: a call made for a chat
+    (watch) becomes a job, with a status line at its start and its end."""
+    def wrap(fn):
+        @functools.wraps(fn)
+        async def run(*args, **kwargs):
+            chat = CHAT.get()
+            if chat is None or JOB.get() is not None:
+                return await fn(*args, **kwargs)
+            job = Job(kind, f"{kind}:{key_of(kwargs.get('form_data'))}", chat)
+            JOBS[job.id] = job
+            token = JOB.set(job)
+            await job.say(WORDS[kind][0], False)
+            try:
+                out = await fn(*args, **kwargs)
+            except BaseException:
+                await job.say(WORDS[kind][2].format(duration(time.monotonic() - job.start)), True)
+                raise
+            else:
+                job.remember()
+                await job.say(WORDS[kind][1].format(duration(time.monotonic() - job.start)), True)
+                return out
+            finally:
+                JOB.reset(token)
+                JOBS.pop(job.id, None)
+        return run
+    return wrap
+
+
+def picture_key(form):
+    return f"{getattr(form, 'model', None) or 'default'}:{getattr(form, 'size', None) or 'default'}"
+
+
+def edit_key(form):
+    return f"{getattr(form, 'model', None) or 'default'}"
+
+
+def video_key(form):
+    return f"{picture_key(form)}:{getattr(form, 'seconds', None) or 'default'}s"
+
+
+def sampling_step(done, total):
+    """ComfyUI's sampler finished step *done* of *total*."""
+    job = JOB.get()
+    if job:
+        job.update("sampling", done, total)
+
+
+def video_job(job_json):
+    """A video job as gateway/videos.py describes it: its stage, and the step while it samples."""
+    job = JOB.get()
+    if job and isinstance(job_json, dict):
+        stage = job_json.get("stage")
+        if stage == "sampling":
+            job.update("sampling", job_json.get("step"), job_json.get("steps"))
+        elif stage in ("vae_decode", "audio_decode", "encoding"):
+            job.update("finishing")
+
+
+def router():
+    from fastapi import APIRouter, Depends
+
+    from open_webui.utils.auth import get_verified_user
+
+    r = APIRouter()
+
+    @r.get("/api/binarystar/progress")
+    async def progress(user=Depends(get_verified_user)):
+        return {"jobs": [j.view() for j in list(JOBS.values()) if j.user == user.id]}
+
+    return r
