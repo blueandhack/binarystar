@@ -24,7 +24,9 @@
    - A row of the keys a phone's keyboard lacks under a terminal, the Browser tab and the Desktop
      tab: Esc, Tab, Ctrl, the arrows and | ~ / -. Ctrl holds for the next key, from the row or the
      keyboard (Ctrl, then c, is ^C). The Browser and Desktop rows open the keyboard (Type), and
-     the Desktop's shows the desktop at its own size (1:1) and pans it (Move). */
+     the Desktop's shows the desktop at its own size (1:1) and pans it (Move).
+   - Back (Android's gesture, Safari's edge swipe) closes the sheet, dialog, picture, split panel
+     or side panel that is open, topmost first, before it leaves the page. */
 (() => {
   const PAPER = { light: '#F2F1EC', dark: '#151513' };    // custom.css --app-bg
   const root = document.documentElement;
@@ -578,12 +580,69 @@
       .forEach(d => keys(d.parentElement, 'desktop'));
   }
 
+  /* ---- Back closes what is open ---- */
+  // Open WebUI opens the side panel, the split panel, its menus, dialogs and the picture viewer
+  // without a step in the page's history, so Android's back gesture (or Safari's edge swipe) left
+  // the chat instead of closing them. Each one open gets a step here: the same address and a copy
+  // of the router's state, so SvelteKit sees no navigation. Back closes the topmost; closing one
+  // by hand takes its step away again. Settings has a step of its own already (Open WebUI), so it
+  // is left out. A step left behind by a page opened from a panel is skipped on the way back.
+  const SIDE = () => {
+    const s = PHONE.matches && document.getElementById('sidebar');
+    return s && s.getBoundingClientRect().left > -1 ? s : null;
+  };
+  const PANEL = () => PHONE.matches ? document.querySelector('body>.modal[data-swipe-panel]') : null;
+  const DIALOGS = () => [...document.querySelectorAll('body>.modal:not([data-swipe-panel])')]
+    .filter(m => !m.querySelector('#' + NAV));
+  const ACTIONS = () => document.getElementById('bstar-actions');
+  const layers = () => (ACTIONS() ? 1 : 0) + open().length + DIALOGS().length + (PANEL() ? 1 : 0) + (SIDE() ? 1 : 0);
+  function closeTop() {
+    const esc = () => document.body.dispatchEvent(new KeyboardEvent('keydown',
+      { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+    const sheets = open();
+    if (ACTIONS()) esc();                                        // More's sheet, the VPN sheet
+    else if (sheets.length) shut(sheets[sheets.length - 1]);
+    else if (DIALOGS().length) esc();                            // Open WebUI closes its top dialog
+    else if (PANEL()) PANEL().querySelector('button[aria-label="Hide tabs"]')?.click();
+    else if (SIDE()) SIDE().querySelector('button[aria-label="Close Sidebar"]')?.click();
+  }
+  const INDEX = 'sveltekit:history';
+  let pushed = 0, at = null, skip = 0, later = 0;
+  function step() {
+    later = 0;
+    if (skip) return;                                  // a step back of ours is still on its way
+    const s = history.state || {};
+    if (pushed && s.bstar !== pushed) {
+      if (s[INDEX] === at) history.replaceState({ ...s, bstar: pushed }, '');   // the router replaced our step
+      else pushed = 0;                                 // a navigation went on top: those steps are stale
+    }
+    const n = layers();
+    while (pushed < n) {
+      at = (history.state || {})[INDEX];
+      history.pushState({ ...history.state, bstar: ++pushed }, '');
+    }
+    if (n < pushed) { skip++; history.go(n - pushed); pushed = n; }
+  }
+  const schedule = () => { clearTimeout(later); later = setTimeout(step, 120); };
+  addEventListener('popstate', e => {
+    if (skip) { skip--; schedule(); return; }
+    const to = (e.state && e.state.bstar) || 0;
+    if (to < pushed) { pushed = to; closeTop(); }
+    else if (to > pushed) {
+      if (layers() >= to) pushed = to;                 // forward onto a step whose layer is open
+      else { skip++; history.go(pushed - to); }        // a stale step: go on past it
+    }
+    schedule();
+  });
+  for (const type of ['click', 'touchend', 'keyup']) document.addEventListener(type, () => setTimeout(schedule, 300), { passive: true });
+
   let queued = false;
   const tidyAll = () => {
     queued = false;
     document.querySelectorAll('#messages-container .buttons').forEach(tidy);
     rows();
     settings();
+    schedule();
   };
   new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(tidyAll); } })
     .observe(document.documentElement, { childList: true, subtree: true });
