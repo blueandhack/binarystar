@@ -168,6 +168,22 @@ html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-
  width:7px;height:7px;background:var(--bstar-ink)!important;animation:bstar-busy .8s linear infinite}
 @media (prefers-reduced-motion:reduce){html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-menu .bg-yellow-500{animation:none}}
 
+/* The message box's + menu ("More") in groups: attachments; Tools, Skills and Web Search; then, under
+   a hairline, Image and Video, each with its own rows beneath it (Size, from image-size.js; Pose and
+   References, from image-pose.js and image-references.js), set in from a rule that hangs from its
+   icon and shown only while it is on. Open WebUI's rows are not moved, only ordered (flex order), so
+   its menu redraws as usual; these rules hold once image-size.js has put a Size row in the menu. */
+.app-dropdown-menu div:has(>#bstar-image-size,>#bstar-video-size){display:flex;flex-direction:column}
+.app-dropdown-menu div:has(>#bstar-image-size,>#bstar-video-size)>:is(div:has([aria-label="Choose image model"]),
+ div:has([aria-label="Choose video model"]),#bstar-image-size,#bstar-image-pose,#bstar-image-refs,#bstar-video-size){order:1}
+.app-dropdown-menu div:has(>#bstar-image-size,>#bstar-video-size)>div:has([aria-label="Choose image model"]),
+.app-dropdown-menu div:has(>#bstar-video-size):not(:has(>div [aria-label="Choose image model"]))>div:has([aria-label="Choose video model"]){
+ padding-top:9px;background:linear-gradient(var(--bstar-hair),var(--bstar-hair)) 4px 4px/calc(100% - 8px) 1px no-repeat}
+.app-dropdown-menu div:has([aria-label="Choose image model"]):has([role=menuitemcheckbox][aria-checked=false])~:is(#bstar-image-size,#bstar-image-pose,#bstar-image-refs),
+.app-dropdown-menu div:has([aria-label="Choose video model"]):has([role=menuitemcheckbox][aria-checked=false])~#bstar-video-size{display:none!important}
+:is(#bstar-image-size,#bstar-image-pose,#bstar-image-refs,#bstar-video-size){
+ width:auto!important;margin-inline-start:15px;padding-inline-start:8px!important;border-inline-start:1px solid var(--bstar-hair);border-radius:0!important}
+
 /* Activity on the home screen: a section head with a 1px ink rule, hairlines between rows. */
 div:has(>#activity-heading){padding-bottom:6px;border-bottom:1px solid var(--bstar-ink);margin-bottom:0}
 #activity-heading,[aria-label="Chat history"] h2,[aria-label="Chat history"] h2 *{color:var(--bstar-ink)!important}

@@ -13,8 +13,9 @@
    and this adds size to them, beside the model pick. The server takes only these sizes
    (gateway/open-webui/patch.py): for new pictures (an edit keeps the shape of the picture it starts
    from), and for every video, also one from a starting picture. The video sizes are all about the
-   same area, which LTX-2.5 decodes without hanging pollux's GPU (gateway/videos.py). Loaded after
-   loader.js (the image build in gateway/compose.yaml). */
+   same area, which LTX-2.5 decodes without hanging pollux's GPU (gateway/videos.py). custom.css
+   groups the menu around these rows: each is set in under its feature and shown only while that
+   feature is on. Loaded after loader.js (the image build in gateway/compose.yaml). */
 (() => {
   const MENUS = [
     {

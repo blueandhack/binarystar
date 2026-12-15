@@ -26,11 +26,11 @@ None has a content filter: neither stable-diffusion.cpp nor ComfyUI runs a safet
 | Adults only | Qwen-Image 2.1 NSFW | `qwen-image-2.1-nsfw` | Admins only: explicit new pictures. About 4 minutes, never edits. |
 | Adults only | Qwen Rapid NSFW | `qwen-rapid-nsfw` | Admins only: explicit pictures from Phr00t's NSFW merge. |
 
-**+** → **Video** works the same way: MiniMax H3 (the default, about 2.5 minutes for 5 s) and LTX-2.3 (about 100 s).
+**+** → **Video** works the same way: MiniMax H3 (the default, about 2.5 minutes for 5 s) and LTX-2.5 (about 100 s).
 
 ## Sizes and uploads
 
-The **Size** row under **Image** picks the shape of new pictures: Square 1:1 (1024x1024, what the models make otherwise), Landscape 3:2 (1216x832), Portrait 2:3 (832x1216), Wide 16:9 (1344x768) or Tall 9:16 (768x1344). The browser remembers it (`gateway/open-webui/brand/image-size.js` adds it to the Image feature of each message), and the server takes only these five sizes (`gateway/open-webui/patch.py`), whatever size the chat model asks for.
+The **Size** row under **Image** (shown while Image is on) picks the shape of new pictures: Square 1:1 (1024x1024, what the models make otherwise), Landscape 3:2 (1216x832), Portrait 2:3 (832x1216), Wide 16:9 (1344x768) or Tall 9:16 (768x1344). The browser remembers it (`gateway/open-webui/brand/image-size.js` adds it to the Image feature of each message), and the server takes only these five sizes (`gateway/open-webui/patch.py`), whatever size the chat model asks for.
 
 An edit keeps the shape of the picture it starts from. A picture you attach to the message is the one the image tool changes. The chat model gets each picture in the chat with its address written beside it, so it can name the one to change, an earlier upload or a picture it made, instead of making an address up (`label_pictures` in `gateway/open-webui/references.py`). The tool still checks what it is given: an address on another site that you didn't write, or a file the chat page doesn't hold, is dropped, and with nothing left it takes the message's uploads (`given_images`). Without the addresses, a test of 8 tries a case had the everyday model invent an address for 6 of 8 first edits and send no picture for 5 of 8 "go back to my original" requests; with them it named the right picture in all 32.
 
