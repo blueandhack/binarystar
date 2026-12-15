@@ -208,6 +208,8 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
 #bstar-pull i.busy b{width:100%!important;animation:bstar-busy .8s linear infinite}
 @keyframes bstar-busy{50%{opacity:.35}}
 @keyframes bstar-live{50%{opacity:.15}}
+@keyframes bstar-orbit{to{rotate:1turn}}
+@keyframes bstar-wave{from{opacity:.8;transform:scale(1)}to{opacity:0;transform:scale(1.42)}}
 @media (prefers-reduced-motion:reduce){#bstar-pull.back{transition:none}#bstar-pull i.busy b{animation:none}}
 
 /* Touch screens: sized for a fingertip. Open WebUI sizes the page from html's font-size times its
@@ -374,6 +376,40 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  body:has(#chat-panel-voice-view button[aria-label="End call"]) button[aria-label="Voice mode"]{background:var(--bstar-red)!important;color:#fff!important}
  body:has(#chat-panel-voice-view button[aria-label="End call"]) button[aria-label="Voice mode"] svg{animation:bstar-live 1.6s steps(2,jump-none) infinite}
  @media (prefers-reduced-motion:reduce){#chat-panel-voice-view [role=status]>button::before,button[aria-label="Voice mode"] svg{animation:none!important}}
+ /* Voice mode's centre (touch.js draws it in place of the model's picture and three dots): the
+    picture as a disc; a hairline ring that swells with the microphone's four levels; a dial of
+    ticks, quarters in ink; and a square orbiting the dial, the binary star. Listening: a slow
+    orbit. Thinking: a fast one. Speaking: rings go out from the disc. Muted: everything stops, the
+    square turns red and the picture dims. */
+ #chat-panel-voice-view button:has(>.bstar-orb){position:relative;display:grid;place-items:center;width:100%;height:100%;min-height:320px}
+ #chat-panel-voice-view button:has(>.bstar-orb)>:not(.bstar-orb){display:none!important}
+ .bstar-orb{position:relative;display:grid;place-items:center;width:264px;height:264px;--l:0}
+ .bstar-orb[data-lvl="1"]{--l:1}.bstar-orb[data-lvl="2"]{--l:2}.bstar-orb[data-lvl="3"]{--l:3}
+ .bstar-orb>i,.bo-dial::before{position:absolute;border-radius:50%!important;pointer-events:none}
+ .bo-dial{inset:0;background:repeating-conic-gradient(from -.4deg,var(--bstar-mute) 0 .8deg,transparent .8deg 7.5deg);
+  -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 8px),#000 calc(100% - 8px) calc(100% - .5px),transparent 100%);
+  mask:radial-gradient(closest-side,transparent calc(100% - 8px),#000 calc(100% - 8px) calc(100% - .5px),transparent 100%);opacity:.75}
+ .bo-dial::before{content:"";inset:0;
+  background:repeating-conic-gradient(from -1deg,var(--bstar-ink) 0 2deg,transparent 2deg 90deg)}
+ .bo-ring,.bo-wave{width:176px;height:176px;border:1px solid var(--bstar-ink)}
+ .bo-ring{transform:scale(calc(1 + var(--l) * .075));transition:transform .14s cubic-bezier(.2,.8,.2,1)}
+ .bo-wave{opacity:0}
+ .bo-orbit{inset:22px;animation:bstar-orbit 14s linear infinite}
+ .bo-orbit>b{position:absolute;top:-5px;left:calc(50% - 5px);width:10px;height:10px;background:var(--bstar-ink);
+  transition:background-color .2s}
+ .bo-pic{width:140px;height:140px;background:url(/static/favicon.png) center/cover no-repeat;transition:opacity .2s,filter .2s}
+ .bo-name{position:absolute;top:calc(100% + 18px);left:50%;translate:-50% 0;max-width:86vw;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;font:500 12px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--bstar-mute)}
+ .bstar-orb[data-state=thinking] .bo-orbit{animation-duration:1.6s}
+ .bstar-orb[data-state=thinking] .bo-ring{border-style:dashed}
+ .bstar-orb[data-state=speaking] .bo-orbit{animation-duration:6s}
+ .bstar-orb[data-state=speaking] .bo-wave{animation:bstar-wave 2.2s cubic-bezier(.2,.6,.3,1) infinite}
+ .bstar-orb[data-state=speaking] .bo-wave+.bo-wave{animation-delay:1.1s}
+ .bstar-orb[data-state=muted] .bo-orbit{animation-play-state:paused}
+ .bstar-orb[data-state=muted] .bo-orbit>b{background:var(--bstar-red)}
+ .bstar-orb[data-state=muted] .bo-ring{border-color:var(--bstar-red);transform:none}
+ .bstar-orb[data-state=muted] .bo-pic{opacity:.4;filter:grayscale(1)}
+ @media (prefers-reduced-motion:reduce){.bo-orbit,.bo-wave{animation:none!important}.bo-ring{transition:none}}
  #messages-container button:has(>[class*=line-clamp]),#messages-container button.w-full,
  #messages-container [role=button]{min-height:44px}
  #messages-container [role=button]{display:flex;align-items:center}

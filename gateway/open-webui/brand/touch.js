@@ -25,6 +25,8 @@
      tab: Esc, Tab, Ctrl, the arrows and | ~ / -. Ctrl holds for the next key, from the row or the
      keyboard (Ctrl, then c, is ^C). The Browser and Desktop rows open the keyboard (Type), and
      the Desktop's shows the desktop at its own size (1:1) and pans it (Move).
+   - Voice mode's centre as an instrument: the model's picture in a ring that follows the
+     microphone, and a dial a square orbits (listening, thinking, speaking, muted).
    - Back (Android's gesture, Safari's edge swipe) closes the sheet, dialog, picture, split panel
      or side panel that is open, topmost first, before it leaves the page. */
 (() => {
@@ -580,6 +582,52 @@
       .forEach(d => keys(d.parentElement, 'desktop'));
   }
 
+  /* ---- voice mode's centre ---- */
+  // Open WebUI shows the model's picture there, a size larger at each of four microphone levels,
+  // and three dots in its place while it thinks or speaks. Instead, an instrument (custom.css): the
+  // picture as a disc, a ring that follows the microphone's level, and a dial a small square orbits,
+  // the binary star: slowly while listening, fast while thinking, sending out rings while the model
+  // speaks, still and red while muted. A model with an animated avatar of its own keeps it.
+  const ORB = '<i class="bo-dial"></i><i class="bo-wave"></i><i class="bo-wave"></i><i class="bo-ring"></i>' +
+    '<i class="bo-orbit"><b></b></i><i class="bo-pic"></i><span class="bo-name"></span>';
+  let orbWatch = null;
+  function orb() {
+    const view = document.getElementById('chat-panel-voice-view');
+    if (!view) { orbWatch?.disconnect(); orbWatch = null; return; }
+    if (orbWatch?.view !== view) {
+      orbWatch?.disconnect();
+      orbWatch = new MutationObserver(() => drawOrb(view));
+      orbWatch.view = view;
+      orbWatch.observe(view, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-label'] });
+    }
+    drawOrb(view);
+  }
+  function drawOrb(view) {
+    const stage = view.querySelector('button[aria-label="Voice call"],button[aria-label="Stop speaking"]');
+    if (!stage || stage.classList.contains('min-h-64')) return;      // the camera, or the model's own avatar
+    let o = stage.querySelector(':scope>.bstar-orb');
+    if (!o) {
+      o = document.createElement('span');
+      o.className = 'bstar-orb';
+      o.setAttribute('aria-hidden', 'true');
+      o.innerHTML = ORB;
+      stage.append(o);
+    }
+    const pic = stage.querySelector(':scope>div[style*="background-image"]');
+    const url = pic && pic.style.backgroundImage;
+    if (url && o.dataset.pic !== url) { o.dataset.pic = url; o.querySelector('.bo-pic').style.backgroundImage = url; }
+    const name = (document.getElementById('model-selector-model-button')?.textContent || '').trim();
+    const tag = o.querySelector('.bo-name');
+    if (tag.textContent !== name) tag.textContent = name;
+    const size = pic ? pic.className : '';
+    const lvl = /\bsize-52\b/.test(size) ? '3' : /\bsize-48\b/.test(size) ? '2' : /\bsize-44\b/.test(size) ? '1' : '0';
+    const state = view.querySelector('button[aria-label=Unmute]') ? 'muted'
+      : stage.getAttribute('aria-label') === 'Stop speaking' ? 'speaking'
+      : stage.querySelector(':scope>svg') ? 'thinking' : 'listening';
+    if (o.dataset.state !== state) o.dataset.state = state;
+    if (o.dataset.lvl !== lvl) o.dataset.lvl = lvl;
+  }
+
   /* ---- Back closes what is open ---- */
   // Open WebUI opens the side panel, the split panel, its menus, dialogs and the picture viewer
   // without a step in the page's history, so Android's back gesture (or Safari's edge swipe) left
@@ -642,6 +690,7 @@
     document.querySelectorAll('#messages-container .buttons').forEach(tidy);
     rows();
     settings();
+    orb();
     schedule();
   };
   new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(tidyAll); } })
