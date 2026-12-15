@@ -63,8 +63,8 @@ models:
     # 156/93 tok/s on code/prose (Gufo 146/70), 243 on whole-file edits (Gufo 318), ~3,300-3,750
     # tok/s prompt reading (Gufo ~2,950-3,300), follow-up turns in 0.07 s; 0 of 24 grey-zone
     # requests refused, MMLU-Pro 96/120 (Gufo 95), HumanEval 51/60 (Gufo 54). With draft head v2
-    # (since that evening) 163 tok/s on code, ~4,000-4,200 tok/s prompt reading. 48 GiB held, plus a
-    # 19 GiB lookup table in the file cache (Gufo: 36 GiB). Reads images. Thinking off unless the
+    # (since that evening) 163 tok/s on code, ~4,000-4,200 tok/s prompt reading. 42 GiB held with the 8-bit
+    # context (53 without), plus a 19 GiB lookup table in the file cache (Gufo: 36 GiB). Reads images. Thinking off unless the
     # request sends "enable_thinking": true (reasoning_effort alone is ignored while it is off).
     # To go back to Gufo (faster whole-file edits, less memory), swap the cmd for this one:
     #   cmd: halogen-run ${MODEL_ID} ${PORT} /models/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
@@ -75,9 +75,9 @@ models:
     #     -md /models/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF/mtp-Qwen4-35B-A3B-Uncensored-Q8_0.gguf
     #     -c 262144
     #     ${fast-mtp}
-    capacities: {mem: 60}     # 35.1 GPU + 18.4 weights (Halogen 0.23.2) + 6 for the lookup table: one 35B at a time
+    capacities: {mem: 44}     # 24.9 GPU (8-bit context, kv8) + 18.4 weights in the file cache (Halogen 0.23.4)
     evict_cost: 1
-    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-abliterated
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-abliterated kv8
     checkEndpoint: /v1/models
     unloadTimeout: 60
 
@@ -99,9 +99,9 @@ models:
     #     -m /models/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF/Qwen4-35B-A3B-Cyber-Q8_0-00001-of-00002.gguf
     #     -c 262144
     #     ${fast}
-    capacities: {mem: 60}     # 35.1 GPU + 18.4 weights (Halogen 0.23.2) + 6 for the lookup table: one 35B at a time
+    capacities: {mem: 44}     # 24.9 GPU (8-bit context, kv8) + 18.4 weights in the file cache (Halogen 0.23.4)
     evict_cost: 1
-    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-cyber
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-cyber kv8
     checkEndpoint: /v1/models
     unloadTimeout: 60
 
@@ -118,9 +118,9 @@ models:
     # Thinking on by default, 1M context, reads images (the stock vision tower). Tested 2026-12-13 under
     # Pi against qwen4-35b-a3b on 16 hidden-check coding tasks, 3 runs each: solved 41 against 40 of 48,
     # 0.89 times the output tokens a task (0.80-0.98), 53 against 72 s a task; 152/136 tok/s code/prose.
-    capacities: {mem: 60}     # 35.1 GPU + 18.4 weights (Halogen 0.23.2) + 6 for the lookup table: one 35B at a time
+    capacities: {mem: 44}     # 24.9 GPU (8-bit context, kv8) + 18.4 weights in the file cache (Halogen 0.23.4)
     evict_cost: 1
-    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-pi
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-pi kv8
     checkEndpoint: /v1/models
     unloadTimeout: 60
 
@@ -138,9 +138,9 @@ models:
     # 2026-12-13: none of 36 grey-zone and harder requests refused (qwen4-35b-a3b refused 9); under Pi
     # 37 against qwen4-35b-pi's 40 of 48 tasks (2 misses were hung commands), 1.01x its output tokens;
     # 143/134 tok/s code/prose.
-    capacities: {mem: 60}     # 35.1 GPU + 18.4 weights (Halogen 0.23.2) + 6 for the lookup table: one 35B at a time
+    capacities: {mem: 44}     # 24.9 GPU (8-bit context, kv8) + 18.4 weights in the file cache (Halogen 0.23.4)
     evict_cost: 1
-    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-pi-abliterated
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-pi-abliterated kv8
     checkEndpoint: /v1/models
     unloadTimeout: 60
 
@@ -154,8 +154,9 @@ models:
     # The official Qwen4 (qwen4-35b above is SC117's uncensored version) on Halogen
     # (README, "Engines"): with Peonist's draft head v2 (since 2026-12-09) on Halogen 0.23.2 (since
     # 2026-12-12), ~163 tok/s on code, ~280 on whole-file edits, ~290 in all across four chats at once, ~4,000-4,200 tok/s prompt reading, follow-up turns in 0.07 s. 1M context, Qwen4's native length (ctl.py): a 996k-token
-    # prompt took 6.8 min to read the first time and was answered at 93 tok/s. 48 GiB held (weights
-    # 18, context pool 25), plus a 19 GiB lookup table read through the file cache. Images on.
+    # prompt took 6.8 min to read the first time and was answered at 93 tok/s. 42 GiB held (weights
+    # 18, context pool 14 at 8 bits since 2026-12-15, 25 before; working memory 10), plus a 19 GiB
+    # lookup table read through the file cache. Images on.
     # Halogen runs in its own container, started through halogen-ctl (llm/halogen/ctl.py);
     # unloadTimeout lets it stop before the next model loads.
     # Loom ran it before (105-111 tok/s on code, 167 on edits), and still can:
@@ -164,10 +165,10 @@ models:
     # Since 2026-12-14 it runs UkiSai's Swift-Qwen4 (llm/halogen/ctl.py; docs/pages/knowledge/swift.md):
     # Qwen4 tuned to think less, 21-36% fewer tokens with thinking on at the same accuracy and speed.
     # To go back to the stock Qwen4, point cmd at its folder (the files stay on the box):
-    #   cmd: halogen-run ${MODEL_ID} ${PORT} /models/peonist-ai/halogen-qwen4-35b-a3b-ht4
-    capacities: {mem: 60}     # 35.1 GPU + 18.4 weights (Halogen 0.23.2) + 6 for the lookup table: one 35B at a time
+    #   cmd: halogen-run ${MODEL_ID} ${PORT} /models/peonist-ai/halogen-qwen4-35b-a3b-ht4 kv8
+    capacities: {mem: 44}     # 24.9 GPU (8-bit context, kv8) + 18.4 weights in the file cache (Halogen 0.23.4)
     evict_cost: 3              # the first choice: unloaded last
-    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-swift
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-swift kv8
     checkEndpoint: /v1/models
     unloadTimeout: 60
 
@@ -226,9 +227,10 @@ models:
 # memory"). Each model declares its size in GiB (capacities.mem). Any set of models whose sizes add
 # up to at most the pool stays loaded together. A model that doesn't fit unloads the cheapest set of idle models (lowest summed
 # evict_cost, then the fewest); a request waits rather than unload a model that is still answering.
-# Every model here needs castor to itself: a Qwen4 counts 60 (54 measured, plus 6 for the part of its
-# lookup table it reads), so two no longer fit. Two Qwen4s at 108 left too little memory: on 2026-12-14
-# the kernel stalled compacting memory and Halogen stopped answering (docs: Design decisions).
+# Two Qwen4s fit together (88) and three don't (132); Flash-Next and MiniMax need castor to themselves.
+# The Qwen4s run with an 8-bit context cache ("kv8", llm/halogen/ctl.py), 44 each: at full precision
+# (54 each, 108) two left castor too little memory for their lookup tables, and on 2026-12-14 the kernel
+# stalled compacting memory until Halogen stopped answering (docs: Design decisions).
 #
 # The sizes were measured 2026-12-11 with each model loaded alone and warmed by one request: its GPU
 # memory (mem_info_gtt_used), plus on Halogen its weight files (checkpoint, vision tower, draft

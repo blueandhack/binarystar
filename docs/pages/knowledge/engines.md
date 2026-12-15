@@ -21,7 +21,7 @@ Halogen also runs Qwen3.8-Flash-Next, a bigger model with no llama.cpp or Loom v
 
 ## Halogen on castor
 
-`qwen4-35b-a3b` on castor runs on Halogen: the official Qwen4 (`qwen4-35b` is SC117's uncensored version, also on Halogen; see [Uncensored models](uncensored.md)). It holds 48 GiB (weights, a context pool shared by 4 conversations, working memory) plus a 19 GiB lookup table in the file cache, has a 1M context (1,048,576 tokens, Qwen4's native length) and takes images.
+`qwen4-35b-a3b` on castor runs on Halogen: the official Qwen4 (`qwen4-35b` is SC117's uncensored version, also on Halogen; see [Uncensored models](uncensored.md)). It holds 42 GiB (weights 18, a context pool shared by 8 conversations, 14 at 8 bits, and working memory 10) plus a 19 GiB lookup table in the file cache, has a 1M context (1,048,576 tokens, Qwen4's native length) and takes images.
 
 It thinks briefly before answering unless the request turns that off (`"reasoning_effort": "none"`, or `chat_template_kwargs: {enable_thinking: false}`); the thinking comes back in `reasoning_content`. Its Loom package is kept on the NAS, and `castor.yaml` has the lines to go back to Loom.
 

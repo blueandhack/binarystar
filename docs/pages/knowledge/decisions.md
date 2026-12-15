@@ -8,11 +8,24 @@ A model that fits on one machine avoids the cost of sending data across the link
 
 GPU allocations and locked weight files compete with the OS for the same physical memory. Halogen’s locked weights can appear available in the file cache. The [memory budget](../architecture/memory.md) uses measurements from a working model. Recheck it when the engine, checkpoint or context changes.
 
-## One 35B model at a time on castor
+## Two Qwen4s on castor with an 8-bit context
 
-Until 2026-12-15 castor's pool (110 GiB) held two Qwen4s (54 each, 108): their GPU memory and locked weights, measured. Each also reads a 19 GiB lookup table (`*-ngram.hgn`) through the file cache, which wasn't counted, and castor keeps only 12 GiB outside the pool. On 2026-12-14, with `qwen4-35b-cyber` loaded beside another Qwen4, the kernel stalled compacting memory, Halogen stopped answering its health check, and Cyber wrote about 2 tokens in 200 s; it stayed slow until memory was freed. Alone it writes 151 tok/s on code.
+Until 2026-12-15 castor's pool (110 GiB) held two Qwen4s at full precision (54 each, 108): their GPU memory and locked weights, measured. Each also reads a 19 GiB lookup table (`*-ngram.hgn`) through the file cache, which wasn't counted, and castor keeps only 12 GiB outside the pool. On 2026-12-14, with `qwen4-35b-cyber` loaded beside another Qwen4, the kernel stalled compacting memory, Halogen stopped answering its health check, and Cyber wrote about 2 tokens in 200 s; it stayed slow until memory was freed. Alone it writes 151 tok/s on code. For a few hours on 2026-12-15 each Qwen4 counted as 60, so only one loaded at a time.
 
-Each Qwen4 on castor now counts as 60 (54 plus 6 for the part of the lookup table it reads), so two no longer fit and the second unloads the first; Flash-Next and MiniMax already took castor to themselves. Switching between two Qwen4s now costs a reload. Pollux keeps 54: its pool (90) never held two.
+Most of a Qwen4's memory is its context pool: 1M positions, reserved at load and shared by its 8 chats, 24.7 GiB at full precision. Halogen's `HALOGEN_KV8=1` stores it at 8 bits, 14.1 GiB. Tested on castor on 2026-12-15 with `qwen4-35b-cyber`, each setting alone:
+
+| | Full precision | 8-bit context |
+|---|---|---|
+| Memory (Halogen's count) | 53.0 GiB | 42.4 GiB |
+| Code, tok/s | 153-168 | 172-186 |
+| Reading a 1,046,291-token prompt, tok/s | 2,815 | 3,325 |
+| Four codes hidden in Python source, 26k to 1,046,291 tokens | 16 of 16 | 16 of 16 |
+| A value chained through six definitions spread over 106k and 387k tokens | 6 of 6 | 6 of 6 |
+| 40 multi-step word problems | 40, 39, 37 (three runs) | 38 |
+
+The word problems both settings missed were the same ones. Then the old failure case, with the everyday model at full precision (53.0) and Cyber at 8 bits (42.4) loaded together, for 5 minutes with four chats on each and three 400k-token prompts on each: no compaction stall, memory pressure at 0, every answer right. Chats wrote 46 and 40 tok/s each (one model alone with four chats: 71), about 100 with one chat on each. While a model reads a 400k-token prompt, its other chats slow to about 3 tok/s.
+
+So all five Qwen4s on castor run with the 8-bit context (`kv8` in `castor.yaml`), 44 GiB each: two stay loaded together (88), three (132) don't fit. Pollux keeps the full-precision context: its pool (90) never held two Qwen4s.
 
 ## Separate NAS monitoring
 

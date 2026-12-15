@@ -41,6 +41,14 @@ LABEL = "binarystar.halogen=1"
 # and the rest of the `gufo serve llm` command line. ComfyUI ("engine": "comfyui"): nothing more; the
 # folder is Comfy-Org's repository (comfyui/extra_model_paths.yaml), and the workflow comes with each
 # request (gateway/comfyui).
+# Qwen4's 8-bit context cache (castor: castor.yaml asks for it by adding "kv8" to the command). Halogen
+# keeps one pool of positions for all of a model's chats, reserved when it loads; at 8 bits a 1M pool
+# takes 14.1 GiB instead of 24.7, so the model holds 42.4 GiB instead of 53.0 and two Qwen4s fit on
+# castor together. Measured 2026-12-15 against the full-precision cache: the same answers (needles to
+# 1,046,291 tokens, values chained across 400k, word problems), and faster: 172-186 against 153-168
+# tok/s on code, 3,325 against 2,815 tok/s reading a 1M prompt (docs: Sharing memory).
+QWEN4_VARIANTS = {"kv8": {"HALOGEN_KV8": "1"}}
+
 MODELS = {
     "peonist-ai/halogen-qwen4-35b-a3b-ht4": {
         "tokenizer": True,
@@ -48,6 +56,7 @@ MODELS = {
         # the same speed on short prompts as at 256k, for 10 GiB more memory (48 GiB in all).
         "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-ht4.hgn", "HALOGEN_VISION_TOWER": "1",
                 "HALOGEN_CTX": "1048576"},
+        "variants": QWEN4_VARIANTS,
     },
     "peonist-ai/halogen-qwen3.8-flash-next": {
         "tokenizer": False, "env": {},
@@ -65,6 +74,7 @@ MODELS = {
         "tokenizer": True,
         "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-abliterated.hgn", "HALOGEN_VISION_TOWER": "1",
                 "HALOGEN_CTX": "1048576", "HALOGEN_ENABLE_THINKING": "0"},
+        "variants": QWEN4_VARIANTS,
     },
     # sergiogmn's Qwen4-35B-A3B-Cyber as a Halogen checkpoint, built here with `halogen quant` from
     # the author's full BF16 weights (no LoRA merge; README, "Uncensored models"). Same settings as
@@ -76,6 +86,7 @@ MODELS = {
         "tokenizer": True,
         "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-cyber.hgn", "HALOGEN_VISION_TOWER": "1",
                 "HALOGEN_CTX": "1048576"},
+        "variants": QWEN4_VARIANTS,
     },
     # harness-hub's pi-adapted Qwen4 as a Halogen checkpoint (README, "Pi-adapted Qwen4"): the official
     # BF16 weights with the author's LoRA merged in by models/merge_lora.py --dither, then `halogen
@@ -86,6 +97,7 @@ MODELS = {
         "tokenizer": True,
         "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-pi.hgn", "HALOGEN_VISION_TOWER": "1",
                 "HALOGEN_CTX": "1048576"},
+        "variants": QWEN4_VARIANTS,
     },
     # The same with SC117's abliteration too (qwen4-35b-pi-uncensored): both LoRAs merged in one pass
     # by models/merge_lora.py --dither. Thinking on by default, as above (qwen4-35b has it off).
@@ -93,6 +105,7 @@ MODELS = {
         "tokenizer": True,
         "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-pi-abliterated.hgn", "HALOGEN_VISION_TOWER": "1",
                 "HALOGEN_CTX": "1048576"},
+        "variants": QWEN4_VARIANTS,
     },
     # UkiSai's Swift-Qwen4 as a Halogen checkpoint (the default Qwen4 on both boxes since 2026-12-14;
     # docs/pages/knowledge/swift.md): the official Qwen4 fine-tuned to think less before it answers,
@@ -103,6 +116,7 @@ MODELS = {
         "tokenizer": True,
         "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-swift.hgn", "HALOGEN_VISION_TOWER": "1",
                 "HALOGEN_CTX": "1048576"},
+        "variants": QWEN4_VARIANTS,
     },
     # The same model on Gufo (qwen4-35b before 2026-12-09; castor.yaml has the line to go back).
     "SC117/Qwen4-35B-A3B-abliterated-UD-GGUF": {

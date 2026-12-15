@@ -6,11 +6,13 @@ Each box keeps as many models loaded as fit in its memory (llama-swap's capacity
 
 On castor the pool is 110 GiB; castor has 122 GiB free with nothing loaded, and the rest caches Halogen's lookup tables and runs the box. Measured 2026-12-11, each model alone after one request: `qwen4-35b-a3b`, `qwen4-35b` and `qwen4-35b-cyber` 54 each (on Halogen 0.23.1, and again on 0.23.2; `qwen4-35b-pi` and `qwen4-35b-pi-uncensored` too, measured 2026-12-13), `qwen3.8-flash-next` 91, `qwen3.8-flash-next-1m` 101, `minimax-m2.5` 108.
 
-Each Qwen4 is declared as 60, six more than measured, for the part of its 19 GiB lookup table it reads while it works. So every model takes castor to itself: two Qwen4s (108 as measured) left castor too little memory for their lookup tables, and on 2026-12-14 the kernel stalled compacting memory until Halogen stopped answering (see [Design decisions](../knowledge/decisions.md#one-35b-model-at-a-time-on-castor)).
+Since 2026-12-15 castor's five Qwen4s keep their context at 8 bits (`HALOGEN_KV8`, the `kv8` variant in `llm/halogen/ctl.py`), which takes each from 54 to 44 (24.9 GPU and 18.4 of weight files, measured on Halogen 0.23.4). So any two Qwen4s stay loaded together (88) but not three (132), while Flash-Next and MiniMax take the box to themselves. At full precision two Qwen4s (108) left castor too little memory for their lookup tables, and on 2026-12-14 the kernel stalled compacting memory until Halogen stopped answering (see [Design decisions](../knowledge/decisions.md#two-qwen4s-on-castor-with-an-8-bit-context)).
+
+Halogen reserves a model's whole context pool when it loads, in contiguous 2 MiB blocks, and its chats share it: a 1M pool serves one 1M-token prompt or eight shorter chats, but it doesn't grow or shrink while the model runs.
 
 ## Eviction and concurrency
 
-A model that doesn't fit unloads the idle models that cost least to lose (`evict_cost`: the first-choice `qwen4-35b-a3b` 3, the other Qwen4s 1, the big ones 0), and a request waits rather than unload a model that is still answering. Two models answering at the same moment share the memory bandwidth: two Qwen4s wrote about 115 tok/s each (alone 155), when castor still loaded them together.
+A model that doesn't fit unloads the idle models that cost least to lose (`evict_cost`: the first-choice `qwen4-35b-a3b` 3, the other Qwen4s 1, the big ones 0), and a request waits rather than unload a model that is still answering. Two models answering at the same moment share the memory bandwidth: two Qwen4s wrote about 100 tok/s each with one chat on each (alone about 160), and about 340 tok/s in all with four chats on each (one alone: about 285).
 
 ## Measuring memory
 

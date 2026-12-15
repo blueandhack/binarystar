@@ -58,7 +58,7 @@ It is published on Hugging Face as [blueandhack/Qwen4-35B-A3B-abliterated-hgn](h
 
 Against the same model on Gufo, the same day, thinking off: code 156 against 146 tok/s, prose 93 against 70, prompt reading 11–14% faster, writing after a 146k-token prompt 112 against 88 tok/s, whole-file edits 243 against 318 tok/s (both exact); none of the 24 grey-zone requests refused on either (Gufo 23 / 1 / 0 that day), MMLU-Pro 96 against 95, HumanEval 51 against 54 (the two agreed on 103 of the 120 MMLU answers).
 
-It holds 48 GiB plus a 19 GiB lookup table in the file cache, against Gufo's 36 GiB, and it reads images: the vision tower is untouched by the edit. Thinking is off unless the request sends `"enable_thinking": true`; while it is off by default Halogen ignores `reasoning_effort`.
+It holds 42 GiB on castor (8-bit context; 53 at full precision, as on pollux) plus a 19 GiB lookup table in the file cache, against Gufo's 36 GiB, and it reads images: the vision tower is untouched by the edit. Thinking is off unless the request sends `"enable_thinking": true`; while it is off by default Halogen ignores `reasoning_effort`.
 
 To go back to Gufo (faster whole-file edits, less memory), swap `qwen4-35b`'s `cmd` in `castor.yaml` for the commented line and run `make restart`; SC117's files stay on castor for it.
 
