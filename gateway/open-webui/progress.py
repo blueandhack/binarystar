@@ -106,8 +106,9 @@ class Job:
             left = rest - (now - self.sampled)            # a later pass: part of the rest
         elif self.stage == "sampling" and self.first and self.step > self.first[1]:
             per = (self.seen - self.first[0]) / (self.step - self.first[1])
-            left = max(0.0, per * (self.steps - self.step) - (now - self.seen)) + (
-                REST[self.kind] if rest is None else rest)
+            sampling = per * (self.steps - self.step) - (now - self.seen)
+            if sampling > 0:        # past it, the steps are slower than so far: no number to give
+                left = sampling + (REST[self.kind] if rest is None else rest)
         elif self.stage == "finishing":
             left = (REST[self.kind] if rest is None else rest) - (now - self.sampled)
         elif total is not None:
