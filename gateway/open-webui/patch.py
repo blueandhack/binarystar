@@ -306,6 +306,29 @@ edit("tools/builtin.py",
      "        a picture in the chat has its address written beside it as [picture address: ...], and a picture a tool\n"
      "        made has its url in the tool's result: copy one of those exactly. Leave it out for a picture the user\n"
      "        attached to this message, which is then used. Never invent an address)\n")
+# The prompt is not marked required. llama.cpp's tool-call grammar makes a model write the required
+# parameters first, and Qwen3.8 Flash-Next starts with image_urls: forced into <parameter=prompt>, it
+# closed it empty, then repeated image_urls and size (half the calls, an edit with no instruction; once
+# a reply that ran on for 97,000 tokens). Every model still writes it; an empty one gets an error back.
+edit("tools/builtin.py",
+     "async def generate_image(\n    prompt: str,\n",
+     "async def generate_image(\n    prompt: str = '',\n")
+edit("tools/builtin.py",
+     "    :param prompt: A detailed description of the image to generate, or of the change to make to the given images\n",
+     "    :param prompt: A detailed description of the image to generate, or of the change to make to the given images\n"
+     "        (always give it)\n")
+edit("tools/builtin.py",
+     "    :return: Image URLs and, when a terminal is selected, machine_path for display_file or further processing.\n"
+     "    \"\"\"\n"
+     "    if __request__ is None:\n"
+     "        return JSONCodec.dumps({'error': 'Request context not available'})\n",
+     "    :return: Image URLs and, when a terminal is selected, machine_path for display_file or further processing.\n"
+     "    \"\"\"\n"
+     "    if __request__ is None:\n"
+     "        return JSONCodec.dumps({'error': 'Request context not available'})\n"
+     "    if not str(prompt or '').strip():\n"
+     "        return JSONCodec.dumps({'error': 'The prompt was empty, so nothing was made. Call generate_image again '\n"
+     "                                         'with prompt: the picture to make, or the change to make to the given one.'})\n")
 # The chat model gets each picture in the conversation with its address beside it (references.label_pictures),
 # so it can name the one to change instead of making an address up.
 edit("utils/middleware.py",
