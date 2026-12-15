@@ -25,16 +25,20 @@
 # firewall lets a tunnel send nothing but through its VPN connection. While no tunnel is up for a tool
 # it reaches nothing, rather than going out the home connection. Neither reaches the home network or
 # castor; the code runners' network also opens no connection into the lab but LiteLLM's port.
+# Gluetun with the Alpine updates its image lacks (Trivy, host/updates.py scan): OpenSSL, musl,
+# BusyBox, pcre2, zlib. make gateway builds it whenever NORDVPN_PRIVATE_KEY is set, even with the
+# switch off, so turning the VPN on (make vpn-apply, which never builds) finds it ready. Only tunnel-1
+# builds it (and only vpn-search the networks' image): Compose labels each build with its service, so
+# a build per service gives each its own image ID, the tag keeps the last one, and every make gateway
+# would recreate the others, cutting their tools off.
+x-tunnel-build: &tunnel-build
+  context: .
+  dockerfile_inline: |
+    FROM qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
+    RUN apk upgrade --no-cache
 x-tunnel: &tunnel
-  # Gluetun with the Alpine updates its image lacks (Trivy, host/updates.py scan): OpenSSL, musl,
-  # BusyBox, pcre2, zlib. make gateway builds it whenever NORDVPN_PRIVATE_KEY is set, even with the
-  # switch off, so turning the VPN on (make vpn-apply, which never builds) finds it ready.
-  build:
-    context: .
-    dockerfile_inline: |
-      FROM qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
-      RUN apk upgrade --no-cache
   image: binarystar/gluetun
+  pull_policy: never        # tunnel-1's build; never a binarystar/gluetun from Docker Hub
   restart: unless-stopped
   cap_add: [NET_ADMIN]
   devices:
@@ -68,14 +72,15 @@ x-tunnel: &tunnel
 # A tool's network (gateway/vpn-net.sh): routes, the kill switch, DNS, and :8000 forwarded to its
 # tunnel's control server. NET_ADMIN is this container's alone: the tool sharing its network can't
 # change any of it.
+x-net-build: &net-build
+  context: .
+  dockerfile_inline: |
+    FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+    RUN apk upgrade --no-cache && apk add --no-cache iproute2 iptables conntrack-tools dnsmasq curl
+    COPY --chmod=755 vpn-net.sh /usr/local/bin/vpn-net.sh
 x-net: &net
-  build:
-    context: .
-    dockerfile_inline: |
-      FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
-      RUN apk upgrade --no-cache && apk add --no-cache iproute2 iptables conntrack-tools dnsmasq curl
-      COPY --chmod=755 vpn-net.sh /usr/local/bin/vpn-net.sh
   image: binarystar/vpn-net
+  pull_policy: never        # vpn-search's build
   restart: unless-stopped
   command: ["vpn-net.sh", "start"]
   cap_add: [NET_ADMIN]
@@ -106,6 +111,8 @@ x-net-env: &net-env
 services:
   tunnel-1:
     <<: *tunnel
+    build: *tunnel-build
+    pull_policy: missing
     container_name: tunnel-1
     volumes:
       - gluetun:/gluetun                                     # servers.json, the fresh server list
@@ -150,6 +157,8 @@ services:
 
   vpn-search:
     <<: *net
+    build: *net-build
+    pull_policy: missing
     container_name: vpn-search
     environment:
       <<: *net-env
