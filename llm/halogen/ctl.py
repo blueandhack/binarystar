@@ -94,6 +94,16 @@ MODELS = {
         "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-pi-abliterated.hgn", "HALOGEN_VISION_TOWER": "1",
                 "HALOGEN_CTX": "1048576"},
     },
+    # UkiSai's Swift-Qwen4 as a Halogen checkpoint (the default Qwen4 on both boxes since 2026-12-14;
+    # docs/pages/knowledge/swift.md): the official Qwen4 fine-tuned to think less before it answers,
+    # built here with `halogen quant` from the author's BF16 weights and calibrated on Qwen4 chats
+    # with thinking. Same settings and folder as the Pi variant above; the stock folder above stays
+    # for going back.
+    "local/halogen-qwen4-35b-a3b-swift": {
+        "tokenizer": True,
+        "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-swift.hgn", "HALOGEN_VISION_TOWER": "1",
+                "HALOGEN_CTX": "1048576"},
+    },
     # The same model on Gufo (qwen4-35b before 2026-12-09; castor.yaml has the line to go back).
     "SC117/Qwen4-35B-A3B-abliterated-UD-GGUF": {
         "engine": "gufo",

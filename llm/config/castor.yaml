@@ -161,9 +161,13 @@ models:
     # Loom ran it before (105-111 tok/s on code, 167 on edits), and still can:
     #   cmd: ${loom} --model=/models/loom/Qwen4-35B-A3B-UD-Q4_K_XL-loom --memory_bytes=64gib
     #   useModelName: "loom-fun-Qwen4-35B-A3B-UD-Q4_K_XL-loom"
+    # Since 2026-12-14 it runs UkiSai's Swift-Qwen4 (llm/halogen/ctl.py; docs/pages/knowledge/swift.md):
+    # Qwen4 tuned to think less, 21-36% fewer tokens with thinking on at the same accuracy and speed.
+    # To go back to the stock Qwen4, point cmd at its folder (the files stay on the box):
+    #   cmd: halogen-run ${MODEL_ID} ${PORT} /models/peonist-ai/halogen-qwen4-35b-a3b-ht4
     capacities: {mem: 54}     # 35.1 GPU + 18.4 weights in the file cache (Halogen 0.23.2)
     evict_cost: 3              # the first choice: unloaded last
-    cmd: halogen-run ${MODEL_ID} ${PORT} /models/peonist-ai/halogen-qwen4-35b-a3b-ht4
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-swift
     checkEndpoint: /v1/models
     unloadTimeout: 60
 
