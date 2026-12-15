@@ -235,6 +235,19 @@
       ],
       "depNameTemplate": "@earendil-works/pi-coding-agent",
       "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "mise, the language installer in the models' terminal (gateway/compose.yaml), from its GitHub releases",
+      "managerFilePatterns": [
+        "/^gateway/compose\\.yaml$/"
+      ],
+      "matchStrings": [
+        "RUN v=(?<currentValue>\\d+\\.\\d+\\.\\d+) && cd /tmp"
+      ],
+      "depNameTemplate": "jdx/mise",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
     }
   ]
 }

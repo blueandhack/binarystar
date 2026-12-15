@@ -14,6 +14,16 @@ It runs with no published port, no host folders and no Docker socket, capped at 
 
 On a phone or tablet, a row of keys under the terminal, the Browser tab and the Desktop tab adds Esc, Tab, Ctrl and the arrows, which a touch keyboard lacks, and on the Browser and Desktop tabs a Type key that opens the keyboard; the Desktop's row also shows it at its own size and pans it: see [On a phone](chat.md#on-a-phone).
 
+## Tools and databases
+
+Since 2026-12-15 the image also has the tools for development work: gdb, lldb, valgrind, strace, ltrace and lsof; clang beside gcc; ripgrep (`rg`), `fd`, `jq`, `yq`, shellcheck and HTTPie (`http`); and the `psql`, `mariadb` and `redis-cli` clients. Only the home folder is kept (the `open-terminal` volume), so a package the model installs with `sudo apt` is gone at the next rebuild. Add one for good to the `open-terminal` build in `gateway/compose.yaml`.
+
+Languages go into the home folder instead, through [mise](https://mise.jdx.dev) (pinned in the image, watched by Renovate): `mise use -g go@latest`, `rust`, `java@21`, another Node or Python. They stay in `~/.local/share/mise` across rebuilds, and its shims lead the PATH.
+
+Postgres, MariaDB and Redis are in the image, and `db start` (`stop`, `status`, or one name: `db start postgres`) starts them, as nothing else would: the container has no init system. Their data stays in `~/db`. Each listens on 127.0.0.1 without a password (Postgres 5432, user and database `user`; MariaDB 3306, user `user`; Redis 6379), and `psql` and `mariadb` connect with no options. With the VPN on, `jupyter` shares that address, so it can reach them too. When Debian moves to a new Postgres major, `db` refuses the old data and says so: dump it before the rebuild, or move `~/db/postgres` aside.
+
+The models learn all this from a skill, `gateway/terminal-tools.md`, which `make terminal-tools` (also run by `make gateway`) writes to `~/.agents/skills/workspace-tools/SKILL.md`, where Open Terminal and Pi both find it. Update it with the image.
+
 ## Browser and desktop
 
 Its browser is on: the model opens pages in a Chromium inside the container, reads them, clicks and types, and takes screenshots, and you watch it in the side panel's Browser tab. The image runs Chromium without its own sandbox (`OPEN_TERMINAL_BROWSER_NO_SANDBOX=true`): an unprivileged container can't make the namespaces it needs, so the container is the browser's only wall.
@@ -38,4 +48,4 @@ With the VPN on it goes out through `vpn-code`, the same network as `jupyter` (p
 
 With the VPN off, like `jupyter`, it can reach the internet and the boxes' ports. Files it makes stay in the `open-terminal` volume, which the nightly backup doesn't copy, until deleted from the file browser or with `docker volume rm gateway_open-terminal` (with it stopped).
 
-A temporary chat never uses it (see [Temporary chats](temporary-chats.md)). Its image is large (about 7 GB) and the weekly Trivy scan (`host/updates.py`) counts its vulnerabilities with the rest.
+A temporary chat never uses it (see [Temporary chats](temporary-chats.md)). Its image is large (about 9 GB, with the tools and databases) and the weekly Trivy scan (`host/updates.py`) counts its vulnerabilities with the rest.

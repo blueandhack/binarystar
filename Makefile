@@ -22,7 +22,7 @@ GATEWAY_SHAS = LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16
 	VIDEOS_SHA=$$(sha256sum gateway/videos.py | cut -c1-16) \
 	APPROVALS_SHA=$$(sha256sum gateway/approvals.py | cut -c1-16)
 
-.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply pi-terminal desktop-terminal
+.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply pi-terminal desktop-terminal terminal-tools
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -63,12 +63,17 @@ gateway:       ## Phase 2, on pollux: LiteLLM + Open WebUI in front of both boxe
 	-python3 gateway/webui-models.py
 	-@LITELLM_MASTER_KEY=$(LITELLM_MASTER_KEY) ./gateway/pi-terminal.sh
 	-@./gateway/desktop-terminal.sh
+	-@$(MAKE) --no-print-directory terminal-tools
 
 pi-terminal:   ## on pollux: Pi's models in the models' terminal (gateway/pi-models.json) and a LiteLLM key for them only
 	@LITELLM_MASTER_KEY=$(LITELLM_MASTER_KEY) ./gateway/pi-terminal.sh
 
 desktop-terminal: ## on pollux: a smoother Desktop tab in the models' terminal (no compositor, outline moves, flat backdrop)
 	@./gateway/desktop-terminal.sh
+
+terminal-tools: ## on pollux: tell the models' terminal what it has installed (gateway/terminal-tools.md, as a skill)
+	@docker exec -i open-terminal sh -c 'mkdir -p ~/.agents/skills/workspace-tools && cat > ~/.agents/skills/workspace-tools/SKILL.md' < gateway/terminal-tools.md
+	@echo "terminal-tools: the workspace-tools skill written"
 
 vpn-switch:    ## on pollux: the hub's VPN switch, and the tunnels' moves to new servers (once; again after UNITS change)
 	sudo ./host/vpn.py install

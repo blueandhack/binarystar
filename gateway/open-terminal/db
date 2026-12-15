@@ -1,0 +1,100 @@
+#!/bin/sh
+# db: the databases of the models' terminal (docs, "The models' terminal"). Postgres, MariaDB and
+# Redis are in the image, but the container has no init system, so nothing starts them: this does,
+# on demand, with their data in ~/db, which is in the open-terminal volume and outlives a rebuild.
+# Each listens on 127.0.0.1 only, without a password (the container is the wall):
+#   Postgres  127.0.0.1:5432, user and database "user" (PGHOST is set, so plain psql works)
+#   MariaDB   127.0.0.1:3306, user "user", no password; socket ~/db/run/mysqld.sock (the clients'
+#             default, /etc/mysql/mariadb.conf.d/99-binarystar.cnf)
+#   Redis     127.0.0.1:6379
+# Usage: db start|stop|status [postgres|mariadb|redis]   (no name: all three)
+set -eu
+
+D=$HOME/db
+RUN=$D/run
+ME=$(id -un)
+mkdir -p "$RUN"
+
+pg_bin() {
+    if [ -f "$D/postgres/PG_VERSION" ]; then
+        bin=/usr/lib/postgresql/$(cat "$D/postgres/PG_VERSION")/bin
+        [ -x "$bin/pg_ctl" ] || {
+            echo "db: ~/db/postgres is Postgres $(cat "$D/postgres/PG_VERSION"), which this image no longer has;" \
+                 "dump it with that version or move it aside to start afresh" >&2
+            exit 1
+        }
+    else
+        bin=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)
+    fi
+    echo "$bin"
+}
+
+wait_for() {  # wait_for <what> <command...>: up to 15 s
+    what=$1; shift
+    for _ in $(seq 30); do "$@" >/dev/null 2>&1 && return 0; sleep 0.5; done
+    echo "db: $what did not start; see ~/db/$what.log" >&2
+    return 1
+}
+
+postgres_up() { pg_isready -q -h 127.0.0.1 -p 5432 >/dev/null 2>&1; }
+mariadb_up() { mariadb-admin --socket="$RUN/mysqld.sock" ping >/dev/null 2>&1; }
+redis_up() { redis-cli -h 127.0.0.1 -p 6379 ping >/dev/null 2>&1; }
+
+start_postgres() {
+    bin=$(pg_bin)
+    if [ ! -f "$D/postgres/PG_VERSION" ]; then
+        "$bin/initdb" -D "$D/postgres" -U "$ME" --auth=trust -E UTF8 --locale=C.UTF-8 >"$D/postgres.log"
+    fi
+    postgres_up && return 0
+    "$bin/pg_ctl" -D "$D/postgres" -l "$D/postgres.log" -w -s \
+        -o "-c listen_addresses=127.0.0.1 -p 5432 -k $RUN" start
+    psql -h 127.0.0.1 -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$ME'" | grep -q 1 \
+        || createdb -h 127.0.0.1 "$ME"
+}
+
+start_mariadb() {
+    if [ ! -d "$D/mariadb/mysql" ]; then
+        mariadb-install-db --no-defaults --datadir="$D/mariadb" --auth-root-authentication-method=socket \
+            --auth-root-socket-user="$ME" >"$D/mariadb.log" 2>&1
+        fresh=1
+    fi
+    mariadb_up && return 0
+    setsid -f /usr/sbin/mariadbd --no-defaults --datadir="$D/mariadb" --socket="$RUN/mysqld.sock" \
+        --pid-file="$RUN/mysqld.pid" --bind-address=127.0.0.1 --port=3306 --skip-name-resolve \
+        --log-error="$D/mariadb.log" </dev/null >/dev/null 2>&1
+    wait_for mariadb mariadb_up
+    if [ "${fresh:-}" ]; then
+        # The same user over TCP, without a password, for drivers that don't use the socket.
+        mariadb --socket="$RUN/mysqld.sock" -e "CREATE USER IF NOT EXISTS '$ME'@'127.0.0.1';
+            GRANT ALL ON *.* TO '$ME'@'127.0.0.1' WITH GRANT OPTION;"
+    fi
+}
+
+start_redis() {
+    redis_up && return 0
+    mkdir -p "$D/redis"
+    redis-server --daemonize yes --bind 127.0.0.1 --port 6379 --dir "$D/redis" --appendonly yes \
+        --pidfile "$RUN/redis.pid" --logfile "$D/redis.log"
+    wait_for redis redis_up
+}
+
+stop_postgres() { postgres_up && "$(pg_bin)/pg_ctl" -D "$D/postgres" -m fast -w -s stop || true; }
+stop_mariadb() { mariadb_up && mariadb-admin --socket="$RUN/mysqld.sock" shutdown || true; }
+stop_redis() { redis_up && redis-cli -h 127.0.0.1 -p 6379 shutdown || true; }
+
+status() {
+    if "${1}_up"; then echo "$1: running"; else echo "$1: stopped"; fi
+}
+
+action=${1:-status}
+[ $# -gt 0 ] && shift
+names=${*:-postgres mariadb redis}
+for name in $names; do
+    case $name in postgres|mariadb|redis) ;; *) echo "db: no database named $name" >&2; exit 2 ;; esac
+done
+case $action in
+    start) for name in $names; do "start_$name"; status "$name"; done ;;
+    stop) for name in $names; do "stop_$name" >/dev/null 2>&1; status "$name"; done ;;
+    status) for name in $names; do status "$name"; done ;;
+    *) echo "usage: db start|stop|status [postgres|mariadb|redis]" >&2; exit 2 ;;
+esac
