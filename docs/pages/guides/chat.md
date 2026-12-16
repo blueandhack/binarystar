@@ -27,6 +27,20 @@ On touch screens the terminal adds **Esc**, **Tab**, **Ctrl**, arrows and `|` `~
 
 The touch controls, larger tap targets and keyboard layout live in `gateway/open-webui/brand/touch.js` and `custom.css`.
 
+## Palettes, colour-blind aids and the icon
+
+**Settings → Preferences** has three more rows under Open WebUI's **Theme** and **Colors** (`gateway/open-webui/brand/look.js`, since 2026-12-16). Each browser keeps its own choice, as it does for Theme.
+
+- **Palette** sets the paper and ink, in seven choices: Print (the default), Graphite, Blueprint, Amber, Ledger, Night (pure black on the dark side, for OLED phones) and High contrast. Each palette has a light and a dark side, and Theme still picks which side shows. A palette also sets the colour that marks faults (VPN off, a muted microphone, End call, errors). The change applies at once, before the first paint of later loads. Colours you pick yourself under Colors take priority over any palette; choosing a palette clears them.
+- **Colour-blind aids** gives everything that colour alone marks a shape as well. Fault text gets a wavy underline (links keep their straight one), red buttons get hatching, and a muted microphone gets a dashed ring.
+- **Home-screen icon** offers the eclipse in six colourings: Night (the default), Paper, Carbon, Print, Amber and Blueprint. The browser tab shows the choice at once. On an iPhone or iPad, choose in Safari, then **Share → Add to Home Screen**. iOS keeps the icon an app was added with, so to change it, choose again in Safari, add the page again, and remove the old app. You may need to sign in again in the new app. Android and computers install with the standard icon from the manifest.
+
+Every palette is checked for typical and colour-blind eyes by `gateway/open-webui/check_palettes.py`, and the image build stops if one fails. On the paper of both sides, the ink must reach 7:1 and the muted grey 4.5:1. The fault colour must reach 4.5:1 and stay clearly apart from the ink, both for typical vision and under simulated protanopia, deuteranopia and tritanopia. With no colour vision at all, only its contrast is checked. Before these checks, the dark side's red read at 3.5:1, and at 2.4:1 for protanopes. The fault colour is now a deeper red on paper and a brighter one on carbon. Amber's is violet on the light side and blue on the dark side, because red can't be told from amber ink by red-green colour-blind eyes. Run the script after changing a palette:
+
+```sh
+python3 gateway/open-webui/check_palettes.py
+```
+
 ## Web search in the chat page
 
 Turn on **Web Search** in the chat box's **+** menu. Models with tool calling then decide for themselves when to search and which pages to read, and cite them. The searches go through SearXNG, a self-hosted search engine in the `searxng` container.

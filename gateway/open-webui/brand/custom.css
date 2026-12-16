@@ -1,7 +1,9 @@
 /* Binary Star on the chat page: the hub's printed operations sheet (hub/hub.py) carried into Open
    WebUI. Paper and carbon ink, square corners, 1px rules where Open WebUI draws shadows, the
    grotesque for reading and the mono, uppercase and tracked, for labels. Red marks faults and
-   nothing else; green and blue are not accents here (blue is castor's mark on the hub), so focus,
+   nothing else (--bstar-red, a deeper red on paper and a brighter one on carbon, so it reads at 4.6:1
+   for typical and colour-blind eyes alike; look.js has the other palettes, check_palettes.py the
+   checks); green and blue are not accents here (blue is castor's mark on the hub), so focus,
    links, toggles and "done" ticks are ink.
 
    Open WebUI loads this file on every page (/static/custom.css). It works through Open WebUI's own
@@ -10,8 +12,8 @@
    - every grey is mixed from --app-bg and --app-fg (Settings > General > Colors writes the same two
      on <html>, and someone who picks their own there still gets theirs);
    - Tailwind's --radius-*, --tw-shadow and --color-* give the corners, shadows and accents. */
-html:not(.dark){--app-bg:#F2F1EC;--app-fg:#111110}
-html.dark{--app-bg:#151513;--app-fg:#F2F1EC}
+html:not(.dark){--app-bg:#F2F1EC;--app-fg:#111110;--bstar-red:#BC2408}
+html.dark{--app-bg:#151513;--app-fg:#F2F1EC;--bstar-red:#FA653D}
 
 :root{
  /* Open WebUI puts --app-font-family in front of its own font list. */
@@ -21,7 +23,6 @@ html.dark{--app-bg:#151513;--app-fg:#F2F1EC}
  --bstar-mute:color-mix(in oklab,var(--app-fg) 58%,var(--app-bg));
  --bstar-paper2:color-mix(in oklab,var(--app-fg) 5%,var(--app-bg));
  --bstar-hair:color-mix(in oklab,var(--app-fg) 14%,transparent);
- --bstar-red:#D3241A;
  --radius-xs:0;--radius-sm:0;--radius-md:0;--radius-lg:0;--radius-xl:0;--radius-2xl:0;--radius-3xl:0;--radius-4xl:0;
  --color-blue-50:var(--app-base-50);--color-blue-100:var(--app-base-100);--color-blue-200:var(--app-base-200);
  --color-blue-300:var(--app-fg);--color-blue-400:var(--app-fg);--color-blue-500:var(--app-fg);
@@ -36,9 +37,10 @@ html.dark{--app-bg:#151513;--app-fg:#F2F1EC}
    carbon to black. Keep the carbon, with panels a shade lighter, as paper2 is on the hub. */
 html.dark{--app-base-1000:var(--app-bg);--app-base-950:color-mix(in oklab,var(--app-fg) 4%,var(--app-bg))}
 /* White text on a blue or green that the palette above turned to ink (the calendar's today) takes
-   the paper, or it vanishes in the dark theme */
+   the paper, or it vanishes in the dark theme; on the fault red too, which is bright on carbon */
 :is(.bg-blue-300,.bg-blue-400,.bg-blue-500,.bg-blue-600,.bg-blue-700,.bg-blue-800,.bg-blue-900,.bg-blue-950,
- .bg-green-400,.bg-green-500,.bg-green-600,.bg-emerald-400,.bg-emerald-500,.bg-emerald-600).text-white{color:var(--app-bg)}
+ .bg-green-400,.bg-green-500,.bg-green-600,.bg-emerald-400,.bg-emerald-500,.bg-emerald-600,
+ .bg-red-400,.bg-red-500,.bg-red-600,.bg-red-700).text-white{color:var(--app-bg)}
 /* A search's matches in ink, not the browser's default yellow */
 mark{background:var(--bstar-ink);color:var(--app-bg)}
 
@@ -411,10 +413,10 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  #chat-panel-voice-view .z-10.gap-4 button[aria-label] svg{width:24px;height:24px}
  #chat-panel-voice-view .z-10.gap-4 button[aria-label]::after{content:attr(aria-label);font:500 11px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase}
  #chat-panel-voice-view .z-10.gap-4 button[aria-label=Unmute]{background:var(--bstar-ink)!important;color:var(--app-bg)!important}
- #chat-panel-voice-view .z-10.gap-4 button[aria-label="End call"]{background:var(--bstar-red)!important;color:#fff!important}
+ #chat-panel-voice-view .z-10.gap-4 button[aria-label="End call"]{background:var(--bstar-red)!important;color:var(--app-bg)!important}
  /* Hiding the panel leaves the call running, microphone open, with nothing on the chat to say so:
     the message box's Voice mode button (which brings the call back) turns red and blinks meanwhile */
- body:has(#chat-panel-voice-view button[aria-label="End call"]) button[aria-label="Voice mode"]{background:var(--bstar-red)!important;color:#fff!important}
+ body:has(#chat-panel-voice-view button[aria-label="End call"]) button[aria-label="Voice mode"]{background:var(--bstar-red)!important;color:var(--app-bg)!important}
  body:has(#chat-panel-voice-view button[aria-label="End call"]) button[aria-label="Voice mode"] svg{animation:bstar-live 1.6s steps(2,jump-none) infinite}
  @media (prefers-reduced-motion:reduce){#chat-panel-voice-view [role=status]>button::before,button[aria-label="Voice mode"] svg{animation:none!important}}
  /* Voice mode's centre (touch.js draws it in place of the model's picture and three dots): the
@@ -733,3 +735,16 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
    !important its <img>'s inline style. */
 html:not(.dark) body #splash-screen,html.dark body #splash-screen{background:var(--app-bg)}
 #splash-screen #logo{height:9rem!important;top:50%!important;transform:translate(-50%,-50%)!important}
+
+/* Colour-blind aids (Settings > Preferences, look.js): what red alone marks also gets a shape. Fault
+   text takes a wavy underline (links keep their straight one), fault fills a hatching, and a muted
+   microphone's ring is dashed. */
+html[data-bstar-aids] :is(.text-red-400,.text-red-500,.text-red-600,.text-red-700,[data-bstar-signal],.bl-sample,
+ #bstar-actions.bstar-vpn-sheet .bv-red,#chat-panel-voice-view:has(button[aria-label=Unmute]) [role=status]){
+ text-decoration:underline wavy;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-skip-ink:none}
+html[data-bstar-aids] :is(.bg-red-400,.bg-red-500,.bg-red-600,.bg-red-700,
+ #chat-panel-voice-view .z-10.gap-4 button[aria-label="End call"],
+ body:has(#chat-panel-voice-view button[aria-label="End call"]) button[aria-label="Voice mode"],
+ .bstar-orb[data-state=muted] .bo-orbit>b){
+ background-image:repeating-linear-gradient(135deg,transparent 0 3px,color-mix(in oklab,var(--app-bg) 45%,transparent) 3px 5px)!important}
+html[data-bstar-aids] .bstar-orb[data-state=muted] .bo-ring{border-style:dashed}

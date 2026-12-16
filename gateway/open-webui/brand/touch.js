@@ -7,7 +7,8 @@
      the hub's style follows the finger, its meter fills, and letting go past the mark reloads.
    - The status bar and browser chrome in the page's own paper or carbon. Open WebUI writes
      #ffffff / #121212 into <meta name=theme-color> whenever it applies a theme; this puts back the
-     colour the page is really drawn in (custom.css, or the user's own under Settings > Colors).
+     colour the page is really drawn in (custom.css, a palette from look.js, or the user's own under
+     Settings > Colors).
    - Taps that answer at once: iOS only shows :active (custom.css) once a page listens for touches.
    - Menus as bottom sheets on a phone (custom.css places them): a dimmed scrim behind an open
      sheet, which closes it when tapped, and a sheet follows a finger dragging it down and closes
@@ -32,7 +33,6 @@
    - Back (Android's gesture, Safari's edge swipe) closes the sheet, dialog, picture, split panel
      or side panel that is open, topmost first, before it leaves the page. */
 (() => {
-  const PAPER = { light: '#F2F1EC', dark: '#151513' };    // custom.css --app-bg
   const root = document.documentElement;
 
   /* ---- theme colour ---- */
@@ -40,12 +40,13 @@
   function tint() {
     const m = meta();
     if (!m) return;
-    const want = root.style.getPropertyValue('--app-bg').trim()      // the user's own colours win
-      || PAPER[root.classList.contains('dark') ? 'dark' : 'light'];
+    // the paper in use: someone's own Colors, else the palette (look.js), else custom.css's
+    const want = getComputedStyle(root).getPropertyValue('--app-bg').trim();
+    if (!want) return;
     if (m.getAttribute('content') !== want) m.setAttribute('content', want);
   }
   tint();
-  new MutationObserver(tint).observe(root, { attributes: true, attributeFilter: ['class', 'style'] });
+  new MutationObserver(tint).observe(root, { attributes: true, attributeFilter: ['class', 'style', 'data-bstar-theme'] });
   if (meta()) new MutationObserver(tint).observe(meta(), { attributes: true, attributeFilter: ['content'] });
 
   /* ---- the offline page ---- */

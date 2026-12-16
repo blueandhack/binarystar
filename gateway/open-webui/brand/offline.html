@@ -42,13 +42,21 @@ button:disabled{opacity:.5;cursor:default}
 @media (prefers-reduced-motion:reduce){.trying #live{animation:none}}
 </style>
 <script>
-  // The chat page's own theme (Open WebUI keeps it in localStorage), else the system's.
+  // The chat page's own theme and colours (Open WebUI keeps them in localStorage: Theme, and Colors of
+  // one's own; look.js the palette's), else the system's.
   (() => {
-    let t = '';
-    try { t = localStorage.theme || ''; } catch (e) {}
+    let t = '', own = {}, pal = {};
+    try {
+      t = localStorage.theme || '';
+      own = JSON.parse(localStorage.themeColors || '{}') || {};
+      pal = (JSON.parse(localStorage.getItem('bstar-look') || '{}') || {}).colors || {};
+    } catch (e) {}
     const dark = /dark/.test(t) || (!/light/.test(t) && matchMedia('(prefers-color-scheme: dark)').matches);
-    if (dark) document.documentElement.classList.add('dark');
-    document.querySelector('meta[name=theme-color]').content = dark ? '#151513' : '#F2F1EC';
+    const side = dark ? 'dark' : 'light', r = document.documentElement;
+    if (dark) r.classList.add('dark');
+    const [bg, fg] = own[side] ? [own[side].bg, own[side].fg] : pal[side] || [];
+    if (bg && fg) { r.style.setProperty('--bg', bg); r.style.setProperty('--fg', fg); }
+    document.querySelector('meta[name=theme-color]').content = bg || (dark ? '#151513' : '#F2F1EC');
   })();
 </script>
 </head>

@@ -27,7 +27,7 @@
    More's, in custom.css): the state, the city each tool leaves from, what it means and, for an
    admin, the switch, so TURN OFF no longer sits on every chat screen beside the message box. */
 (() => {
-  const RED = '#D3241A';
+  const RED = 'var(--bstar-red,#BC2408)';   // custom.css: the fault colour of the palette in use
   const TEXT = {
     off: ['VPN OFF', 'The VPN is off: web search, page reading and code use the home connection.'],
     down: ['VPN DOWN', 'The VPN is on but not connected'],
@@ -114,6 +114,7 @@
                   + (where ? `\n\n${where}` : '')
               : TEXT[s.state][1];
       b.style.color = on ? 'var(--app-fg,#111110)' : RED;
+      b.toggleAttribute('data-bstar-signal', !on);   // the colour-blind aids underline it (custom.css)
     }
     // the button: admins only, and not while a switch is under way
     const want = s.state === 'off' ? 'on' : 'off', armed = want === 'off' && arm > Date.now();
