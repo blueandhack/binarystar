@@ -563,6 +563,15 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  [data-main-chat-pane]>nav{background:var(--app-bg);border-bottom:1px solid var(--bstar-ink);padding-top:max(6px,env(safe-area-inset-top))}
  /* The drawer covers the page, so the VPN badge (loader.js) steps aside while it is open. */
  body:has([aria-label="Chat history"][data-state=true]) #bstar-vpn{display:none!important}
+ /* Its place (loader.js): in the message box's top line, before the model's chevron, set off by a
+    hairline, with the model's name ending short of it; or, dragged, anywhere at a side of the
+    screen as a tag. A finger drags it (no scrolling under it), it lifts while it moves, and the
+    box's top line is marked while letting go there would dock it again. */
+ #bstar-vpn{touch-action:none}
+ #bstar-vpn.docked{border:0!important;border-inline-start:1px solid var(--bstar-hair)!important;background:var(--app-bg)!important}
+ html.bstar-vpn-docked #message-input-container #model-selector-model-button span.truncate{margin-inline-end:var(--bstar-vpn-w,0px)}
+ #bstar-vpn.dragging{box-shadow:0 8px 24px rgba(17,17,16,.28)}
+ html.bstar-vpn-drop #message-input-container .max-w-\[10rem\]:has(#model-selector-model-button){outline:2px dashed var(--bstar-ink);outline-offset:-4px}
  /* and while dictating: Open WebUI hides the message box's form (the badge's anchor) and shows the
     recording bar in its place, its OK in the corner the badge would fall back to. (The bar is in
     the page all the time, hidden, so its button alone says nothing.) */

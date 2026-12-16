@@ -16,9 +16,12 @@
    Hidden when the box has no VPN or no one is signed in. Asks every 15 s while the tab is open,
    every 3 s while switching.
 
-   On a phone (narrower than 768 px) it says less (■ VPN, ■ VPN OFF), and when the message box is
-   at the bottom of the screen it sits on the box's top edge instead of over its send button; with
-   no message box on screen (while dictating, or on a page without one) it hides.
+   On a phone (narrower than 768 px) it says less (■ VPN, ■ VPN OFF) and sits in the message box's
+   top line, between the model's name and its chevron, so it covers nothing of the chat (the name
+   gives way: custom.css). A finger can drag it anywhere: let go, and it moves to the nearer side
+   of the screen at that height and stays there (localStorage); let go over the box's top line
+   (marked while the badge is over it), and it docks there again. A tap still opens the sheet.
+   With no message box on screen (while dictating, or on a page without one) it hides.
 
    On a touch screen, where nothing hovers, the badge is one tag that opens a sheet (styled with
    More's, in custom.css): the state, the city each tool leaves from, what it means and, for an
@@ -71,7 +74,14 @@
     ].join(';');
     btn.addEventListener('click', press);
     el.appendChild(btn);
-    el.addEventListener('click', e => { if (TOUCH.matches && !btn.contains(e.target)) open(); });
+    el.addEventListener('click', e => {
+      if (Date.now() - dropped < 400) return;     // the end of a drag, not a tap
+      if (TOUCH.matches && !btn.contains(e.target)) open();
+    });
+    el.addEventListener('touchstart', grab, { passive: true });
+    el.addEventListener('touchmove', drag, { passive: false });
+    el.addEventListener('touchend', drop);
+    el.addEventListener('touchcancel', drop);
     el.addEventListener('keydown', e => {
       if (TOUCH.matches && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); }
     });
@@ -84,6 +94,7 @@
     s = last;
     if (!s || s.state === 'none' || !TEXT[s.state] && s.state !== 'on') {
       if (el) el.style.display = 'none';
+      document.documentElement.classList.remove('bstar-vpn-docked');
       close();
       return;
     }
@@ -207,26 +218,101 @@
     done.addEventListener('click', close);
   }
 
-  // On a phone, keep clear of the message box: if it reaches the bottom corner, sit on its top edge.
-  // With no message box on screen (Dictate hides it for its recording bar, whose OK button is in
-  // that corner; a page without one) the badge hides instead of covering whatever is there.
+  // Where the badge sits. On a desktop: the bottom right corner. On a phone: in the message box's
+  // top line, just before the model's chevron (html.bstar-vpn-docked and --bstar-vpn-w make the
+  // model's name end before it), or where a finger last left it (SPOT: the side of the screen, and
+  // the height as a share of the screen's), kept between the top bar and the message box. With no
+  // message box on screen (Dictate hides it for its recording bar, whose OK button is in the bottom
+  // corner; a page without one) the badge hides instead of covering whatever is there.
+  const SPOT = 'bstar-vpn-spot';
+  let held = null, dropped = 0;           // the finger dragging the badge; when the last drag ended
+  const spot = () => { try { return JSON.parse(localStorage.getItem(SPOT)); } catch (e) { return null; } };
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const boxOf = () => document.getElementById('message-input-container');
+  const lineOf = box => box && box.querySelector('#model-selector-model-button');
+  function docked(on, w) {
+    el.classList.toggle('docked', on);
+    document.documentElement.classList.toggle('bstar-vpn-docked', on);
+    if (on) document.documentElement.style.setProperty('--bstar-vpn-w', w + 'px');
+  }
   function dock() {
-    if (!el || el.style.display === 'none') return;
-    let bottom = 10, right = 12;
-    const box = PHONE.matches && document.getElementById('message-input-container');
-    el.style.visibility = PHONE.matches && !(box && box.offsetHeight) ? 'hidden' : '';
-    if (box) {
-      const r = box.getBoundingClientRect(), top = innerHeight - 10 - el.offsetHeight;
-      if (r.height && r.bottom > top && r.top < innerHeight - 10) {
-        bottom = Math.round(innerHeight - r.top) - 1;
-        right = Math.max(0, Math.round(innerWidth - r.right));
-      }
+    if (!el || el.style.display === 'none' || held) return;
+    const root = document.documentElement;
+    if (!PHONE.matches) {
+      docked(false);
+      el.style.visibility = '';
+      Object.assign(el.style, { top: 'auto', left: 'auto', bottom: '10px', right: '12px' });
+      return;
     }
-    el.style.bottom = bottom + 'px';
-    el.style.right = right + 'px';
+    const box = boxOf(), shown = !!(box && box.offsetHeight);
+    el.style.visibility = shown ? '' : 'hidden';
+    if (!shown) return;
+    const s = spot(), line = !s && lineOf(box), b = box.getBoundingClientRect();
+    if (line) {
+      const r = line.getBoundingClientRect(), chev = line.querySelector('svg');
+      const end = chev && chev.getBoundingClientRect().width ? chev.getBoundingClientRect().left - 6 : r.right - 28;
+      docked(true, el.offsetWidth + 8);
+      Object.assign(el.style, { bottom: 'auto', right: 'auto', top: Math.round(r.top) + 'px', left: Math.round(end - el.offsetWidth) + 'px' });
+      return;
+    }
+    docked(false);
+    const bar = document.querySelector('[data-main-chat-pane]>nav'), w = el.offsetWidth, h = el.offsetHeight;
+    const lo = (bar ? bar.getBoundingClientRect().bottom : 0) + 8, hi = Math.max(lo, b.top - h - 8);
+    const top = clamp(Math.round((s ? s.y : 1) * innerHeight), lo, hi);
+    const left = s && s.side === 'left' ? 8 : innerWidth - w - 8;
+    Object.assign(el.style, { bottom: 'auto', right: 'auto', top: top + 'px', left: left + 'px' });
+  }
+
+  // Dragging it (a phone). A finger that moves 8 px is a drag, not a tap; the page under it doesn't
+  // scroll, and Open WebUI's swipes (the side panel) don't see it.
+  const overLine = (x, y) => {
+    const line = lineOf(boxOf());
+    if (!line) return false;
+    const r = line.getBoundingClientRect();
+    return r.height > 0 && x >= r.left && x <= r.right && y >= r.top - 24 && y <= r.bottom + 12;
+  };
+  function grab(e) {
+    if (!PHONE.matches || e.touches.length !== 1) return;
+    e.stopPropagation();
+    const t = e.touches[0], r = el.getBoundingClientRect();
+    held = { x0: t.clientX, y0: t.clientY, dx: t.clientX - r.left, dy: t.clientY - r.top, on: false };
+  }
+  function drag(e) {
+    if (!held) return;
+    e.stopPropagation();
+    const t = e.touches[0];
+    if (!held.on) {
+      if (Math.hypot(t.clientX - held.x0, t.clientY - held.y0) < 8) return;
+      held.on = true;
+      docked(false);
+      el.classList.add('dragging');
+      el.style.transition = 'none';
+    }
+    if (e.cancelable) e.preventDefault();
+    Object.assign(el.style, { bottom: 'auto', right: 'auto',
+      left: clamp(t.clientX - held.dx, 0, innerWidth - el.offsetWidth) + 'px',
+      top: clamp(t.clientY - held.dy, 0, innerHeight - el.offsetHeight) + 'px' });
+    document.documentElement.classList.toggle('bstar-vpn-drop', overLine(t.clientX, t.clientY));
+  }
+  function drop(e) {
+    if (!held) return;
+    const h = held;
+    held = null;
+    el.classList.remove('dragging');
+    document.documentElement.classList.remove('bstar-vpn-drop');
+    if (!h.on) return;                        // a tap: the click opens the sheet
+    e.stopPropagation();
+    dropped = Date.now();
+    const t = e.changedTouches[0], r = el.getBoundingClientRect();
+    if (overLine(t.clientX, t.clientY)) localStorage.removeItem(SPOT);
+    else localStorage.setItem(SPOT, JSON.stringify({ side: r.left + r.width / 2 < innerWidth / 2 ? 'left' : 'right', y: +(r.top / innerHeight).toFixed(3) }));
+    el.style.transition = 'left .18s cubic-bezier(.2,.8,.2,1),top .18s cubic-bezier(.2,.8,.2,1)';
+    dock();
+    setTimeout(() => { if (!held) el.style.transition = ''; }, 220);
   }
   setInterval(dock, 400);
   addEventListener('resize', dock);
+  if (window.visualViewport) visualViewport.addEventListener('resize', dock);   // the keyboard
   PHONE.addEventListener('change', () => show());
 
   async function press() {
