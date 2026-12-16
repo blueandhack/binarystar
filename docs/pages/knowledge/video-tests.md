@@ -55,3 +55,9 @@ LTX-2.5 followed the prompts more closely: rain falling on a wet street where LT
 | 384x576 (2:3) | 90 s | (another model loaded) |
 
 10 s at 480x480 took 228 s, with other models loaded beside it, so its memory is not known. Peak memory is the rise in `mem_info_gtt_used` over the always-on models; the 0.1–0.4 GiB above the 44.0 measured on 2026-12-14 is within what one reading varies, so `ltx-2.5` keeps 44. A starting picture of another shape is cropped from its middle to the requested shape, then scaled (`fit_keyframe` in `sd-server`'s LTX template; H3's `fit_canvas` does the same).
+
+## Full H3 with HMNSFW V3
+
+On 2026-12-15, pollux made a 5 s clip of a fox trotting through snow at 480x480, the largest area on the Size row, in 324 s with sound. The full FL2VA Q4_K_M checkpoint ran on `sd-server` with the same encoder and decoders as Flash, Euler, Beta, shift 12, CFG 1, eight steps and seed 42. The engine reported that it applied all 420 HMNSFW V3 tensors at 0.8 and all 624 Turbo tensors at 1.0.
+
+An image job started during sampling, so the overall memory reading included both models. The video process alone peaked at 52.6 GiB during decoding (`drm-resident-gtt`). Repeating the same 5 s decode with one sampling step and only the always-on models beside it gave the same 52.6 GiB rise in `mem_info_gtt_used`. Pollux reserves 53 GiB.

@@ -12,6 +12,7 @@
 #   ./models/pull.sh poses       # draw the chat page's Pose picker again (models/poses; needs make gateway)
 #   ./models/pull.sh references  # the chat page's References sheet again (models/references)
 #   ./models/pull.sh video       # MiniMax H3, video with sound (~37GB; see its license, README "Video")
+#   ./models/pull.sh video-nsfw  # full MiniMax H3 with HMNSFW V3, admins only (~22GB extra; same H3 license)
 #   ./models/pull.sh ltx         # LTX-2.5, the second video model, also with sound (~47GB down, ~38GB kept)
 #   ./models/pull.sh cluster     # the two-box models for Phase 3 (~340GB)
 #   ./models/pull.sh reap        # or one of them: reap (148GB) | qwen397 (190GB)
@@ -323,10 +324,28 @@ img_photo() { get dawncreates/UnCanny-Photorealism-Chroma-GGUF 'UnCanny_v1.3-fla
 # license does not cover the US, the EU, the UK or South Korea. HyperFlow H3 Flash is H3 pruned to 14B
 # and distilled to 4 steps; with it H3's 32B Qwen3-VL text encoder, the Sol video decoder and the
 # audio decoder.
-video()     { get VideoRebirthAI/hyperflow-h3-flash 'fl2va_gguf/minimax_h3_fl2va_hyperflow_flash_14b-Q8_0.gguf'
-              get leejet/MiniMax-H3-GGUF 'qwen3vl_32b_minimax_h3-Q4_K_M.gguf'
+h3_shared() { get leejet/MiniMax-H3-GGUF 'qwen3vl_32b_minimax_h3-Q4_K_M.gguf'
               get Comfy-Org/MiniMax-H3 'vae/minimax_h3_sol_vae_fp16.safetensors'
               get Comfy-Org/MiniMax-H3 'vae/minimax_h3_audio_vae_fp32.safetensors'; }
+video()     { get VideoRebirthAI/hyperflow-h3-flash 'fl2va_gguf/minimax_h3_fl2va_hyperflow_flash_14b-Q8_0.gguf'
+              h3_shared; }
+
+# HMNSFW V3 targets full H3's fused attention weights. Flash has split, low-rank projections.
+# sd-server looks in a single LoRA directory and rejects symlinks outside it. Hard-link just these two.
+video_nsfw() {
+  local turbo=loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors
+  local lora=2834417/3446189/HMNSFW-Extreme-Realism.safetensors
+  local dest="$dir/binarystar/minimax-h3-nsfw" file
+  get Sentinel7/h3 "$lora"
+  echo "55aa39239ea4b408dee601cb0fa49157ec13fe2a54eccbb2fb725b124e43c1b5  $dir/Sentinel7/h3/$lora" | sha256sum -c -
+  get Comfy-Org/MiniMax-H3 "$turbo"
+  get leejet/MiniMax-H3-GGUF 'minimax_h3_fl2va-Q4_K_M.gguf'
+  h3_shared
+  mkdir -p "$dest"
+  for file in "$dir/Sentinel7/h3/$lora" "$dir/Comfy-Org/MiniMax-H3/$turbo"; do
+    [[ "$file" -ef "$dest/${file##*/}" ]] || ln -f "$file" "$dest/"
+  done
+}
 # The second video model: LTX-2.5 Distilled (Lightricks), 8 steps, with sound, from unsloth's copy (not
 # gated; Lightricks' own repo is). Its text encoder is LTX's Gemma 4 12B with the text projection built in,
 # converted here to Q8_0 (as sd-server's docs do), and its decoders are the "conv" video one and audio.
@@ -383,6 +402,7 @@ case "${1:-}" in
   poses)   img_poses ;;
   references) img_references ;;
   video)   video ;;
+  video-nsfw) video_nsfw ;;
   ltx)     ltx ;;
   cluster) reap; qwen397 ;;
   reap)    reap ;;
@@ -391,6 +411,6 @@ case "${1:-}" in
   loom-qwen4) qwen4_loom ;;
   halogen) halogen_qwen4; halogen_flash ;;
   note)    note_size "$2" "$3"; exit ;;   # record a download's size without fetching it
-  *) sed -n '2,21p' "$0"; exit 1 ;;
+  *) sed -n '2,22p' "$0"; exit 1 ;;
 esac
 df -h "$dir"

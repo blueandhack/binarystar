@@ -3,8 +3,8 @@
 
 Open WebUI's video button (+ -> Video) speaks OpenAI's video API: create a job with POST /v1/videos,
 check GET /v1/videos/{id} until it is done, then download GET /v1/videos/{id}/content. pollux's model
-server runs two video models with sd-server (llm/config/pollux.yaml, README "Video"): MiniMax H3 as
-"minimax-h3" and LTX-2.5 as "ltx-2.5". sd-server has its own job API (/sdcpp/v1/vid_gen) and makes
+server runs MiniMax H3 Flash, full H3 with HMNSFW V3, and LTX-2.5 with sd-server (llm/config/pollux.yaml,
+README "Video"). sd-server has its own job API (/sdcpp/v1/vid_gen) and makes
 AVI with uncompressed sound. This turns one into the other and makes the AVI an MP4 that browsers
 play, with the sound evened out (H3 makes quiet scenes very quiet and loud ones clip).
 
@@ -38,6 +38,14 @@ PORT = int(os.environ.get("PORT", "8000"))
 SMALL_AREA = 480 * 480
 MODELS = {
     "minimax-h3": {"max_area": 864 * 480, "frames": lambda s: s * 24},
+    # Full H3 needs eight steps even with Turbo. Keep it within Open WebUI's 15-minute timeout.
+    "minimax-h3-nsfw": {
+        "max_area": SMALL_AREA, "max_seconds": 5, "frames": lambda s: s * 24,
+        "lora": [
+            {"path": "minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", "multiplier": 1.0},
+            {"path": "HMNSFW-Extreme-Realism.safetensors", "multiplier": 0.8},
+        ],
+    },
     "ltx-2.5": {"max_area": SMALL_AREA, "frames": lambda s: s * 24 + 1},
 }
 DEFAULT_MODEL = "minimax-h3"
@@ -78,7 +86,14 @@ def size_of(text, max_area):
     except (ValueError, AssertionError):
         return DEFAULT_SIZE
     scale = min(1.0, math.sqrt(max_area / (w * h)))
-    return max(32, round(w * scale / 32) * 32), max(32, round(h * scale / 32) * 32)
+    w, h = max(32, round(w * scale / 32) * 32), max(32, round(h * scale / 32) * 32)
+    # Rounding both sides up can put a custom size over the measured memory limit.
+    if w * h > max_area:
+        if w >= h:
+            w = max_area // h // 32 * 32
+        else:
+            h = max_area // w // 32 * 32
+    return w, h
 
 
 def seconds_of(text, size):
@@ -130,10 +145,13 @@ def create(form):
     model = str(form.get("model") or DEFAULT_MODEL)
     if model not in MODELS:
         return 400, {"error": {"message": f"unknown video model {model}; this offers {', '.join(MODELS)}"}}
-    w, h = size_of(form.get("size") or f"{DEFAULT_SIZE[0]}x{DEFAULT_SIZE[1]}", MODELS[model]["max_area"])
-    seconds = seconds_of(form.get("seconds"), (w, h))
-    body = {"prompt": prompt, "width": w, "height": h, "video_frames": MODELS[model]["frames"](seconds),
+    config = MODELS[model]
+    w, h = size_of(form.get("size"), config["max_area"])
+    seconds = min(seconds_of(form.get("seconds"), (w, h)), config.get("max_seconds", MAX_SECONDS))
+    body = {"prompt": prompt, "width": w, "height": h, "video_frames": config["frames"](seconds),
             "fps": FPS, "seed": -1, "output_format": "avi"}
+    if "lora" in config:
+        body["lora"] = config["lora"]
     image = form.get("input_reference")
     if isinstance(image, (bytes, bytearray)) and image:     # a starting picture: image to video
         body["init_image"] = f"data:{form.get('input_reference_type') or 'image/png'};base64," + \

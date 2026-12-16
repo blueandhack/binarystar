@@ -26,7 +26,7 @@ None has a content filter: neither stable-diffusion.cpp nor ComfyUI runs a safet
 | Adults only | Qwen-Image 2.1 NSFW | `qwen-image-2.1-nsfw` | Admins only: explicit new pictures. About 4 minutes, never edits. |
 | Adults only | Qwen Rapid NSFW | `qwen-rapid-nsfw` | Admins only: explicit pictures from Phr00t's NSFW merge. |
 
-**+** → **Video** works the same way: MiniMax H3 (the default, about 2.5 minutes for 5 s) and LTX-2.5 (about 100 s).
+**+** → **Video** works the same way: MiniMax H3 (the default, about 2.5 minutes for 5 s), LTX-2.5 (about 100 s) and, for admins, [MiniMax H3 with HMNSFW V3](video.md#minimax-h3-with-hmnsfw-v3).
 
 ## Progress and time left
 

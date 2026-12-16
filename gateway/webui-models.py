@@ -92,7 +92,7 @@ COMFYUI = REPO / "gateway" / "comfyui"
 # key), which for the width and height left every picture at the workflow's 1024x1024.
 COMFYUI_NODES = [{"type": "prompt", "key": "prompt", "node_ids": ["5"]},
                  {"type": "seed", "key": "noise_seed", "node_ids": ["8"]}]
-IMAGE_MODELS = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "qwen-image-2.1-nsfw", "ideogram-4.6", "chroma-uncanny", "minimax-h3", "ltx-2.5"}    # the last two make video
+IMAGE_MODELS = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "qwen-image-2.1-nsfw", "ideogram-4.6", "chroma-uncanny", "minimax-h3", "minimax-h3-nsfw", "ltx-2.5"}    # the last three make video
 IMAGE_CONNECTIONS = [
     # The Image menu (+ -> Image) lists these in this order, under their names as headings (Everyday,
     # Photo looks, Older, Adults only), each model by its model_names entry (patch.py; else its id).
@@ -185,14 +185,21 @@ IMAGE_CONNECTIONS = [
 # (gateway/videos.py), which speaks OpenAI's video API and turns sd-server's AVI into MP4. 5 s at 640x352
 # by default (H3 about 2.5 min, LTX about 100 s); a chat can ask for up to 10 s, or with H3 5 s at up to
 # 864x480. + -> Video's Size row (brand/image-size.js) picks the shape: square, 3:2, 2:3, 16:9 or 9:16.
-# H3 is the default; + -> Video lets a chat pick LTX. Written with SETTINGS.
-VIDEO_CONNECTION = {"id": "binarystar-video", "name": "Video", "type": "openai",
-                    "url": "http://videos:8000/v1", "key": "",
-                    "config": {"enable": True, "model_ids": ["minimax-h3", "ltx-2.5"], "auth_type": "none",
-                               "model_names": {"minimax-h3": "MiniMax H3 (default, ~2.5 min)",
-                                               "ltx-2.5": "LTX-2.5 (~100 s)"},
-                               "size": "640x352", "seconds": 5,
-                               "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}}
+# Access grants cover a whole connection. Keep full H3 with HMNSFW V3 on its own, admins only.
+VIDEO_CONNECTIONS = [
+    {"id": "binarystar-video", "name": "Video", "type": "openai",
+     "url": "http://videos:8000/v1", "key": "",
+     "config": {"enable": True, "model_ids": ["minimax-h3", "ltx-2.5"], "auth_type": "none",
+                "model_names": {"minimax-h3": "MiniMax H3 (default, ~2.5 min)",
+                                "ltx-2.5": "LTX-2.5 (~100 s)"},
+                "size": "640x352", "seconds": 5,
+                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
+    {"id": "binarystar-video-nsfw", "name": "Adults only", "type": "openai",
+     "url": "http://videos:8000/v1", "key": "",
+     "config": {"enable": True, "model_ids": ["minimax-h3-nsfw"], "auth_type": "none",
+                "model_names": {"minimax-h3-nsfw": "MiniMax H3 NSFW (HMNSFW V3, max 5 s)"},
+                "size": "640x352", "seconds": 5, "access_grants": []}},
+]
 # Blind comparison: a router model that answers each turn with a random model from ROUTES and hides which
 # one until you rate the answer. Rate with the thumbs; Admin -> Evaluations ranks the models from the
 # votes. Distinct models only: the uncensored and 1M builds are variants of these, pollux's Qwen4 is a
@@ -202,7 +209,7 @@ ARENA = {"id": "arena", "box": "cluster", "name": "Compare: blind pick",
          "description": "Answers with a random chat model and hides which one until you rate it. Pick it twice "
                         "side by side to compare two. Loading a model can add 10-60 s.",
          "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "gpt-oss-120b"]}
-SETTINGS_VERSION = 27
+SETTINGS_VERSION = 28
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button
@@ -271,7 +278,7 @@ SETTINGS = {
     "images.edit.enable": True,
     "image_generation.default_model": "binarystar-qwen-image-21:qwen-image-2.1",
     "images.edit.default_model": "binarystar-qwen-image-21:qwen-image-2.1",
-    # Video (VIDEO_CONNECTION): + -> Video in a chat. Users other than admins also need the Video
+    # Video (VIDEO_CONNECTIONS): + -> Video in a chat. Users other than admins also need the Video
     # permission (Admin -> Users -> Groups), off by default: one video takes pollux for minutes.
     "video_generation.enable": True,
     "video_generation.default_model": "binarystar-video:minimax-h3",
@@ -343,9 +350,9 @@ async def main():
         ours = {c["id"] for c in req["image_connections"]}
         images = [c for c in await Config.get("images.connections") or [] if c.get("id") not in ours]
         settings["images.connections"] = [*images, *req["image_connections"]]
-        video = req["video_connection"]
-        settings["videos.connections"] = [*[c for c in await Config.get("videos.connections") or []
-                                            if c.get("id") != video["id"]], video]
+        ours = {c["id"] for c in req["video_connections"]}
+        videos = [c for c in await Config.get("videos.connections") or [] if c.get("id") not in ours]
+        settings["videos.connections"] = [*videos, *req["video_connections"]]
         arena = req["arena"]
         others = [r for r in await Config.get("router.models") or [] if r.get("id") != arena["id"]]
         settings["router.models"] = [*others, {"id": arena["id"], "name": arena["name"], "config": {},
@@ -397,7 +404,7 @@ async def main():
     if "images.connections" in settings:
         print("  image models: connected (" + ", ".join(c["name"] for c in req["image_connections"]) + ")")
     if "videos.connections" in settings:
-        print(f"  video model: connected ({req['video_connection']['name']}, {req['video_connection']['url']})")
+        print("  video models: connected (" + ", ".join(c["name"] for c in req["video_connections"]) + ")")
     # The buttons under each reply (ACTIONS): Action functions. Switched on for every model only when
     # one is first installed, so turning it off in the admin page (Functions) sticks.
     from open_webui.models.functions import Functions, FunctionForm, FunctionMeta
@@ -482,7 +489,7 @@ def main():
                    input=json.dumps({"models": models, "order": ORDER, "default": DEFAULT, "web_search": WEB_SEARCH,
                                      "settings": SETTINGS, "settings_version": SETTINGS_VERSION, "menu_version": MENU_VERSION,
                                      "lab_tools": LAB_TOOLS, "image_connections": IMAGE_CONNECTIONS,
-                                     "video_connection": VIDEO_CONNECTION,
+                                     "video_connections": VIDEO_CONNECTIONS,
                                      "arena": arena, "actions": ACTIONS, "terminal": TERMINAL,
                                      "approval_policy": (REPO / "gateway" / "approvals-policy.txt").read_text()}).encode(),
                    check=True)
