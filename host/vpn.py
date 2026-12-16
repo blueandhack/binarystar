@@ -46,7 +46,7 @@ import urllib.request
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 STATE = REPO / "gateway" / "state"
-LOG = STATE / "rotate" / "vpn.json"   # a subfolder: the path unit watches gateway/state, not below it
+LOG = STATE / "rotate" / "vpn.json"
 LOCK = "/run/bstar-vpn.lock"           # apply and rotate never run at once
 WAIT_UP = 15 * 60          # how long a failed switch-on waits for the tunnels before giving up
 ROUTES = STATE / "rotate" / "routes"   # tool -> tunnel, read by gateway/vpn-net.sh when it starts
@@ -69,6 +69,8 @@ UNITS = {
     "bstar-vpn.service": """[Unit]
 Description=Binary Star: VPN for the chat page's tools on or off (host/vpn.py)
 After=docker.service
+# apply does nothing when the tunnels already match the switch, so quick flips never stop it
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
@@ -79,7 +81,9 @@ ExecStart=/usr/bin/python3 {script} apply
 Description=Binary Star: watch the hub's VPN switch (gateway/state/vpn)
 
 [Path]
-PathChanged={state}
+# the switch file alone: the folder also holds the Upgrades list, whose writes came in bursts
+# and tripped the start limit. The hub's rename onto vpn still fires it.
+PathChanged={state}/vpn
 Unit=bstar-vpn.service
 
 [Install]
