@@ -275,6 +275,9 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  /* A notification's close (22 px) and the agent's to-do list's fold (20 px, its chevron 10 px):
     44 px targets, with margins that keep the toast and the list's head their own size */
  [aria-label="Dismiss notification"]{min-width:44px;min-height:44px;margin:-11px -11px -11px 0}
+ /* a filter's "on" dot, drawn at the corner of a 26 px button, stays at its icon's corner once the
+    button is 44 px (it floated off on its own in Admin > Models) */
+ button>span.absolute.-top-0\.5.-end-0\.5.size-1\.5{top:11px;inset-inline-end:11px}
  .rounded-2xl>.justify-between.px-3\.5.py-2>button.p-1[aria-expanded]{display:grid;place-items:center;
   min-width:44px;min-height:44px;margin:-12px -12px -12px 0}
  .rounded-2xl>.justify-between.px-3\.5.py-2>button.p-1[aria-expanded]>svg{width:14px;height:14px}
@@ -631,6 +634,22 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
     its type and name, and leaves the version and age, which left the name no room, to wider screens */
  .group\/setting-row button .truncate{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
  .overflow-hidden:has(>.min-w-0>button.focus-ring.block.truncate)>:is(.shrink-0.truncate,.flex:last-child){display:none}
+ /* Connections: an address followed by its tags (OpenAI-Compatible, Chat Completions) takes the row's
+    whole width and the tags go under it; squeezed beside them it broke mid-word ("http://litell / m:4000") */
+ .group\/setting-row button:has(>.truncate+.rounded-full){flex-wrap:wrap;row-gap:4px;padding-block:6px}
+ .group\/setting-row button:has(>.truncate+.rounded-full)>.truncate{flex:1 0 100%;overflow-wrap:normal;word-break:normal}
+ /* Users and Analytics: their tables are wider than a phone and scroll sideways with no scrollbar, so
+    nothing said there was more (a user's email, dates and More; a model's chats and tokens). A shade
+    at the right edge says so while there is more, and the row's name stays put while the rest
+    scrolls: the user's, or the model's (Analytics' # column gives it the room; the order is the rank). */
+ [data-bstar-settings] .overflow-x-auto:has(>table){background:
+  linear-gradient(to left,var(--app-bg) 45%,transparent) 100% 0/36px 100% no-repeat local,
+  linear-gradient(to left,color-mix(in srgb,var(--bstar-ink) 22%,transparent),transparent) 100% 0/12px calc(100% - 8px) no-repeat scroll}
+ [data-bstar-settings] table.table-auto:not(:has(th.w-8:first-child)) :is(th,td):first-child,
+ [data-bstar-settings] table.table-auto:has(th.w-8:first-child) :is(th,td):nth-child(2){position:sticky;inset-inline-start:0;z-index:1;
+  background:var(--app-bg);box-shadow:inset -1px 0 var(--bstar-hair)}
+ [data-bstar-settings] table.table-auto:has(th.w-8:first-child) :is(th,td):first-child{display:none}
+ [data-bstar-settings] table.table-auto:has(th.w-8:first-child) :is(th,td):nth-child(2){width:150px;max-width:150px}
  /* Calendar: the month and its arrows on one row, its controls on the next (in one row the month
     shrank to "Dece…"), and Today, which Open WebUI hides on a narrow screen */
  nav.h-8:has(button[aria-label=Next]){flex-wrap:wrap}
