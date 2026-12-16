@@ -16,13 +16,14 @@ The 2.6 GB of models Open WebUI downloads for itself (`cache/`) are left out. Th
 
 A second successful run on the same date replaces that date’s folder. The backup excludes `.env`, the Open Terminal and Jupyter volumes, and Grafana data. Keep a separate copy of any workspace files you need.
 
-**Temporary media can be archived.** The script walks `/app/backend/data` inside the running container. It skips `cache/` but includes the mounted `temporary-chats/` directory. A picture, clip or other file present during the walk can therefore remain in the archive after it expires in RAM. Clearing it in Open WebUI leaves older backups unchanged.
+**Temporary chats.** The backup skips `temporary-chats/` and the audio caches under `cache/`. If you choose **Save Chat**, Open WebUI moves the files it keeps to `uploads/`, where the next backup includes them. See [Temporary chats](../guides/temporary-chats.md) for retention details.
 
-To check one archive without extracting files, set `b` to its directory and list the matching entries. An empty directory entry alone contains no media.
+Older backups could include temporary media present during the run. The fix leaves existing archives unchanged. To check one without extracting files or displaying filenames, set `b` to its directory and count entries below `temporary-chats/`. An empty directory alone counts as zero.
 
 ```sh
 b="/mnt/nas/models/backups/pollux/<date>"
-tar -tzf "$b/open-webui.tar.gz" | grep '^temporary-chats/'
+set -o pipefail
+tar -tzf "$b/open-webui.tar.gz" | awk '/^temporary-chats\/.+/ && !/\/$/ {n++} END {print n+0}'
 ```
 
 ## Restore on pollux

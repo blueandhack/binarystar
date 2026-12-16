@@ -11,15 +11,15 @@
 #   open-webui.tar.gz   Open WebUI's data: chats, users, settings, memories, knowledge, uploaded
 #                       files and the document-search index. The databases (webui.db, the index's
 #                       chroma.sqlite3) are copied with SQLite's backup call, so a copy taken while
-#                       someone chats is still whole. cache/ (models it downloaded: ~2.6 GB) is left
-#                       out; Open WebUI downloads it again.
+#                       someone chats is still whole. Skip cache/ (downloaded models and audio)
+#                       and temporary-chats/ (unsaved media in RAM).
 #   litellm.sql.gz      pg_dump of LiteLLM's database: app keys and usage logs.
 #
 # and keeps the newest $BACKUP_KEEP (14) folders. BACKUP_DIR defaults to $NAS_MODELS_DIR/backups;
 # set either in .env. The run stops, and changes nothing, if the NAS isn't mounted. It also writes
 # bstar_backup_* readings to ops/textfile for Prometheus.
 #
-# To restore, see README, "Backups": unpack open-webui.tar.gz into the stopped open-webui's volume;
+# To restore, see docs/pages/operations/backups.md. Unpack the archive into the stopped WebUI's volume;
 # load litellm.sql.gz with psql into an emptied litellm schema.
 set -euo pipefail
 
@@ -57,7 +57,8 @@ do_run() {
   docker exec -i open-webui python3 - >"$tmp/open-webui.tar.gz" <<'PY'
 import os, sqlite3, sys, tarfile, tempfile
 DATA = "/app/backend/data"
-SKIP = {"cache", "webui.db", "webui.db-wal", "webui.db-shm"}
+# tar.add crosses mounts. Keep unsaved media on tmpfs. Save Chat moves kept files to uploads/.
+SKIP = {"cache", "temporary-chats", "webui.db", "webui.db-wal", "webui.db-shm"}
 def copy_db(src, dst):
     a, b = sqlite3.connect(f"file:{src}?mode=ro", uri=True), sqlite3.connect(dst)
     a.backup(b); b.close(); a.close()

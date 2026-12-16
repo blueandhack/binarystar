@@ -6,7 +6,7 @@ Open `http://pollux:3000` over Tailscale or `http://pollux.local:3000` at home. 
 2. Open **+** beside the message box to attach a document, choose tools or turn on [Image](images.md) or [Video](video.md). Tap the model name beside Image or Video to change the generator.
 3. Check [Tool Permissions](#tool-approvals) before giving a model a task. For a downloadable file or a browser session, select the [terminal](terminal.md#enable-the-terminal).
 
-For a conversation outside the chat history, turn on [Temporary Chat](temporary-chats.md) before the first message. Review the backup caveat there if you plan to generate media.
+For a conversation outside the chat history, turn on [Temporary Chat](temporary-chats.md) before the first message. Generated media stays out of nightly backups unless you save the chat.
 
 ## On a phone
 

@@ -2,7 +2,7 @@
 
 Turn on **Temporary Chat** before sending the first message. Look for the hatched band, dashed message box and **Temporary · not saved** label. Open WebUI keeps the conversation in the browser tab. Choose **Save Chat** to keep it in your history before leaving the page.
 
-**Temporary media can enter a NAS backup.** Open WebUI stores generated files in RAM, but the [backup script](../operations/backups.md#what-the-backup-includes) can copy them while they exist. Closing the chat or clearing files later does not remove an archived copy.
+Open WebUI stores generated files in RAM. The [NAS backup](../operations/backups.md#what-the-backup-includes) skips this temporary storage. **Save Chat** moves the files you keep into regular uploads, which are backed up. Older archives made before this exclusion may still contain temporary media.
 
 ## Keep or clear files
 
