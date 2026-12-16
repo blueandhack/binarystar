@@ -12,7 +12,7 @@ The merge needs `--dither`. The adapter moves each weight by only about 0.05%, l
 
 The calibration text was 530k tokens: 338k from 48 Pi sessions recorded in the models' terminal (24 coding tasks, each once with thinking on and once off, the requests rendered through Qwen4's chat template with Pi's tools), and this repo's text. Qwen's BF16 download now has newer MTP weights (updated 2026-12-07 and 08) than the ones Halogen's stock map was made from, so `halogen quant` reports 71 changed tensors where the adapter has 40: the other 31 are the guessing layer, and harmless.
 
-Its folder, `local/halogen-qwen4-35b-a3b-pi`, holds the 17.1 GiB checkpoint, its 19 GiB lookup table, and hard links to the published draft heads and vision tower. It takes 54 GiB like the other Qwen4s and runs at nearly their speed (`bench/bench.py`: 152 / 136 tok/s on code / prose, against 161 / 136 for `qwen4-35b-a3b` the same hour).
+Its folder, `local/halogen-qwen4-35b-a3b-pi`, holds the 17.1 GiB checkpoint, its 19 GiB lookup table, and hard links to the published draft heads and vision tower. In the 2026-12-13 test it took 54 GiB and ran at nearly the speed of the other Qwen4s (`bench/bench.py`: 152 / 136 tok/s on code / prose, against 161 / 136 for `qwen4-35b-a3b` the same hour).
 
 ## Coding tasks
 
@@ -47,4 +47,4 @@ Under Pi, on the 16 coding tasks against `qwen4-35b-pi` (3 runs each, taking tur
 
 `qwen4-35b` itself was not run under Pi, since Pi's key reaches only Pi's models.
 
-Both also run on pollux, for while castor is busy: `qwen4-35b-pi-pollux` and `qwen4-35b-pi-uncensored-pollux` (since 2026-12-13), the same checkpoints copied from castor's `/srv/models/local` and started with the same ctl.py settings. Checked on pollux the same day with thinking off: 155 and 148 tok/s on code, 101 and 105 on prose, tool calls, 1M context and images, 54 GiB each. Like the other Qwen4s there, only one fits in pollux's pool at a time.
+Both also run on pollux, for while castor is busy: `qwen4-35b-pi-pollux` and `qwen4-35b-pi-uncensored-pollux` (since 2026-12-13), using the same checkpoints copied from castor’s `/srv/models/local`. Since 2026-12-15, [castor uses an 8-bit context](decisions.md#two-qwen4s-on-castor-with-an-8-bit-context) at 44 GiB per model. Pollux keeps full precision. Checks on pollux on 2026-12-13 with thinking off gave 155 and 148 tok/s on code, 101 and 105 on prose, tool calls, 1M context and images, 54 GiB each. Like the other Qwen4s there, only one fits in pollux's pool at a time.

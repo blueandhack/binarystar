@@ -81,9 +81,14 @@ The download script uses the Hugging Face CLI as the login user. Ubuntu setup in
 ```sh
 pipx install huggingface_hub
 sudo install -d -o "$(id -u)" -g "$(id -g)" /srv/models
+mkdir -p /srv/models/binarystar
 ```
 
-For gated repositories, sign in with `~/.local/bin/hf auth login` on the box. Keep the token in the Hugging Face cache.
+Creating `binarystar/` as the login user keeps the directory writable for the pose and reference libraries when Open WebUI mounts it.
+
+For gated repositories and the hub’s downloader, run `~/.local/bin/hf auth login` as the login user **before the first `make up`**. The fetcher mounts `~/.cache/huggingface/token` as a file. If the path is missing, Docker can create a directory there and block a later login. Keep the token in the Hugging Face cache.
+
+The pollux and images presets include the gated `ideogram-ai/Ideogram-4.6-dev-Comfy` repository. Check access with the same account before [Phase 2](two-nodes.md).
 
 ## Swap and recovery
 

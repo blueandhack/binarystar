@@ -6,7 +6,7 @@ Choose **Models** in either hub. On the home network, open `http://pollux.local/
 
 Loom packages show their settings from `model.json` and the card of the loom-fun repo they came from; Halogen packages (`.hgn` files) are listed as one version each. Models built on the boxes (`local/`) show the card of the Hugging Face repo they were published to, listed in `models/published.json`.
 
-Each version offers **Copy to `<box>`** (from the NAS), **Copy to NAS** (when only a box has it) and **Serve on `<box>`**. A version over one box's limit is offered only to castor, where cluster mode runs. The NAS keeps a copy of everything, so a model a box no longer needs can be deleted from it and copied back in minutes.
+Use **Copy to NAS** to archive a version and **Copy to `<box>`** to bring it back. Confirm that the copy is complete before removing local weights. The library can list a model even if the current llama-swap configuration uses a different checkpoint from that repository.
 
 ## Download and serve a model
 
@@ -14,7 +14,14 @@ To get a new model, paste any Hugging Face link: a repo, a folder (`/tree/main/U
 
 Pick the box and press Download. Downloads run one at a time per box over a single connection, resume after dropped connections, check each file's SHA-256, join mradermacher-style `.partXofY` files, and can copy the result to the NAS. If the NAS already has the model, the page offers to copy it from there instead.
 
-**Serve on `<box>`** adds a finished model to that box's llama-swap config, and it is usable at `http://<box>:8080/v1` within seconds. For the gateway, also add it to `gateway/litellm.yaml`. Sign in through the hub. The fetcher on `:8090` answers only the hub and the other box, and rejects requests that another site could send through your browser. It starts with `make up`; `make fetcher` restarts it.
+### Serve a GGUF
+
+1. Wait for the box to be idle. **Serve on `<box>`** writes to the active llama-swap configuration. Reloading that file unloads all models on the box, which can lose a running video job.
+2. Use the returned ID at `http://<box>:8080/v1` over Tailscale. The fetcher sets a 65,536-token context for weights up to 60 GiB and 32,768 above that. It rejects weights over 104 GiB. [Cluster mode](../start/cluster.md) supports the specific models in `cluster/serve.sh`.
+3. Check the model on its own. In Phase 2 the new entry reserves the whole [memory pool](../architecture/memory.md#measuring-memory) until measured. Record the engine’s actual capabilities and memory use before sharing the pool.
+4. To expose the ID to apps, add a matching route to `gateway/litellm.yaml` and run `make gateway` on pollux. [Check the gateway](clients.md#check-the-gateway) with the new ID.
+
+The fetcher edits the box’s local copy. Compare it with your committed config before the next deployment so you keep additions made through the hub. `make up` starts the fetcher and `make fetcher` restarts it.
 
 ## Model and agent guide
 

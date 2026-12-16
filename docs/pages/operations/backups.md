@@ -1,6 +1,6 @@
 # Backups
 
-Everything the chat page knows lives in one Docker volume on pollux, and LiteLLM's keys and usage logs in one Postgres database. `ops/backup.sh` copies both to the NAS every night:
+On pollux, `ops/backup.sh` copies Open WebUI data and the LiteLLM database to the [NAS](storage.md). Install the timer once to run it nightly.
 
 ```sh
 sudo ./ops/backup.sh install      # on pollux, once: runs nightly at about 04:00 (bstar-backup.timer)
@@ -8,21 +8,34 @@ make backup                       # back up now
 ./ops/backup.sh status            # last run, next run, and the backups on the NAS
 ```
 
+## What the backup includes
+
 Each night makes a folder `/mnt/nas/models/backups/pollux/<date>/`, holding `open-webui.tar.gz` (chats, users, settings, memories, knowledge, uploaded files and the document-search index) and `litellm.sql.gz`. The databases are copied with SQLite's backup call and `pg_dump`, so a copy taken mid-chat is still whole.
 
 The 2.6 GB of models Open WebUI downloads for itself (`cache/`) are left out. The newest 14 folders are kept. Set `BACKUP_DIR` or `BACKUP_KEEP` in `.env` to change the folder or the count. If the NAS isn't mounted, the run fails and writes nothing. Each successful run records its time and size in `ops/textfile/backup.prom` (`bstar_backup_last_success_timestamp_seconds`).
+
+A second successful run on the same date replaces that date’s folder. The backup excludes `.env`, the Open Terminal and Jupyter volumes, and Grafana data. Keep a separate copy of any workspace files you need.
+
+**Temporary media can be archived.** The script walks `/app/backend/data` inside the running container. It skips `cache/` but includes the mounted `temporary-chats/` directory. A picture, clip or other file present during the walk can therefore remain in the archive after it expires in RAM. Clearing it in Open WebUI leaves older backups unchanged.
+
+To check one archive without extracting files, set `b` to its directory and list the matching entries. An empty directory entry alone contains no media.
+
+```sh
+b="/mnt/nas/models/backups/pollux/<date>"
+tar -tzf "$b/open-webui.tar.gz" | grep '^temporary-chats/'
+```
 
 ## Restore on pollux
 
 **Restoring replaces current data.** Verify the backup directory, both files and your current backup before stopping the services. Replace `<date>` with the chosen backup date.
 
-To restore, in `~/binarystar` on pollux:
+The restore skips temporary files because the in-memory records needed to open them are gone. Run these commands from `~/binarystar` on pollux.
 
 ```sh
-b=/mnt/nas/models/backups/pollux/<date>
+b="/mnt/nas/models/backups/pollux/<date>"
 docker stop open-webui
 docker run --rm -v gateway_open-webui:/data -v "$b":/b:ro alpine \
-  sh -c 'find /data -mindepth 1 -maxdepth 1 ! -name cache -exec rm -rf {} + && tar -xzf /b/open-webui.tar.gz -C /data'
+  sh -c 'find /data -mindepth 1 -maxdepth 1 ! -name cache -exec rm -rf {} + && tar -xzf /b/open-webui.tar.gz --exclude="temporary-chats" --exclude="temporary-chats/*" -C /data'
 docker start open-webui
 
 docker stop litellm
@@ -31,7 +44,7 @@ gunzip -c "$b/litellm.sql.gz" | docker exec -i litellm-db psql -q -v ON_ERROR_ST
 docker start litellm
 ```
 
-`.env` isn't backed up: keep its passwords and keys somewhere safe yourself.
+Keep the passwords and keys from `.env` somewhere safe so the restored services can use them.
 
 ## Upgrade Postgres
 

@@ -1,6 +1,6 @@
 # The models’ terminal
 
-The `open-terminal` container (Open WebUI's own Open Terminal, pinned to 0.19.0) is a Linux workspace where a model runs shell commands and Python, writes files, and shows them in the chat as a card with a download button: CSV, Excel, Word, PDF, PowerPoint, pictures.
+The `open-terminal` container (Open Terminal, pinned in `gateway/compose.yaml`) is a Linux workspace where a model runs shell commands and Python, writes files, and shows them in the chat as a card with a download button: CSV, Excel, Word, PDF, PowerPoint, pictures.
 
 The image has openpyxl, python-docx, python-pptx, weasyprint and matplotlib, and the model can install more (it has passwordless sudo inside). This is how to ask for a real file ("make this a CSV I can download"), and what the `jupyter` container can't do: Jupyter's files never reach the chat page.
 
@@ -40,7 +40,7 @@ One coding agent is on: Pi (pi.dev, pinned in the image, `OPEN_TERMINAL_AGENTS=p
 
 Its models are `gateway/pi-models.json`, which `make pi-terminal` (also run by `make gateway`) writes to `~/.pi/agent/models.json` in the terminal; it reaches LiteLLM at `http://10.77.10.1:4000/v1` with a key of its own, made by that step, that reaches only those models and stays in the terminal's volume (`~/.pi/agent/litellm.key`).
 
-To give Pi another model, add it to that file and run `make pi-terminal` again. Pi asks before nothing, and Open WebUI's tool approvals don't cover it: its commands run at once, inside the container.
+To give Pi another model, add it to that file and run `make pi-terminal` again. **Pi runs commands immediately inside the container.** Open WebUI’s [tool approvals](chat.md#tool-approvals) do not apply to Pi.
 
 ## Networking and storage
 

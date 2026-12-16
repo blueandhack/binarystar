@@ -4,6 +4,10 @@
 make monitor                      # on pollux: Prometheus :9090, Grafana :3001
 ```
 
+Run [`make memory`](status.md#what-each-model-and-service-costs-in-memory) once on each box for per-container and per-model readings. The [upkeep timers](../reference/commands.md#install-host-services) are installed separately. `make monitor` alone does not schedule updates, scans or backups.
+
+Prometheus polls both hubs every 2 seconds for live token counts. Its other jobs run every 15 seconds. The `cluster` target on castor’s port 8081 only answers during [cluster mode](../start/cluster.md).
+
 Prometheus scrapes llama-swap's `/metrics` on both boxes (system readings, and GPU readings while a model is loaded) and node_exporter (CPU, memory, drive, network, and GPU temperature and power from hwmon). `make bench MODEL=<id>` results land in `ops/textfile/bench.prom` as `bstar_bench_tokens_per_second`. Grafana (`http://pollux:3001`, user `admin`, password `GRAFANA_ADMIN_PASSWORD`) opens with the **Binary Star** dashboard:
 
 - **One section per box:** up or down, which model is loaded, GPU memory against the 114 GiB limit, GPU temperature and power, live writing speed, tokens per second, and a timeline of which model was loaded when.

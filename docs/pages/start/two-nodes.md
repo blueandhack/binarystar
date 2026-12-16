@@ -1,33 +1,54 @@
 # Phase 2 · Two nodes
 
-Prepare [both hosts](hardware.md) and set `NODE` and `LLM_CONFIG` on each. The table describes configured models. The download presets cover only part of the catalog. Check the [model library](../guides/models.md) for missing files, including locally built checkpoints.
+[Prepare both hosts](hardware.md) and run the commands below from `~/binarystar` on the named box. Set `NODE=castor` and `LLM_CONFIG=castor.yaml` on castor. Set `NODE=pollux` and `LLM_CONFIG=pollux.yaml` on pollux, including when upgrading from Phase 1. Keep the existing secrets.
 
-| Node | `LLM_CONFIG` | Models |
-| --- | --- | --- |
-| castor | `castor.yaml` | `qwen4-35b`, `qwen4-35b-a3b`, `qwen4-35b-cyber`, `qwen4-35b-pi`, `qwen4-35b-pi-uncensored`, `qwen3.8-flash-next` and `qwen3.8-flash-next-1m` (on Halogen, see [Engines](../knowledge/engines.md)), `minimax-m2.5` (Q3_K_M, about 110GB); as many at once as fit in memory (see [Sharing memory](../architecture/memory.md)) |
-| pollux | `pollux.yaml` | `gpt-oss-120b`, `qwen4-35b-a3b-pollux`, `qwen4-35b-pollux`, `qwen4-35b-pi-pollux`, `qwen4-35b-pi-uncensored-pollux` or `qwen3.8-flash-next-uncensored`, plus `qwen3-embedding-0.6b`, `qwen3-reranker-0.6b` and the chat page's helper `qwen3.5-4b` kept loaded beside them; eight image models (see [Images](../guides/images.md)) and the video models `minimax-h3`, `minimax-h3-nsfw` and `ltx-2.5` (see [Video](../guides/video.md)) |
+**Start with `gpt-oss-120b` on pollux.** Both the Phase 1 and pollux download presets include it. The chat menu defaults to Everyday, which needs a separate Swift-Qwen4 checkpoint. A model ID can appear in the menu and API before its files are on disk.
 
 ## Start the services
 
-Run each block on the indicated host from `~/binarystar`. When moving from Phase 1, change `LLM_CONFIG` to `pollux.yaml` in pollux’s `.env` first. The new model set needs the ComfyUI image that `make up` builds. Set a [hub password](../architecture/access.md#signing-in) on each box the first time.
+On **castor**, download the preset and start the model server. MiniMax M2.5 is the configured chat model you can test with this preset alone.
 
 ```sh
-# castor
-./models/pull.sh castor && make up
+./models/pull.sh castor
+make up
+curl -fsS http://localhost:8080/v1/models
 ```
 
+On **pollux**, [sign in to Hugging Face](hardware.md#prepare-model-downloads) and check access to [Ideogram](../guides/images.md#model-loading-and-downloads) before starting the preset. Build the images first because the download script uses them to convert weights.
+
 ```sh
-# pollux
-make up                           # build the images used by the converters first
+make up
 ./models/pull.sh pollux
-make gateway                      # LiteLLM on :4000, Open WebUI repointed at it
-make key APP=zed                  # one key per app; usage is logged per key
+curl -fsS http://localhost:8080/v1/models
+curl -fsS http://castor-link:8080/v1/models
+make gateway
 ```
 
-Clients now use `http://pollux:4000/v1` with their own key and any model id above. LiteLLM reaches castor over the private link. For Open WebUI's own key, run `make key APP=open-webui`, put it in `.env` as `OPENWEBUI_LITELLM_KEY`, then run `make gateway`.
+Both lists should return on pollux. The second checks the private link. On each new box run [`make password`](../architecture/access.md#signing-in) once for the hub. Skip it where a password is already set.
 
 ## Switch Open WebUI from Phase 1
 
-Open WebUI saves its connection the first time it starts, so after Phase 1 it keeps talking to llama-swap. Only on an empty installation, if nobody has signed up yet and you can discard the volume, remove it and start it again: `docker rm -f open-webui && docker volume rm gateway_open-webui && make gateway`. If people already use it, change the URL to `http://litellm:4000/v1` under Admin → Settings → Connections instead.
+On a fresh two-node install, follow these steps too. The connection may already point at LiteLLM.
 
-For the next step, [connect an app](../guides/clients.md), try [cluster mode](cluster.md) or set up [monitoring](../operations/monitoring.md).
+1. Once LiteLLM is up, run `make key APP=open-webui` on pollux. Store the returned key as `OPENWEBUI_LITELLM_KEY` in pollux’s `.env` and run `make gateway` again. Without this setting Compose falls back to the master key.
+2. Open `http://pollux:3000` over Tailscale or `http://pollux.local:3000` at home. Sign in or create the first account. Open WebUI remembers its first connection. Under **Settings → Admin → Connections**, check the OpenAI connection and set **both** the URL (`http://litellm:4000/v1`) and the Open WebUI app key. This keeps existing accounts and chats.
+3. Run `make webui-models` on pollux once the first account exists and both model servers answer. This applies the [chat settings](../guides/chat.md#applying-settings) if the first `make gateway` ran too early.
+4. Start a chat with **Second opinion** (`gpt-oss-120b`). For an independent check, [send a request with an app key](../guides/clients.md#check-the-gateway). Try `minimax-m2.5` to test the route to castor. Its first load can take minutes.
+
+## Model downloads
+
+The presets in `models/pull.sh` cover part of the active model list in `llm/config/`. They also download some files for earlier configurations.
+
+| Command or files | What they provide in Phase 2 |
+| --- | --- |
+| `./models/pull.sh castor` | MiniMax M2.5 Q3_K_M, plus Qwen3-Coder-Next and alternative Qwen4 files |
+| `./models/pull.sh halogen` on castor | Both Flash-Next contexts (`qwen3.8-flash-next` and `qwen3.8-flash-next-1m`) and stock Qwen4 |
+| `./models/pull.sh pollux` | gpt-oss, uncensored Flash-Next, the embedder, reranker, chat helper, speech recognition, stock Qwen4 and five [image models](../guides/images.md#model-loading-and-downloads) |
+| `$MODELS_DIR/local/` | [Swift-Qwen4](../knowledge/swift.md#build), [Pi variants](../knowledge/pi.md) and [other custom checkpoints](../knowledge/uncensored.md) built separately or copied from the [NAS](../operations/storage.md) |
+| Separate downloads on pollux | [Rapid, additional image weights, poses and references](../guides/images.md#model-loading-and-downloads) and [video models](../guides/video.md) |
+
+For Everyday, both boxes expect `local/halogen-qwen4-35b-a3b-swift` under `MODELS_DIR`. The stock Halogen download goes to a different folder. If you only have the stock weights, keep using Second opinion or follow the [stock Qwen4 instructions](../knowledge/swift.md#going-back).
+
+LiteLLM routes only `qwen4-35b-a3b` and `qwen4-35b` to the less busy of two copies, preferring castor on a tie. Install the matching files on **both** boxes before relying on either shared ID. The corresponding `-pollux` IDs always select pollux. See [Choosing a model](../guides/choosing.md) for the menu and [Sharing memory](../architecture/memory.md) for which models can stay loaded together.
+
+Next, [connect an app](../guides/clients.md), set up [monitoring](../operations/monitoring.md) or try [cluster mode](cluster.md).
