@@ -16,6 +16,7 @@ When pollux doesn't answer (the phone is off Tailscale, or Open WebUI is restart
 
 - **Choose a model.** Tap the name above the message box. Each row shows the model’s description. Use **More** on the row to edit it, keep it in the sidebar or copy its link.
 - **Navigate.** Swipe right for the sidebar or left for the split panel. Tap outside a menu or drag it down to dismiss it. Back closes the topmost panel, dialog, picture or menu first. Pull down at the top of a list or chat to refresh. Refreshing ends a temporary chat.
+- **Ask a follow-up.** The questions under the newest reply show in full, on every screen. Tap one to ask it, or tap **Edit** beside it to put it in the message box and change it first (`gateway/open-webui/brand/follow-ups.js`). Edit adds to any text already in the box and doesn't replace it.
 - **Inspect a reply.** Tap **More** beneath it for speed, tokens, elapsed time and **All figures**. The same sheet offers exports, **Fork chat**, ratings, **Continue Response** and **Clear temporary files**.
 - **Check the VPN.** Tap the [VPN badge](vpn.md#turning-the-vpn-off-and-on) beside the model name to see the tool exits. Drag it to either edge to move it, or back to the highlighted top line to dock it. The device remembers its position.
 - **End a call.** Hiding the Voice panel leaves the microphone open. The blinking red Voice mode button returns to the call. Tap **Mute** or **End call** there.

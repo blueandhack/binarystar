@@ -324,6 +324,10 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  [data-main-chat-pane]>nav button>svg,[data-main-chat-pane]>nav button>div>svg{width:22px!important;height:22px!important;stroke-width:1.6}
  #message-input-container button:has(>svg:only-child,>div>svg:only-child):not([aria-label^="Selected model"],[class*=bg-base-1000]){color:var(--bstar-ink)!important}
 
+ /* What shows only under the pointer, which a finger never is: the arrow on a quoted message's row
+    (a press opens it), and the arrow by each of the side panel's section names (a press folds it) */
+ #messages-container button[aria-expanded]>svg.opacity-0,[aria-label="Chat history"] h2 button>span.opacity-0{opacity:.55}
+
  /* Messages: the buttons under each, on every message (Open WebUI reveals them under the pointer,
     which a finger never is), as a ruled strip of 44 px cells with 20 px icons in ink. A reply's
     less used ones wait behind More (touch.js), so the strip stays one short row. */
@@ -564,6 +568,10 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  #bstar-scrim{position:fixed;inset:0;z-index:9998;background:rgba(17,17,16,.42);animation:bstar-fade .2s}
  body:has(>#bstar-scrim) #bstar-vpn{display:none!important}
 
+ /* The chat's name in the top bar takes two lines, not cut to a word ("Stealthy Cla…") between
+    the drawer's button and the icons */
+ [data-main-chat-pane]>nav h1.truncate{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;
+  font-size:14px;line-height:1.2;overflow-wrap:break-word}
  /* The top bar is solid paper with the ink rule, so the chat scrolls under it like an app's. */
  [data-main-chat-pane]>nav{background:var(--app-bg);border-bottom:1px solid var(--bstar-ink);padding-top:max(6px,env(safe-area-inset-top))}
  /* The drawer covers the page, so the VPN badge (loader.js) steps aside while it is open. */
@@ -729,6 +737,31 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
 @keyframes bstar-sheet{from{translate:0 100%}}
 @keyframes bstar-fade{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){:is(body>[data-dropdown],body>div:has(>* #model-selector-list),#bstar-scrim){animation:none!important}}
+
+/* Follow-ups (follow-ups.js): the questions a reply suggests next, each whole on a ruled row, Edit
+   beside it to put the question in the message box first; a press on the question asks it, as the
+   arrow says. Open WebUI cut each to one line and showed the rest only in a tooltip, under the
+   pointer, so a question couldn't be read without asking it. */
+[data-bstar-fus]>.text-sm:first-child{font:500 11.5px/1.2 var(--font-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--bstar-mute)}
+[data-bstar-fus]>.flex-col{gap:0!important;margin-top:8px!important;border-top:1px solid var(--bstar-hair)}
+[data-bstar-fus] hr{display:none}
+[data-bstar-fu]{display:flex!important;align-items:stretch;overflow:visible!important;-webkit-line-clamp:unset!important;line-clamp:none;
+ border-bottom:1px solid var(--bstar-hair)}
+[data-bstar-fu]>button[aria-label^="Follow up:"]{flex:1 1 auto;width:auto;min-width:0;min-height:44px;padding:10px 12px 10px 0!important;
+ align-items:flex-start;gap:10px;color:var(--bstar-ink)!important;font-size:15px;line-height:1.45}
+[data-bstar-fu]>button>.line-clamp-1{display:block!important;-webkit-line-clamp:unset!important;line-clamp:none;overflow:visible;
+ flex:1 1 auto;min-width:0;overflow-wrap:break-word}
+[data-bstar-fu]>button[aria-label^="Follow up:"]::after{content:"";flex:none;width:14px;height:14px;margin-top:.3em;background:currentColor;opacity:.5;
+ -webkit-mask:var(--bstar-fu-arrow) center/contain no-repeat;mask:var(--bstar-fu-arrow) center/contain no-repeat;
+ --bstar-fu-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M4 12 12 4M5.5 4H12v6.5'/%3E%3C/svg%3E")}
+[data-bstar-fu]>button[aria-label^="Follow up:"]:hover>div{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+[data-bstar-fu]>button[aria-label^="Follow up:"]:hover::after{opacity:1}
+[data-bstar-fu]>button[aria-label^="Follow up:"]:active{background:var(--bstar-paper2)}
+.bstar-fu-edit{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-inline-start:1px solid var(--bstar-hair);
+ color:var(--bstar-ink);background:none;font:500 11.5px/1 var(--font-mono);letter-spacing:.09em;text-transform:uppercase}
+.bstar-fu-edit svg{width:16px;height:16px;flex:none}
+.bstar-fu-edit:hover{background:var(--bstar-paper2)}
+.bstar-fu-edit:active{background:var(--bstar-ink);color:var(--app-bg)}
 
 /* The loading screen: the page's own paper or carbon behind the animated mark (splash.svg, set in
    index.html by the image build), centred. The selectors outrank Open WebUI's #fff / #000, and
