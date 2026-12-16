@@ -10,6 +10,8 @@
      wheel or a trackpad pinch at the pointer, two fingers on a phone, a double click or double tap
      (fit and actual size, or 2x for a picture smaller than the screen). Drag moves a zoomed picture;
      from 400% the pixels are drawn square, to look at what a model made.
+   - the model that made a picture (progress.py keeps it on the file) in the head, where it otherwise
+     names the chat model that replied; on a phone, whose head has no room, on the picture.
    - Copy (as PNG, to paste elsewhere), Download (named after the chat), Open (in a new tab).
    - keys: left and right, Home and End, + - 0 1, Ctrl/Cmd+C and Ctrl/Cmd+S, Esc. On a phone, swipe
      sideways for the next picture and down to close.
@@ -68,6 +70,8 @@
 #bstar-viewer .bv-toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);padding:8px 12px;z-index:3;
  background:var(--app-fg,#111);color:var(--app-bg,#fff);pointer-events:none}
 #bstar-viewer .bv-toast:empty{display:none}
+#bstar-viewer .bv-made{position:absolute;left:8px;top:8px;z-index:2;display:none;max-width:calc(100% - 16px);overflow:hidden;
+ text-overflow:ellipsis;white-space:nowrap;padding:5px 7px;background:var(--app-fg,#111);color:var(--app-bg,#fff);pointer-events:none}
 #bstar-viewer footer{display:flex;align-items:center;gap:16px;padding:8px 16px;
  padding-bottom:max(8px,env(safe-area-inset-bottom));border-top:1px solid var(--app-fg,#111)}
 #bstar-viewer footer[hidden]{display:none}
@@ -83,6 +87,7 @@
 @media (max-width:640px){#bstar-viewer .bv-tools [data-wide]{display:none}
  #bstar-viewer header{gap:8px;padding-left:12px}
  #bstar-viewer .bv-meta .bv-name,#bstar-viewer .bv-meta .bv-said{display:none}
+ #bstar-viewer .bv-made:not(:empty){display:block}
  #bstar-viewer .bv-tools button>span{display:none}}
 @media (prefers-reduced-motion:reduce){#bstar-viewer.bv-anim .bv-img{transition:none}}
 `;
@@ -123,6 +128,20 @@
     const msg = el.closest('[id^="message-"]');
     const name = msg && msg.querySelector('#response-message-model-name');
     return name ? name.textContent.trim() : '';
+  }
+
+  // The model that made a file, as Open WebUI's file record keeps it (progress.py, labelled): only
+  // for its own files, and asked once per file.
+  const MADE = new Map();
+  function madeBy(src) {
+    let id;
+    try { id = (/^\/api\/v1\/files\/([^/]+)\/content/.exec(new URL(src, location.href).pathname) || [])[1]; } catch (e) {}
+    if (!id || !localStorage.token) return Promise.resolve('');
+    if (!MADE.has(id)) MADE.set(id, fetch(`/api/v1/files/${id}`, { headers: { Authorization: `Bearer ${localStorage.token}` } })
+      .then(r => (r.ok ? r.json() : null))
+      .then(f => String((f && f.meta && f.meta.data && f.meta.data.binarystar_model) || ''))
+      .catch(() => ''));
+    return MADE.get(id);
   }
 
   // A picture's bytes: Open WebUI's own files answer to the sign-in token.
@@ -177,7 +196,7 @@
       `<button type="button" class="bv-nav bv-prev" aria-label="Previous picture" title="Previous (←)">${ICONS.prev}</button>` +
       '<img class="bv-img" alt="" draggable="false">' +
       `<button type="button" class="bv-nav bv-next" aria-label="Next picture" title="Next (→)">${ICONS.next}</button>` +
-      '<div class="bv-note bv-tag" role="status"></div><div class="bv-toast bv-tag" role="status"></div></div>' +
+      '<div class="bv-note bv-tag" role="status"></div><div class="bv-toast bv-tag" role="status"></div><div class="bv-made bv-tag"></div></div>' +
       '<footer><div class="bv-strip" role="list" aria-label="Pictures in this chat"></div>' +
       '<div class="bv-keys bv-tag"><b>← →</b> picture · <b>scroll</b> zoom · <b>drag</b> move<br>' +
       '<b>0</b> fit · <b>1</b> actual size · <b>esc</b> close</div></footer>';
@@ -257,6 +276,14 @@
       const it = items[k], mine = ++seq;
       q('.bv-count').textContent = many ? `${String(k + 1).padStart(2, '0')} / ${String(items.length).padStart(2, '0')}` : 'Picture';
       q('.bv-said').textContent = it.who;
+      q('.bv-said').title = '';
+      q('.bv-made').textContent = '';
+      if (it.who !== 'You' && it.who !== 'Not sent yet') madeBy(it.src).then(m => {
+        if (mine !== seq || !m) return;
+        q('.bv-said').textContent = m;
+        q('.bv-said').title = `Made by ${m}${it.who ? `, in a reply from ${it.who}` : ''}`;
+        q('.bv-made').textContent = m;
+      });
       const named = it.alt && !GENERIC.test(it.alt);
       q('.bv-name').textContent = named ? it.alt : '';
       q('.bv-name').title = named ? it.alt : '';

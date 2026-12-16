@@ -48,6 +48,13 @@
   new MutationObserver(tint).observe(root, { attributes: true, attributeFilter: ['class', 'style'] });
   if (meta()) new MutationObserver(tint).observe(meta(), { attributes: true, attributeFilter: ['content'] });
 
+  /* ---- the offline page ---- */
+  // sw.js answers a page load that pollux doesn't with a page that says why and retries by itself,
+  // instead of a standalone app's blank screen. Browsers allow a worker only over HTTPS (or on
+  // localhost), so over plain http://pollux:3000 this does nothing.
+  if ('serviceWorker' in navigator && isSecureContext)
+    addEventListener('load', () => navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {}), { once: true });
+
   if (!matchMedia('(pointer: coarse)').matches) return;
   document.addEventListener('touchstart', () => {}, { passive: true });
 
@@ -67,7 +74,7 @@
   const MARK = 72;          // px of (damped) pull that arms the reload
   const MAX = 110;
   const SHEET = 'body>[data-dropdown],body>div:has(>.app-dropdown-menu),body>div:has(>* #model-selector-list)';    // custom.css
-  const SKIP = 'input,textarea,select,[contenteditable="true"],.ProseMirror,[role=dialog],[role=menu],[role=listbox],canvas,video,.cm-editor,#bstar-vpn,#bstar-scrim,#bstar-actions,.bstar-keys,' + SHEET;
+  const SKIP = 'input,textarea,select,[contenteditable="true"],.ProseMirror,[role=dialog],[role=menu],[role=listbox],canvas,video,.bvp,.cm-editor,#bstar-vpn,#bstar-scrim,#bstar-actions,.bstar-keys,' + SHEET;
   let strip = null, text = null, bar = null;
   let y0 = 0, x0 = 0, pull = 0, state = 'idle';   // idle | maybe | pulling | done
 

@@ -18,10 +18,16 @@ come from the last five jobs of that kind, kept in DATA_DIR/binarystar-timings.j
 the time left shows once the steps start. The percent is the time so far over the time so far plus
 the time left, so it never goes back.
 
-The chat gets two status lines per job, at its start ("Making the video") and its end ("Video made in
-2 min 3 s"). Open WebUI keeps every status line in the chat, so the running numbers are not status
-lines: GET /api/binarystar/progress gives them, and brand/progress.js asks for them each second while
+The chat gets two status lines per job, at its start ("Making the video") and its end ("Video made by
+LTX-2.5 in 2 min 3 s"). Open WebUI keeps every status line in the chat, so the running numbers are not
+status lines: GET /api/binarystar/progress gives them, and brand/progress.js asks for them each second while
 a job's line is on the page. Copied into Open WebUI as utils/binarystar_progress.py by patch.py.
+
+Which model made it. The model Open WebUI picks for a job (the one asked for in the + menu, else the
+admin's default) is read as it resolves it (named), by its name in the + menu (the connection's
+model_names, gateway/webui-models.py). The end line names it, and the file the job saves keeps it
+in its metadata, as data.binarystar_model (labelled), for the picture viewer and the video player
+to show. A temporary chat's files keep no metadata (private_chats.py), so there only the line has it.
 """
 import contextvars
 import functools
@@ -44,9 +50,10 @@ FILE = DATA_DIR / "binarystar-timings.json"
 KEEP = 5                # earlier jobs remembered per kind
 REST = {"picture": 4, "edit": 4, "video": 15}   # decoding and saving, until a job of that kind has run
 SHORTEST = 1.0          # a shorter rest is a late step message (a busy event loop), not a real one
-WORDS = {"picture": ("Making the picture", "Picture made in {}", "The picture stopped after {}"),
-         "edit": ("Changing the picture", "Picture changed in {}", "The change stopped after {}"),
-         "video": ("Making the video", "Video made in {}", "The video stopped after {}")}
+# The start lines are matched word for word by brand/progress.js. {by} is " by <model>", or nothing.
+WORDS = {"picture": ("Making the picture", "Picture made{by} in {t}", "The picture stopped after {t}{on}"),
+         "edit": ("Changing the picture", "Picture changed{by} in {t}", "The change stopped after {t}{on}"),
+         "video": ("Making the video", "Video made{by} in {t}", "The video stopped after {t}{on}")}
 
 try:
     TIMINGS = json.loads(FILE.read_text())
@@ -78,6 +85,7 @@ class Job:
         self.sampled = None               # when the first pass of sampling ended
         self.stepped = None               # when the first step of all was seen
         self.shown = 0                    # the highest percent given, so it never goes back
+        self.model = None                 # the model's name, once Open WebUI has picked it (named)
 
     def update(self, stage, done=None, total=None):
         now = time.monotonic()
@@ -129,6 +137,11 @@ class Job:
                 "left": None if left is None else round(left),
                 "percent": self.shown if left is not None or self.shown else None}
 
+    def words(self, which, elapsed):
+        m = self.model
+        return WORDS[self.kind][which].format(t=duration(elapsed), by=f" by {m}" if m else "",
+                                              on=f" ({m})" if m else "")
+
     async def say(self, description, done):
         try:
             await self.emit({"type": "status", "data": {"action": "binarystar_progress",
@@ -168,17 +181,48 @@ def timed(kind, key_of):
             try:
                 out = await fn(*args, **kwargs)
             except BaseException:
-                await job.say(WORDS[kind][2].format(duration(time.monotonic() - job.start)), True)
+                await job.say(job.words(2, time.monotonic() - job.start), True)
                 raise
             else:
                 job.remember()
-                await job.say(WORDS[kind][1].format(duration(time.monotonic() - job.start)), True)
+                await job.say(job.words(1, time.monotonic() - job.start), True)
                 return out
             finally:
                 JOB.reset(token)
                 JOBS.pop(job.id, None)
         return run
     return wrap
+
+
+def named(resolve):
+    """Wrap Open WebUI's resolve_image_model or resolve_video_model: the running job learns the name
+    of the model it runs on. The first pick of a job stands (an edit inside it doesn't rename it)."""
+    @functools.wraps(resolve)
+    async def run(*args, **kwargs):
+        connection, model = await resolve(*args, **kwargs)
+        job = JOB.get()
+        if job and job.model is None:
+            connection = connection or {}
+            names = (connection.get("config") or {}).get("model_names") or {}
+            job.model = names.get(model) or model or connection.get("name") or connection.get("id")
+        return connection, model
+    return run
+
+
+def labelled(upload):
+    """Wrap Open WebUI's upload_image (pictures and videos both go through it): a file saved during a
+    job keeps the model's name in its metadata."""
+    if getattr(upload, "binarystar_labelled", False):
+        return upload
+
+    @functools.wraps(upload)
+    async def run(request, image_data, content_type, metadata, *args, **kwargs):
+        job = JOB.get()
+        if job and job.model and isinstance(metadata, dict):
+            metadata = {**metadata, "binarystar_model": job.model}
+        return await upload(request, image_data, content_type, metadata, *args, **kwargs)
+    run.binarystar_labelled = True
+    return run
 
 
 def picture_key(form):

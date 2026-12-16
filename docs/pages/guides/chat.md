@@ -10,7 +10,9 @@ For a conversation outside the chat history, turn on [Temporary Chat](temporary-
 
 ## On a phone
 
-In Safari, use **Share → Add to Home Screen** to open Binary Star full-screen. Chrome on Android needs HTTPS for the app experience. Over HTTP its shortcut opens a browser tab.
+Open the [HTTPS address](#voice-and-https) and install it: in Safari, **Share → Add to Home Screen**; in Chrome on Android, **⋮ → Add to Home screen → Install**. It opens full-screen as **Binary Star**, with the eclipse as its icon (`gateway/open-webui/brand/manifest.webmanifest`, which replaces Open WebUI's own manifest). On Android, a long press on the icon offers **New chat** and **Temporary chat**. Over plain HTTP, Chrome's shortcut opens a browser tab instead.
+
+When pollux doesn't answer (the phone is off Tailscale, or Open WebUI is restarting after `make gateway`), the app shows a page that says which, in place of a blank screen. It checks every 5 s and opens the chat again by itself (`gateway/open-webui/brand/sw.js` and `offline.html`). The service worker handles only page loads and caches only that page, so a deploy never leaves a phone on old scripts. It works only over HTTPS.
 
 - **Choose a model.** Tap the name above the message box. Each row shows the model’s description. Use **More** on the row to edit it, keep it in the sidebar or copy its link.
 - **Navigate.** Swipe right for the sidebar or left for the split panel. Tap outside a menu or drag it down to dismiss it. Back closes the topmost panel, dialog, picture or menu first. Pull down at the top of a list or chat to refresh. Refreshing ends a temporary chat.

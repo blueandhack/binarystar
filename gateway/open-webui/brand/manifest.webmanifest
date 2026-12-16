@@ -1,0 +1,38 @@
+{
+  "id": "/",
+  "name": "Binary Star",
+  "short_name": "Binary Star",
+  "description": "Chat with the models on castor and pollux.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#151513",
+  "theme_color": "#151513",
+  "categories": ["productivity", "utilities"],
+  "launch_handler": { "client_mode": ["navigate-existing", "auto"] },
+  "icons": [
+    { "src": "/static/icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any" },
+    { "src": "/static/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any" },
+    { "src": "/static/icon-maskable-192.png", "type": "image/png", "sizes": "192x192", "purpose": "maskable" },
+    { "src": "/static/icon-maskable-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "New chat",
+      "url": "/",
+      "icons": [{ "src": "/static/icon-maskable-192.png", "type": "image/png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Temporary chat",
+      "description": "A chat that leaves nothing on disk",
+      "url": "/?temporary-chat=true",
+      "icons": [{ "src": "/static/icon-maskable-192.png", "type": "image/png", "sizes": "192x192" }]
+    }
+  ],
+  "share_target": {
+    "action": "/",
+    "method": "GET",
+    "params": { "text": "shared" }
+  }
+}

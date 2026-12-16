@@ -8,6 +8,16 @@ The **Size** row under **Video** (shown while Video is on) picks the shape, for 
 
 Each video model combined with Qwen4 exceeds pollux's [90 GiB pool](../architecture/memory.md#pollux), so expect a reload when switching between video and chat on pollux.
 
+## Watching
+
+A video in a reply plays in Binary Star's player rather than the browser's bare one (`gateway/open-webui/brand/video-player.js`, since 2026-12-16). Its box keeps the video's shape before it loads, so the chat doesn't jump, and shows the first frame. It plays inside the chat, also on an iPhone. While paused, the corner names the model that made it, with its size and length (`LTX-2.5 · 640 × 352 · 5.2 s`); videos made before 2026-12-16 show only the size and length.
+
+- Tap or click the picture to play and pause. With a finger, drag sideways across it to scrub (the width is the whole clip, at most 10 s of a longer one).
+- The ruler under it has a tick each second: tap or drag it to seek. The time shows to a tenth of a second.
+- **Loop** (on by default), speed (1×, 0.5×, 0.25×, 2×), sound, **Save** and full screen. The browser remembers loop, sound and speed. On a phone, **Save** opens the share sheet, where **Save Video** puts it in Photos; elsewhere it downloads a file named after the chat (`fox-on-green-hill-video-01.mp4`). Full screen keeps these controls and turns a phone sideways for a wide video; an iPhone, which has no full screen for a web page, uses its own player.
+- On a computer: previous and next frame (24 a second), a double click for full screen, and keys while the player has focus: Space or K play and pause, left and right go a second, comma and period a frame, Home and End, M sound, F full screen, L loop.
+- One video plays at a time, and a video scrolled out of view pauses.
+
 ## MiniMax H3 with HMNSFW V3
 
 Run `./models/pull.sh video-nsfw` on pollux after checking the H3 license below. This downloads about 22 GB if you already have H3 Flash. It also fetches the shared text encoder and decoders if needed. The script checks the [HMNSFW V3 file](https://huggingface.co/Sentinel7/h3/blob/main/2834417/3446189/README.md) against its SHA-256 and hard-links both adapters into the directory that `sd-server` reads.

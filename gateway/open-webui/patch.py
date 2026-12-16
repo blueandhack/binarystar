@@ -433,15 +433,21 @@ edit("routers/images.py",
 # How far along a picture or video is, and the time left (progress.py; brand/progress.js draws it).
 # Open WebUI's calls that make them become jobs while a chat is watching: the image and video tools,
 # and the older image path, say which chat; each job gets a status line at its start and its end.
+# The model a job runs on is learnt as Open WebUI resolves it; the end line names it, and the file
+# saved keeps it (videos.py saves through images.py's upload_image, so both bind the labelled one).
 shutil.copy(HERE / "progress.py", APP / "utils" / "binarystar_progress.py")
 PROGRESS = "from open_webui.utils import binarystar_progress as _binarystar_progress\n"
 with open(APP / "routers/images.py", "a") as f:
     f.write("\n\n" + PROGRESS +
             "image_generations = _binarystar_progress.timed('picture', _binarystar_progress.picture_key)(image_generations)\n"
-            "image_edits = _binarystar_progress.timed('edit', _binarystar_progress.edit_key)(image_edits)\n")
+            "image_edits = _binarystar_progress.timed('edit', _binarystar_progress.edit_key)(image_edits)\n"
+            "resolve_image_model = _binarystar_progress.named(resolve_image_model)\n"
+            "upload_image = _binarystar_progress.labelled(upload_image)\n")
 with open(APP / "routers/videos.py", "a") as f:
     f.write("\n\n" + PROGRESS +
-            "video_generations = _binarystar_progress.timed('video', _binarystar_progress.video_key)(video_generations)\n")
+            "video_generations = _binarystar_progress.timed('video', _binarystar_progress.video_key)(video_generations)\n"
+            "resolve_video_model = _binarystar_progress.named(resolve_video_model)\n"
+            "upload_image = _binarystar_progress.labelled(upload_image)\n")
 edit("main.py",
      "app.include_router(_binarystar_temporary_chats_router())\n",
      "app.include_router(_binarystar_temporary_chats_router())\n"
