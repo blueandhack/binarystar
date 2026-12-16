@@ -263,13 +263,21 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  /* the message box's own row is narrow on a phone: its icons give up width, not height */
  #message-input-container button:not([aria-label^="Selected model"]){min-width:38px}
  #message-input-container button:has(>svg:only-child),#message-input-container button:has(>div>svg:only-child){width:38px}
- /* Voice mode is the one filled button there: stretched to that 38x44 target its fill drew as a
-    tall bar that looked cut off, so the fill stays a 34 px square in the middle of the target */
- #message-input-container button[aria-label="Voice mode"]{border:5px solid transparent;border-inline-width:2px;background-clip:padding-box}
+ /* Its filled buttons (Send, Stop, Voice mode: Open WebUI's round bg-base-* ones), stretched to that
+    38x44 target, drew their fill as a tall bar that looked cut off, so the fill stays a 34 px
+    square in the middle of the target */
+ #message-input-container button.rounded-full:is([class^="bg-base-"],[class*=" bg-base-"]){border:5px solid transparent;
+  border-inline-width:2px;background-clip:padding-box}
  #message-input-container div.overflow-x-auto:has(button){min-width:44px;flex-shrink:0}
  #message-input-container [aria-label^="Selected model"],#message-input-container [aria-label^="Selected model"] *{font-size:14px}
  #message-input-container [aria-label="Model controls"]{margin-inline-end:0}
  [aria-label="Scroll to bottom"]{min-width:44px;min-height:44px}
+ /* A notification's close (22 px) and the agent's to-do list's fold (20 px, its chevron 10 px):
+    44 px targets, with margins that keep the toast and the list's head their own size */
+ [aria-label="Dismiss notification"]{min-width:44px;min-height:44px;margin:-11px -11px -11px 0}
+ .rounded-2xl>.justify-between.px-3\.5.py-2>button.p-1[aria-expanded]{display:grid;place-items:center;
+  min-width:44px;min-height:44px;margin:-12px -12px -12px 0}
+ .rounded-2xl>.justify-between.px-3\.5.py-2>button.p-1[aria-expanded]>svg{width:14px;height:14px}
  #bstar-vpn{height:44px!important}
  /* A list's options (the machine picker and the like) are 48 px rows in 16 px type. */
  [role=listbox] [role=option]{min-height:48px;font-size:16px}
