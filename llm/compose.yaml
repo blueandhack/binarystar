@@ -56,7 +56,7 @@ services:
     build:
       context: ./halogen/engine
       args:
-        HALOGEN_IMAGE: ${HALOGEN_IMAGE:-ghcr.io/peonist-ai/halogen-flash-server:0.23.4}
+        HALOGEN_IMAGE: ${HALOGEN_IMAGE:-ghcr.io/peonist-ai/halogen-flash-server:0.23.5}
     image: binarystar/halogen
 
   # ComfyUI with PyTorch for this GPU (comfyui/Dockerfile), for the image models that run on it
