@@ -1,25 +1,42 @@
 # Temporary chats
 
-The chat page's **Temporary Chat** keeps the conversation only in the browser tab. So it is never taken for a chat that is kept, it looks different (`gateway/open-webui/brand/custom.css`): a hatched band runs under the top bar, the message box is dashed with a hatched head and a **Temporary · not saved** tag on its top edge, what you sent sits behind a dashed bar, and the Temporary Chat toggle (Save Chat, once the first message is sent) is filled in.
+Turn on **Temporary Chat** before sending the first message. Look for the hatched band, dashed message box and **Temporary · not saved** label. Open WebUI keeps the conversation in the browser tab. Choose **Save Chat** to keep it in your history before leaving the page.
 
-A kept chat has none of these. Stock Open WebUI still saved a good deal of what a temporary chat made, and here (`gateway/open-webui/`, applied when `make gateway` builds `binarystar/open-webui`) it doesn't:
+**Temporary media can enter a NAS backup.** Open WebUI stores generated files in RAM, but the [backup script](../operations/backups.md#what-the-backup-includes) can copy them while they exist. Closing the chat or clearing files later does not remove an archived copy.
 
-- Pictures, edits, videos and audio made in a temporary chat go to RAM (a tmpfs in the container) and an in-memory list instead of `data/uploads` and a database row that held the prompt. They still show, play, download and edit as usual. If that folder is ever not RAM, making a picture in a temporary chat fails rather than writing to disk.
-- They last as long as the chat (since 2026-12-15). The tab showing it checks in every two minutes (`brand/temporary-chat.js`), hidden or not, and the server keeps the chat's files thirty minutes past each check-in. Leaving the chat deletes them at once: New Chat, opening another chat, starting a new temporary chat, or closing or reloading the tab. If that last word is lost (the browser crashed, a phone or laptop put the tab to sleep), they go thirty minutes after the last check-in, so a chat woken after a longer sleep still has its text but not its older pictures. Before a chat's first check-in, which comes with its first message, a file is kept an hour, as before. None is kept more than 12 hours after it was made, and the 4 GB the folder may use also caps them. A restart of the container deletes them all, and so does the **Clear temporary files** button (a trash can) under any reply, which also empties the read-aloud and voice-input caches; pictures already shown in an open temporary chat then no longer load. **Save Chat** keeps them: as the chat is saved they move from RAM to `data/uploads` and a database row (name, type and size, no prompt), like a picture made in a saved chat, and stay with it until it is deleted. The times are `TEMPORARY_CHAT_IDLE` (1800 s), `TEMPORARY_CHAT_MAX_AGE` (12 h) and `TEMPORARY_CHAT_TTL` (1 h) in `private_chats.py`.
-- A temporary chat gets only the model tools that save nothing (`TEMPORARY_CHAT_TOOLS` in `private_chats.py`): it can read your memories, notes and chats, search the web and make pictures, but not save a memory or note, add a calendar event, task or automation, or change a skill, tool or model. A tool a new Open WebUI adds stays out until it is listed there.
-- A temporary chat never uses the models' terminal (`open-terminal`), even if one is picked in the chat box: the model gets no terminal tools, and the chat's pictures aren't copied there.
-- Web search in a temporary chat hands the pages to the model without storing them in the vector database.
-- Files you attach to a temporary chat never reach the server as files (checked 2026-12-15): the page reads a document's text in the browser and sends it with each message, and sends a picture inline in the message, so nothing is uploaded, saved or indexed. The model gets the document's whole text in its prompt (`inline_attachments` in `private_chats.py`); stock Open WebUI left it out for models with native tool calling, which are to read attachments with file tools that can't find these, so the model never saw them. A picked terminal set to take uploads on its disk (`chat_uploads: filesystem`) would still get them; ours is set to `default`.
-- For every chat, the read-aloud cache (each spoken text, as MP3 and JSON) and voice input's recordings are kept in RAM for an hour at most, and generated PNGs no longer carry their prompt (stable-diffusion.cpp writes it into the file). `gateway/videos.py` drops a video as soon as Open WebUI has fetched it.
+## Keep or clear files
+
+| Action | What happens |
+| --- | --- |
+| **Save Chat** | Saves the conversation and moves the generated files it references into `data/uploads`. Each file gets a database record with its name, type and size. |
+| Leave the chat, close the tab or reload | The browser tells the server to delete that chat’s temporary files. If the message never arrives, the expiry rules below apply. |
+| **Clear temporary files** under a reply | Deletes **your temporary files across all chats**, including other open tabs. It also clears entries older than a minute from the shared voice-input and read-aloud caches. |
+| Restart Open WebUI | Clears the temporary files and audio caches for everyone. |
+
+The tab checks in every two minutes, even in the background. After 30 minutes without a check-in the server expires the files. A sleeping phone can wake up with the text still visible and the pictures gone. Before the first check-in, the fallback lifetime is one hour. Each file has a maximum lifetime of 12 hours. The shared RAM folder holds up to 4 GB.
+
+`gateway/open-webui/private_chats.py` checks that the folder is a tmpfs before writing. It uses `TEMPORARY_CHAT_IDLE`, `TEMPORARY_CHAT_TTL` and `TEMPORARY_CHAT_MAX_AGE` for those limits and sweeps expired files every minute. The browser sends check-ins from `brand/temporary-chat.js`.
+
+## Attachments and tools
+
+- With the default upload setting, the browser sends document text in full and pictures inline with the message. Open WebUI skips the file library and search index for those attachments. A machine configured with `chat_uploads: filesystem` can still receive uploads on its disk.
+- The model can read memories, notes and chats. It cannot save a memory or note, schedule a task, or change a skill, tool or model. New built-in tools stay unavailable until added to `TEMPORARY_CHAT_TOOLS`.
+- The [models’ terminal](terminal.md) stays disconnected even if selected. Code run in Jupyter can still write files in its container.
+- [Web search](chat.md#web-search-in-the-chat-page) sends queries to external engines. Retrieved pages go to the model without being stored in the vector database.
 
 ## What remains
 
-What still remains, on purpose or out of reach:
+LiteLLM records usage metadata including the time, model, token counts, key identifier and caller address. The lab keeps swap in [compressed RAM](../start/hardware.md#swap-and-recovery). In all chats, the voice caches expire after an hour, generated PNGs have the prompt metadata removed, and the video bridge drops its copy once Open WebUI fetches it.
 
-- LiteLLM's usage rows: one per request, with the time, model, token counts, key and caller address, never the text.
-- Code the model runs in the `jupyter` container can write files to its home folder there.
-- Swap is in compressed RAM (`host/zram.sh`), so memory isn't written to disk there either.
+After **Save Chat**, the usual [file deletion rules](chat.md#media-and-code) apply. A file shared with another chat or a knowledge base stays available there.
 
 ## Check a WebUI upgrade
 
-Each change in `patch.py` finds its place by an exact piece of Open WebUI's code, so an Open WebUI update that moves one stops the build with the file and the text it looked for, and the running image stays as it was. After changing either file, check a temporary chat with a word that appears nowhere else (text, a picture, a video, a web search, "save this to memory"), then search pollux for it: `sudo grep -rl <word> /var/lib/docker/volumes /var/lib/docker/containers` and `docker exec litellm-db pg_dump -U litellm litellm | grep -c <word>` should find nothing, and no new file should appear under `data/uploads`.
+The build stops if `gateway/open-webui/patch.py` cannot find the code it expects. After a successful upgrade, test a temporary chat with a unique, non-sensitive word. Try an attachment, a picture, a video, a search and a request to save a memory. Check that no memory or new file under `data/uploads` appears.
+
+On pollux, replace `test-marker` with that word. Expect no matching files and a count of zero. These checks cover local Docker storage and LiteLLM’s database. Check [backup archives](../operations/backups.md#what-the-backup-includes) separately.
+
+```sh
+sudo grep -rl -- 'test-marker' /var/lib/docker/volumes /var/lib/docker/containers
+docker exec litellm-db pg_dump -U litellm litellm | grep -c -- 'test-marker'
+```

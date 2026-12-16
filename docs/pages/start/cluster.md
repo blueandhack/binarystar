@@ -1,15 +1,15 @@
 # Phase 3 · Cluster mode
 
-Cluster mode is something you switch on when needed, not the default. It takes both boxes away from normal service while it runs.
+Use cluster mode for a model that needs both machines. **Starting it stops both normal model servers.** Wait for chats, image jobs and video jobs to finish. Run the following from `~/binarystar` on the indicated box.
 
-```sh
-./models/pull.sh cluster          # on castor: MiniMax-M2.5-REAP-139B Q8_0, Qwen3.5-397B UD-IQ4_XS
-./cluster/rpc-worker.sh           # on pollux: stops llama-swap, runs the RPC worker on the private link
-./cluster/serve.sh reap           # on castor: llama-server on :8081, model "cluster" in the gateway
-./cluster/down.sh                 # on both: back to normal
-```
+1. On castor, run `./models/pull.sh reap` for MiniMax M2.5 REAP 139B Q8_0 or `./models/pull.sh qwen397` for Qwen3.5 397B UD-IQ4_XS. The `cluster` preset downloads both.
+2. On pollux, run `./cluster/rpc-worker.sh`. Check the log for the worker listening on the private link.
+3. On castor, run `./cluster/serve.sh reap` or `./cluster/serve.sh qwen397` to match the download. Follow loading with `docker logs -f binarystar-cluster`.
+4. Check `curl -fsS http://localhost:8081/health` on castor. Once ready, use the [gateway](../guides/clients.md#check-the-gateway) with model ID `cluster`. Both choices have a 65,536-token context.
 
-`serve.sh` runs with `${fast}`'s flags. Networking costs about 15% of generation speed whatever the link, so the direct 10GbE cable is enough. Measured here: MiniMax-M2.5 Q3_K_M wrote 35 tokens/s on castor alone and 30 split across both boxes.
+When finished, run `./cluster/down.sh` on **each** box. Check `curl -fsS http://localhost:8080/v1/models` on both. Use the same recovery steps if startup fails after the worker starts.
+
+The server uses the prompt batching and ngram settings from `${fast}`. In a test with MiniMax M2.5 Q3_K_M, castor alone wrote 35 tokens/s and the split model wrote 30 tokens/s.
 
 ## Measured performance
 

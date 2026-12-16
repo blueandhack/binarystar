@@ -1,6 +1,13 @@
 # Sharing memory
 
-Each box keeps as many models loaded as fit in its memory (llama-swap's capacity router, the `routing` block at the end of `castor.yaml` and `pollux.yaml`), so two chats or two agents can use two models on one box at once without either waiting for a reload. Each model declares its size in GiB (`capacities.mem`) against its box's pool.
+In [Phase 2](../start/two-nodes.md), llama-swap adds up the `capacities.mem` values in each box’s config. Models can stay loaded together when the total fits the pool. The pool leaves room for the OS, services and file cache.
+
+| Box | Pool | Example that fits | Example that needs a swap |
+| --- | ---: | --- | --- |
+| [Castor](#castor) | 110 GiB | Two Qwen4s (88 GiB) | Three Qwen4s (132 GiB) |
+| [Pollux](#pollux) | 90 GiB | Qwen4 and Qwen-Image 2.1 Turbo (88 GiB) | Qwen4 and LTX-2.5 (98 GiB) |
+
+Chat models expire after an idle hour in Phase 2. Image and video models expire after 15 idle minutes. Phase 1 loads one model at a time with a 30-minute timeout.
 
 ## Castor
 
@@ -18,16 +25,23 @@ A model that doesn't fit unloads the idle models that cost least to lose (`evict
 
 A Halogen model's size is its GPU memory plus its weight files: Halogen locks the weights in RAM through the file cache, where `free` counts them as available although they can't be reclaimed, so measure with `mem_info_gtt_used` plus the files, not with `free`. llama-swap trusts the declared sizes and measures nothing: when a model's engine, checkpoint or context changes, or a model is added, measure it again and change its size in the same commit.
 
-A model without a size counts as 0 and would load beside anything, so the fetcher's **Serve on castor** gives a new model the whole pool until it is measured. Two Halogen models share the llm container's network, so `halogen-ctl` gives each engine its own inner port (the API port plus 10000).
+1. Start with an idle box. On pollux leave only the embedder, reranker and chat helper loaded. Record `/sys/class/drm/card*/device/mem_info_gtt_used` in bytes.
+2. Load the model alone and give it work. Measure the increase over the baseline. For images and video, capture the peak during the largest job the chat page supports. Loading the server alone misses the weights and working buffers.
+3. For Halogen, add the locked weight files. Exclude the `*-ngram.hgn` lookup table. Convert the total to GiB and round up for `capacities.mem`.
+4. [Verify the model’s capabilities](../reference/settings.md#model-capabilities) before unloading it.
+
+A missing size counts as zero. Only pollux’s three background models omit it. The [fetcher](../guides/models.md#serve-a-gguf) reserves the whole pool for a new GGUF until measured. For simultaneous Halogen models, `halogen-ctl` assigns each a separate inner port (API port plus 10000).
 
 ## Pollux
 
-On pollux the pool is 90 GiB: with the always-on embedder, reranker and `qwen3.5-4b` loaded (8.6 GiB, and 2.6 more since the helper guesses with its MTP layer; declared as 0 so they are never unloaded to make room) and the chat page's services running, it has about 100 GiB available, and the pool leaves about 10 of them for those services to grow (Jupyter and the models' terminal may each take 16).
+On pollux the pool is 90 GiB: with the always-on embedder, reranker and `qwen3.5-4b` loaded (8.6 GiB, and 2.6 more since the helper guesses with its MTP layer; counted outside the pool with `ttl: 0` so they stay loaded after first use) and the chat page's services running, it has about 100 GiB available, and the pool leaves about 10 of them for those services to grow (Jupyter and the models' terminal may each take 16).
 
 Measured on 2026-12-11: `qwen4-35b-a3b-pollux` 54 (on Halogen, as on castor; it replaced Qwen3.6, 33, that day), `qwen4-35b-pollux`, `qwen4-35b-pi-pollux` and `qwen4-35b-pi-uncensored-pollux` 54 each (the last two measured 2026-12-13), `gpt-oss-120b` 67, `qwen3.8-flash-next-uncensored` 73, and the image and video models at their peak while working, since `sd-server` and ComfyUI load their weights at the first job and need more while making one: `z-image-turbo` 14, `chroma-uncanny` 22, `ideogram-4.6` 22 (a 1536x1024 picture on ComfyUI; measured 2026-12-14), `qwen-image-2.1` 34 (on ComfyUI with its bf16 uncensored encoder, combining two pictures; measured 2026-12-12), `qwen-image-2.1-nsfw` 30, `qwen-image-edit` 34, `qwen-rapid-sfw` and `qwen-rapid-nsfw` 34 each, `minimax-h3` 46 (a 10 s video), `ltx-2.5` 44 (a 10 s video; measured 2026-12-14).
 
 ## Which models fit together
 
-So Qwen4 stays loaded beside any one image model or beside Z-Image and UnCanny (or Ideogram) together, but a video model unloads it, and gpt-oss stays beside UnCanny, Ideogram or Z-Image. The image models load in seconds and are unloaded first (`evict_cost` 1, chat models 2-3); the video models cost the most (5), because llama-swap sees one as idle while it works (`gateway/videos.py` only checks on the job now and then) and unloading it loses the video.
+On pollux, Qwen4 fits beside any one image model. It also fits with Z-Image and either UnCanny or Ideogram (54 + 14 + 22 = 90 GiB). With gpt-oss, choose one of those three smaller image models.
+
+The router prefers the idle combination with the lowest total `evict_cost`, breaking ties by unloading fewer models. Images and the secondary Qwen4 variants cost 1, gpt-oss and Flash-Next cost 2, and Everyday costs 3. Video costs 5 because a job can look idle between checks by `gateway/videos.py`. **Wait for a video to finish before unloading its model or starting a job that needs its memory.**
 
 See [live memory readings](../operations/status.md) and the [engine benchmarks](../knowledge/engines.md).

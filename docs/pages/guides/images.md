@@ -78,6 +78,13 @@ An image model unloads after 15 idle minutes. It stays loaded beside pollux's ch
 
 Otherwise it takes the place of what it doesn't fit beside, image models first. The hub's model list has **Load** and **Unload** buttons for the image models, so a picture can be ready before you ask for it, or its memory freed at once; the same buttons work from either box's hub.
 
-Files: `./models/pull.sh images` (~80 GB, and it draws the poses, which needs `make gateway` first, and fetches the references' thumbnails; it downloads lightx2v's FP8 file and converts it with the llm image's `sd-cli`, so run `make up` first).
+On pollux, run `make up` with `LLM_CONFIG=pollux.yaml` before converting weights. Both `./models/pull.sh pollux` and `./models/pull.sh images` fetch Qwen-Image-Edit, Z-Image Turbo, Qwen-Image 2.1 Turbo, Ideogram and UnCanny. [Check Ideogram access](../start/hardware.md#prepare-model-downloads) first. Rapid and the full Qwen-Image 2.1 variant have separate downloads listed above.
+
+The `images` preset also tries to build the pose and reference libraries. The `pollux` preset skips them. After `make gateway` builds the browser image, you can populate either picker separately or retry a failed build.
+
+```sh
+./models/pull.sh poses
+./models/pull.sh references
+```
 
 [Compare image quality and speed](../knowledge/image-tests.md).

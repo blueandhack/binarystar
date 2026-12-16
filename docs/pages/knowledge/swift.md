@@ -22,7 +22,7 @@ Tested on 2026-12-14 against the stock `qwen4-35b-a3b`, thinking on: 120 MMLU-Pr
 | HumanEval passed | 54 of 60 | 55 of 60 |
 | HumanEval tokens, mean / median | 800 / 296 | 516 / 320 |
 
-21% fewer tokens on MMLU-Pro and 36% fewer on HumanEval, with the same accuracy (the two disagreed on 7 questions, 4 one way and 3 the other). The saving is largest where the stock model thinks longest, which is where a chat waits longest.
+Swift used 21% fewer tokens on MMLU-Pro and 36% fewer on HumanEval. It answered one fewer question correctly and passed one more coding task. The saving is largest where the stock model thinks longest, which is where a chat waits longest.
 
 ## Checks
 
@@ -41,4 +41,6 @@ The speed is the same: the same architecture, size and draft head.
 
 ## Going back
 
-The stock files stay in `peonist-ai/halogen-qwen4-35b-a3b-ht4`. To go back, point the model's `cmd` in `llm/config/castor.yaml` or `pollux.yaml` at that folder (the comment above it has the line) and copy the config to the box.
+The [two-node presets](../start/two-nodes.md#model-downloads) fetch the stock files under `peonist-ai/halogen-qwen4-35b-a3b-ht4`. To use them for Everyday, replace the active `cmd` in each box’s entry with the stock line shown in its comment. Keep the trailing `kv8` on castor only.
+
+Check [capabilities](../reference/settings.md#model-capabilities) and [memory](../architecture/memory.md#measuring-memory) on each box. Keep the two copies in sync because the gateway can send requests to either one. Copy committed changes while idle after comparing the destination with the previous version.

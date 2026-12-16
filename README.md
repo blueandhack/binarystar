@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-Binary Star serves local language models through one OpenAI-compatible endpoint. Two MINISFORUM MS-S1 MAX boxes, **castor** and **pollux**, each have a Ryzen AI Max+ 395 and 128 GB of unified memory.
+Binary Star serves local language models to chat and coding agents through one OpenAI-compatible endpoint. Open WebUI also runs tools, edits images and makes short videos with sound. The two MINISFORUM MS-S1 MAX boxes, **castor** and **pollux**, each have a Ryzen AI Max+ 395 and 128 GB of unified memory.
 
 [Project home](https://binarystarlab.com/) · **[Read the documentation](https://binarystarlab.com/docs/)** · [Install](docs/pages/start/hardware.md) · [Connect an app](docs/pages/guides/clients.md) · [Troubleshoot](docs/pages/operations/troubleshooting.md)
 
@@ -19,7 +19,7 @@ Open WebUI or API client
            └── private 10 GbE link ─── llama-swap on castor ── local models
 ```
 
-Pollux hosts chat, the gateway and monitoring. Both boxes serve models and run the same hub. The gateway can send a second request to pollux while castor is busy.
+Pollux hosts chat, the gateway and monitoring. Both boxes serve models and run the same hub. For `qwen4-35b-a3b` and `qwen4-35b`, LiteLLM picks the less busy copy and prefers castor on a tie.
 
 The lab measures about 215 GB/s of memory bandwidth per box. A model that fits on one box runs faster there. [Cluster mode](docs/pages/start/cluster.md) puts both boxes to work when a model needs the extra memory.
 
@@ -27,7 +27,7 @@ The lab measures about 215 GB/s of memory bandwidth per box. A model that fits o
 
 1. **[Phase 0 · Hardware and OS](docs/pages/start/hardware.md)** covers BIOS settings, the USB installer, host setup and [checks](docs/pages/start/hardware.md#checks). Back up the target drive before booting the installer.
 2. **[Phase 1 · One box](docs/pages/start/one-box.md)** starts pollux with three models and Open WebUI.
-3. **[Phase 2 · Two nodes](docs/pages/start/two-nodes.md)** adds castor, LiteLLM and per-app keys.
+3. **[Phase 2 · Two nodes](docs/pages/start/two-nodes.md)** adds castor, LiteLLM and per-app keys. Check [which files the presets install](docs/pages/start/two-nodes.md#model-downloads) before choosing the default [Swift-Qwen4](docs/pages/knowledge/swift.md).
 4. **[Phase 3 · Cluster mode](docs/pages/start/cluster.md)** is optional. It temporarily dedicates both boxes to one model.
 5. **[Phase 4 · Monitoring](docs/pages/operations/monitoring.md)** adds Grafana, Prometheus and alerts.
 

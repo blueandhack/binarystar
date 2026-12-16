@@ -17,13 +17,15 @@ Three engines built for these AMD chips were tested against llama.cpp on 2026-12
 
 Every engine returned the edit exactly and made the tool call. Halogen's Qwen4 sometimes puts a sentence before the code, depending on the prompt; the code itself was exact in all 9 tries. With two requests at once, Halogen finished both in 4.3 s, Loom in 4.9 s, Gufo in 6.5 s and llama.cpp in 8.8 s.
 
-Halogen also runs Qwen3.8-Flash-Next, a bigger model with no llama.cpp or Loom version: 101 tok/s on code, 75 on prose, 144 on the edit (exact), ~2,250 tok/s prompt reading, follow-ups in 0.12 s. That is about twice Qwen3-Coder-Next on llama.cpp.
+The same test on the original Qwen3.8-Flash-Next used Halogen. The results were 101 tok/s on code, 75 on prose, 144 on the edit (exact), ~2,250 tok/s prompt reading, follow-ups in 0.12 s. That is about twice Qwen3-Coder-Next on llama.cpp.
 
 ## Halogen on castor
 
-`qwen4-35b-a3b` on castor runs on Halogen: the official Qwen4 (`qwen4-35b` is SC117's uncensored version, also on Halogen; see [Uncensored models](uncensored.md)). It holds 42 GiB (weights 18, a context pool shared by 8 conversations, 14 at 8 bits, and working memory 10) plus a 19 GiB lookup table in the file cache, has a 1M context (1,048,576 tokens, Qwen4's native length) and takes images.
+On 2026-12-14, [Swift-Qwen4](swift.md) replaced stock Qwen4 under the same Everyday ID, `qwen4-35b-a3b`. Earlier tests of that ID used the stock checkpoint. The separate `qwen4-35b` ID uses the [uncensored variant](uncensored.md).
 
-It thinks briefly before answering unless the request turns that off (`"reasoning_effort": "none"`, or `chat_template_kwargs: {enable_thinking: false}`); the thinking comes back in `reasoning_content`. Its Loom package is kept on the NAS, and `castor.yaml` has the lines to go back to Loom.
+Castor’s five Qwen4 models run on Halogen with [8-bit context](decisions.md#two-qwen4s-on-castor-with-an-8-bit-context). Each has a 1,048,576-token pool shared across up to eight conversations and can read images. The router budgets 44 GiB per model, with space outside the pool for the 19 GiB lookup tables.
+
+Everyday thinks briefly before answering unless the request turns that off (`"reasoning_effort": "none"`, or `chat_template_kwargs: {enable_thinking: false}`). The thinking comes back in `reasoning_content`. The stock model’s Loom package is kept on the NAS, and `castor.yaml` has the lines to go back to Loom.
 
 Since 2026-12-09 both Qwen4 models guess with Peonist's draft head v2 (`qwen4-35b-a3b-drafter-v2.hgn`, 510 MB, published 2026-12-08 for Halogen 0.22.4), which Halogen takes over v1 when both are beside the checkpoint; delete v2 from the folder to go back to v1. Tested that day with thinking off (tok/s; v1 / v2 / no draft head, so the checkpoint's own MTP head guesses):
 
@@ -52,11 +54,9 @@ Halogen also runs small models on the chip's NPU beside a GPU model (`HALOGEN_NP
 
 ## Halogen on pollux
 
-`qwen4-35b-a3b-pollux` on pollux runs on Halogen since 2026-12-11: the same files and settings as castor's `qwen4-35b-a3b`, so a second Qwen4 is free while castor is busy. `qwen4-35b-pollux` is the same for castor's uncensored `qwen4-35b` (150 tok/s on code, the same 54 GiB).
+Pollux serves Everyday as `qwen4-35b-a3b-pollux`, the uncensored variant as `qwen4-35b-pollux` and the [Pi variants](pi.md) as `qwen4-35b-pi-pollux` and `qwen4-35b-pi-uncensored-pollux`. It uses the same checkpoints as castor. Its full-precision context brings each copy to [54 GiB](../architecture/memory.md#pollux), so only one fits at a time. The gateway [shares traffic](../guides/choosing.md#which-box-answers) for the first two IDs under their unsuffixed names.
 
-`qwen4-35b-pi-pollux` and `qwen4-35b-pi-uncensored-pollux` (since 2026-12-13) are the same for castor's `qwen4-35b-pi` and `qwen4-35b-pi-uncensored` (see [Pi-adapted Qwen4](pi.md)). No two Qwen4s fit in pollux's pool together, so each unloads the other, the quick chat model last.
-
-It replaced Qwen3.6 on llama.cpp (text-copy plus a DFlash2 draft model), measured the same day on pollux with the method of the DFlash2 table in Speed:
+On 2026-12-11, stock Qwen4 replaced Qwen3.6 on pollux. The following comparison used the [DFlash2 test method](speed.md#dflash2-compared-with-mtp). The uncensored Qwen4 copy also wrote 150 tok/s on code.
 
 | | Code / prose, thinking on | Code / prose, thinking off | Whole-file edit | Prompt reading | Follow-up (25k chat) | MMLU-Pro worked / direct | HumanEval | Memory |
 |---|---|---|---|---|---|---|---|---|
@@ -80,7 +80,7 @@ Measured on 2026-12-07 with a random code hidden at a random depth in one long d
 
 Raising Qwen4 from 256k to 1M cost nothing on short prompts (still ~140 tok/s on code, follow-ups in 0.07 s), only 10 GiB more memory, so the one entry has it all. Qwen3.8-Flash-Next is natively 256k; reaching 1M needs YaRN (`HALOGEN_ROPE_YARN=4`), which rescales every prompt and makes short ones slightly worse, so it is a separate entry for long jobs only.
 
-In `ctl.py` such settings are a model's `variants`, chosen by the fourth word of `halogen-run`. A whole long prompt is read once; the follow-up turns of that chat are fast again.
+In `ctl.py` such settings are a model's `variants`, chosen by the optional argument after the model folder in `halogen-run`. A whole long prompt is read once; the follow-up turns of that chat are fast again.
 
 ## Running behind llama-swap
 

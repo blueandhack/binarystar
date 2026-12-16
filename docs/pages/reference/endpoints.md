@@ -9,8 +9,11 @@ These addresses use the Tailscale names of the two machines. On the home network
 | [Chat](../guides/chat.md) | `http://pollux:3000` | Open WebUI account |
 | [LiteLLM](../guides/clients.md) | `http://pollux:4000/v1` | App key, Phase 2 onward |
 | Direct model server | `http://<box>:8080/v1` | Tailscale or private link, no key |
-| [Cluster](../start/cluster.md) | `http://castor:8081/v1` | While cluster mode is running |
+| [Cluster](../start/cluster.md) | `http://castor:8081/v1` | Tailscale or private link during cluster mode. Apps can also use `cluster` through LiteLLM. |
 | [Grafana](../operations/monitoring.md) | `http://pollux:3001` | Grafana login |
+| Node metrics | `http://<box>:9100/metrics` | Tailscale or private link |
 | Prometheus | `http://pollux:9090` | Tailscale or private link |
+
+For [voice input](../guides/chat.md#voice-and-https), use the HTTPS address printed by Tailscale Serve. Open WebUI uses separate internal connections for [images](../guides/images.md) and [video](../guides/video.md). These models have no routes in `gateway/litellm.yaml`.
 
 Use **Connect** in the hub for examples with the exact model IDs. A browser reaches the model library through the hub. Port `8090` is reserved for the hub and peer fetcher.

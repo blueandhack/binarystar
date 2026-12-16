@@ -2,7 +2,7 @@
 
 Open **http://pollux.local** or **http://castor.local** on the home network. Over Tailscale, use **http://pollux** or **http://castor**. [Set the password](../architecture/access.md#signing-in) on each box before signing in.
 
-The hub opens with what needs attention, live totals (tokens per second, requests, GPU memory and power, the last backup) and a live diagram of how it all connects: each box's Docker networks and the containers on them, how a request flows (client, Open WebUI or LiteLLM, llama-swap on each box, castor's over the link, and the models in memory, each line moving while traffic really crosses it), and how the chat tools leave home (search, page reading and code each inside their own NordVPN tunnel, with the city it is in now; everything else by the home connection).
+The hub opens with what needs attention, live totals (tokens per second, requests, GPU memory and power, the last backup) and a live diagram of how it all connects: each box's Docker networks and the containers on them, how a request flows (client, Open WebUI or LiteLLM, llama-swap on each box, castor's over the link, and the models in memory, each line moving while traffic really crosses it), and how the chat tools reach the internet. When the [VPN](vpn.md) is enabled, the diagram shows the exit city for search, page reading and code execution.
 
 ## Live measurements
 
@@ -30,4 +30,4 @@ On a large screen (1800 px and wider) the page widens to 1760 px (2200 px from 2
 
 ## Services
 
-Live numbers come from Prometheus on pollux. It serves the same facts as tools for the chat page (`/mcp`). A bar at the top switches between this status page and the Models page (`/models/`, see [Getting more models](models.md)), which the hub serves too, and both ask for the box's password (see [Signing in](../architecture/access.md#signing-in)). `hub/hub.py` runs on port 80 on both boxes and starts with `make up`; `make hub` restarts it.
+The hub combines live readings with [Prometheus on pollux](../operations/monitoring.md). Run [`make memory`](../operations/status.md#what-each-model-and-service-costs-in-memory) on each box for container details and network activity. The hub on pollux also exposes [read-only chat tools](chat.md#lab-tools) at `/mcp`. A bar at the top switches between this status page and the Models page (`/models/`, see [Getting more models](models.md)), which the hub serves too, and both ask for the box's password (see [Signing in](../architecture/access.md#signing-in)). `hub/hub.py` runs on port 80 on both boxes and starts with `make up`; `make hub` restarts it.

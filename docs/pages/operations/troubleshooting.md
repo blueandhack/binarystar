@@ -15,7 +15,15 @@ Each box has its own password. An empty `HUB_PASSWORD_HASH` leaves sign-in disab
 
 ## Chat still uses the first box
 
-Open WebUI persists its first connection. Check [the Phase 1 transition](../start/two-nodes.md#switch-open-webui-from-phase-1) before changing any volumes.
+Open WebUI persists its first connection. Check [the Phase 1 transition](../start/two-nodes.md#switch-open-webui-from-phase-1) and check the saved URL and key. Keep the existing volume.
+
+## A chat model works only sometimes
+
+For [shared Qwen4 IDs](../guides/choosing.md#which-box-answers), check the files on both boxes. A second request can reach pollux while castor is busy. The stock weights in the download presets do not supply [Swift-Qwen4](../start/two-nodes.md#model-downloads). Check each host’s `make logs` and test the explicit `-pollux` ID to isolate that copy.
+
+## Chat has no tools or friendly model names
+
+Create the first Open WebUI account and run `make webui-models` on pollux. Check its output for an unreachable model server. If a media picker opens but a job fails, check the separate [image](../guides/images.md#model-loading-and-downloads) and [video](../guides/video.md) downloads.
 
 ## NAS metrics disappeared
 

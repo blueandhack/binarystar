@@ -7,11 +7,13 @@ make bench MODEL=qwen4-35b-a3b                        # on the box serving it
 python3 bench/bench.py --base http://castor:8080/v1 --model minimax-m2.5 --runs 5
 ```
 
-Put your own prompts in `bench/prompts/*.txt`. Each run is appended to `bench/results/<date>.jsonl`. The first request is reported separately because it includes the model load. Run it against a box's `:8080`, not the gateway, so llama-server's exact timings come through.
+Use the prompts in `bench/prompts/` or pass `--prompts <directory>` to test your own `.txt` files. The script sends a separate warm-up request that includes any model load. It then runs each prompt three times by default, appends each run to `bench/results/<date>.jsonl` and reports the median for each prompt.
+
+Use port `8080` to preserve engine timings. When the engine omits generation speed, the script divides completion tokens by total elapsed time, including prompt processing, and labels the result estimated. `make bench` also writes medians to `ops/textfile/bench.prom` for [Grafana](../operations/monitoring.md).
 
 ## Bandwidth and speculative decoding
 
-Writing speed on these boxes is capped by memory bandwidth (about 256 GB/s): every token reads the model's active weights once. Three flags get past that where they can. The first two are on every chat model (`${fast}`); the third is added for models that support it (`${fast-mtp}`), or the fourth for Qwen3.6 (`${fast-dflash}`):
+Generating a token typically reads the model’s active weights once. Memory bandwidth limits how fast that can happen. The llama.cpp tests below compare larger prompt batches and several ways to guess upcoming tokens. Check the active `cmd` in `llm/config/` to see which settings a model uses today. For the current Qwen4 setup, see [Halogen on castor](engines.md#halogen-on-castor).
 
 - `-ub 2048 -b 2048`: reads prompts in bigger batches. Prompts read 25–60% faster; writing speed doesn't change.
 - `--spec-type ngram-mod` (tuned, see [Edits](edits.md)): guesses the next tokens by finding the same text earlier in the conversation, and the model checks a batch of guesses in one pass. When a model repeats text back (an agent rewriting a file it was shown), nearly every guess is right. Elsewhere it rarely guesses, so it costs almost nothing.
@@ -78,7 +80,7 @@ A DFlash2 draft model against MTP on Qwen3.6, measured on 2026-12-09 on pollux (
 | `${fast-mtp}` | 90 tok/s | 103 tok/s | 106 tok/s | **100 tok/s** | **255 tok/s** | ~1,820 tok/s | 0.21 s |
 | DFlash2 Q8_0 alone | **122 tok/s** | 106 tok/s | **151 tok/s** | 63 tok/s | 109 tok/s | ~1,880 tok/s | 0.24 s |
 | DFlash2 BF16 alone | | | 131 tok/s | 55 tok/s | 95 tok/s | | |
-| `${fast-dflash}` (ngram + DFlash2 Q8_0, in use) | 110 tok/s | **119 tok/s** | 129 tok/s | 84 tok/s | **255 tok/s** | | |
+| `${fast-dflash}` (ngram + DFlash2 Q8_0, used until 2026-12-11) | 110 tok/s | **119 tok/s** | 129 tok/s | 84 tok/s | **255 tok/s** | | |
 
 Every edit came back exact. DFlash2 guesses new code well but prose poorly with thinking off, and alone it halves edit speed; ngram restores the edits. Thinking is on by default, so `${fast-dflash}` is 15-20% faster in chat at the cost of prose with thinking off.
 

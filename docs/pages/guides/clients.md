@@ -1,15 +1,25 @@
 # Connecting a coding agent
 
-Every request to the gateway needs a key, so give the agent one of its own rather than the master key. Its usage is then logged apart, and deleting the key cuts off that agent only. From a Mac, `ssh pollux 'cd ~/binarystar && make key APP=pi'` prints it.
+For a [two-node lab](../start/two-nodes.md), set the app’s OpenAI-compatible base URL to `http://pollux:4000/v1` over Tailscale or `http://pollux.local:4000/v1` at home. Give each app a separate LiteLLM key so you can track usage and revoke its access independently.
 
-Open the **Guide** on the [Models page](models.md), pick the model and the agent, and paste the key into the key box: the settings it shows (for pi, a provider for `~/.pi/agent/models.json` and an `export LITELLM_API_KEY=...` line) come filled in. llama-swap at `http://<box>:8080/v1` takes no key, but only over Tailscale, without usage logs, and only for the models that box serves.
+Run `make key APP=pi` from `~/binarystar` on pollux, replacing `pi` with the app’s name. From a Mac you can run `ssh pollux 'cd ~/binarystar && make key APP=pi'`. Store the printed key in the app’s secret settings. For the checks below, make it available in your shell as `LITELLM_API_KEY`.
+
+The hub’s **Connect** page has model IDs and examples. For agent-specific settings, open **Models → Guide**, select the agent and model, and fill in the key. For Pi this gives you a provider for `~/.pi/agent/models.json` and the environment setting it reads. [Pi inside Open WebUI](terminal.md#pi) has its own key and configuration.
 
 ## Check the gateway
 
-With an app key in `LITELLM_API_KEY`, list the model IDs the app may use from a Tailscale client.
+First ask the gateway which IDs the key can use. Then send a short chat request to a model whose weights you installed. The first call checks the gateway and key. The second checks the route to the serving box, model loading and generation.
 
 ```sh
-curl -fsS -H "Authorization: Bearer $LITELLM_API_KEY" http://pollux:4000/v1/models
+base=http://pollux:4000/v1
+curl -fsS -H "Authorization: Bearer $LITELLM_API_KEY" "$base/models"
+
+curl -fsS "$base/chat/completions" \
+  -H "Authorization: Bearer $LITELLM_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"gpt-oss-120b","messages":[{"role":"user","content":"What is 2 + 2?"}],"max_tokens":256}'
 ```
 
-See [endpoints](../reference/endpoints.md) and [choosing a model](choosing.md).
+Look for the reply in `choices[0].message.content`. If the ID appears but generation fails, check [model files and logs](../operations/troubleshooting.md#a-model-is-missing-or-slow-to-start). For [Everyday](choosing.md), use `qwen4-35b-a3b` once both copies are installed.
+
+In [Phase 1](../start/one-box.md), use `http://pollux:8080/v1` directly over Tailscale. The [direct server](../reference/endpoints.md) needs no key, serves only its own models and bypasses gateway usage logs.
