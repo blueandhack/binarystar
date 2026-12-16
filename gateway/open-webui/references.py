@@ -221,6 +221,32 @@ def label_pictures(messages) -> None:
         message["content"] = labelled
 
 
+def made_picture_parts(content) -> list:
+    """The pictures a tool result says it made, as parts for the chat model only (input_image).
+
+    The image tool's result gave each new picture as text, its address in a JSON list beside a
+    dozen others, all named generated-image.png, while the user's uploads came as pictures. So
+    asked to "go back to the one with the fox on the hill", the model often passed an upload it
+    could see instead (3 in 12 replays, 2026-12-15). With these parts Open WebUI shows it each
+    picture it made, after the tool results (convert_output_to_messages), and label_pictures
+    writes the address beside it: 22 in 24, with the plain line above them that patch.py sets.
+    Not shown in the page again."""
+    try:
+        result = json.loads(content) if isinstance(content, str) else None
+    except ValueError:
+        return []
+    if not isinstance(result, dict) or result.get("status") != "success":
+        return []
+    parts = []
+    for image in result.get("images") or []:
+        if not isinstance(image, dict) or not str(image.get("content_type") or "image/").startswith("image/"):
+            continue
+        address = _file_address(image.get("url"))
+        if address:
+            parts.append({"type": "input_image", "image_url": address})
+    return parts
+
+
 HIDDEN_PICTURE = ("[A picture is here, but this model reads text only and cannot see it. To change it, pass "
                   "the address written next to it to the image tool.]")
 

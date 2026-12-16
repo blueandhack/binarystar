@@ -355,6 +355,20 @@ edit("utils/middleware.py",
      "async def convert_url_images_to_base64(form_data, user=None):\n    messages = form_data.get('messages', [])\n"
      "    from open_webui.utils.binarystar_references import label_pictures\n\n"
      "    label_pictures(messages)\n")
+# The chat model also sees each picture a tool made (references.made_picture_parts): Open WebUI moves
+# a tool result's pictures into a message after it, where label_pictures gives each its address.
+for indent, text in (("                        ", "result.get('content', '')"), ("            ", "content")):
+    edit("utils/middleware.py",
+         f"{indent}output_parts = [{{'type': 'input_text', 'text': {text}}}]\n",
+         f"{indent}output_parts = [{{'type': 'input_text', 'text': {text}}}]\n"
+         f"{indent}from open_webui.utils.binarystar_references import made_picture_parts\n\n"
+         f"{indent}output_parts += made_picture_parts({text})\n")
+# Open WebUI's line above those pictures asked the model to analyze them, and it went on to describe
+# them; asked for an earlier picture, it still passed an upload in 6 of 24 replays. With a plain
+# line, 2 of 24 (the same request, 2026-12-15).
+for rel in ("utils/misc.py", "utils/middleware.py"):
+    edit(rel, "'text': 'Here are the images from the tool results above. Please analyze them.',\n",
+         "'text': 'The pictures from the tool results above, each followed by its address.',\n")
 # A text-only model gets a note in place of each picture (references.hide_pictures): after a chat
 # switched to it, the pictures sent earlier made its engine turn the whole request down.
 edit("routers/openai.py",
