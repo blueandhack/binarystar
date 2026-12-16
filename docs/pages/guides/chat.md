@@ -77,6 +77,8 @@ Voice: speech to text runs Cohere Transcribe 2 on the CPU in the `stt` container
 
 Open the HTTPS address printed by Tailscale from a device on the tailnet. It is a different address, so sign in once more there. The hub notices within a minute (it asks Tailscale's resolver for the box's name) and its Chat link then opens that address.
 
+To choose the voice, open **Settings → Audio**. Under **Voice** a card names the voice in use (Heart, English (US), female, grade A by default) with **Listen** and **Choose voice** (`gateway/open-webui/brand/voice-picker.js`, since 2026-12-16). Choose voice lists all 72 of Kokoro's voices by name: the best graded first, then by language (English (US) and (UK), Spanish, French, Hindi, Italian, Japanese, Portuguese (Brazil), Mandarin Chinese), then the voices from Kokoro v0.19 and a few extra ones. A search and a Female and Male filter narrow the list. The play button on a row reads a line in that voice's language. The grade is Kokoro's own, from A (Heart) down to F (Adam). The English voices are the best; the Mandarin ones are graded D. **Mix** blends the chosen voice with a second one, from 90/10 to 10/90, into a new voice (Kokoro's `bf_emma(0.7)+af_heart(0.3)`). **Use this voice** saves it, and read-aloud and voice calls use it from the next reply. Each person's choice is their own. The box under the card still takes a code typed by hand.
+
 Tailscale keeps the setting across reboots; `sudo tailscale serve --https=443 off` removes it. The Ollama connection and community sharing are off.
 
 ## Tool approvals

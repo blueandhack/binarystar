@@ -74,7 +74,7 @@
   const MARK = 72;          // px of (damped) pull that arms the reload
   const MAX = 110;
   const SHEET = 'body>[data-dropdown],body>div:has(>.app-dropdown-menu),body>div:has(>* #model-selector-list)';    // custom.css
-  const SKIP = 'input,textarea,select,[contenteditable="true"],.ProseMirror,[role=dialog],[role=menu],[role=listbox],canvas,video,.bvp,.cm-editor,#bstar-vpn,#bstar-scrim,#bstar-actions,.bstar-keys,' + SHEET;
+  const SKIP = 'input,textarea,select,[contenteditable="true"],.ProseMirror,[role=dialog],[role=menu],[role=listbox],canvas,video,.bvp,#bstar-voices,.cm-editor,#bstar-vpn,#bstar-scrim,#bstar-actions,.bstar-keys,' + SHEET;
   let strip = null, text = null, bar = null;
   let y0 = 0, x0 = 0, pull = 0, state = 'idle';   // idle | maybe | pulling | done
 
@@ -651,13 +651,13 @@
   const PANEL = () => PHONE.matches ? document.querySelector('body>.modal[data-swipe-panel]') : null;
   const DIALOGS = () => [...document.querySelectorAll('body>.modal:not([data-swipe-panel])')]
     .filter(m => !m.querySelector('#' + NAV));
-  const ACTIONS = () => document.getElementById('bstar-actions');
+  const ACTIONS = () => document.querySelector('#bstar-actions,#bstar-voices');   // More's sheet, the voice sheet
   const layers = () => (ACTIONS() ? 1 : 0) + open().length + DIALOGS().length + (PANEL() ? 1 : 0) + (SIDE() ? 1 : 0);
   function closeTop() {
     const esc = () => document.body.dispatchEvent(new KeyboardEvent('keydown',
       { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
     const sheets = open();
-    if (ACTIONS()) esc();                                        // More's sheet, the VPN sheet
+    if (ACTIONS()) esc();                                        // More's sheet, the VPN sheet, the voice sheet
     else if (sheets.length) shut(sheets[sheets.length - 1]);
     else if (DIALOGS().length) esc();                            // Open WebUI closes its top dialog
     else if (PANEL()) PANEL().querySelector('button[aria-label="Hide tabs"]')?.click();
