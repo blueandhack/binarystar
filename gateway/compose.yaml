@@ -196,7 +196,7 @@ services:
   # Open WebUI's DNS server (resolver.py): passes each lookup on to Docker's own resolver, or with the
   # VPN on (compose.vpn.yaml) through the page-reading tool's tunnel, with no fallback to the home network.
   resolver:
-    image: python:3.15-alpine@sha256:ea999940db7b53a00bca06859e4f9e029f432f6c9a30a5138ef3a6e74925d568
+    image: python:3.15-alpine@sha256:93eab76ffab2e66f6de1d23462282416ab6f0d99938f18d5f2d2ba4fc3845b23
     container_name: resolver
     restart: unless-stopped
     command: ["python3", "-u", "/resolver.py"]
@@ -238,7 +238,7 @@ services:
   # LiteLLM key, which it passes on. Any error or slow answer makes the chat page ask. make gateway
   # puts the script's hash here, so a changed script recreates it.
   approvals:
-    image: python:3.15-alpine@sha256:ea999940db7b53a00bca06859e4f9e029f432f6c9a30a5138ef3a6e74925d568
+    image: python:3.15-alpine@sha256:93eab76ffab2e66f6de1d23462282416ab6f0d99938f18d5f2d2ba4fc3845b23
     container_name: approvals
     restart: unless-stopped
     command: ["python3", "-u", "/app/approvals.py"]
@@ -252,7 +252,7 @@ services:
 
   # Web search for Open WebUI. No published port: only Open WebUI reaches it, by its compose name.
   searxng:
-    image: searxng/searxng:latest@sha256:2c7656ab9a5f6d50783c9345174d126c070de859ac784045b603b90db7effcd0
+    image: searxng/searxng:latest@sha256:dd79ab04f65f3a68b5fcf5530b6fb51958b2e1e965c9e771318571e600fcd5f2
     container_name: searxng
     restart: unless-stopped
     environment:
