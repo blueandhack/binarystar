@@ -1,6 +1,6 @@
 # Binary Star
 
-Two MINISFORUM MS-S1 MAX machines serve local models through one OpenAI-compatible endpoint. **Pollux** hosts chat, the gateway, image and video generation, and monitoring. **Castor** serves chat and coding models and leads inference when a model needs both machines.
+Two MINISFORUM MS-S1 MAX machines serve local models through one OpenAI-compatible endpoint. **Pollux** hosts chat, the gateway, media generation and monitoring. **Castor** serves chat and coding models and leads inference when a model needs both machines.
 
 ## Start here
 
@@ -21,8 +21,8 @@ Two MINISFORUM MS-S1 MAX machines serve local models through one OpenAI-compatib
 
 In [two-node mode](start/two-nodes.md), each chat request runs on one box. Two Qwen4 IDs can use either box. Other IDs select a specific server. [Cluster mode](start/cluster.md) temporarily dedicates both boxes to the same model.
 
-Open WebUI sends image and video jobs to separate services on pollux. See the [repository map](architecture/layout.md) for the code behind each service.
+Open WebUI sends image, video and music jobs to services on pollux. See the [architecture overview](architecture/index.md) for routing, access and memory limits.
 
 ## Engineering notes
 
-Read [why the lab uses this design](knowledge/decisions.md), compare [engine measurements](knowledge/engines.md), or [run a benchmark](knowledge/speed.md) with your own prompts. Measurements describe the hardware, models and versions tested on the dates shown. The deployed configuration can change between tests.
+Browse [results by topic](knowledge/index.md), read [why the lab uses this design](knowledge/decisions.md), or [run a benchmark](knowledge/speed.md) with your own prompts. Measurements describe the hardware, models and versions tested on the dates shown. The deployed configuration can change between tests.

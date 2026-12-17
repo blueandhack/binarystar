@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-Binary Star serves local language models to chat and coding agents through one OpenAI-compatible endpoint. Open WebUI also runs tools, edits images and makes short videos with sound. The two MINISFORUM MS-S1 MAX boxes, **castor** and **pollux**, each have a Ryzen AI Max+ 395 and 128 GB of unified memory.
+Binary Star serves local language models to chat and coding agents through one OpenAI-compatible endpoint. Open WebUI also runs tools, edits images, makes short videos with sound and generates music. The two MINISFORUM MS-S1 MAX boxes, **castor** and **pollux**, each have a Ryzen AI Max+ 395 and 128 GB of unified memory.
 
 [Project home](https://binarystarlab.com/) · **[Read the documentation](https://binarystarlab.com/docs/)** · [Install](docs/pages/start/hardware.md) · [Connect an app](docs/pages/guides/clients.md) · [Troubleshoot](docs/pages/operations/troubleshooting.md)
 
@@ -52,8 +52,8 @@ From the Mac or either box, run `./host/status.py --watch` to check both hosts e
 | Media | [Images](docs/pages/guides/images.md) · [Video](docs/pages/guides/video.md) · [Music](docs/pages/guides/music.md) |
 | Operations | [Hub](docs/pages/guides/hub.md) · [NAS storage](docs/pages/operations/storage.md) · [Backups](docs/pages/operations/backups.md) · [Updates and vulnerabilities](docs/pages/operations/updates.md) |
 | Reference | [Commands](docs/pages/reference/commands.md) · [Configuration](docs/pages/reference/settings.md) · [Endpoints](docs/pages/reference/endpoints.md) |
-| Benchmarks | [Speed](docs/pages/knowledge/speed.md) · [Edits](docs/pages/knowledge/edits.md) · [Engines](docs/pages/knowledge/engines.md) · [Images](docs/pages/knowledge/image-tests.md) · [Video](docs/pages/knowledge/video-tests.md) |
-| Engineering notes | [Design decisions](docs/pages/knowledge/decisions.md) · [Uncensored models](docs/pages/knowledge/uncensored.md) · [Pi-adapted Qwen4](docs/pages/knowledge/pi.md) · [Experiments](docs/pages/knowledge/experiments.md) |
+| Benchmarks | [Speed](docs/pages/knowledge/speed.md) · [Edits](docs/pages/knowledge/edits.md) · [Engines](docs/pages/knowledge/engines.md) · [Images](docs/pages/knowledge/image-tests.md) · [Video](docs/pages/knowledge/video-tests.md) · [Music](docs/pages/knowledge/ace-music.md) |
+| Engineering notes | [Design decisions](docs/pages/knowledge/decisions.md) · [Uncensored models](docs/pages/knowledge/uncensored.md) · [Pi-adapted Qwen4](docs/pages/knowledge/pi.md) · [Swift](docs/pages/knowledge/swift.md) · [ThinkingCap](docs/pages/knowledge/thinkingcap.md) · [Experiments](docs/pages/knowledge/experiments.md) |
 
 ## Preview the docs
 

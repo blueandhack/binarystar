@@ -2,11 +2,13 @@
 
 from argparse import ArgumentParser
 from html.parser import HTMLParser
+import json
 from pathlib import Path
 import re
 from shutil import copyfile, copytree
 import subprocess
 import sys
+from urllib.parse import unquote, urljoin, urlsplit
 from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parent
@@ -15,19 +17,51 @@ ORIGIN = "https://binarystarlab.com/"
 SITEMAP = "http://www.sitemaps.org/schemas/sitemap/0.9"
 
 
-class HomeLinks(HTMLParser):
-    """Zensical checks the handbook's links. Check the homepage's links too."""
+class Page(HTMLParser):
+    def __init__(self, file):
+        super().__init__()
+        self.ids = set()
+        self.links = []
+        self.feed(file.read_text(encoding="utf-8"))
+        self.close()
 
     def handle_starttag(self, tag, attrs):
-        for key, url in attrs:
-            if key not in ("src", "href") or not url or not url.startswith(("/", "#")):
+        for key, value in attrs:
+            if key == "id":
+                self.ids.add(value)
+            elif key in ("src", "href") and value:
+                self.links.append(value)
+
+
+def check_links(sitemap):
+    # Only count pages in this build. A previous preview can leave stale files in public/.
+    pages = {}
+    for loc in sitemap.iter(f"{{{SITEMAP}}}loc"):
+        path = urlsplit(loc.text).path
+        pages[path] = Page(PUBLIC / path.lstrip("/") / "index.html")
+
+    search = json.loads((PUBLIC / "docs/search.json").read_text(encoding="utf-8"))
+    pages["/docs/"].links.extend(item["location"] for item in search["items"])
+
+    host = urlsplit(ORIGIN).netloc
+    for source, page in pages.items():
+        # A section needs its own landing page even if every link goes to an article.
+        parent = urljoin(source, "../")
+        if parent not in pages:
+            raise ValueError(f"Missing section index: {parent} (parent of {source})")
+        base = urljoin(ORIGIN, source)
+        for link in page.links:
+            url = urlsplit(urljoin(base, link))
+            if url.netloc != host:
                 continue
-            path, _, anchor = url.partition("#")
-            target = PUBLIC / path.lstrip("/")
-            if target.is_dir():
-                target /= "index.html"
-            if not target.is_file() or (anchor and f'id="{anchor}"' not in target.read_text()):
-                raise ValueError(f"Broken homepage link: {url}")
+            path = unquote(url.path)
+            if path.endswith("/index.html"):
+                path = path.removesuffix("index.html")
+            if path in pages:
+                if url.fragment and unquote(url.fragment) not in pages[path].ids:
+                    raise ValueError(f"Missing anchor in {source}: {link}")
+            elif path.endswith("/") or not (PUBLIC / path.lstrip("/")).is_file():
+                raise ValueError(f"Broken link in {source}: {link}")
 
 
 def add_analytics():
@@ -51,7 +85,6 @@ def build(*, production=False):
     if production:
         add_analytics()
     copyfile(PUBLIC / "docs/404.html", PUBLIC / "404.html")
-    HomeLinks().feed((PUBLIC / "index.html").read_text(encoding="utf-8"))
 
     # Keep old handbook bookmarks working on GitHub Pages, including URL fragments.
     ET.register_namespace("", SITEMAP)
@@ -78,6 +111,7 @@ def build(*, production=False):
 
     home = ET.SubElement(sitemap.getroot(), f"{{{SITEMAP}}}url")
     ET.SubElement(home, f"{{{SITEMAP}}}loc").text = ORIGIN
+    check_links(sitemap)
     ET.indent(sitemap)
     sitemap.write(PUBLIC / "sitemap.xml", encoding="utf-8", xml_declaration=True)
 
