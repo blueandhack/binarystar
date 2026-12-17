@@ -18,7 +18,8 @@
      named after the chat;
    - keys while the player has focus: Space or K play, left and right a second, comma and period a
      frame, Home and End, M sound, F full screen, L loop;
-   - one video plays at a time, and a video scrolled out of view pauses.
+   - one video or song plays at a time (the bstar-media-play event, shared with music-player.js), and
+     a video scrolled out of view pauses.
 
    Loop, sound and speed are remembered (localStorage bstar-video). Loaded from index.html after the
    other brand scripts (the image build in gateway/compose.yaml). */
@@ -29,7 +30,7 @@
   const RATES = [1, 0.5, 0.25, 2];
   const SHAPES = 'bstar-video-shapes';
   const PREFS = 'bstar-video';
-  const SRC = '#messages-container video:not(.bvp-video)';
+  const SRC = '#messages-container video:not(.bvp-video):not([aria-label$=".mp3" i])';   // songs: music-player.js
 
   const css = document.createElement('style');
   css.textContent = `
@@ -294,6 +295,7 @@ div:has(>video.bvp-src){flex:1 1 100%;min-width:0}
     });
     v.addEventListener('play', () => {
       for (const p of players) if (p !== api) p.pause();
+      document.dispatchEvent(new CustomEvent('bstar-media-play', { detail: v }));
       delete root.dataset.ended;
       state();
     });
@@ -467,6 +469,10 @@ div:has(>video.bvp-src){flex:1 1 100%;min-width:0}
     state();
     return api;
   }
+
+  document.addEventListener('bstar-media-play', e => {   // a song started (music-player.js)
+    for (const p of players) if (p.root.querySelector('video') !== e.detail) p.pause();
+  });
 
   function scan() {
     for (const p of [...players]) {

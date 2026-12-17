@@ -440,11 +440,28 @@ models:
       --temporal-tiling --sampling-method euler --steps 8 --cfg-scale 1.0
       -W 640 -H 352 --video-frames 121 --fps 24
 
+  # Songs for the chat page (docs/pages/guides/music.md): ACE Music V1 Flash (ACE Music's community
+  # licence) on ComfyUI since 2026-12-16, Comfy-Org's int8 checkpoint (models/pull.sh music). Its language
+  # model plans the song and writes its music tokens, then the diffusion model makes the sound in 15
+  # steps; 48 kHz stereo, about 1.25 times the song's length (a 4-minute song about 5 minutes). Open
+  # WebUI's generate_music tool sends gateway/comfyui/ace-music.json (gateway/open-webui/music.py), and
+  # keeps songs to 4 minutes: memory grows with the length (7 GiB loaded, 27.4 at a 4-minute song's
+  # steps, held until it unloads; docs/pages/knowledge/ace-music.md).
+  ace-music:
+    name: "Music: ACE Music V1 Flash"
+    description: "Makes songs with vocals in many languages, or instrumental music, up to 4 minutes. About 1.25 times the song's length."
+    ttl: 900
+    capacities: {mem: 28}     # 27.4 at peak, a 4-minute song
+    evict_cost: 5              # unloading it mid-song loses the song, as for a video: unloaded last
+    cmd: comfyui-run ${MODEL_ID} ${PORT} /models/Comfy-Org/ACE-Music-V1-Flash
+    checkEndpoint: /system_stats
+    unloadTimeout: 60
+
 # Which models share pollux is decided by memory (llama-swap's capacity router; README, "Sharing
 # memory"). Each model declares its size in GiB (capacities.mem); any set whose sizes add up to at most
 # the pool stays loaded together: Qwen4 beside any one image model (up to 88) or beside Z-Image and
-# UnCanny (90), but not beside a video model (98-107); gpt-oss-120b beside UnCanny (89) or Z-Image
-# (81). A model that doesn't fit unloads the cheapest
+# UnCanny (90) or ACE Music (82), but not beside a video model (98-107) or ACE Music and an image model
+# (96-116); gpt-oss-120b beside UnCanny (89) or Z-Image (81). A model that doesn't fit unloads the cheapest
 # set of idle models (lowest summed evict_cost, then the fewest); a request waits rather than unload
 # one that is still answering. A video model looks idle to llama-swap while it works (gateway/videos.py
 # only checks on the job now and then), so it costs the most to unload.

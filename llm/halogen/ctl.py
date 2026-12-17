@@ -140,6 +140,9 @@ MODELS = {
     # Ideogram 4.6 dev on ComfyUI (pollux's ideogram-4.6): its int8 model, Qwen3-VL 8B and FLUX.2's
     # decoder, all from Ideogram's own ComfyUI repository (models/pull.sh ideogram).
     "ideogram-ai/Ideogram-4.6-dev-Comfy": {"engine": "comfyui"},
+    # ACE Music V1 Flash on ComfyUI (pollux's ace-music, the chat page's songs): Comfy-Org's int8
+    # checkpoint, the language model, diffusion model and decoder in one file (models/pull.sh music).
+    "Comfy-Org/ACE-Music-V1-Flash": {"engine": "comfyui"},
 }
 MODEL_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 

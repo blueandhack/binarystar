@@ -78,7 +78,7 @@ A model that isn't loaded adds its loading time (Qwen3.8 Flash-Next takes all of
 
 ## Media and code
 
-Video: turn on **Video** in the **+** menu beside the message box, where you can also pick the video model (see [Video](video.md)). Pictures: turn on **Image** in the **+** menu beside the message box and ask for a picture, or for a change to one in the chat or one you attach (see [Images](images.md)).
+Video: turn on **Video** in the **+** menu beside the message box, where you can also pick the video model (see [Video](video.md)). Songs: just ask; there is no toggle (see [Music](music.md)). Pictures: turn on **Image** in the **+** menu beside the message box and ask for a picture, or for a change to one in the chat or one you attach (see [Images](images.md)).
 
 The **+** menu (since 2026-12-15) is in groups: Tool Permissions; Upload Files, Capture and Attachments; Tools, Skills and Web Search; then, under a hairline, Image and Video. Each of those two has its own rows set in beneath it, shown only while it is on: **Size**, **Pose** and **References** under Image, **Size** under Video. The choices in them are kept while hidden. Open WebUI's own rows are only reordered, not moved (`gateway/open-webui/brand/custom.css`).
 

@@ -9,7 +9,7 @@ Two MINISFORUM MS-S1 MAX machines serve local models through one OpenAI-compatib
 | Build a lab | [Prepare the hardware](start/hardware.md) → [Run one box](start/one-box.md) → [Connect both](start/two-nodes.md) |
 | Start a chat | [Choose a model](guides/choosing.md) · [Use chat and tools](guides/chat.md) · [See what temporary chats keep](guides/temporary-chats.md) |
 | Work with code | [Connect an app](guides/clients.md) · [Use the models’ terminal](guides/terminal.md) · [Check tool permissions](guides/chat.md#tool-approvals) |
-| Make something | [Generate or edit images](guides/images.md) · [Make a video with sound](guides/video.md) · [Export a reply](guides/chat.md#export-buttons) |
+| Make something | [Generate or edit images](guides/images.md) · [Make a video with sound](guides/video.md) · [Make a song](guides/music.md) · [Export a reply](guides/chat.md#export-buttons) |
 | Manage a running lab | [Open the hub](guides/hub.md) · [Get more models](guides/models.md) · [Set up monitoring](operations/monitoring.md) · [Review updates](operations/updates.md) |
 | Run a larger model | [Check memory](architecture/memory.md) · [Use cluster mode](start/cluster.md) |
 | Fix a problem | [Check status](operations/status.md) · [Troubleshoot](operations/troubleshooting.md) · [Restore a backup](operations/backups.md) |

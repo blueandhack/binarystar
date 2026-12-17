@@ -492,4 +492,22 @@ edit("routers/videos.py",
      "            _binarystar_progress.video_job(job)\n\n"
      "        if job.get('status') != 'completed':\n")
 
-print("patch.py: temporary chats (and their machine), the VPN badge's route, the picture size, poses, references and progress patched")
+
+# Songs (music.py, with gateway/comfyui/ace-music.json beside it): the generate_music tool, for admins
+# and users with the Video permission (a song takes pollux for minutes, as a video does). Unlike the
+# picture and video tools it needs no + menu toggle: the model makes a song when asked for one.
+shutil.copy(HERE / "music.py", APP / "utils" / "binarystar_music.py")
+shutil.copy(HERE / "ace-music.json", APP / "utils" / "binarystar_music.json")
+edit("utils/tools.py",
+     "        builtin_functions.append(generate_video)\n",
+     "        builtin_functions.append(generate_video)\n\n"
+     "    from open_webui.utils.binarystar_music import generate_music, offered as music_offered\n\n"
+     "    if (\n"
+     "        is_builtin_tool_enabled('music_generation')\n"
+     "        and music_offered()\n"
+     "        and get_model_capability('music_generation')\n"
+     "        and await has_user_permission('video_generation')\n"
+     "    ):\n"
+     "        builtin_functions.append(generate_music)\n")
+
+print("patch.py: temporary chats (and their machine), the VPN badge's route, the picture size, poses, references, progress and songs patched")

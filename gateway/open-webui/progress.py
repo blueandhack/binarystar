@@ -1,4 +1,4 @@
-"""How far along a picture or a video is, and when it will be done (brand/progress.js draws it).
+"""How far along a picture, a video or a song is, and when it will be done (brand/progress.js draws it).
 
 A picture takes 20 s to a minute on pollux, a video minutes; Open WebUI shows only "Creating image",
 or nothing at all for the image tool, until it is done. This follows each job while it runs:
@@ -7,6 +7,8 @@ or nothing at all for the image tool, until it is done. This follows each job wh
 - gateway/videos.py passes on sd-server's stage and step, read where Open WebUI checks a video job
   (routers/videos.py).
 - sd-server's pictures say nothing until they are done: only the time so far, and the estimate.
+- A song (music.py) has two passes: its music tokens, then the diffusion model's 15 steps. The first
+  ends the sampling; the second is part of the rest.
 
 Time left. While it samples: the time per step so far, times the steps left, plus how long the rest
 (decoding, saving) took the last few times for the same model and size (never under a second: the
@@ -48,12 +50,13 @@ JOB = contextvars.ContextVar("binarystar_progress_job", default=None)
 JOBS = {}               # the running jobs: id -> Job
 FILE = DATA_DIR / "binarystar-timings.json"
 KEEP = 5                # earlier jobs remembered per kind
-REST = {"picture": 4, "edit": 4, "video": 15}   # decoding and saving, until a job of that kind has run
+REST = {"picture": 4, "edit": 4, "video": 15, "song": 40}   # what follows sampling, until a job of that kind has run
 SHORTEST = 1.0          # a shorter rest is a late step message (a busy event loop), not a real one
 # The start lines are matched word for word by brand/progress.js. {by} is " by <model>", or nothing.
 WORDS = {"picture": ("Making the picture", "Picture made{by} in {t}", "The picture stopped after {t}{on}"),
          "edit": ("Changing the picture", "Picture changed{by} in {t}", "The change stopped after {t}{on}"),
-         "video": ("Making the video", "Video made{by} in {t}", "The video stopped after {t}{on}")}
+         "video": ("Making the video", "Video made{by} in {t}", "The video stopped after {t}{on}"),
+         "song": ("Making the song", "Song made{by} in {t}", "The song stopped after {t}{on}")}
 
 try:
     TIMINGS = json.loads(FILE.read_text())

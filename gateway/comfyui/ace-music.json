@@ -1,0 +1,118 @@
+{
+ "1": {
+  "class_type": "CheckpointLoaderSimple",
+  "inputs": {
+   "ckpt_name": "ace_music_v1_flash_int8_convrot.safetensors"
+  }
+ },
+ "6": {
+  "class_type": "AceMusicFlashGenerateABC",
+  "inputs": {
+   "clip": [
+    "1",
+    1
+   ],
+   "caption": "",
+   "lyrics": "",
+   "duration": 120,
+   "seed": 0,
+   "max_abc_tokens": 8192,
+   "plan_mode": "generate",
+   "loop_depth": 2
+  }
+ },
+ "7": {
+  "class_type": "TextEncodeAceMusicFlash",
+  "inputs": {
+   "clip": [
+    "1",
+    1
+   ],
+   "caption": "",
+   "lyrics": "",
+   "duration": 120,
+   "seed": 0,
+   "use_abc": false,
+   "plan_mode": "use supplied plan",
+   "plan_mode.plan": [
+    "6",
+    1
+   ],
+   "abc": [
+    "6",
+    0
+   ],
+   "loop_depth": 2
+  }
+ },
+ "8": {
+  "class_type": "EmptyAceMusicFlashLatentAudio",
+  "inputs": {
+   "seconds": [
+    "7",
+    1
+   ],
+   "batch_size": 1
+  }
+ },
+ "9": {
+  "class_type": "ConditioningZeroOut",
+  "inputs": {
+   "conditioning": [
+    "7",
+    0
+   ]
+  }
+ },
+ "10": {
+  "class_type": "KSampler",
+  "inputs": {
+   "model": [
+    "1",
+    0
+   ],
+   "seed": 0,
+   "steps": 15,
+   "cfg": 1.0,
+   "sampler_name": "ab3",
+   "scheduler": "simple",
+   "positive": [
+    "7",
+    0
+   ],
+   "negative": [
+    "9",
+    0
+   ],
+   "latent_image": [
+    "8",
+    0
+   ],
+   "denoise": 1.0
+  }
+ },
+ "11": {
+  "class_type": "VAEDecodeAudio",
+  "inputs": {
+   "samples": [
+    "10",
+    0
+   ],
+   "vae": [
+    "1",
+    2
+   ]
+  }
+ },
+ "13": {
+  "class_type": "SaveAudioMP3",
+  "inputs": {
+   "audio": [
+    "11",
+    0
+   ],
+   "filename_prefix": "songs/song",
+   "quality": "V0"
+  }
+ }
+}

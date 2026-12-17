@@ -92,7 +92,8 @@ COMFYUI = REPO / "gateway" / "comfyui"
 # key), which for the width and height left every picture at the workflow's 1024x1024.
 COMFYUI_NODES = [{"type": "prompt", "key": "prompt", "node_ids": ["5"]},
                  {"type": "seed", "key": "noise_seed", "node_ids": ["8"]}]
-IMAGE_MODELS = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "qwen-image-2.1-nsfw", "ideogram-4.6", "chroma-uncanny", "minimax-h3", "minimax-h3-nsfw", "ltx-2.5"}    # the last three make video
+IMAGE_MODELS = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "qwen-image-2.1-nsfw", "ideogram-4.6", "chroma-uncanny", "minimax-h3", "minimax-h3-nsfw", "ltx-2.5",
+                "ace-music"}    # minimax-h3, -nsfw and ltx-2.5 make video; ace-music songs (open-webui/music.py), no connection
 IMAGE_CONNECTIONS = [
     # The Image menu (+ -> Image) lists these in this order, under their names as headings (Everyday,
     # Photo looks, Older, Adults only), each model by its model_names entry (patch.py; else its id).

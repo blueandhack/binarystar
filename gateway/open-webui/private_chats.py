@@ -78,7 +78,7 @@ TEMPORARY_CHAT_TOOLS = {
     'search_memories', 'list_memory_paths', 'read_memory_path', 'list_memories',
     'search_notes', 'view_note',
     'search_web', 'fetch_url',
-    'generate_image', 'generate_video', 'execute_code',
+    'generate_image', 'generate_video', 'generate_music', 'execute_code',
     'view_skill', 'read_skill_file', 'grep_skill_files',
     'list_automations', 'search_tasks',
     'search_channels', 'search_channel_messages', 'view_channel_message',

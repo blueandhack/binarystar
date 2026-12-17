@@ -7,6 +7,7 @@
 #   ./models/pull.sh stt         # only the chat page's speech to text, Cohere Transcribe 2 (2.4GB)
 #   ./models/pull.sh images      # only the image models (~80GB)
 #   ./models/pull.sh ideogram    # Ideogram 4.6 dev for the chat page (~19GB; accept its licence on Hugging Face first)
+#   ./models/pull.sh music       # ACE Music V1 Flash, the chat page's songs (~7GB)
 #   ./models/pull.sh rapid       # Phr00t's Qwen-Image-Edit Rapid AIO, SFW and NSFW (~57GB down, ~41GB kept)
 #   ./models/pull.sh nsfw        # Qwen-Image 2.1 with an NSFW LoRA, admins only (~8GB, plus images' Qwen-Image 2.1)
 #   ./models/pull.sh poses       # draw the chat page's Pose picker again (models/poses; needs make gateway)
@@ -260,6 +261,13 @@ img_ideogram() {
   get "$repo" 'text_encoders/qwen3vl_8b_int8_convrot.safetensors'
   get "$repo" 'vae/flux2-vae.safetensors'
 }
+# ACE Music V1 Flash for the chat page's songs (pollux.yaml's ace-music), on ComfyUI: Comfy-Org's int8
+# checkpoint, one file with the language model, diffusion model and decoder (~6.9 GB). ACE Music's
+# community licence: an "ACE Music" link where people make or play the music (the chat page's player
+# has it), no use of the songs to train other models (docs/pages/guides/music.md).
+music() {
+  get Comfy-Org/ACE-Music-V1-Flash 'checkpoints/ace_music_v1_flash_int8_convrot.safetensors'
+}
 img_nsfw() {
   local lora=qwen2_1-femaledVaginus-nsfw-v1_3-fine_L22-31.safetensors
   get Comfy-Org/Qwen-Image-2.1 'diffusion_models/qwen_image_2.1_int8_convrot.safetensors'
@@ -393,10 +401,11 @@ case "${1:-}" in
   phase1)  gpt_oss; coder; fast ;;
   fast)    fast ;;
   castor)  coder; qwen4; halogen_qwen4; minimax ;;
-  pollux)  gpt_oss; halogen_qwen4; flash_unc; embedder; reranker; helper; stt; img_edit; img_fast; img_q21; img_ideogram; img_photo ;;
+  pollux)  gpt_oss; halogen_qwen4; flash_unc; embedder; reranker; helper; stt; img_edit; img_fast; img_q21; img_ideogram; img_photo; music ;;
   stt)     stt ;;
   images)  img_edit; img_fast; img_q21; img_ideogram; img_photo; img_poses || true; img_references || true ;;
   ideogram) img_ideogram ;;
+  music)   music ;;
   rapid)   img_rapid ;;
   nsfw)    img_q21; img_nsfw ;;
   poses)   img_poses ;;

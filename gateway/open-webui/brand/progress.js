@@ -1,7 +1,8 @@
 /* Binary Star on the chat page: how far along a picture or video is, and when it will be done.
 
    While one is being made, its message shows the status line the server sends at the start
-   ("Making the picture", "Changing the picture", "Making the video"; gateway/open-webui/progress.py).
+   ("Making the picture", "Changing the picture", "Making the video", "Making the song";
+   gateway/open-webui/progress.py).
    Under that line this draws a bar and the numbers, asked each second from
    GET /api/binarystar/progress: the percent, the time left, the sampling step, the time so far.
    With no estimate yet (the first job of its model and size, or past the usual time) the bar runs
@@ -12,7 +13,8 @@
 (() => {
   const ROUTE = '/api/binarystar/progress';
   const EVERY = 1000;
-  const WORDS = { 'Making the picture': 'picture', 'Changing the picture': 'edit', 'Making the video': 'video' };
+  const WORDS = { 'Making the picture': 'picture', 'Changing the picture': 'edit', 'Making the video': 'video',
+    'Making the song': 'song' };
   const send = window.fetch;
   let asking = false;
 
@@ -30,7 +32,9 @@
     const out = [];
     if (job.percent != null) out.push(`${job.percent}%`);
     if (job.left != null) out.push(timeLeft(job.left));
-    if (job.stage === 'sampling' && job.steps) out.push(`step ${job.step} of ${job.steps}`);
+    // a song's first pass is its music tokens (thousands), the second its 15 steps (music.py)
+    if (job.stage === 'sampling' && job.steps > 100) out.push(`token ${job.step} of ${job.steps}`);
+    else if (job.stage === 'sampling' && job.steps) out.push(`step ${job.step} of ${job.steps}`);
     else if (job.stage === 'finishing') out.push('finishing');
     else if (job.stage === 'starting') out.push('loading');
     out.push(`${clock(job.elapsed)} so far`);

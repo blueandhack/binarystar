@@ -49,7 +49,7 @@ From the Mac or either box, run `./host/status.py --watch` to check both hosts e
 | Hardware | [3D-printable two-tier shelf for the MS-S1 MAX](shelf/README.md) |
 | Architecture | [Layout](docs/pages/architecture/layout.md) · [Network](docs/pages/architecture/network.md) · [Firewall](docs/pages/architecture/access.md) · [Sharing memory](docs/pages/architecture/memory.md) |
 | Chat | [Choosing a model](docs/pages/guides/choosing.md) · [Chat page settings](docs/pages/guides/chat.md) · [The models’ terminal](docs/pages/guides/terminal.md) · [Temporary chats](docs/pages/guides/temporary-chats.md) · [VPN for the chat page’s tools](docs/pages/guides/vpn.md) |
-| Media | [Images](docs/pages/guides/images.md) · [Video](docs/pages/guides/video.md) |
+| Media | [Images](docs/pages/guides/images.md) · [Video](docs/pages/guides/video.md) · [Music](docs/pages/guides/music.md) |
 | Operations | [Hub](docs/pages/guides/hub.md) · [NAS storage](docs/pages/operations/storage.md) · [Backups](docs/pages/operations/backups.md) · [Updates and vulnerabilities](docs/pages/operations/updates.md) |
 | Reference | [Commands](docs/pages/reference/commands.md) · [Configuration](docs/pages/reference/settings.md) · [Endpoints](docs/pages/reference/endpoints.md) |
 | Benchmarks | [Speed](docs/pages/knowledge/speed.md) · [Edits](docs/pages/knowledge/edits.md) · [Engines](docs/pages/knowledge/engines.md) · [Images](docs/pages/knowledge/image-tests.md) · [Video](docs/pages/knowledge/video-tests.md) |

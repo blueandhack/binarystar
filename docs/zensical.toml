@@ -27,6 +27,7 @@ nav = [
     { "Temporary chats" = "guides/temporary-chats.md" },
     { "Images" = "guides/images.md" },
     { "Video" = "guides/video.md" },
+    { "Music" = "guides/music.md" },
   ] },
   { "Architecture" = [
     { "Repository layout" = "architecture/layout.md" },
@@ -54,6 +55,7 @@ nav = [
     { "Engines" = "knowledge/engines.md" },
     { "Image benchmarks" = "knowledge/image-tests.md" },
     { "Video benchmarks" = "knowledge/video-tests.md" },
+    { "ACE Music tests" = "knowledge/ace-music.md" },
     { "Uncensored models" = "knowledge/uncensored.md" },
     { "Pi-adapted Qwen4" = "knowledge/pi.md" },
     { "Swift-Qwen4" = "knowledge/swift.md" },
