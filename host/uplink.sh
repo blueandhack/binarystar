@@ -86,9 +86,13 @@ identity() {   # this box's link address from /etc/hosts (<hostname>-link), and 
   esac
 }
 
-eth_ports() {  # physical, wired: has a device, not wireless
+eth_ports() {  # physical, wired: has a device, not wireless, not a Thunderbolt cable
   local i
   for i in /sys/class/net/*; do
+    # thunderbolt-net (thunderbolt0, 1...) loads by itself when a USB4 or Thunderbolt cable joins the
+    # boxes. It is for tests, not the link: counted here, each box could put its link address on a
+    # different cable and the boxes would lose each other.
+    [ "$(basename "$(readlink -f "$i/device/subsystem" 2>/dev/null)")" = thunderbolt ] && continue
     [ -e "$i/device" ] && [ ! -d "$i/wireless" ] && [ "$(cat "$i/type" 2>/dev/null)" = 1 ] && basename "$i"
   done
 }

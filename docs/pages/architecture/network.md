@@ -21,6 +21,7 @@ Both boxes cabled: each uses its own. Measured with a cable on pollux pulled and
 - Open connections keep their path; new ones take the new path. `sudo ss -K dst <NAS address> dport = 2049` moves the NAS mount to the cable at once (it reconnects by itself).
 - A client has no IPv6 internet (the router can't route IPv6 to the link), so programs use IPv4 through the cable at once.
 - Nothing goes into netplan: the ports run DHCP from the installer's `en*` rule. `sudo ./host/uplink.sh uninstall` removes the service and its routes and rules.
+- Thunderbolt and USB4 cables between the boxes are not link candidates. Linux loads `thunderbolt-net` for them by itself at boot, and its `thunderbolt0` and `thunderbolt1` look like Ethernet ports. On 2026-12-17, after a reboot with two cables in, pollux put its link address on one of them while castor kept the 10 GbE port, and the boxes lost each other until the driver was unloaded. `uplink.sh` now skips any port on the Thunderbolt bus; give such a port a test address by hand (`sudo ip addr add 10.77.20.1/30 dev thunderbolt0`).
 
 Measured 2026-12-06 with the cable on pollux: Hugging Face downloads 108–110 MB/s on both boxes (castor through pollux), NAS writes 76 MB/s, NAS ping 0.2–1 ms (was 60 ms). Copies to the NAS are capped just under the link (`nas.sh`: 60 MB/s on a cable, 12 MB/s on Wi-Fi), because an uncapped rsync to NFS buffers tens of GB in memory and stalls every other write on the box.
 
