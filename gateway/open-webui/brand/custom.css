@@ -309,7 +309,9 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  #controls-container .terminal-view .xterm{padding-top:6px}
  .bstar-keys{display:flex;flex:none;overflow-x:auto;scrollbar-width:none;border-top:1px solid var(--bstar-ink);background:var(--app-bg)}
  .bstar-keys::-webkit-scrollbar{display:none}
- .bstar-keys button{flex:1 0 auto;min-width:44px;height:44px;padding:0 10px;border-inline-end:1px solid var(--bstar-hair);
+ .bstar-keys svg{display:block;width:18px;height:18px;flex:none}
+ .bstar-keys button{display:inline-flex;align-items:center;justify-content:center;
+  flex:1 0 auto;min-width:44px;height:44px;padding:0 10px;border-inline-end:1px solid var(--bstar-hair);
   color:var(--bstar-ink);font:500 14px/1 var(--font-mono);letter-spacing:.02em}
  .bstar-keys button:is([aria-pressed=true],:active){opacity:1;background:var(--bstar-ink);color:var(--app-bg)}
  .bstar-keys button:disabled{opacity:.35;background:none;color:var(--bstar-ink)}
@@ -725,10 +727,20 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  #model-selector-list>button>div:first-child>div:first-child>.shrink-0:has(>.sr-only){display:contents}
  #model-selector-list>button>div:first-child>div:first-child>.shrink-0:has(>.sr-only)>div{display:none}
  #model-selector-list>button>div:first-child>div:first-child>.shrink-0>.sr-only{position:static;width:auto;height:auto;margin:0;
-  overflow:hidden;clip:auto;clip-path:none;white-space:normal;flex-basis:100%;padding-inline-start:26px;font-size:12px;
+  overflow:hidden;clip:auto;clip-path:none;white-space:normal;flex-basis:100%;padding-inline-start:32px;font-size:12px;
   line-height:1.35;color:var(--bstar-mute);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
- #model-selector-list [class*="group-hover/item:opacity-100"]{opacity:.55}
+ #model-selector-list [class*="group-hover/item:opacity-100"]{opacity:.7}
  div:has(>.group>#model-selector-list)>.justify-end>button.text-\[0\.65rem\]{font-size:13px;padding-inline:12px}
+ /* and its icons at a phone's size, not a pointer's (Open WebUI draws them at 11-18 px): the search
+    glass, Compare and Settings 20 px, the filter's chevron 14 px beside 14 px text, each model's
+    picture 24 px (its description indented to match), More 22 px, the tick and Eject 18 px */
+ body>div:has(>* #model-selector-list) div:has(>input)>svg,
+ body>div:has(>* #model-selector-list) button:is([aria-label=Compare],[aria-label=Settings]) svg{width:20px!important;height:20px!important}
+ body>div:has(>* #model-selector-list) button.max-w-32{font-size:14px}
+ body>div:has(>* #model-selector-list) button.max-w-32>svg{width:14px;height:14px}
+ #model-selector-list>button img.size-4{width:24px;height:24px}
+ #model-selector-list [aria-label="More Options"] svg{width:22px;height:22px;stroke-width:2.6}
+ #model-selector-list>button>.ms-auto svg.size-3{width:18px;height:18px}
  /* On a phone the description takes one line, not two: a row is 60 px instead of 74 to 150, and
     with the taller sheet every model shows at once (five or six did, the rest a scroll away) */
  #model-selector-list>button>div:first-child>div:first-child>.shrink-0>.sr-only{-webkit-line-clamp:1}

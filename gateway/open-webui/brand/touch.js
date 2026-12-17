@@ -458,10 +458,15 @@
   };
   let ctrl = null;                                   // the Ctrl key while it holds for the next key
   const disarm = () => { ctrl?.setAttribute('aria-pressed', 'false'); ctrl = null; };
+  // The arrows drawn, not typed: as text they sat low in their keys and small (a font puts ↑ on
+  // its baseline, and the fallback fonts each differently).
+  const ARROWS = { '↑': 'M12 19V5M6 11l6-6 6 6', '↓': 'M12 5v14M6 13l6 6 6-6', '←': 'M19 12H5M11 6l-6 6 6 6', '→': 'M5 12h14M13 6l6 6-6 6' };
   const button = (label, name, pressed) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = label;
+    if (ARROWS[label]) b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" ' +
+      `stroke-linejoin="round" aria-hidden="true"><path d="${ARROWS[label]}"/></svg>`;
+    else b.textContent = label;
     b.setAttribute('aria-label', name);
     if (pressed !== undefined) b.setAttribute('aria-pressed', String(pressed));
     b.addEventListener('mousedown', e => e.preventDefault());       // keep the keyboard up
