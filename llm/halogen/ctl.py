@@ -118,6 +118,15 @@ MODELS = {
                 "HALOGEN_CTX": "1048576"},
         "variants": QWEN4_VARIANTS,
     },
+    # Bottlecap AI's ThinkingCap-Qwen4 as a Halogen checkpoint (castor's qwen4-35b-thinkingcap, on trial
+    # beside Everyday since 2026-12-16; docs/pages/knowledge/thinkingcap.md): the official Qwen4
+    # fine-tuned to stop thinking sooner on hard questions, built and calibrated as Swift above.
+    "local/halogen-qwen4-35b-a3b-thinkingcap": {
+        "tokenizer": True,
+        "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-thinkingcap.hgn", "HALOGEN_VISION_TOWER": "1",
+                "HALOGEN_CTX": "1048576"},
+        "variants": QWEN4_VARIANTS,
+    },
     # The same model on Gufo (qwen4-35b before 2026-12-09; castor.yaml has the line to go back).
     "SC117/Qwen4-35B-A3B-abliterated-UD-GGUF": {
         "engine": "gufo",

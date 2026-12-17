@@ -5,6 +5,7 @@ After [Phase 2](../start/two-nodes.md), the chat menu offers six models and a [b
 | Menu entry | API ID | When to use it |
 |---|---|---|
 | Everyday: Qwen4 35B | `qwen4-35b-a3b` | Chat, code, agents and pictures. [Swift-Qwen4](../knowledge/swift.md) has a 1M-token context shared across active chats on that copy. |
+| Shorter thinking: Qwen4 35B ThinkingCap | `qwen4-35b-thinkingcap` | On trial: Everyday tuned to stop thinking sooner. Try it where Everyday thinks long; same accuracy in [our tests](../knowledge/thinkingcap.md). |
 | Think harder: Qwen3.8 Flash-Next | `qwen3.8-flash-next` | Everyday got a hard problem wrong. The first answer waits ~45 s while it loads. |
 | Second opinion: gpt-oss 120B | `gpt-oss-120b` | To check an answer with a different model family. |
 | No refusals: Qwen4 35B | `qwen4-35b` | Everyday refused or hedged (see [Uncensored models](../knowledge/uncensored.md)). |

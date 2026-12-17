@@ -1179,6 +1179,7 @@ ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;ma
  <table class="gt">
   <tr><th>For</th><th>Model id</th><th>Box</th><th>Why</th></tr>
   <tr><td>Agents, coding, everyday chat</td><td><code>qwen4-35b-a3b</code></td><td>castor</td><td>The first choice. ~160 tok/s, answers start at once, 1M context, reads images, reliable tool calls.</td></tr>
+  <tr><td>Everyday, with shorter thinking (on trial)</td><td><code>qwen4-35b-thinkingcap</code></td><td>castor</td><td>The same Qwen4 tuned to stop thinking sooner on hard questions: as accurate as <code>qwen4-35b-a3b</code> in our tests, with about half the thinking on the hardest. ~165 tok/s, 1M context, reads images. Built here.</td></tr>
   <tr><td>Hard problems</td><td><code>qwen3.8-flash-next</code></td><td>castor</td><td>A bigger, smarter model at ~100 tok/s. Takes all of castor; the first request waits ~45 s.</td></tr>
   <tr><td>A whole codebase or book in one prompt</td><td><code>qwen3.8-flash-next-1m</code></td><td>castor</td><td>Flash-Next stretched to 1M tokens. Slightly worse on short prompts, so use it only for long ones. <code>qwen4-35b-a3b</code> also takes 1M and reads faster.</td></tr>
   <tr><td>Chat while castor is busy</td><td><code>qwen4-35b-a3b-pollux</code></td><td>pollux</td><td>The same Qwen4, always on pollux. <code>qwen4-35b-a3b</code> already moves here by itself while castor's copy is answering; use this id to keep an agent on pollux.</td></tr>
@@ -1457,6 +1458,7 @@ const GM=[
  {id:'qwen4-35b-pollux',name:'Qwen4 35B uncensored (pollux)',ctx:1048576,out:32768,think:1,img:1},
  {id:'qwen3.8-flash-next-uncensored',name:'Qwen3.8 Flash-Next uncensored',ctx:262144,out:32768,think:1},
  {id:'qwen4-35b-cyber',name:'Qwen4 35B Cyber',ctx:1048576,out:32768,think:1,img:1},
+ {id:'qwen4-35b-thinkingcap',name:'Qwen4 35B ThinkingCap',ctx:1048576,out:32768,think:1,img:1},
  {id:'qwen4-35b-pi',name:'Qwen4 35B for pi',ctx:1048576,out:32768,think:1,img:1},
  {id:'qwen4-35b-pi-uncensored',name:'Qwen4 35B for pi, uncensored',ctx:1048576,out:32768,think:1,img:1},
  {id:'qwen4-35b-pi-pollux',name:'Qwen4 35B for pi (pollux)',ctx:1048576,out:32768,think:1,img:1},

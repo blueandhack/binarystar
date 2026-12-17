@@ -109,6 +109,25 @@ models:
     checkEndpoint: /v1/models
     unloadTimeout: 60
 
+  qwen4-35b-thinkingcap:
+    name: "Shorter thinking: Qwen4 35B ThinkingCap"
+    description: "On trial: Everyday's Qwen4 tuned to stop thinking sooner on hard questions. Same accuracy in our tests, about half the thinking on the hardest. ~165 tok/s, 1M context, reads images."
+    capabilities:
+      context: 1048576
+      in: [text, image]
+      tools: true
+    # Bottlecap AI's ThinkingCap-Qwen4-35B-A3B (Apache-2.0) on Halogen: a checkpoint built here with
+    # `halogen quant` from the author's BF16 weights, calibrated as Swift's (docs/pages/knowledge/thinkingcap.md),
+    # started through halogen-ctl (ctl.py has its settings). Thinking on by default, 1M context, reads
+    # images (the stock vision tower), Peonist's draft head v2. Tested 2026-12-16 against Everyday
+    # (Swift) on the same 120 MMLU-Pro and 60 HumanEval items: 97 and 58 right for both, 16% and 14%
+    # fewer tokens, 58% fewer on the 13 questions Swift thought longest about; 177/103/276 tok/s.
+    capacities: {mem: 44}     # 24.9 GPU (8-bit context, kv8) + 18.4 weights in the file cache (Halogen 0.23.5)
+    evict_cost: 1
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-thinkingcap kv8
+    checkEndpoint: /v1/models
+    unloadTimeout: 60
+
   qwen4-35b-pi:
     name: "Pi agent: Qwen4 35B"
     description: "The official Qwen4 with harness-hub's adapter for the pi coding agent, trained to solve tasks in fewer tokens. ~150 tok/s, 1M context, reads images."
