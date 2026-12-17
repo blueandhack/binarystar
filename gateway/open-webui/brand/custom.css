@@ -282,7 +282,8 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  #message-input-container div.overflow-x-auto:has(button){min-width:44px;flex-shrink:0}
  #message-input-container [aria-label^="Selected model"],#message-input-container [aria-label^="Selected model"] *{font-size:14px}
  #message-input-container [aria-label="Model controls"]{margin-inline-end:0}
- [aria-label="Scroll to bottom"]{min-width:44px;min-height:44px}
+ /* (its arrow, a block, stayed in the top left corner once the button grew: centred) */
+ [aria-label="Scroll to bottom"]{min-width:44px;min-height:44px;display:grid;place-items:center}
  /* A notification's close (22 px) and the agent's to-do list's fold (20 px, its chevron 10 px):
     44 px targets, with margins that keep the toast and the list's head their own size */
  [aria-label="Dismiss notification"]{min-width:44px;min-height:44px;margin:-11px -11px -11px 0}
