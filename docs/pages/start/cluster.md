@@ -28,7 +28,7 @@ To switch it on, wait for chats, image jobs and video jobs to finish, then:
 
 To switch it off, run `./cluster/down.sh` on each box, as for the other cluster models.
 
-Each half holds about 105 GiB of the 114 GiB GPU limit, so nothing else loads beside it: not even pollux's helper and embedding models, so chat titles and document search wait too. One chat at a time gets DSpark's speculative decoding. While more are running, the engine takes plain steps, about 14 tokens/s each. That limit works around an engine bug that put stray tokens into replies when several chats drafted at once ([the details](../knowledge/deepseek.md#the-stray-tokens)). Remove it only after an engine commit fixes [the upstream issue](https://github.com/hyukudan/strix-halo-engine-lab/issues/1590).
+Each half holds about 112 GiB of the 114 GiB GPU limit, so nothing else loads beside it: not even pollux's helper and embedding models, so chat titles and document search wait too. One chat at a time gets DSpark's speculative decoding. While more are running, the engine takes plain steps, about 14 tokens/s each. That limit works around an engine bug that put stray tokens into replies when several chats drafted at once ([the details](../knowledge/deepseek.md#the-stray-tokens)). Remove it only after an engine commit fixes [the upstream issue](https://github.com/hyukudan/strix-halo-engine-lab/issues/1590).
 
 ## Measured performance
 
