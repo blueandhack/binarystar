@@ -15,7 +15,7 @@ RUN apk add --no-cache curl tar \
 # Upstream builds it on Ubuntu 24.04 since master-1217 (26.04 before); the image here is newer than
 # both, so either runs. A new SD_CPP_VERSION needs that release's SHA-256 (README, "Images").
 FROM alpine:3@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS sd
-ARG SD_CPP_VERSION=master-1257-9496c7b
+ARG SD_CPP_VERSION=master-1260-4aaf34b
 ARG SD_CPP_UBUNTU=24.04
 ARG SD_CPP_SHA256=7530cc427e7e65862d0681a57bdaa75b56bb89ed7ad11ac8eb53495ddea42f59
 RUN apk add --no-cache curl unzip \
