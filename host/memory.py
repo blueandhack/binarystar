@@ -9,8 +9,9 @@ in its diagram (each model's GPU memory, each service's RAM) and on each box's c
               same memory the hub's GPU total counts. A process is matched to a llama-swap model
               by the port it serves: --port, --listen-port or -p on its command line, or
               HALOGEN_API_PORT in its environment (Halogen serves on an inner port and llama-swap
-              talks to it through that one). Cluster mode is "cluster": llama-server on :8081 on
-              castor, rpc-server on :50052 on pollux. Anything else holding GPU memory is listed
+              talks to it through that one). Cluster mode is "cluster": llama-server (or DeepSeek's
+              engine, --http-port) on :8081 on castor, rpc-server on :50052 or DeepSeek's second
+              half (tcp-listen:50060) on pollux. Anything else holding GPU memory is listed
               by its process name.
   RAM         per container, from its cgroup: memory in use less the file cache it could drop
               (what docker stats shows). GPU memory is not in it, so the two never count twice.
@@ -43,7 +44,7 @@ import urllib.request
 REPO = pathlib.Path(__file__).resolve().parent.parent
 OUT = REPO / "ops" / "textfile" / "bstar_memory.prom"
 SWAP = "http://127.0.0.1:8080"
-CLUSTER_PORTS = {8081: "cluster", 50052: "cluster"}     # cluster/serve.sh, cluster/rpc-worker.sh
+CLUSTER_PORTS = {8081: "cluster", 50052: "cluster", 50060: "cluster"}  # cluster/serve.sh, rpc-worker.sh, deepseek.sh
 OTHER_MIN = 256 * 2**20                                 # smaller GPU users than this are left out
 UNITS = {
     "bstar-memory.service": """[Unit]
@@ -67,7 +68,8 @@ AccuracySec=1s
 WantedBy=timers.target
 """,
 }
-PORT_FLAG = re.compile(r"^(--port|--listen-port|-p)$")
+PORT_FLAG = re.compile(r"^(--port|--listen-port|--http-port|-p)$")
+LISTEN_ARG = re.compile(r"^tcp-listen:(\d+)$")           # DeepSeek's engine: --transport tcp-listen:PORT
 UNIT = {"KiB": 2**10, "MiB": 2**20, "GiB": 2**30, "B": 1}
 
 
@@ -130,6 +132,7 @@ def ports_of(pid):
         args = pathlib.Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
         args = [a.decode(errors="replace") for a in args]
         found += [int(b) for a, b in zip(args, args[1:]) if PORT_FLAG.match(a) and b.isdigit()]
+        found += [int(m.group(1)) for a in args if (m := LISTEN_ARG.match(a))]
         env = pathlib.Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
         found += [int(e.split(b"=", 1)[1]) for e in env if e.startswith(b"HALOGEN_API_PORT=") and e[17:].isdigit()]
     except OSError:

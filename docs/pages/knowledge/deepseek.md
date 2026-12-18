@@ -1,0 +1,65 @@
+# DeepSeek V4.1 Flash on both boxes
+
+DeepSeek V4.1 Flash (checkpoint 1214) is too big for one box, even at 2 to 3 bits a weight. Since 2026-12-18 it runs in [cluster mode](../start/cluster.md#deepseek-v41-flash) on [hyukudan's engine](https://github.com/hyukudan/strix-halo-engine-lab), with hyukudan's rot-lut S2 pack: 3.7 times llama.cpp's speed on code, about twice on prose. This page records the tests behind it.
+
+## Speed
+
+One request at a time, temperature 0, thinking off, unless the row says otherwise. Tokens per second while writing.
+
+| Setup | Code | Prose | Edit | 4 chats at once, total |
+|---|---|---|---|---|
+| llama.cpp RPC, unsloth UD-IQ2_XXS (2026-12-16) | 15.6 | 15.5 | 15.6 | 33.5 |
+| hyukudan's engine, DSpark as shipped (2026-12-18) | 56.9 | 29.7 | 53.0 | 49.2 |
+| hyukudan's engine, no speculation | 24.5 | | | |
+| **hyukudan's engine with cluster mode's settings** | **57.5** | | | about 56 (14 each, no speculation) |
+| hyukudan's figures, USB4 with GPU-direct (model card) | 50.1 | 38.6 | | 90 to 103 for 8 |
+
+On real HumanEval answers with thinking on, one at a time, the engine averaged 42 tok/s. A 56,675-token prompt was read in 54 s (about 1,050 tok/s), and the answer found a code hidden in the middle of it.
+
+Neither engine is held back by the link here. llama.cpp splits the layers in turn and sends about 5 MB/s. hyukudan's engine exchanges partial results every layer, but its plain step took about 41 ms over the 10 GbE link, against the 40 ms its source quotes for the pair over USB4. Over the two Thunderbolt 5 cables, as plain network ports, a round trip was slower than over 10 GbE: 0.26 ms against 0.14 ms for 20 KB, 0.06 against 0.04 ms for 56 bytes. Faster still would need hyukudan's USB4 stream driver, which needs a newer kernel or DKMS modules, the IOMMU on and Secure Boot keys. It was not tried.
+
+## Quality
+
+The [thinking test](thinkingcap.md#thinking-test) set: 120 MMLU-Pro questions and 60 HumanEval tasks, thinking on, temperature 1.0 and top_p 1.0 (DeepSeek's recommendation), seed 1234, up to 32,768 tokens, four at a time.
+
+| | llama.cpp (2026-12-17) | hyukudan's engine, DSpark as shipped (2026-12-18) |
+|---|---|---|
+| MMLU-Pro right | 98 of 120 | 97 of 120 |
+| MMLU-Pro tokens, mean / median | 1,700 / 368 | 1,675 / 428 |
+| HumanEval passed | 60 of 60 | 54 of 60 |
+| Time for the set | about 2 h 20 min | 75 min |
+
+The two engines agree on reasoning: 95 questions right on both, 2 only on hyukudan's, 3 only on llama.cpp. For comparison, stock Qwen4 got 100, Swift 97 and ThinkingCap 97 on the same set. All six HumanEval failures were right code with a stray token inside, such as `n % divisor == bleh FU(0)` or `for ch in s统计数据`.
+
+## The stray tokens
+
+HumanEval at temperature 0, four at a time unless noted, on engine commit `aeed68ca18`:
+
+| Run | Passed | Answers with stray tokens |
+|---|---|---|
+| turbo + DSpark | 52 of 60 | 8 |
+| turbo + DSpark, temperature 1 with top_p 0.95 and min_p 0.01 | 50 of 60 | 7 |
+| exact profile (`STRIX_HYBRID_ROT_LUT_EXACT_OPT_IN=1`) + DSpark | 12 of 19, stopped | 6 of 19 |
+| turbo + DSpark, `STRIX_DS41_COMPRESS_RING=0` | stopped | 2 of 20 |
+| the same server, one request at a time | | 0 of 20 |
+| turbo, `--no-dspark --no-mtp` | 60 of 60 | 0 |
+| turbo + DSpark, `--dspark-max-inflight 1`, `STRIX_DS41_LOOKUP=0` | 60 of 60 | 0 |
+
+Which problems fail changes from run to run, even at temperature 0. Examples: `Empty sum should be equal to<｜box｜> 0`, `def rescale_to_unit国营彩票? Wait no.`, `name 'rettourd' is not defined`.
+
+So it is neither sampling nor the pack nor the turbo profile. It happens only when two or more requests are drafting in the same step. One request with DSpark is clean, and so are four requests without speculation, each of which adds one row a step. `--dspark-max-inflight 1` makes the engine draft only while one request is in flight, and take plain steps when more are. Cluster mode runs with it (cluster/deepseek.sh). `STRIX_DS41_LOOKUP=0` turns off the other drafter, which copies from the conversation. It was set in the same test, so whether it is needed is not known. Reported upstream as [hyukudan/strix-halo-engine-lab#1590](https://github.com/hyukudan/strix-halo-engine-lab/issues/1590). When a commit fixes it, rerun the HumanEval check four at a time before dropping the two settings.
+
+## Running it
+
+- **Launch.** The model card's launch line fails at load with `slim target requires a routed overlay`. The slim base needs `STRIX_HYBRID_ROT_LUT_ROUTED=auto`, and its checkpoint and pack ids in `STRIX_HYBRID_ROT_LUT_CHECKPOINT` and `STRIX_HYBRID_ROT_LUT_PACK_ID`. Those are the GGUF's `deepseek41.slim.checkpoint` and `deepseek41.slim.pack`, which `strix-inspect-gguf` doesn't show. Plain `--profile exact` refuses the pack, and so it fails the same way.
+- **Memory.** Each half holds about 105 GiB of GPU memory once loaded, and 111 to 112 of the 114 GiB limit while it warms up, with 10 to 15 GiB of RAM left. Nothing else fits beside it. The drafter is split between the boxes, about 5.3 GiB each. A whole drafter on one box (`--dspark-ranks 1`), or on each box drafting alone (`STRIX_DS41_DSPARK_COOP=0`), runs out of memory at load.
+- **Load.** About 10 minutes from the start of both halves to ready, most of it reading 421 GB from disk.
+- **Transport.** Plain TCP over the 10 GbE link (`tcp-listen` / `tcp-connect`): no kernel module, IOMMU change or kernel upgrade.
+
+## Other builds
+
+On 2026-12-18, every DeepSeek build for this engine was hyukudan's:
+
+- **1214 K2+K1, 74 GiB.** It would fit one box, but its card says to hold off downloading: a repetition bug, with a re-quantization under way. It is also a lower-fidelity tier than S2.
+- **1017 Q2 with the U6 dense overlay.** This is the engine's earlier production setup, on the older checkpoint, and it uses DSpark too.
+- **The 1017 trellis packs.** They need a separate `strix-trellis` library.

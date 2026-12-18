@@ -22,7 +22,7 @@ GATEWAY_SHAS = LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16
 	VIDEOS_SHA=$$(sha256sum gateway/videos.py | cut -c1-16) \
 	APPROVALS_SHA=$$(sha256sum gateway/approvals.py | cut -c1-16)
 
-.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply pi-terminal desktop-terminal terminal-tools
+.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply pi-terminal desktop-terminal terminal-tools strix
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -145,6 +145,10 @@ uplink:        ## find the link and router ports, share a router cable (run once
 
 firewall:      ## let the pages and models answer only Tailscale and the link, not the home network (once per box)
 	sudo ./host/firewall.sh install
+
+strix:         ## Phase 3: build hyukudan's engine for DeepSeek cluster mode (cluster/strix; about 20 minutes, once per box)
+	@test -n "$(STRIX_IMAGE)" -a -n "$(STRIX_COMMIT)" || { echo "copy STRIX_COMMIT and STRIX_IMAGE from .env.example into .env" >&2; exit 1; }
+	docker build -t $(STRIX_IMAGE) --build-arg STRIX_COMMIT=$(STRIX_COMMIT) cluster/strix
 
 check:         ## Phase 0 checks: kernel limits, GPU nodes, link, Tailscale
 	@./host/check.sh

@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Phase 3, on pollux: stop the normal model server and lend this box's GPU to castor.
-#   ./cluster/rpc-worker.sh        # start
-#   ./cluster/down.sh              # stop and go back to normal service
+#   ./cluster/rpc-worker.sh            # start, for ./cluster/serve.sh reap or qwen397
+#   ./cluster/rpc-worker.sh deepseek   # start DeepSeek's second half instead (cluster/deepseek.sh)
+#   ./cluster/down.sh                  # stop and go back to normal service
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 set -a; . "$here/.env"; set +a
+
+[[ "${1:-}" == deepseek ]] && exec "$here/cluster/deepseek.sh" 1
 
 docker compose -f "$here/llm/compose.yaml" --env-file "$here/.env" stop llm
 docker rm -f binarystar-rpc >/dev/null 2>&1 || true

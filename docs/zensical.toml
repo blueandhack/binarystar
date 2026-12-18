@@ -66,6 +66,7 @@ nav = [
     { "Pi-adapted Qwen4" = "knowledge/pi.md" },
     { "Swift-Qwen4" = "knowledge/swift.md" },
     { "ThinkingCap-Qwen4" = "knowledge/thinkingcap.md" },
+    { "DeepSeek V4.1 Flash" = "knowledge/deepseek.md" },
     { "Experiments" = "knowledge/experiments.md" },
   ] },
 ]

@@ -3,14 +3,18 @@
 # Start ./cluster/rpc-worker.sh on pollux first.
 #   ./cluster/serve.sh reap       # MiniMax-M2.5-REAP-139B Q8_0, about 17 tokens/s
 #   ./cluster/serve.sh qwen397    # Qwen3.5-397B-A17B UD-IQ4_XS (177 GiB), about 14 tokens/s
+#   ./cluster/serve.sh deepseek   # DeepSeek V4.1 Flash on hyukudan's engine, about 57 tokens/s on code
+#                                 # (start ./cluster/rpc-worker.sh deepseek on pollux first; cluster/deepseek.sh)
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 set -a; . "$here/.env"; set +a
 
+[[ "${1:-}" == deepseek ]] && exec "$here/cluster/deepseek.sh" 0
+
 case "${1:-}" in
   reap)    model=/models/mradermacher/MiniMax-M2.5-REAP-139B-A10B-GGUF/MiniMax-M2.5-REAP-139B-A10B.Q8_0.gguf; ctx=65536 ;;
   qwen397) model=/models/unsloth/Qwen3.5-397B-A17B-GGUF/UD-IQ4_XS/Qwen3.5-397B-A17B-UD-IQ4_XS-00001-of-00005.gguf; ctx=65536 ;;
-  *) sed -n '2,6p' "$0"; exit 1 ;;
+  *) sed -n '2,8p' "$0"; exit 1 ;;
 esac
 
 # Each box gives the GPU 114 GiB (host/setup.sh); the context and working buffers need about

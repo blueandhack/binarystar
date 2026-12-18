@@ -17,6 +17,7 @@
 #   ./models/pull.sh ltx         # LTX-2.5, the second video model, also with sound (~47GB down, ~38GB kept)
 #   ./models/pull.sh cluster     # the two-box models for Phase 3 (~340GB)
 #   ./models/pull.sh reap        # or one of them: reap (148GB) | qwen397 (190GB)
+#   ./models/pull.sh deepseek    # DeepSeek V4.1 Flash for cluster mode on hyukudan's engine (421GB, on each box)
 #   ./models/pull.sh fast        # Qwen3.6-35B-A3B and its DFlash2 draft (23GB), to go back to it (pollux.yaml)
 #   ./models/pull.sh loom-qwen3.6  # Loom's Qwen3.6 package (22GB), only to try it (README, "Engines")
 #   ./models/pull.sh loom-qwen4  # Loom's Qwen4 package (37GB), to go back to Loom (castor.yaml)
@@ -396,6 +397,17 @@ halogen_flash() {
 }
 # UD-IQ4_XS (177 GiB): UD-Q4_K_XL (228 GiB) is too big for both boxes; it froze pollux.
 qwen397()   { get unsloth/Qwen3.5-397B-A17B-GGUF    'UD-IQ4_XS/*'; }
+# DeepSeek V4.1 Flash 1214 for cluster mode (cluster/deepseek.sh): the slim base, its rot-lut S2 pack and the
+# DSpark drafter, for hyukudan's engine (make strix), not llama.cpp. Both halves read their own copy, so each box
+# needs one. To download it once, copy it to the other box over the link afterwards:
+#   rsync -a /srv/models/hyukudan/ pollux-link:/srv/models/hyukudan/
+deepseek() {
+  local r=hyukudan/DeepSeek-V4.1-Flash-1214-strix-rotlut-S2 f
+  for f in DeepSeek-V4.1-Flash-1214-DSpark-MXFP4.gguf DeepSeek-V4.1-Flash-1214-slim-base.gguf \
+           DeepSeek-V4.1-Flash-1214.s2-275-325.rotlut-pack README.md; do
+    get "$r" "$f"
+  done
+}
 
 case "${1:-}" in
   phase1)  gpt_oss; coder; fast ;;
@@ -416,10 +428,11 @@ case "${1:-}" in
   cluster) reap; qwen397 ;;
   reap)    reap ;;
   qwen397) qwen397 ;;
+  deepseek) deepseek ;;
   loom-qwen3.6) qwen36_loom ;;
   loom-qwen4) qwen4_loom ;;
   halogen) halogen_qwen4; halogen_flash ;;
   note)    note_size "$2" "$3"; exit ;;   # record a download's size without fetching it
-  *) sed -n '2,22p' "$0"; exit 1 ;;
+  *) sed -n '2,24p' "$0"; exit 1 ;;
 esac
 df -h "$dir"
