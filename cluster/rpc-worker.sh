@@ -5,7 +5,7 @@
 #   ./cluster/down.sh                  # stop and go back to normal service
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
-set -a; . "$here/.env"; set +a
+. "$here/host/dotenv.sh"; dotenv "$here/.env"
 
 [[ "${1:-}" == deepseek ]] && exec "$here/cluster/deepseek.sh" 1
 

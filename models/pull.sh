@@ -29,7 +29,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 export PATH="$HOME/.local/bin:$PATH"   # pipx puts hf here; ssh commands do not load ~/.profile
 # shellcheck disable=SC1091
-[[ -f "$here/.env" ]] && set -a && . "$here/.env" && set +a
+. "$here/host/dotenv.sh"; dotenv "$here/.env"
 dir="${MODELS_DIR:?set MODELS_DIR in .env}"
 
 # Plain HTTP downloads by default. Hugging Face's Xet downloader opens dozens of connections

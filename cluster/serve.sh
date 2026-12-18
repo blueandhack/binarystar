@@ -7,7 +7,7 @@
 #                                 # (start ./cluster/rpc-worker.sh deepseek on pollux first; cluster/deepseek.sh)
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
-set -a; . "$here/.env"; set +a
+. "$here/host/dotenv.sh"; dotenv "$here/.env"
 
 [[ "${1:-}" == deepseek ]] && exec "$here/cluster/deepseek.sh" 0
 

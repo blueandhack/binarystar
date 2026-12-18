@@ -7,7 +7,7 @@
 # Each box needs its own copy of the model (./models/pull.sh deepseek, 421 GB) and the engine image.
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
-set -a; . "$here/.env"; set +a
+. "$here/host/dotenv.sh"; dotenv "$here/.env"
 
 rank="${1:?rank 0 (castor) or 1 (pollux)}"
 repo=hyukudan/DeepSeek-V4.1-Flash-1214-strix-rotlut-S2

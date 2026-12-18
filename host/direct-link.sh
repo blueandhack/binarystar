@@ -9,7 +9,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck disable=SC1091
-[[ -f "$here/.env" ]] && set -a && . "$here/.env" && set +a
+. "$here/host/dotenv.sh"; dotenv "$here/.env"
 castor_ip="${CASTOR_LINK_IP:-10.77.0.1}"
 pollux_ip="${POLLUX_LINK_IP:-10.77.0.2}"
 [[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }
