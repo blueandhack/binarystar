@@ -60,4 +60,21 @@ LTX-2.5 followed the prompts more closely: rain falling on a wet street where LT
 
 On 2026-12-15, pollux made a 5 s clip of a fox trotting through snow at 480x480, the largest area on the Size row, in 324 s with sound. The full FL2VA Q4_K_M checkpoint ran on `sd-server` with the same encoder and decoders as Flash, Euler, Beta, shift 12, CFG 1, eight steps and seed 42. The engine reported that it applied all 420 HMNSFW V3 tensors at 0.8 and all 624 Turbo tensors at 1.0.
 
-An image job started during sampling, so the overall memory reading included both models. The video process alone peaked at 52.6 GiB during decoding (`drm-resident-gtt`). Repeating the same 5 s decode with one sampling step and only the always-on models beside it gave the same 52.6 GiB rise in `mem_info_gtt_used`. Pollux reserves 53 GiB.
+An image job started during sampling, so the overall memory reading included both models. The video process alone peaked at 52.6 GiB during decoding (`drm-resident-gtt`). Repeating the same 5 s decode with one sampling step and only the always-on models beside it gave the same 52.6 GiB rise in `mem_info_gtt_used`. Pollux initially reserved 53 GiB for this model.
+
+### Longer H3 clips
+
+On 2026-12-17, pollux ran full H3 with both adapters at 480x480 on `sd-server` master-1254. Two sampling steps instead of eight let us measure the cost of a step and test the decoder on longer clips.
+
+- **10 s in one pass** took 323 s for the two-step test. Sampling took 230 s, then the decoder exceeded Vulkan's single-buffer limit and succeeded by decoding a few frames at a time. Peak memory was 53.0 GiB above the idle baseline. At about 112 s per additional step, eight steps would take roughly 17 minutes.
+- **15 s in one pass** failed as sampling began. Vulkan reported `ErrorDeviceLost` and the model process exited. The server recovered and could start a new model process.
+
+The gateway instead made a 30 s lighthouse scene in six 5 s clips with all eight steps per clip. Each clip rendered 124 frames at 24 fps. The gateway kept frames 0–119 and used frame 120 as the next starting picture, with the same prompt and both LoRAs. It crossfaded the spare audio into the next clip over 100 ms. Times below are cumulative from this run, including polling every 5 s. The intermediate MP4s used the first two and first three clips.
+
+| Length | Render time | Video frames | Peak GPU memory above idle |
+|---|---|---|---|
+| 10 s | 13 min 6 s | 240 | 54.7 GiB |
+| 15 s | 19 min 52 s | 360 | 54.7 GiB |
+| 30 s | 40 min 10 s | 720 | 54.7 GiB |
+
+All three MP4s had matching video and stereo audio durations. The lighthouse stayed aligned across all five joins, with some loss of detail over the 30 s. The first clip peaked at 52.7 GiB. Continuing from a picture reached 54.7 GiB, so pollux reserves 55 GiB.

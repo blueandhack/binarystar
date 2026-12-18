@@ -165,6 +165,8 @@ services:
       OPENAI_API_BASE_URL: ${OPENWEBUI_API_BASE:-http://litellm:4000/v1}
       OPENAI_API_KEY: ${OPENWEBUI_LITELLM_KEY:-${LITELLM_MASTER_KEY}}
       ENABLE_OLLAMA_API: "false"       # no Ollama here
+      # Full H3 can make six consecutive clips for one 30 s video (gateway/videos.py).
+      VIDEO_GENERATION_TIMEOUT: "3600"
       # Shown as "Binary Star (Open WebUI)". Model names and icons: make webui-models.
       WEBUI_NAME: Binary Star
       # Signs sign-in sessions. Without it a new one is made each time the container is recreated, which
@@ -227,6 +229,8 @@ services:
     container_name: videos
     restart: unless-stopped
     command: ["python3", "-u", "/app/videos.py"]
+    tmpfs:
+      - /tmp:size=1g,mode=1777    # ffmpeg's intermediate clips, also for temporary chats
     labels:
       binarystar.config-sha: ${VIDEOS_SHA:-}
     volumes:

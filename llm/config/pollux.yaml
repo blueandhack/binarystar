@@ -401,8 +401,8 @@ models:
   # gateway/videos.py sends both LoRAs in each job (models/pull.sh video-nsfw).
   minimax-h3-nsfw:
     name: "Video: MiniMax H3 NSFW"
-    description: "Full MiniMax H3 with HMNSFW V3 and 8-step Turbo. About 5.5 min for 5 s with sound."
-    capacities: {mem: 53}     # 52.6 at peak, 5 s at 480x480
+    description: "Full MiniMax H3 with HMNSFW V3 and 8-step Turbo. Up to 30 s with sound, about 40 min for 30 s."
+    capacities: {mem: 55}     # 54.7 at peak, continuing from a frame at 480x480
     ttl: 900
     checkEndpoint: /v1/models
     evict_cost: 5
@@ -460,7 +460,7 @@ models:
 # Which models share pollux is decided by memory (llama-swap's capacity router; README, "Sharing
 # memory"). Each model declares its size in GiB (capacities.mem); any set whose sizes add up to at most
 # the pool stays loaded together: Qwen4 beside any one image model (up to 88) or beside Z-Image and
-# UnCanny (90) or ACE Music (82), but not beside a video model (98-107) or ACE Music and an image model
+# UnCanny (90) or ACE Music (82), but not beside a video model (98-109) or ACE Music and an image model
 # (96-116); gpt-oss-120b beside UnCanny (89) or Z-Image (81). A model that doesn't fit unloads the cheapest
 # set of idle models (lowest summed evict_cost, then the fewest); a request waits rather than unload
 # one that is still answering. A video model looks idle to llama-swap while it works (gateway/videos.py

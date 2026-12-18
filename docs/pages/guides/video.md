@@ -1,8 +1,8 @@
 # Video
 
-Turn on **Video** in the **+** menu beside the chat box, choose a model and ask for a video. MiniMax H3 Flash is the default. You can also pick LTX-2.5, and admins can pick **MiniMax H3 NSFW (HMNSFW V3, max 5 s)**. All three run on pollux with `sd-server` and make video with sound. An attached starting picture becomes the first frame.
+Turn on **Video** in the **+** menu beside the chat box, choose a model and ask for a video. MiniMax H3 Flash is the default. You can also pick LTX-2.5, and admins can pick **MiniMax H3 NSFW (HMNSFW V3, up to 30 s)**. All three run on pollux with `sd-server` and make video with sound. An attached starting picture becomes the first frame.
 
-The default is 5 s at 640x352. H3 Flash and LTX-2.5 can make up to 10 s. H3 Flash can also go up to 864x480 for clips of 5 s or less. Full H3 with HMNSFW V3 can make up to 5 s at any of the five sizes below.
+The default is 5 s at 640x352. H3 Flash and LTX-2.5 can make up to 10 s. H3 Flash can also go up to 864x480 for clips of 5 s or less. Full H3 with HMNSFW V3 can make [up to 30 s](#minimax-h3-with-hmnsfw-v3) at any of the five sizes below.
 
 The **Size** row under **Video** (shown while Video is on) picks the shape, for all three models: Square 1:1 (480x480), Landscape 3:2 (576x384), Portrait 2:3 (384x576), Wide 16:9 (640x352, what the models make otherwise) or Tall 9:16 (352x640). Each is about the same area, so each takes about as long as 640x352. The browser remembers it (`gateway/open-webui/brand/image-size.js`, which also holds the picture sizes, adds it to the Video feature of each message), and the server takes only these five sizes (`gateway/open-webui/patch.py`), whatever size the chat model asks for. With Wide chosen, a size the chat model asks for still counts, so H3 Flash can still make 864x480. A starting picture of another shape is cropped from its middle to the chosen shape. Expect about 2.5 minutes for 5 s with H3 Flash and about 100 s with LTX-2.5; the message shows the percent and the time left while it runs ([Progress and time left](images.md#progress-and-time-left)). Make one video at a time. Unloading a model while it is generating a clip loses the job.
 
@@ -19,6 +19,12 @@ A video in a reply plays in Binary Star's player rather than the browser's bare 
 - One video plays at a time, and a video scrolled out of view pauses.
 
 ## MiniMax H3 with HMNSFW V3
+
+Choose **+** → **Video** → **MiniMax H3 NSFW** and ask for the length explicitly, for example “Make a 30-second video of waves breaking below a lighthouse at sunrise, with the camera still and the sound of surf.” Allow [about 40 minutes for 30 s](../knowledge/video-tests.md#longer-h3-clips). If you leave out the length, the default is 5 s.
+
+For 6–30 s, the gateway divides the request into clips of at most 5 s. It reuses the prompt and takes the first frame after each cut as the starting picture for the next clip. A 30 s request produces one MP4 from six clips. The progress bar counts all 48 sampling steps. The gateway blends 100 ms of sound at each join. Motion can change at a cut and speech can restart, so one continuous action and ambient sound work best.
+
+Open WebUI waits up to an hour for a video (`VIDEO_GENERATION_TIMEOUT` in `gateway/compose.yaml`). Leave the model loaded until the video appears. If a clip fails, the job fails and the gateway discards the intermediate clips.
 
 Run `./models/pull.sh video-nsfw` on pollux after checking the H3 license below. This downloads about 22 GB if you already have H3 Flash. It also fetches the shared text encoder and decoders if needed. The script checks the [HMNSFW V3 file](https://huggingface.co/Sentinel7/h3/blob/main/2834417/3446189/README.md) against its SHA-256 and hard-links both adapters into the directory that `sd-server` reads.
 
@@ -43,12 +49,10 @@ Users other than admins also need Open WebUI's Video permission (Admin → Users
 
 ## Long videos
 
-H3 makes up to about 15 s in one go, so a minute is made from clips: each new clip starts from the last 22 frames (0.9 s) of the one before (latent continuation with a mask, in a DGL script run by `sd-cli -M dgl`, after the continuation example in `stable-diffusion.cpp`'s DGL docs), with one prompt per clip telling the next part of the story. 14 clips at 640x352 made 60 s in 31 minutes (2.25 min per clip, each adding 4.25 s).
+For clips up to 30 s in chat, see [MiniMax H3 with HMNSFW V3](#minimax-h3-with-hmnsfw-v3). The following experiment used a separate command-line workflow to make a minute of video. H3 makes up to about 15 s in one go, so a minute is made from clips: each new clip starts from the last 22 frames (0.9 s) of the one before (latent continuation with a mask, in a DGL script run by `sd-cli -M dgl`, after the continuation example in `stable-diffusion.cpp`'s DGL docs), with one prompt per clip telling the next part of the story. 14 clips at 640x352 made 60 s in 31 minutes (2.25 min per clip, each adding 4.25 s).
 
 The story came out in order (a fox trotting, pouncing into snow, following a frozen creek, sitting at sunset, curling up at dusk), and the sound carried across every join without clicks. But it plays like an edited documentary, not one shot: about half the joins cut to a new framing even when every prompt asks for a continuous single shot with no cut (each prompt's new action pulls H3 toward a new shot), the first 3 frames after each join are a double exposure (dropping them leaves a clean cut), and the fox's fur and the light drift a little over the minute.
 
 Neither of two changes made the joins smoother (scene-change score at the joins, ffmpeg's measure, averaged 0.30 for the first video): a 39-frame overlap (1.6 s) scored 0.31 and made 51 s in 30.5 minutes, and 8 steps instead of 4 for the follow-on clips scored 0.38 in 54.5 minutes, with fainter double exposures.
-
-Long videos are not on the chat page: Open WebUI gives up on a video after 15 minutes.
 
 [Compare video quality and speed](../knowledge/video-tests.md).

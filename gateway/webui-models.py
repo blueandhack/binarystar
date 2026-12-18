@@ -184,7 +184,7 @@ IMAGE_CONNECTIONS = [
 ]
 # Video (README, "Video"): MiniMax H3 and LTX-2.5 on pollux, reached through the videos container
 # (gateway/videos.py), which speaks OpenAI's video API and turns sd-server's AVI into MP4. 5 s at 640x352
-# by default (H3 about 2.5 min, LTX about 100 s); a chat can ask for up to 10 s, or with H3 5 s at up to
+# by default (H3 Flash about 2.5 min, LTX about 100 s); a chat can ask for up to 10 s, or with Flash 5 s at up to
 # 864x480. + -> Video's Size row (brand/image-size.js) picks the shape: square, 3:2, 2:3, 16:9 or 9:16.
 # Access grants cover a whole connection. Keep full H3 with HMNSFW V3 on its own, admins only.
 VIDEO_CONNECTIONS = [
@@ -198,7 +198,7 @@ VIDEO_CONNECTIONS = [
     {"id": "binarystar-video-nsfw", "name": "Adults only", "type": "openai",
      "url": "http://videos:8000/v1", "key": "",
      "config": {"enable": True, "model_ids": ["minimax-h3-nsfw"], "auth_type": "none",
-                "model_names": {"minimax-h3-nsfw": "MiniMax H3 NSFW (HMNSFW V3, max 5 s)"},
+                "model_names": {"minimax-h3-nsfw": "MiniMax H3 NSFW (HMNSFW V3, up to 30 s)"},
                 "size": "640x352", "seconds": 5, "access_grants": []}},
 ]
 # Blind comparison: a router model that answers each turn with a random model from ROUTES and hides which
@@ -210,7 +210,7 @@ ARENA = {"id": "arena", "box": "cluster", "name": "Compare: blind pick",
          "description": "Answers with a random chat model and hides which one until you rate it. Pick it twice "
                         "side by side to compare two. Loading a model can add 10-60 s.",
          "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "gpt-oss-120b"]}
-SETTINGS_VERSION = 28
+SETTINGS_VERSION = 29
 SETTINGS = {
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button

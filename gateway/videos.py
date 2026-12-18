@@ -30,17 +30,17 @@ LLM = os.environ.get("LLM_URL", "http://host.docker.internal:8080").rstrip("/")
 PORT = int(os.environ.get("PORT", "8000"))
 
 # What a request may ask for. Time grows faster than length or size (pollux, README "Video"): with H3,
-# 5 s at 640x352 takes ~2.5 min, 5 s at 864x480 ~6 min. Open WebUI gives up after 15 min, so bigger
-# videos are limited to 5 s. LTX-2.5 stays at about 640x352's area: larger sizes hung pollux's GPU while
+# 5 s at 640x352 takes ~2.5 min, 5 s at 864x480 ~6 min. Bigger videos are limited to 5 s.
+# LTX-2.5 stays at about 640x352's area: larger sizes hung pollux's GPU while
 # decoding LTX-2.3 (768x512). SMALL_AREA holds the shapes of the chat page's Size row (brand/image-size.js:
 # 640x352, 352x640, 480x480, 576x384, 384x576), the largest 480x480; LTX-2.5 decodes each of them.
 # frames: how many frames a length takes (H3 rounds the count itself; LTX needs 8n+1).
 SMALL_AREA = 480 * 480
 MODELS = {
     "minimax-h3": {"max_area": 864 * 480, "frames": lambda s: s * 24},
-    # Full H3 needs eight steps even with Turbo. Keep it within Open WebUI's 15-minute timeout.
+    # Full H3: render at most 5 s at a time, continuing from a frame of the previous clip.
     "minimax-h3-nsfw": {
-        "max_area": SMALL_AREA, "max_seconds": 5, "frames": lambda s: s * 24,
+        "max_area": SMALL_AREA, "max_seconds": 30, "clip_seconds": 5, "frames": lambda s: s * 24,
         "lora": [
             {"path": "minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", "multiplier": 1.0},
             {"path": "HMNSFW-Extreme-Realism.safetensors", "multiplier": 0.8},
@@ -51,11 +51,12 @@ MODELS = {
 DEFAULT_MODEL = "minimax-h3"
 DEFAULT_SIZE, DEFAULT_SECONDS = (640, 352), 5
 MAX_SECONDS, MAX_SECONDS_LARGE = 10, 5
-FPS = 24          # both models make 24 fps
+FPS = 24
 
 JOBS = {}         # our id -> {"sd": sd-server job id, "created", "seconds", "size", "mp4", "error"}
 LOCK = threading.Lock()
-KEEP = 3600       # a video Open WebUI never fetched is dropped after an hour
+KEEP = 3600       # drop a video after an hour without a poll
+OVERHANG = 4      # spare frames for the next starting frame and 100 ms of audio overlap
 
 
 def sd(model, path, body=None, timeout=60):
@@ -96,24 +97,61 @@ def size_of(text, max_area):
     return w, h
 
 
-def seconds_of(text, size):
+def seconds_of(text, size, limit=MAX_SECONDS):
     try:
         s = int(float(text))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         s = DEFAULT_SECONDS
-    limit = MAX_SECONDS if size[0] * size[1] <= SMALL_AREA else MAX_SECONDS_LARGE
+    if size[0] * size[1] > SMALL_AREA:
+        limit = min(limit, MAX_SECONDS_LARGE)
     return max(1, min(s, limit))
 
 
-def to_mp4(avi):
-    """AVI (MJPEG and PCM) -> MP4 (H.264 and AAC) that starts playing before it has all loaded."""
+def clip_lengths(seconds, limit):
+    """Balance the parts so a 6 s video is 3 + 3, without a 1 s tail."""
+    count = math.ceil(seconds / limit)
+    length, extra = divmod(seconds, count)
+    return [length + (i < extra) for i in range(count)]
+
+
+def next_frame(avi, seconds):
+    """The frame immediately after the last one we keep becomes the next clip's first frame."""
+    png = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "pipe:0", "-an",
+                          "-vf", f"select=eq(n\\,{seconds * FPS})", "-frames:v", "1",
+                          "-c:v", "png", "-f", "image2pipe", "pipe:1"],
+                         input=avi, stdout=subprocess.PIPE, check=True, timeout=60).stdout
+    if not png:
+        raise ValueError("H3 returned too few frames to continue the video")
+    return "data:image/png;base64," + base64.b64encode(png).decode()
+
+
+def to_mp4(clips, lengths):
+    """Join H3 clips on exact frame boundaries and smooth the sound across each cut."""
     with tempfile.TemporaryDirectory() as d:
-        src, dst = os.path.join(d, "in.avi"), os.path.join(d, "out.mp4")
-        with open(src, "wb") as f:
-            f.write(avi)
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", src,
+        dst = os.path.join(d, "out.mp4")
+        inputs, filters = [], []
+        count = len(clips)
+        for i, avi in enumerate(clips):
+            src = os.path.join(d, f"{i}.avi")
+            with open(src, "wb") as f:
+                f.write(avi)
+            inputs.extend(["-i", src])
+            if count > 1:
+                # Use the spare audio after the cut so crossfading never shortens the video.
+                end = lengths[i] + (0.1 if i < count - 1 else 0)
+                filters.append(f"[{i}:v]trim=end_frame={lengths[i] * FPS},setpts=PTS-STARTPTS[v{i}]")
+                filters.append(f"[{i}:a]apad,atrim=end={end},asetpts=PTS-STARTPTS[a{i}]")
+        normalize = "loudnorm=I=-18:TP=-1.5:LRA=11"
+        if count > 1:
+            filters.append("".join(f"[v{i}]" for i in range(count)) + f"concat=n={count}:v=1:a=0[v]")
+            filters.append("".join(f"[a{i}]" for i in range(count)) +
+                           f"acrossfade=n={count}:d=0.1,{normalize}[a]")
+            inputs.extend(["-filter_complex", ";".join(filters), "-map", "[v]", "-map", "[a]"])
+        else:
+            inputs.extend(["-af", normalize])
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *inputs,
                         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-                        "-af", "loudnorm=I=-18:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
+                        "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
                         "-movflags", "+faststart", dst], check=True, timeout=300)
         with open(dst, "rb") as f:
             return f.read()
@@ -147,9 +185,12 @@ def create(form):
         return 400, {"error": {"message": f"unknown video model {model}; this offers {', '.join(MODELS)}"}}
     config = MODELS[model]
     w, h = size_of(form.get("size"), config["max_area"])
-    seconds = min(seconds_of(form.get("seconds"), (w, h)), config.get("max_seconds", MAX_SECONDS))
-    body = {"prompt": prompt, "width": w, "height": h, "video_frames": config["frames"](seconds),
+    seconds = seconds_of(form.get("seconds"), (w, h), config.get("max_seconds", MAX_SECONDS))
+    lengths = clip_lengths(seconds, config.get("clip_seconds", seconds))
+    body = {"prompt": prompt, "width": w, "height": h, "video_frames": config["frames"](lengths[0]),
             "fps": FPS, "seed": -1, "output_format": "avi"}
+    if len(lengths) > 1:
+        body["video_frames"] += OVERHANG
     if "lora" in config:
         body["lora"] = config["lora"]
     image = form.get("input_reference")
@@ -160,6 +201,8 @@ def create(form):
     vid = "video_" + job["id"].removeprefix("job_")
     with LOCK:
         JOBS[vid] = {"sd": job["id"], "model": model, "created": int(time.time()), "seconds": seconds,
+                     "lengths": lengths, "clips": [], "body": body if len(lengths) > 1 else None,
+                     "lock": threading.Lock(), "last": time.monotonic(),
                      "size": f"{w}x{h}", "mp4": None, "error": None}
     return 200, describe(vid, "queued", 0)
 
@@ -178,14 +221,26 @@ def describe(vid, status, progress, error=None, **stage):
 def check(vid):
     with LOCK:
         j = JOBS.get(vid)
+        if j:
+            j["last"] = time.monotonic()
     if not j:
         return 404, {"error": {"message": f"no video {vid}"}}
+    # Two polls for the same completed clip must never launch two continuations.
+    with j["lock"]:
+        try:
+            return poll_clip(vid, j)
+        finally:
+            if j["mp4"] or j["error"]:
+                j["clips"].clear()
+                j["body"] = None
+
+
+def poll_clip(vid, j):
     if j["mp4"]:
         return 200, describe(vid, "completed", 100)
     if j["error"]:
         return 200, describe(vid, "failed", 100, j["error"])
-    if j.get("busy"):         # another check is making the MP4
-        return 200, describe(vid, "in_progress", 98, stage="encoding")
+    index, count = len(j["clips"]), len(j["lengths"])
     if not loaded(j["model"]):
         j["error"] = (f"{j['model']} was unloaded before the video was done: another video or picture "
                       "model took its place on pollux. Make one video at a time.")
@@ -193,14 +248,19 @@ def check(vid):
     job = sd(j["model"], f"/sdcpp/v1/jobs/{j['sd']}")
     status = job.get("status")
     if status == "completed":
-        j["busy"] = True
         try:
-            j["mp4"] = to_mp4(base64.b64decode(job["result"]["b64_json"]))
+            avi = base64.b64decode(job["result"]["b64_json"])
+            j["clips"].append(avi)
+            if index + 1 < count:
+                body = j["body"]
+                body["init_image"] = next_frame(avi, j["lengths"][index])
+                body["video_frames"] = j["lengths"][index + 1] * FPS + OVERHANG
+                j["sd"] = sd(j["model"], "/sdcpp/v1/vid_gen", body, timeout=300)["id"]
+                return clip_progress(vid, index + 1, count, 0)
+            j["mp4"] = to_mp4(j["clips"], j["lengths"])
             return 200, describe(vid, "completed", 100)
         except Exception as e:
-            j["error"] = f"could not make the MP4: {e}"
-        finally:
-            j["busy"] = False
+            j["error"] = f"could not process video clip {index + 1} of {count}: {e}"
     elif status in ("failed", "cancelled"):
         err = job.get("error")
         j["error"] = (err.get("message") if isinstance(err, dict) else err) or f"the video job {status}"
@@ -209,6 +269,12 @@ def check(vid):
     # Progress: sampling is most of the time; count it as 0-90%, and the decoding after it as the rest.
     p = job.get("progress") or {}
     stage, done, total = p.get("stage"), p.get("completed"), p.get("total")
+    if count > 1:
+        # Keep the chat's time estimate running across the intermediate decodes and loads.
+        if stage not in ("vae_decode", "audio_decode", "encoding"):
+            return clip_progress(vid, index, count, (done or 0) if stage == "sampling" else 0)
+        if index + 1 < count:
+            return clip_progress(vid, index + 1, count, 0)
     pct = 0
     if stage == "sampling" and total:
         pct = int(90 * (done or 0) / total)
@@ -218,11 +284,18 @@ def check(vid):
                          stage=stage, step=done, steps=total)
 
 
+def clip_progress(vid, index, count, done):
+    steps = 8  # full H3 with Turbo (llm/config/pollux.yaml)
+    step = index * steps + done
+    return 200, describe(vid, "in_progress", int(95 * step / (count * steps)),
+                         stage="sampling", step=step, steps=count * steps)
+
+
 def tidy():
     while True:
         time.sleep(300)
         with LOCK:
-            for vid in [v for v, j in JOBS.items() if time.time() - j["created"] > KEEP]:
+            for vid in [v for v, j in JOBS.items() if time.monotonic() - j["last"] > KEEP]:
                 del JOBS[vid]
 
 
