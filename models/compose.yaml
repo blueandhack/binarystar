@@ -2,7 +2,7 @@
 # Hugging Face, or copy one from the NAS, to either box. Runs on both boxes; started by make up.
 services:
   fetcher:
-    image: python:3.15-alpine@sha256:93eab76ffab2e66f6de1d23462282416ab6f0d99938f18d5f2d2ba4fc3845b23
+    image: python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
     container_name: fetcher
     restart: unless-stopped
     network_mode: host                 # internet, plus the other box's fetcher over the private link
