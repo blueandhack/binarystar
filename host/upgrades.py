@@ -198,6 +198,16 @@ def make(*args, timeout=3600):
     return sh("runuser", "-u", u.pw_name, "--", "env", f"HOME={u.pw_dir}", "make", "-s", *args, timeout=timeout)
 
 
+def why(what, out, err):
+    """A failed make's reason for the hub: the last line that isn't make's own "Error 1". Its
+    output's last lines go to the journal (journalctl -u bstar-upgrades), which is all there is."""
+    lines = [l for l in ((out or "") + "\n" + (err or "")).splitlines() if l.strip()]
+    for l in lines[-40:]:
+        log(f"  {what}| {l[:300]}")
+    real = [l for l in lines if not l.lstrip().startswith(("make: ***", "make[")) or "***" not in l]
+    return f"{what}: {((real or lines or ['failed'])[-1]).strip()[:160]}"
+
+
 def ver(v):
     """The version's numbers: v0.23.3 -> (0, 23, 3), master-1236-d813f43 -> (1236,); () if none."""
     m = re.search(r"(\d+(?:\.\d+)*)", v or "")
@@ -1032,7 +1042,7 @@ def restart(todo):
         status(note=f"restarting {', '.join(names)}")
         rc, out, err = make("recreate", f"PROJECT={project}", "SERVICES=" + " ".join(s for _, s in groups[project]), timeout=900)
         if rc != 0:
-            failed.append(f"restart {', '.join(names)}: {((err or out).strip().splitlines() or ['failed'])[-1][:160]}")
+            failed.append(why(f"restart {', '.join(names)}", out, err))
     return failed
 
 
@@ -1116,7 +1126,7 @@ def run_targets(ts):
         status(note=f"running make {t}")
         rc, out, err = make(t, timeout=3600)
         if rc != 0:
-            failed.append(f"make {t}: {((err or out).strip().splitlines() or ['failed'])[-1][:160]}")
+            failed.append(why(f"make {t}", out, err))
     return failed
 
 
