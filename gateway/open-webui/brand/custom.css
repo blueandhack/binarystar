@@ -696,6 +696,17 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  body>.modal:has(#controls-container){top:var(--bstar-vt,0px)!important;bottom:auto!important;height:var(--bstar-vh,100dvh)!important;max-height:none!important}
  body>.modal:has(#controls-container) :is(.h-\[100dvh\],.min-h-\[100dvh\]):has(#controls-container){height:100%!important;min-height:0!important}
  body:has(>.modal #controls-container) #bstar-vpn{display:none!important}
+ /* The Browser tab's bar: Back, Forward, Refresh, the address and its options shared one row, so
+    the address was a 180 px strip with no edge, and its ↗ (44 px once a finger's size) lay over
+    the text. On a phone the buttons keep the top row, options at its end, and the address takes
+    the row under it: a ruled field the width of the panel, its text clear of the ↗ at its end. */
+ #controls-container .shrink-0:has(>form>input[placeholder="https://example.com"]){flex-wrap:wrap;gap:0;padding:0 8px 8px}
+ #controls-container .shrink-0:has(>form>input[placeholder="https://example.com"])>:nth-child(3){margin-inline-end:auto}
+ #controls-container .shrink-0:has(>form>input[placeholder="https://example.com"])>form{order:1;flex:1 0 100%}
+ #controls-container .shrink-0>form>input[placeholder="https://example.com"]{height:44px;padding-inline:12px 48px!important;
+  border:1px solid var(--bstar-hair)!important;border-radius:0;background:var(--bstar-paper2)!important;color:var(--bstar-ink)!important;text-align:start}
+ #controls-container .shrink-0>form>input[placeholder="https://example.com"]:focus{outline:1px solid var(--bstar-ink);outline-offset:-1px}
+ #controls-container .shrink-0>form:has(>input[placeholder="https://example.com"]) button[aria-label="Open in new tab"]{inset-inline-end:0;border-radius:0;color:var(--bstar-ink);font-size:18px}
  /* So does it under Settings and any dialog (search, a status, a form): the message box it docks
     on is still there behind them, so it floated over their text */
  body:has(#settings-tabs-container) #bstar-vpn,body:has(>.modal) #bstar-vpn{display:none!important}
