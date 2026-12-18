@@ -50,7 +50,7 @@ So are floating tags (`latest`, `main-stable`) and any update without release no
 
 The notes and the helper's answers are cached per version pair. Without a token, GitHub allows 60 lookups an hour for the home's address, and a scan uses about a dozen.
 
-The buttons work as the VPN switch does: the hub writes the request to `gateway/state/upgrade`, and the box does the work as root, so the hub never gets Docker or the repo. The box acts on its own list, never on what the request says. It waits for the same quiet moment as the nightly updates below: no request on either box, no download, no backup, scan or cleanup.
+The buttons work as the VPN switch does: the hub writes the request to `gateway/state/upgrade`, and the box does the work as root, so the hub never gets Docker or the repo. The box acts on its own list, never on what the request says. It waits for the same quiet moment as the nightly updates below: no request on either box, no download, no backup, scan or cleanup, and no container the lab didn't start (a test run by hand with `docker run`).
 
 It checks every 30 s for up to 30 minutes, and the row says `waiting…` meanwhile. Afterwards, everything that worked before must work again within 10 minutes: Docker, the hub, llama-swap, the firewall, and every container with a restart policy (healthy, if it has a health check).
 
@@ -72,7 +72,7 @@ When it expires, or to replace it, run `make github-token` again; `make github-t
 
 Ubuntu's unattended-upgrades installs Ubuntu's own updates every morning, but nothing from Docker's or Tailscale's repositories. `host/autoupdate.py` installs those, every night from 05:00 (a systemd timer; `make autoupdate` installs it once per box and shows what it would install now).
 
-Upgrading Docker restarts every container and upgrading Tailscale drops the tailnet for a few seconds, so it waits until both boxes are quiet: no request running on either box's llama-swap, no download or NAS copy on either Models page, no cluster run, and no backup, vulnerability scan or image cleanup running.
+Upgrading Docker restarts every container and upgrading Tailscale drops the tailnet for a few seconds, so it waits until both boxes are quiet: no request running on either box's llama-swap, no download or NAS copy on either Models page, no cluster run, no backup, vulnerability scan or image cleanup running, and no container on the box that the lab didn't start. A test run by hand with `docker run` (a new engine, say) can hold most of the memory, and restarting the model server or Docker under it can wedge the GPU; the updates wait until it is gone, and the hub's note names it.
 
 If they stay busy it tries every 5 minutes for 75 minutes, then waits for the next night. castor goes first, and pollux takes a version only once castor has run it for a day, so a bad release reaches one box. Afterwards everything that worked before must work again within 10 minutes: Docker, Tailscale, the hub, llama-swap, the firewall, and every container that was running with a restart policy.
 

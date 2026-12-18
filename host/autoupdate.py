@@ -12,8 +12,9 @@ Docker restarts every container and upgrading Tailscale drops the tailnet for a 
           missed while the box was off is not made up.
   quiet   no request running on either box's llama-swap (pollux's gateway carries castor's chats
           too), no download or NAS copy on this box's Models page or the other box's, no cluster
-          run, and none of the backup, the vulnerability scan or the image cleanup running. Quiet
-          twice, 30 s apart.
+          run, none of the backup, the vulnerability scan or the image cleanup running, and no
+          container on this box that the lab didn't start (a test someone runs with docker run).
+          Quiet twice, 30 s apart.
   order   castor goes first. pollux takes a version only once castor has run that same version
           for a day (read from castor's node_exporter over the link), and not while castor's
           automatic updates are stopped. A bad release reaches one box, not both.
@@ -57,6 +58,11 @@ TRY_FOR, TRY_EVERY, QUIET_GAP = 75 * 60, 5 * 60, 30
 SETTLE = 10 * 60                       # how long things may take to come back after the install
 JOBS = ("bstar-backup.service", "bstar-vulnscan.service", "bstar-cleanup.service")
 FINISHED = ("done", "failed", "cancelled", "deleted")       # fetcher jobs that no longer work
+# Containers the lab starts itself: the compose files' (they carry the project label), halogen-ctl's
+# model engines (its label), the cluster run (busy() asks about it) and the vulnerability scan's Trivy.
+LAB_LABELS = ("com.docker.compose.project", "binarystar.halogen")
+LAB_NAMES = ("binarystar-rpc", "binarystar-cluster")
+LAB_IMAGES = ("aquasec/trivy:",)
 APT_ENV = {**os.environ, "DEBIAN_FRONTEND": "noninteractive", "NEEDRESTART_SUSPEND": "1"}
 APT_OPTS = ["-y", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold",
             "-o", "DPkg::Lock::Timeout=600"]
@@ -156,12 +162,31 @@ def decide(pkgs, held, lead):
 
 # ------------------------------------------------------------------ is anyone using the boxes
 
+def strangers():
+    """Running containers on this box that the lab didn't start: someone's test, run by hand. It may
+    hold most of the memory, or pair with one on the other box over the link, so restarting llm or
+    Docker under it can wedge the GPU. A two-box test runs on both boxes, so each box sees its half."""
+    fmt = "\t".join(["{{.Names}}", "{{.Image}}"] + ['{{.Label "%s"}}' % l for l in LAB_LABELS])
+    rc, out, _ = sh("docker", "ps", "--format", fmt)
+    if rc != 0:
+        return []                          # Docker doesn't answer: nothing running to break
+    found = []
+    for line in out.splitlines():
+        name, image, *labels = line.split("\t")
+        if not any(labels) and name not in LAB_NAMES and not image.startswith(LAB_IMAGES):
+            found.append(name)
+    return found
+
+
 def busy():
     """Why now is not a quiet moment; [] when it is."""
     why = []
     for job in JOBS:
         if sh("systemctl", "is-active", "--quiet", job)[0] == 0:
             why.append(job.split(".")[0] + " is running")
+    others = strangers()
+    if others:
+        why.append(f"a container the lab didn't start is running on {BOX}: {', '.join(others)}")
     for name, url, mine in ((BOX, "http://127.0.0.1/api/local", True), (PEER, f"http://{PEER}-link/api/local", False)):
         try:
             b = json.loads(get(url))
