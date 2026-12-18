@@ -1,5 +1,5 @@
-/* Binary Star on the chat page: palettes, colour-blind aids and the home-screen icon, chosen under
-   Settings > Preferences, below Open WebUI's Theme and Colors.
+/* Binary Star on the chat page: palettes, colour-blind aids, the models' icons and the home-screen
+   icon, chosen under Settings > Preferences, below Open WebUI's Theme and Colors.
 
    - Palette: seven pairs of paper and ink, each with a light and a dark side (Open WebUI's Theme still
      picks the side), and the colour that marks faults (custom.css's --bstar-red: VPN off, a muted
@@ -10,6 +10,8 @@
    - Colour-blind aids: what is marked by colour alone also gets a shape (custom.css,
      html[data-bstar-aids]): a wavy underline on fault text, hatching on fault fills, a dashed ring
      on a muted microphone.
+   - Model icons: the box mark beside each model (model-icons/) with no background, in the boxes'
+     colours or the palette's ink, or on a tile, redrawn in the palette in use (below).
    - Home-screen icon: the eclipse in six colourings (home-icons/). iPhone and iPad take the icon from
      <link rel=apple-touch-icon> when Safari adds the page to the Home Screen, and keep it, so a new
      icon needs the page added again; the browser tab's icon follows at once. Android and computers
@@ -75,7 +77,107 @@
     apply();
   }
   // another tab changed it
-  addEventListener('storage', e => { if (e.key === KEY) { look = read(); apply(); draw(); } });
+  addEventListener('storage', e => { if (e.key === KEY) { look = read(); apply(); draw(); palette = null; paintAll(); } });
+
+  /* ---- the models' icons ---- */
+  // Open WebUI shows a model's picture from /api/v1/models/model/profile/image?id=..., and
+  // webui-models.py gives each model its box's mark from model-icons/: no background, in a blue and an
+  // amber that read on light and dark paper alike. The image build serves the same files at
+  // /static/model-icons/, so a picture whose bytes match one of them tells which box the model runs
+  // on (Open WebUI keeps the picture itself, as a data URL), and each is redrawn here as Model icons
+  // asks, in the palette in use: Colour (castor's blue, pollux's amber, each moved toward
+  // the ink until it reads on the paper at 3:1), Ink (no colour), Tile (the colours on the dark
+  // square the icons once had) or Ink tile (the paper's colour on a square of ink). At 32 px and
+  // below the marks are drawn heavier, as assets/logo's *-small-*. Pictures of other models stay.
+  const MODES = { colour: 'Colour', ink: 'Ink', tile: 'Tile', 'ink-tile': 'Ink tile' };
+  const MARKS = {   // box: [viewBox x, y, size], path; then the same for 32 px and below
+    castor: [[72, 11, 100], 'M73 60a49 49 0 1 0 98 0a49 49 0 1 0 -98 0ZM83 60a39 39 0 1 0 78 0a39 39 0 1 0 -78 0ZM110.91 27.86A46 46 0 0 1 110.91 92.14A34 34 0 0 1 110.91 27.86Z',
+      [70, 9, 104], 'M71 60a51 51 0 1 0 102 0a51 51 0 1 0 -102 0ZM85 60a37 37 0 1 0 74 0a37 37 0 1 0 -74 0ZM113.12 30.3A46 46 0 0 1 113.12 89.7A31 31 0 0 1 113.12 30.3Z'],
+    pollux: [[30, 12, 96], 'M94.49 17.06A46 46 0 1 0 94.49 102.94A51 51 0 0 1 94.49 17.06ZM108.49 25.56A46 46 0 0 1 108.49 94.44A37 37 0 0 1 108.49 25.56Z',
+      [30, 12, 96], 'M92.12 16.22A46 46 0 1 0 92.12 103.78A53 53 0 0 1 92.12 16.22ZM110.12 27.08A46 46 0 0 1 110.12 92.92A35 35 0 0 1 110.12 27.08Z'],
+  };
+  const BOX = { light: { castor: '#2B7BD0', pollux: '#E08A1E' }, dark: { castor: '#8CCBFF', pollux: '#F5A742' } };
+  const TILE = '#0B0D12';
+  let paint2d = null;
+  const rgb = v => {   // any CSS colour as [r, g, b], or null
+    paint2d ||= document.createElement('canvas').getContext('2d');
+    paint2d.fillStyle = '#010203';
+    paint2d.fillStyle = v;
+    const s = paint2d.fillStyle;
+    if (s === '#010203' && v.toLowerCase() !== '#010203') return null;
+    if (s[0] === '#') return [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+    const n = s.match(/[\d.]+/g);
+    return n ? n.slice(0, 3).map(Number) : null;
+  };
+  const lum = c => c.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
+    .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+  let palette = null;   // the colours in use, worked out again when the palette or the side changes
+  function colours() {
+    const cs = getComputedStyle(root), dark = root.classList.contains('dark');
+    const paper = rgb(cs.getPropertyValue('--app-bg').trim() || (dark ? '#151513' : '#F2F1EC')) || (dark ? [21, 21, 19] : [242, 241, 236]);
+    const ink = rgb(cs.getPropertyValue('--app-fg').trim() || (dark ? '#F2F1EC' : '#111110')) || (dark ? [242, 241, 236] : [17, 17, 16]);
+    const out = { paper: hex(paper), ink: hex(ink) };
+    for (const [box, c] of Object.entries(BOX[dark ? 'dark' : 'light'])) {
+      const base = rgb(c);
+      let v = base;
+      for (let t = 0.05; contrast(v, paper) < 3 && t <= 1; t += 0.05) v = base.map((x, i) => x + (ink[i] - x) * t);
+      out[box] = hex(v);
+    }
+    return out;
+  }
+  function markUrl(box, small, mode, c) {
+    const [cast, poll, bg] = mode === 'ink' ? [c.ink, c.ink] : mode === 'ink-tile' ? [c.paper, c.paper, c.ink]
+      : mode === 'tile' ? [BOX.dark.castor, BOX.dark.pollux, TILE] : [c.castor, c.pollux];
+    let [x, y, w] = box === 'cluster' ? [26, -15, 150] : MARKS[box][small ? 2 : 0];
+    const body = box === 'cluster'
+      ? '<mask id="m" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112"><rect x="26" y="4" width="150" height="112" fill="#fff"/>' +
+        `<circle cx="122" cy="60" r="44" fill="none" stroke="#000" stroke-width="${small ? 22 : 16}"/></mask>` +
+        `<circle cx="78" cy="60" r="46" fill="${poll}" mask="url(#m)"/><circle cx="122" cy="60" r="44" fill="none" stroke="${cast}" stroke-width="${small ? 12 : 8}"/>`
+      : `<path fill="${box === 'castor' ? cast : poll}" fill-rule="evenodd" d="${MARKS[box][small ? 3 : 1]}"/>`;
+    const pad = bg ? (w / 0.5625 - w) / 2 : w * 0.04;   // on a tile the mark takes 56 %, as the old icons
+    x -= pad; y -= pad; w += 2 * pad;
+    return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${w}">` +
+      (bg ? `<rect x="${x}" y="${y}" width="${w}" height="${w}" fill="${bg}"/>` : '') + body + '</svg>');
+  }
+  const PIC = '/models/model/profile/image';
+  const boxes = new Map();   // a picture's address: its box, or '' for a model with a picture of its own
+  let marks = null;          // the three marks' bytes, from static/model-icons
+  const bytes = (url, cache = 'default') => fetch(url, { credentials: 'same-origin', cache })
+    .then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)));
+  const same = (a, b) => {
+    if (a.byteLength !== b.byteLength) return false;
+    const x = new Uint8Array(a), y = new Uint8Array(b);
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+    return true;
+  };
+  function boxOf(src) {
+    if (!boxes.has(src)) {
+      let kept = null;
+      try { kept = sessionStorage.getItem('bstar-mark:' + src); } catch (e) {}
+      boxes.set(src, kept !== null ? Promise.resolve(kept) : (async () => {
+        marks ||= Promise.all(['castor', 'pollux', 'cluster'].map(async b => [b, await bytes(`/static/model-icons/${b}.png`, 'no-cache')]));
+        const [known, pic] = await Promise.all([marks, bytes(src)]);
+        const box = (known.find(([, m]) => same(m, pic)) || [''])[0];
+        try { sessionStorage.setItem('bstar-mark:' + src, box); } catch (e) {}
+        return box;
+      })().catch(() => { boxes.delete(src); marks = null; return ''; }));
+    }
+    return boxes.get(src);
+  }
+  async function paint(img) {
+    const src = img.getAttribute('src') || '';
+    if (src.includes(PIC)) img.dataset.bstarPic = src;   // Open WebUI's own address, new or changed
+    const pic = img.dataset.bstarPic;
+    if (!pic) return;
+    const box = await boxOf(pic);
+    if (!box || img.dataset.bstarPic !== pic) return;
+    const w = img.getBoundingClientRect().width;
+    const url = markUrl(box, w > 0 && w <= 32, MODES[look.marks] ? look.marks : 'colour', palette ||= colours());
+    if (img.getAttribute('src') !== url) img.setAttribute('src', url);
+  }
+  function paintAll() { document.querySelectorAll(`img[src*="${PIC}"],img[data-bstar-pic]`).forEach(paint); }
 
   /* ---- Settings > Preferences ---- */
   const style = document.createElement('style');
@@ -98,6 +200,9 @@
 #bstar-look .bl-sw>span{position:relative;display:flex;align-items:flex-end;padding:4px 5px;font:700 15px/1 var(--app-font-family,sans-serif)}
 #bstar-look .bl-sw i{position:absolute;top:5px;right:5px;width:8px;height:8px}
 #bstar-look .bl-ico img{display:block;width:100%;aspect-ratio:1;border:1px solid var(--bstar-hair)}
+#bstar-look .bl-mk{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+#bstar-look .bl-mks{display:flex;align-items:center;justify-content:center;gap:10px;height:44px;border:1px solid var(--bstar-hair)}
+#bstar-look .bl-mks img{display:block;width:28px;height:28px}
 #bstar-look .bl-note{font-size:11px;color:var(--bstar-mute)}
 #bstar-look .bl-sample{color:var(--bstar-red);font:600 10.5px/1 var(--font-mono,monospace);letter-spacing:.09em;text-transform:uppercase}
 #bstar-look .bl-switch{position:relative;flex:none;width:28px;height:16px;padding:0;border:1px solid var(--app-fg);background:transparent;cursor:pointer}
@@ -171,6 +276,14 @@
     row.append(sw);
     box.append(row);
     box.insertAdjacentHTML('beforeend', '<p>What colour alone marks also gets a shape: a wavy underline on faults (<span class="bl-sample">VPN off</span>), hatching on red buttons, a dashed ring on a muted microphone.</p>');
+    // Model icons
+    box.insertAdjacentHTML('beforeend', '<div class="bl-row" style="margin-top:6px"><span class="bl-label">Model icons</span></div>' +
+      '<p>Beside each model, the mark of the box it runs on: castor\'s ring, pollux\'s split disc, both for the two together. In the boxes\' colours or the palette\'s ink, with no background, or on a square.</p>');
+    const mk = radios('bl-mk', 'Model icons', Object.entries(MODES).map(([n, label]) => [n,
+      '<span class="bl-mks" aria-hidden="true">' + ['castor', 'pollux'].map(b => `<img data-box="${b}" alt="" width="28" height="28">`).join('') + '</span>' +
+      `<span class="bl-name">${esc(label)}</span>`]), look.marks || 'colour', n => { save({ marks: n }); draw(); paintAll(); });
+    mk.id = 'bl-mk';
+    box.append(mk);
     // Home-screen icon
     box.insertAdjacentHTML('beforeend', '<div class="bl-row" style="margin-top:6px"><span class="bl-label">Home-screen icon</span></div><p class="bl-icon-note"></p>');
     const ico = radios('bl-ico', 'Home-screen icon', Object.entries(ICONS).map(([n, label]) => [n,
@@ -200,6 +313,12 @@
     if (!box) return;
     mark(box.querySelector('#bl-pal'), PALETTES[look.theme] ? look.theme : 'print');
     mark(box.querySelector('#bl-ico'), ICONS[look.icon] ? look.icon : 'night');
+    mark(box.querySelector('#bl-mk'), MODES[look.marks] ? look.marks : 'colour');
+    const c = palette ||= colours();
+    for (const img of box.querySelectorAll('#bl-mk img[data-box]')) {
+      const url = markUrl(img.dataset.box, true, img.closest('[role=radio]').dataset.value, c);
+      if (img.getAttribute('src') !== url) img.setAttribute('src', url);
+    }
     const sw = box.querySelector('#bl-aids'), on = !!look.aids;
     sw.setAttribute('aria-checked', String(on));
     sw.dataset.state = on ? 'checked' : 'unchecked';
@@ -251,10 +370,13 @@
     new MutationObserver(() => {
       if (queued) return;
       queued = true;
-      requestAnimationFrame(() => { queued = false; check(); });
-    }).observe(document.body, { childList: true, subtree: true });
+      requestAnimationFrame(() => { queued = false; check(); paintAll(); });
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
     new MutationObserver(swatches).observe(root, { attributes: true, attributeFilter: ['class'] });
+    // a new palette, side (Theme) or colours of one's own: the models' icons in its colours
+    new MutationObserver(() => { palette = null; paintAll(); draw(); }).observe(root, { attributes: true, attributeFilter: ['class', 'style', 'data-bstar-theme'] });
     check();
+    paintAll();
   };
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();

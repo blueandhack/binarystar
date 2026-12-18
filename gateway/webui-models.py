@@ -3,7 +3,7 @@
 
 Open WebUI lists models by their API ids (qwen4-35b-a3b, ...), which say little. The names and
 descriptions live in the llama-swap configs (llm/config/*.yaml: name, description), so this reads
-them from both boxes' llama-swap, adds the box's mark (assets/logo/model-icons) and saves them in
+them from both boxes' llama-swap, adds the box's mark (open-webui/brand/model-icons) and saves them in
 Open WebUI as its own model settings, through Open WebUI's own code inside its container. The
 API ids do not change. Run on pollux after changing a name or adding a model:
 
@@ -30,7 +30,7 @@ goes up; a change made later in the admin page stays until then.
 import base64, json, os, pathlib, subprocess, sys, urllib.request
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-ICONS = REPO / "assets" / "logo" / "model-icons"
+ICONS = REPO / "gateway" / "open-webui" / "brand" / "model-icons"
 BOXES = {"castor": f"http://{os.environ.get('CASTOR_LINK_IP', 'castor')}:8080",
          "pollux": "http://127.0.0.1:8080"}
 EXTRA = [{"id": "cluster", "box": "cluster", "name": "Cluster: one huge model on both boxes",
@@ -428,6 +428,10 @@ asyncio.run(main())
 '''
 
 
+# The box's mark with no background. Open WebUI keeps a model's picture as a data URL (it refuses a
+# path it doesn't know). The image build also puts these files in static/model-icons, and the chat
+# page (brand/look.js) tells the box by a picture's bytes matching one of them, then redraws the mark
+# as Settings > Preferences > Model icons asks: the boxes' colours, the palette's ink, or on a tile.
 def icon(box):
     return "data:image/png;base64," + base64.b64encode((ICONS / f"{box}.png").read_bytes()).decode()
 

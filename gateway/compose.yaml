@@ -112,7 +112,9 @@ services:
         # voice-picker.js (Settings > Audio's voice: every Kokoro voice by name, a sample, mixes), and
         # follow-ups.js (a reply's follow-up questions whole, and Edit to change one before asking).
         # look.js comes first and without defer, so a palette is in place before the first paint
-        # (Settings > Preferences: palettes, colour-blind aids, the home-screen icon from home-icons/);
+        # (Settings > Preferences: palettes, colour-blind aids, the home-screen icon from home-icons/, and
+        # how the models' box marks from model-icons/ are drawn: webui-models.py gives each model one,
+        # and look.js knows a mark by its bytes matching the copy in static/);
         # the build stops if a palette fails check_palettes.py (contrast, colour-blind eyes).
         # The home-screen app: index.html links manifest.webmanifest (the name Binary Star, the
         # eclipse as its icon, a New chat and a Temporary chat shortcut) in place of Open WebUI's
@@ -135,7 +137,7 @@ services:
               sed -i "s#'/static/$$p.png'#'/static/$$p.svg'#g" index.html; done; \
             cp /tmp/brand/touch.js /tmp/brand/temporary-chat.js /tmp/brand/image-size.js /tmp/brand/image-chips.js /tmp/brand/image-pose.js /tmp/brand/image-references.js /tmp/brand/image-viewer.js /tmp/brand/progress.js /tmp/brand/video-player.js /tmp/brand/music-player.js /tmp/brand/voice-picker.js /tmp/brand/follow-ups.js /tmp/brand/look.js static/; \
             python3 /tmp/check_palettes.py > /dev/null || { python3 /tmp/check_palettes.py >&2; echo "brand: a palette in look.js fails its checks" >&2; exit 1; }; \
-            cp -r /tmp/brand/home-icons static/; \
+            cp -r /tmp/brand/home-icons /tmp/brand/model-icons static/; \
             cp /tmp/brand/manifest.webmanifest /tmp/brand/offline.html /tmp/brand/icon-192.png /tmp/brand/icon-512.png /tmp/brand/icon-maskable-192.png /tmp/brand/icon-maskable-512.png static/; \
             loader='<script src="/static/loader.js" defer crossorigin="use-credentials"></script>'; \
             [ "$$(grep -cF "$$loader" index.html)" -eq 1 ] || { echo "brand: index.html no longer loads /static/loader.js once" >&2; exit 1; }; \
