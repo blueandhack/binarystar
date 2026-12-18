@@ -57,7 +57,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM ghcr.io/open-webui/open-webui:main@sha256:f9984c5ea8605e8035323c50342928f0ce2638c248484e4c483fb4946f0a90d9
+        FROM ghcr.io/open-webui/open-webui:main@sha256:e395a16445712837b23b3ac3a23b9c02040a06b0db9fb6a5b95e68893ee5ee6c
         RUN pip install --no-cache-dir playwright==1.66.0
         # Fixes for vulnerabilities still in Open WebUI's own image (Trivy, host/updates.py scan): a
         # floor, so a newer Open WebUI that ships these already is left alone, and the next major as
