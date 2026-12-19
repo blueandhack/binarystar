@@ -75,7 +75,7 @@ nav = [
 
 [project.theme]
 custom_dir = "overrides"
-logo = "assets/favicon.svg"
+logo = "assets/favicon.svg?v=2"
 favicon = "assets/favicon.svg?v=2"
 font = false
 features = [
