@@ -1,8 +1,15 @@
+---
+title: "DeepSeek V4.1 Flash benchmarks on two MS-S1 MAX PCs"
+description: "Compare the Strix Halo engine with llama.cpp RPC over 10 GbE. See code and prose speeds, prompt processing and concurrent chat results for DeepSeek V4.1 Flash."
+---
+
 # DeepSeek V4.1 Flash on both boxes
 
 DeepSeek V4.1 Flash (checkpoint 1214) is too big for one box, even at 2 to 3 bits a weight. Since 2026-12-18 it runs in [cluster mode](../start/cluster.md#deepseek-v41-flash) on [hyukudan's engine](https://github.com/hyukudan/strix-halo-engine-lab), with hyukudan's rot-lut S2 pack: 3.7 times llama.cpp's speed on code, about twice on prose. This page records the tests behind it.
 
 ## Speed
+
+Both [MS-S1 MAX nodes](../start/hardware.md) have an AMD Ryzen AI Max+ 395 and 128 GB of unified memory. The lab runs below use the direct 10 GbE link. The USB4 row comes from the model card.
 
 One request at a time, temperature 0, thinking off, unless the row says otherwise. Tokens per second while writing.
 

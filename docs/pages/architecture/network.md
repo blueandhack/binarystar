@@ -1,3 +1,8 @@
+---
+title: "10 GbE networking and failover for two AI PCs"
+description: "Connect two MS-S1 MAX mini PCs with a direct Ethernet link. See how the hosts identify cables, choose a gateway and handle Wi-Fi failover."
+---
+
 # Network and failover
 
 Wi-Fi is the slow part of this lab: about 10 MB/s for downloads and 15 MB/s to the NAS, with 300 ms pings when it's busy. Cables fix that, and the `bstar-uplink` service (`host/uplink.sh`, installed by `direct-link.sh` or `make uplink`) works out what each cable is for, so they can go into any port, in any order, at any time:

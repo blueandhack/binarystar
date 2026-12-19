@@ -1,3 +1,8 @@
+---
+title: "Open WebUI temporary chats and file retention"
+description: "See where temporary chat files and generated media live, what Save Chat keeps and which files the nightly NAS backup excludes."
+---
+
 # Temporary chats
 
 Turn on **Temporary Chat** before sending the first message. Look for the hatched band, dashed message box and **Temporary · not saved** label. Open WebUI keeps the conversation in the browser tab. Choose **Save Chat** to keep it in your history before leaving the page.

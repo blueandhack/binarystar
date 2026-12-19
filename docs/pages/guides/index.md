@@ -1,3 +1,8 @@
+---
+title: "Local AI guides for Open WebUI and coding agents"
+description: "Choose a model, connect a coding agent, use chat tools or generate images, video and music in Open WebUI."
+---
+
 # Using the lab
 
 Open [the hub](hub.md) to see which models are running and reach the chat page. If the model you want is missing, [download it or copy it from the other box](models.md).

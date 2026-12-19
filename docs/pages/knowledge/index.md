@@ -1,3 +1,8 @@
+---
+title: "AMD Strix Halo local AI benchmarks and tests"
+description: "Explore Ryzen AI Max+ 395 benchmarks for chat, coding, image generation, video and music, plus DeepSeek V4.1 Flash tests across two nodes."
+---
+
 # Engineering notes
 
 The [design decisions](decisions.md) explain why the lab usually runs each request on one box. The measurements below describe the hardware, model versions and settings used for each test.

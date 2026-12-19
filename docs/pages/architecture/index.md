@@ -1,3 +1,8 @@
+---
+title: "How a two-node local LLM server works"
+description: "Trace a chat request from Open WebUI or an API client through LiteLLM to llama-swap. Explore the network, access rules and memory pools."
+---
+
 # Architecture
 
 In [two-node mode](../start/two-nodes.md), Open WebUI and API clients send chat requests to LiteLLM on pollux. LiteLLM picks a box that serves the requested model. Each box runs its own llama-swap instance.

@@ -1,3 +1,8 @@
+---
+title: "Synology NAS storage for local AI models"
+description: "Mount a Synology NFS share for model weights, check permissions and copy models to local drives so the two nodes can reuse downloads."
+---
+
 # NAS storage
 
 Large models take 100–200GB each. They run from each box's own drive (`MODELS_DIR`, `/srv/models`). The Synology NAS keeps a copy of every model at `/mnt/nas/models` (NFS, mounted on first use), so each model comes over the internet once and over the home network after that:

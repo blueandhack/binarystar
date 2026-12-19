@@ -1,3 +1,8 @@
+---
+title: "Design decisions for a two-node inference lab"
+description: "Learn why most requests use one machine, how the lab budgets unified memory and what the lab measured before changing engines."
+---
+
 # Design decisions
 
 ## Keep most requests on one box

@@ -1,3 +1,8 @@
+---
+title: "AI video benchmarks on AMD Radeon 8060S"
+description: "Compare H3, LTX and Wan video generation times on a Ryzen AI Max+ 395 mini PC. See how resolution, clip length and decoding settings affect runtime."
+---
+
 # Video benchmarks
 
 See [Video](../guides/video.md) for the models and controls.

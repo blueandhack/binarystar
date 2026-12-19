@@ -1,3 +1,8 @@
+---
+title: "Run DeepSeek and Qwen3.5 397B on two MS-S1 MAX PCs"
+description: "Set up cluster mode for DeepSeek V4.1 Flash, Qwen3.5 397B or MiniMax M2.5 REAP on two Ryzen AI Max+ 395 nodes. Check readiness and return to normal service."
+---
+
 # Phase 3 · Cluster mode
 
 Use cluster mode for a model that needs both machines. **Starting it stops both normal model servers.** Wait for chats, image jobs and video jobs to finish. Run the following from `~/binarystar` on the indicated box.

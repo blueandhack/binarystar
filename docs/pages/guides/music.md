@@ -1,3 +1,8 @@
+---
+title: "Generate songs locally with ACE Music V1 Flash"
+description: "Create songs and instrumental tracks in Open WebUI with ACE Music. Supply lyrics and style, choose a duration and save the result as a stereo MP3."
+---
+
 # Music
 
 Ask a chat model for a song: "write me a short pop song about the two boxes, about a minute". It writes the lyrics and calls the `generate_music` tool, and the song shows in the reply with a player. There is no **+** menu toggle as there is for pictures and video: any chat model that calls tools natively can make one when you ask. Songs come from ACE Music V1 Flash on pollux, as 48 kHz stereo MP3s, with vocals in many languages or instrumental (no lyrics).

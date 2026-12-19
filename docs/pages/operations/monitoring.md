@@ -1,3 +1,8 @@
+---
+title: "Monitor local LLMs with Grafana and Prometheus"
+description: "Start the monitoring stack, collect GPU and container metrics on both machines and configure Grafana alerts for the lab."
+---
+
 # Phase 4 · Monitoring
 
 ```sh

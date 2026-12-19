@@ -1,3 +1,8 @@
+---
+title: "Monitor local LLM requests in the Binary Star hub"
+description: "Follow requests through Open WebUI, LiteLLM and llama-swap. Read tokens per second, compare GPU memory and check container health on both nodes."
+---
+
 # Using the hub
 
 Open **http://pollux.local** or **http://castor.local** on the home network. Over Tailscale, use **http://pollux** or **http://castor**. [Set the password](../architecture/access.md#signing-in) on each box before signing in.

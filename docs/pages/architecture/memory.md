@@ -1,3 +1,8 @@
+---
+title: "LLM memory limits on Ryzen AI Max+ 395"
+description: "See which language, image and video models fit together on a 128 GB Strix Halo mini PC. Check llama-swap memory pools and measure a model’s peak use."
+---
+
 # Sharing memory
 
 In [Phase 2](../start/two-nodes.md), llama-swap adds up the `capacities.mem` values in each box’s config. Models can stay loaded together when the total fits the pool. The pool leaves room for the OS, services and file cache.

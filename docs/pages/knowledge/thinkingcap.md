@@ -1,3 +1,8 @@
+---
+title: "ThinkingCap vs. stock Qwen4 35B on Strix Halo"
+description: "Compare reasoning length and answer accuracy for ThinkingCap and stock Qwen4. Review the Halogen build and the limits of the test."
+---
+
 # ThinkingCap-Qwen4
 
 Since 2026-12-16 castor also serves BottleCap AI's ThinkingCap-Qwen4 (`bottlecapai/ThinkingCap-Qwen4-35B-A3B`, Apache-2.0) as `qwen4-35b-thinkingcap`, "Shorter thinking: Qwen4 35B ThinkingCap" in the chat menu. It is the official Qwen4 fine-tuned to stop thinking sooner when more thinking would not help. It is on trial beside Everyday ([Swift-Qwen4](swift.md)), which stays the default.

@@ -1,6 +1,13 @@
+---
+title: "Local LLM lab handbook for the MINISFORUM MS-S1 MAX"
+description: "Build a local AI server with AMD Ryzen AI Max+ 395 mini PCs. Set up Open WebUI and LiteLLM, choose models and compare single-node and cluster benchmarks."
+---
+
 # Binary Star
 
-Two MINISFORUM MS-S1 MAX machines serve local models through one OpenAI-compatible endpoint. **Pollux** hosts chat, the gateway, media generation and monitoring. **Castor** serves chat and coding models and leads inference when a model needs both machines.
+Binary Star runs local LLMs on two [MINISFORUM MS-S1 MAX mini PCs](start/hardware.md). Each has an AMD Ryzen AI Max+ 395 processor, Radeon 8060S graphics and 128 GB of unified memory.
+
+**Pollux** hosts Open WebUI, the LiteLLM gateway, media generation and monitoring. Both machines serve [Qwen4 35B](guides/choosing.md) through one OpenAI-compatible endpoint. **Castor** leads [cluster inference](start/cluster.md) for larger models such as DeepSeek V4.1 Flash.
 
 [![Hub status with two requests running, GPU memory usage for each box and the latest NAS backup](assets/screenshots/status.webp)](assets/screenshots/status.webp)
 
@@ -29,4 +36,4 @@ Open WebUI sends image, video and music jobs to services on pollux. See the [arc
 
 ## Engineering notes
 
-Browse [results by topic](knowledge/index.md), read [why the lab uses this design](knowledge/decisions.md), or [run a benchmark](knowledge/speed.md) with your own prompts. Measurements describe the hardware, models and versions tested on the dates shown. The deployed configuration can change between tests.
+Compare [Qwen4 inference engines](knowledge/engines.md) on a single Strix Halo node or [DeepSeek V4.1 Flash](knowledge/deepseek.md) across both. Browse [results by topic](knowledge/index.md), read [why the lab uses this design](knowledge/decisions.md), or [run a benchmark](knowledge/speed.md) with your own prompts. Measurements describe the hardware, models and versions tested on the dates shown. The deployed configuration can change between tests.

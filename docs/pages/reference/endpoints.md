@@ -1,3 +1,8 @@
+---
+title: "Open WebUI, LiteLLM and llama-swap endpoints"
+description: "Look up local service URLs, ports and login requirements for chat, model APIs, the hub and monitoring on the home network and Tailscale."
+---
+
 # Endpoints
 
 These addresses use the Tailscale names of the two machines. On the home network, start with `http://pollux.local` or `http://castor.local`. See [access rules](../architecture/access.md) before changing how you connect.

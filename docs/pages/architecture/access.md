@@ -1,3 +1,8 @@
+---
+title: "Firewall and sign-in for a local AI server"
+description: "Check which lab services are reachable from the LAN, Tailscale and the direct link. Set the hub password and review access to chat and model APIs."
+---
+
 # Firewall and sign-in
 
 ## Firewall

@@ -1,3 +1,8 @@
+---
+title: "Run Open WebUI and llama-swap on one MS-S1 MAX"
+description: "Start a local chat server on one AMD Strix Halo mini PC. Download gpt-oss-120b and Qwen models, check the first reply and compare Vulkan with ROCm."
+---
+
 # Phase 1 · One box
 
 Start with [a prepared pollux](hardware.md). Set `LLM_CONFIG=phase1.yaml` in `.env` and allow about 140 GB for the three starter models. Run the following commands from `~/binarystar`.

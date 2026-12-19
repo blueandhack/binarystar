@@ -1,3 +1,8 @@
+---
+title: "Run code and Pi in the Open WebUI terminal"
+description: "Enable Open Terminal for shell commands, Python, browser tasks and Pi. Learn where files persist and how the container connects to the network."
+---
+
 # The models’ terminal
 
 The `open-terminal` container (Open Terminal, pinned in `gateway/compose.yaml`) is a Linux workspace where a model runs shell commands and Python, writes files, and shows them in the chat as a card with a download button: CSV, Excel, Word, PDF, PowerPoint, pictures.

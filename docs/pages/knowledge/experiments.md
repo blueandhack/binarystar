@@ -1,3 +1,8 @@
+---
+title: "Local LLM experiments planned for Binary Star"
+description: "Explore proposed tests for local coding agents, retrieval over documents, LoRA fine-tuning and redaction. Find links to completed benchmark results."
+---
+
 # Experiments
 
 Ideas for future tests. For completed work, see [benchmark results](speed.md) and [design decisions](decisions.md).

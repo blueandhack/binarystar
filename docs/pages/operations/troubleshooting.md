@@ -1,3 +1,8 @@
+---
+title: "Troubleshoot Open WebUI and local model servers"
+description: "Diagnose missing models, slow startup, interrupted replies, GPU memory pressure and routing problems on a two-node LiteLLM installation."
+---
+
 # Troubleshooting
 
 Start with `./host/status.py` from the Mac or either box. Check whether one host, one service or a single model is affected. The hub’s **Attention** list links to the affected service when more detail is available.

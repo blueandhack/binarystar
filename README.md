@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-Binary Star serves local language models to chat and coding agents through one OpenAI-compatible endpoint. Open WebUI also runs tools, edits images, makes short videos with sound and generates music. The two MINISFORUM MS-S1 MAX boxes, **castor** and **pollux**, each have a Ryzen AI Max+ 395 and 128 GB of unified memory.
+Binary Star serves local language models to chat and coding agents through one OpenAI-compatible endpoint. Open WebUI also runs tools, edits images, makes short videos with sound and generates music. The two MINISFORUM MS-S1 MAX boxes, **castor** and **pollux**, each have an AMD Ryzen AI Max+ 395 (Strix Halo), Radeon 8060S graphics and 128 GB of unified memory.
 
 [Project home](https://binarystarlab.com/) · **[Read the documentation](https://binarystarlab.com/docs/)** · [Install](docs/pages/start/hardware.md) · [Connect an app](docs/pages/guides/clients.md) · [Troubleshoot](docs/pages/operations/troubleshooting.md)
 
@@ -25,7 +25,7 @@ Open WebUI or API client
 
 Pollux hosts chat, the gateway and monitoring. Both boxes serve models and run the same hub. For `qwen4-35b-a3b` and `qwen4-35b`, LiteLLM picks the less busy copy and prefers castor on a tie.
 
-The lab measures about 215 GB/s of memory bandwidth per box. A model that fits on one box runs faster there. [Cluster mode](docs/pages/start/cluster.md) puts both boxes to work when a model needs the extra memory.
+The lab measures about 215 GB/s of memory bandwidth per box. A model that fits on one box runs faster there. Compare [Qwen4 on one box](docs/pages/knowledge/engines.md) with [DeepSeek V4.1 Flash on two](docs/pages/knowledge/deepseek.md). [Cluster mode](docs/pages/start/cluster.md) puts both boxes to work when a model needs the extra memory.
 
 ## Get started
 

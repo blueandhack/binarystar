@@ -1,3 +1,8 @@
+---
+title: "Binary Star services and repository layout"
+description: "Find the code and configuration for llama-swap, LiteLLM, Open WebUI, the hub and monitoring. See which services run on each node."
+---
+
 # Repository layout
 
 | Path | What it is | Runs on |

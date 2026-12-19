@@ -1,3 +1,8 @@
+---
+title: "Pi-adapted Qwen4 35B coding benchmarks"
+description: "Compare Pi-adapted Qwen4 with the standard model on coding tasks. Review tool use, token counts and adapter experiments on the MS-S1 MAX."
+---
+
 # Pi-adapted Qwen4
 
 `qwen4-35b-pi` on castor (since 2026-12-13) is the official Qwen4 with harness-hub's adapter for the Pi coding agent (`harness-hub/Qwen4-35B-A3B-pi-adapted`), meant for Pi in the models' terminal (`pi/binarystar/qwen4-35b-pi`) or any agent using Pi's tools. The adapter is a rank-32 LoRA on the attention of the 10 full-attention layers (q, k, v and o in layers 3, 7, ... 39), trained with reinforcement learning on Pi coding tasks with thinking on.

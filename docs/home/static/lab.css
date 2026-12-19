@@ -116,6 +116,7 @@ th:first-child { text-align: left; }
 thead th { font-weight: 600; border-bottom-color: var(--ink); }
 strong { color: var(--link); }
 .note { font-size: 15px; max-width: 66ch; }
+.more + .note { margin-top: 18px; }
 .note a { color: var(--link); text-decoration: underline; text-underline-offset: .15em; }
 .guides a { display: flex; align-items: center; justify-content: space-between; padding: 15px 0; font-size: clamp(19px, 1.65vw, 25px); letter-spacing: -.03em; }
 .guides a:first-child { padding-top: 0; }

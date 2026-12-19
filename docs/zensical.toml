@@ -2,7 +2,7 @@
 site_url = "https://binarystarlab.com/docs/"
 extra.homepage = "/"
 site_name = "Binary Star"
-site_description = "Build, operate and benchmark a two-node local inference lab."
+site_description = "Run and benchmark local LLMs on two MINISFORUM MS-S1 MAX mini PCs with AMD Ryzen AI Max+ 395 processors."
 repo_url = "https://github.com/blueandhack/binarystar"
 repo_name = "binarystar"
 docs_dir = "pages"

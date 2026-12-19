@@ -1,3 +1,8 @@
+---
+title: "ACE Music V1 Flash benchmarks on Strix Halo"
+description: "See how long ACE Music takes to generate songs on the MS-S1 MAX. Compare requested and actual durations and check transcribed English and Mandarin lyrics."
+---
+
 # ACE Music tests
 
 See [Music](../guides/music.md) for how songs are made on the chat page.

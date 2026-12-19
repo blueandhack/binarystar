@@ -1,3 +1,8 @@
+---
+title: "Local Qwen model variants and engine tests"
+description: "Compare Qwen model variants on AMD Strix Halo, including the quantization choices, inference engines and evaluation results behind the lab’s configuration."
+---
+
 # Uncensored models
 
 Two models answer without refusing: `qwen4-35b` on castor (Qwen4 35B, SC117's abliterated build, on Halogen since 2026-12-09) for speed, with a copy on pollux as `qwen4-35b-pollux` (since 2026-12-11; the checkpoint built on castor, copied to pollux's `/srv/models/local`) for while castor is busy, and `qwen3.8-flash-next-uncensored` on pollux (SC117's abliterated Qwen3.8-Flash-Next) for hard questions. Both were made by removing the refusal direction from the original weights (abliteration), not by retraining.

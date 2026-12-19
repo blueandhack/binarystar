@@ -1,3 +1,8 @@
+---
+title: "Binary Star commands for models and services"
+description: "Look up the commands to inspect both nodes, start services, manage local models and run maintenance tasks. See where to run each command."
+---
+
 # Commands
 
 Run commands from `~/binarystar` with the box’s own `.env` in place. `make help` lists the targets in that copy.

@@ -1,3 +1,8 @@
+---
+title: "Route Open WebUI tools through NordVPN"
+description: "Set up separate VPN tunnels for search, page reading and code execution. Check tunnel status and switch routing from the hub or chat page."
+---
+
 # VPN for the chat page’s tools
 
 If `NORDVPN_PRIVATE_KEY` is set in pollux's `.env`, `make gateway` adds `gateway/compose.vpn.yaml`. It has two parts.

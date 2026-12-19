@@ -1,3 +1,8 @@
+---
+title: "Local AI lab command and configuration reference"
+description: "Find commands, service URLs, ports and configuration files for Binary Star. Check which host runs a service and how to access it."
+---
+
 # Quick reference
 
 | What do you need? | Where to look |

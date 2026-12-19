@@ -1,3 +1,8 @@
+---
+title: "Configure Binary Star and llama-swap models"
+description: "Find environment settings, model capabilities and configuration files for the two nodes. See how to apply changes to the running services."
+---
+
 # Configuration
 
 Copy [`.env.example`](https://github.com/blueandhack/binarystar/blob/main/.env.example) to `.env` on a new box. Keep existing installations’ files in place. Make and Docker Compose both read the file. Put comments on separate lines.

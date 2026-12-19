@@ -1,6 +1,13 @@
+---
+title: "Qwen4 on Strix Halo with llama.cpp and Halogen"
+description: "Compare llama.cpp, Halogen, Loom and Gufo on AMD Ryzen AI Max+ 395. See Qwen4 speeds for code, prose, file edits and prompt processing."
+---
+
 # Engines
 
-Three engines built for these AMD chips were tested against llama.cpp on 2026-12-06 on castor (thinking off, 400 tokens out; "edit" = return 12,000 characters of `fetcher.py` with one function renamed; "first word" = an 8,700-token prompt; "follow-up" = the next turn of that chat):
+These tests compare llama.cpp, Halogen, Loom and Gufo on one [MINISFORUM MS-S1 MAX](../start/hardware.md) with an AMD Ryzen AI Max+ 395 processor and Radeon 8060S graphics. For Qwen4 35B, Halogen generated code and prose fastest in this test. llama.cpp took the lead when the model had to reproduce a file with one change.
+
+The December 6, 2026 run on castor used 400 output tokens with thinking off. The edit test returned 12,000 characters of `fetcher.py` with one function renamed. The first word test used an 8,700-token prompt. The follow-up was the next turn of that chat.
 
 - **Loom** (`hrx-loom` on PyPI, Apache-2.0): AMD's engine. It runs ready-made packages from huggingface.co/loom-fun (program, tokenizer and GGUF weights). It is in the model-server image beside llama.cpp, so a config entry can run `loom-serve` instead of `llama-server` (`${loom}`).
 - **Gufo** (`ghcr.io/gufo-org/toolboxes/gufo-runtime`, MIT): runs ordinary GGUF files, so it can run fine-tuned or abliterated versions that Halogen and Loom have no files for. Its own image (Nix-built, ~8 GB), started like Halogen's. It got much faster after this table: its 2026-12-07 build runs Qwen4 at ~140 tok/s on code, 336 on the edit and ~3,100 tok/s prompt reading (see [Uncensored models](uncensored.md)).

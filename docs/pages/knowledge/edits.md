@@ -1,3 +1,8 @@
+---
+title: "Faster code edits with llama.cpp and Qwen"
+description: "Compare n-gram speculation settings for Qwen3.6 and Qwen3-Coder-Next. See how targeted edits change the time to rewrite a Python file."
+---
+
 # Edits
 
 Rewriting a whole file, Qwen3.6, a 12,000-character slice of `fetcher.py` (about 3,300 tokens back), three tasks: rename one function, rename a variable used 14 times, add a docstring to every function:

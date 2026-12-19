@@ -1,3 +1,8 @@
+---
+title: "Generate local video with MiniMax H3 and LTX-2.5"
+description: "Make videos with sound in Open WebUI. Compare MiniMax H3 Flash and LTX-2.5, set the frame size and duration, or start with an image."
+---
+
 # Video
 
 Turn on **Video** in the **+** menu beside the chat box, choose a model and ask for a video. MiniMax H3 Flash is the default. You can also pick LTX-2.5, and admins can pick **MiniMax H3 NSFW (HMNSFW V3, up to 30 s)**. All three run on pollux with `sd-server` and make video with sound. An attached starting picture becomes the first frame.

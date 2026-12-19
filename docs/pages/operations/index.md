@@ -1,3 +1,8 @@
+---
+title: "Maintain a two-node local AI lab"
+description: "Check the health of both inference nodes, set up alerts, review software updates and plan NAS backups and recovery."
+---
+
 # Running the lab
 
 Run `./host/status.py` from the Mac or either box. [Read the status report](status.md) to narrow a problem down to a host, service or model, then [troubleshoot the symptom](troubleshooting.md).

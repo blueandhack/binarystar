@@ -1,3 +1,8 @@
+---
+title: "Download and serve GGUF models with llama-swap"
+description: "Find models on Hugging Face, check if a quantization fits one node, copy weights from a Synology NAS and serve a GGUF model through the hub."
+---
+
 # Getting more models
 
 Choose **Models** in either hub. On the home network, open `http://pollux.local/models/`. Over Tailscale, use `http://pollux/models/`. Both pages show both boxes. It asks for the hub's password (see [Signing in](../architecture/access.md#signing-in)).

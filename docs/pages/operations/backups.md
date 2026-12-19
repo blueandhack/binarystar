@@ -1,3 +1,8 @@
+---
+title: "Back up Open WebUI and LiteLLM to a NAS"
+description: "Schedule nightly backups of Open WebUI data and the LiteLLM database. Check retention, restore a backup and prepare for a Postgres upgrade."
+---
+
 # Backups
 
 On pollux, `ops/backup.sh` copies Open WebUI data and the LiteLLM database to the [NAS](storage.md). Install the timer once to run it nightly.

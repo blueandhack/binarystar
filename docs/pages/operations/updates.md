@@ -1,3 +1,8 @@
+---
+title: "Review and deploy updates for the local AI stack"
+description: "Check Docker image versions, vulnerability fixes and Renovate changes. Follow the hub workflow to review and deploy upgrades on both nodes."
+---
+
 # Updates and vulnerabilities
 
 These checks report available updates without installing them.

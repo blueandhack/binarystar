@@ -20,12 +20,37 @@ SITEMAP = "http://www.sitemaps.org/schemas/sitemap/0.9"
 class Page(HTMLParser):
     def __init__(self, file):
         super().__init__()
+        self.title = ""
+        self.description = ""
+        self.canonical = ""
+        self.in_head = False
+        self.in_title = False
         self.ids = set()
         self.links = []
         self.feed(file.read_text(encoding="utf-8"))
         self.close()
 
+    def handle_data(self, data):
+        if self.in_title:
+            self.title += data.strip()
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self.in_title = False
+        elif tag == "head":
+            self.in_head = False
+
     def handle_starttag(self, tag, attrs):
+        if tag == "head":
+            self.in_head = True
+        if self.in_head:
+            fields = dict(attrs)
+            if tag == "title":
+                self.in_title = True
+            elif tag == "meta" and fields.get("name") == "description":
+                self.description = (fields.get("content") or "").strip()
+            elif tag == "link" and fields.get("rel") == "canonical":
+                self.canonical = fields.get("href")
         for key, value in attrs:
             if key == "id":
                 self.ids.add(value)
@@ -36,9 +61,20 @@ class Page(HTMLParser):
 def check_links(sitemap):
     # Only count pages in this build. A previous preview can leave stale files in public/.
     pages = {}
+    seen = {}
     for loc in sitemap.iter(f"{{{SITEMAP}}}loc"):
         path = urlsplit(loc.text).path
-        pages[path] = Page(PUBLIC / path.lstrip("/") / "index.html")
+        page = Page(PUBLIC / path.lstrip("/") / "index.html")
+        if page.canonical != loc.text:
+            raise ValueError(f"Canonical URL for {path} does not match sitemap: {page.canonical}")
+        for field, value in (("title", page.title), ("description", page.description)):
+            if not value:
+                raise ValueError(f"Missing {field} on {path}")
+            key = (field, value)
+            if key in seen:
+                raise ValueError(f"Duplicate {field} on {path} and {seen[key]}")
+            seen[key] = path
+        pages[path] = page
 
     search = json.loads((PUBLIC / "docs/search.json").read_text(encoding="utf-8"))
     pages["/docs/"].links.extend(item["location"] for item in search["items"])

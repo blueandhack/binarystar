@@ -1,3 +1,8 @@
+---
+title: "Check GPU memory and local LLM server health"
+description: "Read GPU, model and storage measurements in the hub or terminal. Compare both nodes and check memory use by model and container."
+---
+
 # Checking on things
 
 ```sh

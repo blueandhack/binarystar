@@ -1,3 +1,8 @@
+---
+title: "Open WebUI chat, voice, search and tool settings"
+description: "Configure web search, voice, tool approvals and chat memory in Open WebUI. Compare local models and export their replies."
+---
+
 # Chat and tools
 
 Open `http://pollux:3000` over Tailscale or `http://pollux.local:3000` at home. The features below use the [Phase 2 gateway](../start/two-nodes.md). For voice input, open the [HTTPS address](#voice-and-https).

@@ -1,3 +1,8 @@
+---
+title: "Local Qwen4 assistant for Gmail and calendar"
+description: "Connect Gmail to Open WebUI with read-only access. Use Qwen4 to review messages and calendar events and send a daily briefing to your phone with ntfy."
+---
+
 # The assistant: mail, calendar and briefs
 
 **Assistant** in the chat page's model menu is Everyday's Qwen4 (`qwen4-35b-a3b`) with your Gmail, your calendar, the lab and a push to your phone. Ask it what came in or what your day looks like. Every morning at 07:00 it writes a brief on its own and sends the gist to your phone.
