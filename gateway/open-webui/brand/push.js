@@ -90,11 +90,13 @@
     }
     // Straight from the tap, with nothing awaited before it: Safari asks for permission inside
     // subscribe(), and only while the tap still counts (asking first and then subscribing failed there).
+    const asked = reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey });
+    report(`tap: permission ${Notification.permission}, worker ${reg.active ? reg.active.state : 'none'}`);
     let s;
     try {
-      s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey });
+      s = await Promise.race([asked, new Promise((ok, no) => setTimeout(() => no(new Error('no answer from the push service in 20 s')), 20000))]);
     } catch (e) {
-      throw new Error(e && e.name === 'NotAllowedError' ? 'notifications weren\'t allowed' : (e && (e.message || e.name)) || 'no subscription');
+      throw new Error(e && e.name === 'NotAllowedError' ? 'notifications weren\'t allowed' : (e && ((e.name && e.name !== 'Error' ? e.name + ': ' : '') + (e.message || ''))) || 'no subscription');
     }
     state = { ...state, ...await api('/add', { subscription: s.toJSON(), device: label() }) };
     sub = s; on = true;
@@ -113,11 +115,15 @@
     say((r.result || 'Sent.') + ' It may take a few seconds.');
   }
   function say(text, isBad) { said = text; bad = !!isBad; }
+  // What went wrong on this device, for the chat page's log (docker logs open-webui): no keys, no address
+  function report(what) {
+    api('/report', { subscription: {}, device: label(), note: String(what).slice(0, 300) }).catch(() => {});
+  }
 
   async function run(fn) {
     if (busy) return;
     busy = true; draw();
-    try { await fn(); } catch (e) { say('Could not: ' + e.message, true); }
+    try { await fn(); } catch (e) { say('Could not: ' + e.message, true); report('failed: ' + e.message); }
     busy = false; draw();
   }
 
@@ -190,6 +196,8 @@
     if (!after || document.getElementById('bstar-push')) return;
     after.after(build());
     draw();
+    if (state.admin) report(`open: push ${CAN ? 'yes' : 'no'}, home screen ${STANDALONE ? 'yes' : 'no'}, permission ${CAN ? Notification.permission : '-'}, ` +
+      `worker ${reg ? (reg.active ? reg.active.state : 'not active') : 'none'}, subscription ${sub ? (on ? 'known' : 'not on pollux') : old ? 'old key' : 'none'}`);
   }
 
   const start = () => {

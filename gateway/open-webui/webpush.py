@@ -11,6 +11,7 @@ GET  /api/binarystar/push         for a signed-in user: whether they are an admi
 POST /api/binarystar/push/add     admins: {"subscription": PushSubscription.toJSON(), "device": a label}
 POST /api/binarystar/push/remove  admins: {"subscription": {"endpoint": ...}}
 POST /api/binarystar/push/test    admins: a test notification to that device only
+POST /api/binarystar/push/report  admins: {"device", "note"}: what went wrong on a device, into this log
 
 Copied into Open WebUI by patch.py.
 """
@@ -53,6 +54,7 @@ def _call(path, body=None):
 class Device(BaseModel):
     subscription: dict
     device: str = ""
+    note: str = ""
 
 
 @router.get("/api/binarystar/push")
@@ -64,6 +66,9 @@ async def push_state(user=Depends(get_verified_user)):
 
 @router.post("/api/binarystar/push/{action}")
 async def push_change(action: str, form: Device, user=Depends(get_admin_user)):
+    if action == "report":
+        print(f"binarystar push: {form.device[:40]}: {form.note[:300]!r}", flush=True)
+        return {}
     if action not in ("add", "remove", "test"):
         raise HTTPException(404, "no such action")
-    return await run_in_threadpool(_call, f"/push/{action}", form.model_dump())
+    return await run_in_threadpool(_call, f"/push/{action}", form.model_dump(exclude={"note"}))
