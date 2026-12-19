@@ -3,41 +3,52 @@
 
 The assistant (gateway/assistant.py) reads Gmail through Google's Gmail API with the gmail.readonly
 permission: it can list, search and read mail, and nothing else, not send, delete, label or change
-settings. You sign in once with your own Google Cloud OAuth client, and this keeps what that sign-in
-gives (the refresh token, with the client's ID and secret) encrypted with this box's TPM and host key
-in /etc/credstore.encrypted/bstar-gmail (root only), never in .env, a file in the repo, a command line
-or a log.
+settings.
 
-The refresh token never reaches a container. A timer runs `refresh` every 30 minutes: it decrypts the
-credential, asks Google for an access token (valid for an hour), and writes only that to
-/run/binarystar/gmail/token.json (RAM, root only), which the assistant container reads. A copy taken
-from the container stops working within the hour; after a reboot there is none until the timer runs.
+Connecting is a button: the Gmail row of pollux's card on the hub. Connect sends you to Google's
+sign-in, Google sends you back to https://<pollux's Tailscale name>/gmail-callback (tailscale serve
+passes that one path to the hub), and the hub hands the one-time code to this script, which runs as
+root from a path unit: it trades the code for a refresh token and keeps it encrypted with this box's
+TPM and host key in /etc/credstore.encrypted/bstar-gmail (root only), never in .env, a file in the
+repo, a command line or a log. Disconnect revokes it at Google and deletes it.
 
-  sudo ./host/gmail.py login     sign in (make gmail-login): asks for the OAuth client's ID and secret,
-                                 prints Google's sign-in address and takes the address it sends you on to;
-                                 then installs the timer. Again to change account or client.
-  sudo ./host/gmail.py logout    revoke the access at Google and delete it (make gmail-logout)
+That needs a Google OAuth client of type Web application, once, from your own Google Cloud project
+(docs, "Assistant"); `client` keeps its ID and secret encrypted the same way, in bstar-gmail-client.
+
+The refresh token never reaches a container. A timer runs `refresh` every 30 minutes: it asks Google
+for an access token (valid for an hour) and writes only that to /run/binarystar/gmail/token.json
+(RAM, root only), which the assistant container reads. A copy taken from the container stops working
+within the hour; after a reboot there is none until the timer runs.
+
+  sudo ./host/gmail.py client    once (make gmail-client): the OAuth client's ID and secret, from
+                                 Google's JSON file on stdin or asked for; prints the address to give
+                                 Google as its redirect URI, and installs the rest
+  sudo ./host/gmail.py install   the units and the tailscale serve path (client runs it; again after UNITS change)
+  sudo ./host/gmail.py logout    revoke the access at Google and delete it (make gmail-logout; the hub's Disconnect)
   sudo ./host/gmail.py status    connected or not, and until when the access token is good
   sudo ./host/gmail.py refresh   what the timer runs
+  sudo ./host/gmail.py request   what the path unit runs: carry out the hub's gateway/state/gmail-ask.json
 
 Revoking also works from Google: Google Account -> Security -> Your connections to third-party apps.
 Standard library only.
 """
-import base64, getpass, hashlib, json, os, pathlib, secrets, subprocess, sys, time, urllib.error, \
-    urllib.parse, urllib.request
+import getpass, json, os, pathlib, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
-CRED = "bstar-gmail"
-CRED_FILE = pathlib.Path("/etc/credstore.encrypted") / CRED
+CRED = "bstar-gmail"                    # the refresh token
+CLIENT = "bstar-gmail-client"           # the OAuth client: id, secret, redirect URI
+CREDSTORE = pathlib.Path("/etc/credstore.encrypted")
+CRED_FILE, CLIENT_FILE = CREDSTORE / CRED, CREDSTORE / CLIENT
 TOKEN_DIR = pathlib.Path("/run/binarystar/gmail")      # gateway/compose.yaml mounts it into the assistant
 TOKEN_FILE = TOKEN_DIR / "token.json"
+REPO = pathlib.Path(__file__).resolve().parent.parent
+STATE = REPO / "gateway" / "state"      # the hub's /vpn-state
+ASK = STATE / "gmail-ask.json"          # the hub writes it (Connect, Disconnect), request carries it out
+PUBLIC = STATE / "gmail.json"           # what the hub shows: client ID, redirect URI, connected, account
+CALLBACK = "/gmail-callback"
 SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
-AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 PROFILE_URL = "https://gmail.googleapis.com/gmail/v1/users/me/profile"
-# A Desktop app client may send you back to any port on 127.0.0.1. Nothing listens there: the browser
-# shows that it can't connect, and its address bar holds the code, which you paste into login.
-REDIRECT = "http://127.0.0.1:8765/"
 
 UNITS = {
     "bstar-gmail.service": """[Unit]
@@ -59,6 +70,26 @@ OnUnitActiveSec=30min
 
 [Install]
 WantedBy=timers.target
+""",
+    "bstar-gmail-ask.service": """[Unit]
+Description=Binary Star: Connect or Disconnect Gmail from the hub (host/gmail.py request)
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+TimeoutStartSec=2min
+ExecStart=/usr/bin/python3 {script} request
+""",
+    "bstar-gmail-ask.path": """[Unit]
+Description=Binary Star: watch for the hub's Gmail Connect and Disconnect (gateway/state/gmail-ask.json)
+
+[Path]
+PathExists={state}/gmail-ask.json
+Unit=bstar-gmail-ask.service
+
+[Install]
+WantedBy=paths.target
 """,
 }
 
@@ -93,20 +124,53 @@ def profile(access):
         return json.load(r)
 
 
-def load():
-    r = subprocess.run(["systemd-creds", "decrypt", f"--name={CRED}", str(CRED_FILE), "-"], capture_output=True)
+def load(name=CRED):
+    r = subprocess.run(["systemd-creds", "decrypt", f"--name={name}", str(CREDSTORE / name), "-"], capture_output=True)
     if r.returncode != 0:
-        raise ValueError("can't decrypt " + str(CRED_FILE) + ": " + r.stderr.decode()[-200:])
+        raise ValueError(f"can't decrypt {CREDSTORE / name}: " + r.stderr.decode()[-200:])
     return json.loads(r.stdout)
 
 
-def save(cred):
-    CRED_FILE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    r = subprocess.run(["systemd-creds", "encrypt", f"--name={CRED}", "--with-key=auto", "-", str(CRED_FILE)],
+def save(cred, name=CRED):
+    CREDSTORE.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = CREDSTORE / name
+    r = subprocess.run(["systemd-creds", "encrypt", f"--name={name}", "--with-key=auto", "-", str(path)],
                        input=json.dumps(cred).encode(), capture_output=True)
     if r.returncode != 0:
-        sys.exit("systemd-creds encrypt failed: " + r.stderr.decode()[-200:])
-    CRED_FILE.chmod(0o600)
+        raise ValueError("systemd-creds encrypt failed: " + r.stderr.decode()[-200:])
+    path.chmod(0o600)
+
+
+def client():
+    """The OAuth client. An older bstar-gmail kept it beside the refresh token."""
+    if CLIENT_FILE.is_file():
+        return load(CLIENT)
+    if CRED_FILE.is_file():
+        c = load()
+        if c.get("client_id"):
+            return c
+    raise ValueError("no Google OAuth client yet: make gmail-client")
+
+
+def publish(**fields):
+    """gateway/state/gmail.json, for the hub: never a secret, a token or a code."""
+    try:
+        cur = json.loads(PUBLIC.read_text())
+    except (OSError, ValueError):
+        cur = {}
+    cur.update(fields, t=int(time.time()))
+    STATE.mkdir(parents=True, exist_ok=True)
+    tmp = PUBLIC.with_suffix(".tmp")
+    tmp.write_text(json.dumps(cur) + "\n")
+    os.replace(tmp, PUBLIC)
+
+
+def publish_client():
+    try:
+        c = client()
+        publish(client_id=c["client_id"], redirect_uri=c.get("redirect_uri"))
+    except ValueError:
+        publish(client_id=None, redirect_uri=None)
 
 
 def write_token(tok):
@@ -124,95 +188,59 @@ def refresh():
     need_root()
     if not CRED_FILE.is_file():
         TOKEN_FILE.unlink(missing_ok=True)
-        return log("not connected (make gmail-login)")
-    cred = load()
+        publish(connected=False, account=None)
+        return log("not connected (the Gmail row on pollux's hub: Connect)")
     try:
-        tok = post(TOKEN_URL, {"client_id": cred["client_id"], "client_secret": cred["client_secret"],
+        cred, c = load(), client()
+        tok = post(TOKEN_URL, {"client_id": c["client_id"], "client_secret": c["client_secret"],
                                "refresh_token": cred["refresh_token"], "grant_type": "refresh_token"})
     except ValueError as e:
         # invalid_grant: revoked at Google, the password changed, or the client is still in Testing (7 days)
-        sys.exit(f"gmail: {e}; the assistant's mail stops when the current token runs out: make gmail-login again")
+        publish(error=f"{e}; Connect again")
+        sys.exit(f"gmail: {e}; the assistant's mail stops when the current token runs out: Connect again on the hub")
     if set(tok.get("scope", SCOPE).split()) != {SCOPE}:
+        publish(error="Google gave more than read-only access: nothing written")
         sys.exit(f"gmail: Google gave a different permission ({tok.get('scope')}), not only read-only: nothing written")
     write_token(tok)
+    publish(connected=True, error=None)
     log("access token renewed, good for an hour")
 
 
-def ask(prompt, secret=False):
-    if sys.stdin.isatty():
-        return (getpass.getpass(prompt) if secret else input(prompt)).strip()
-    return sys.stdin.readline().strip()
-
-
-def login():
-    need_root()
-    print("You need an OAuth client of type Desktop app from your own Google Cloud project, with the Gmail API "
-          "on and its consent screen published (In production); docs, \"Assistant\".\n")
-    client_id = ask("OAuth client ID: ")
-    client_secret = ask("OAuth client secret (it isn't shown): ", secret=True)
-    if not client_id.endswith(".apps.googleusercontent.com") or not client_secret:
-        sys.exit("that isn't an OAuth client ID (…apps.googleusercontent.com) and secret: nothing saved")
-    verifier = secrets.token_urlsafe(64)
-    state = secrets.token_urlsafe(16)
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
-    url = AUTH_URL + "?" + urllib.parse.urlencode({
-        "client_id": client_id, "redirect_uri": REDIRECT, "response_type": "code", "scope": SCOPE,
-        "access_type": "offline", "prompt": "consent", "state": state,
-        "code_challenge": challenge, "code_challenge_method": "S256"})
-    print(f"\n1. Open this address in a browser and sign in to the Gmail account the assistant reads:\n\n{url}\n")
-    print("2. Google warns that it hasn't verified the app (it is your own): Advanced -> Go to ... -> Continue.")
-    print("   It asks only to \"View your email messages and settings\".")
-    print("3. The browser then can't open a page on 127.0.0.1. That is expected: copy the whole address from")
-    print("   its address bar and paste it here.\n")
-    back = urllib.parse.urlparse(ask("Address: "))
-    got = urllib.parse.parse_qs(back.query)
-    if got.get("error"):
-        sys.exit(f"Google says {got['error'][0]}: nothing saved")
-    if got.get("state", [""])[0] != state or not got.get("code"):
-        sys.exit("that isn't the address Google sent back for this sign-in: nothing saved")
-    try:
-        tok = post(TOKEN_URL, {"client_id": client_id, "client_secret": client_secret, "code": got["code"][0],
-                               "redirect_uri": REDIRECT, "grant_type": "authorization_code", "code_verifier": verifier})
-    except ValueError as e:
-        sys.exit(f"{e}: nothing saved")
+def connect(ask):
+    """The hub's Connect, after Google sent the browser back with a code."""
+    c = client()
+    if ask.get("redirect_uri") != c.get("redirect_uri"):
+        raise ValueError("the hub used another redirect address than the client's: make gmail-client again")
+    tok = post(TOKEN_URL, {"client_id": c["client_id"], "client_secret": c["client_secret"], "code": ask["code"],
+                           "redirect_uri": c["redirect_uri"], "grant_type": "authorization_code",
+                           "code_verifier": ask["verifier"]})
     if set(tok.get("scope", "").split()) != {SCOPE}:
-        sys.exit(f"Google gave {tok.get('scope')!r}, not only read-only Gmail: nothing saved")
+        # Google lets the person untick the box: without it there is nothing to read
+        raise ValueError("Google didn't give read-only Gmail access (was the box ticked?)")
     if not tok.get("refresh_token"):
-        sys.exit("Google sent no refresh token: remove the app's access in your Google Account, then try again")
+        raise ValueError("Google sent no refresh token: remove the app in your Google Account, then Connect again")
     try:
-        who = profile(tok["access_token"]).get("emailAddress", "?")
+        who = profile(tok["access_token"]).get("emailAddress", "")
     except urllib.error.HTTPError as e:
-        sys.exit(f"Gmail refused the new access ({e.code} {e.reason}): is the Gmail API on in the project? Nothing saved")
+        raise ValueError(f"Gmail refused the new access ({e.code}): is the Gmail API on in the project?") from None
     old = None
     if CRED_FILE.is_file():
         try:
             old = load().get("refresh_token")
         except ValueError:
             pass
-    save({"client_id": client_id, "client_secret": client_secret, "refresh_token": tok["refresh_token"]})
+    save({"refresh_token": tok["refresh_token"]})
     if old and old != tok["refresh_token"]:
         try:
             post(REVOKE_URL, {"token": old})
         except ValueError:
             pass
     write_token(tok)
-    install()
-    sealed = "this box's TPM and host key" if subprocess.run(["systemd-analyze", "has-tpm2"],
-                                                             capture_output=True).returncode == 0 else "this box's host key"
-    log(f"connected to {who}, read-only. Kept encrypted with {sealed} in {CRED_FILE}; the assistant's mail tools "
-        "work now (a chat started before this needs a new one).")
+    publish(connected=True, account=who, error=None)
+    log("connected, read-only")
 
 
-def install():
-    need_root()
-    for name, text in UNITS.items():
-        pathlib.Path("/etc/systemd/system", name).write_text(text.format(script=pathlib.Path(__file__).resolve()))
-    subprocess.run(["systemctl", "daemon-reload"], check=True)
-    subprocess.run(["systemctl", "enable", "--now", "bstar-gmail.timer"], check=True, capture_output=True)
-
-
-def logout():
-    need_root()
+def disconnect():
     if CRED_FILE.is_file():
         try:
             post(REVOKE_URL, {"token": load()["refresh_token"]})
@@ -221,17 +249,98 @@ def logout():
             log(f"Google didn't take the revocation ({e}); remove it in your Google Account too")
         CRED_FILE.unlink()
     TOKEN_FILE.unlink(missing_ok=True)
-    subprocess.run(["systemctl", "disable", "--now", "bstar-gmail.timer"], capture_output=True)
-    for name in UNITS:
-        pathlib.Path("/etc/systemd/system", name).unlink(missing_ok=True)
-    subprocess.run(["systemctl", "daemon-reload"])
+    publish(connected=False, account=None, error=None)
     log("disconnected: the assistant has no mail tools")
+
+
+def request():
+    """What the path unit runs: one Connect or Disconnect the hub asked for."""
+    need_root()
+    try:
+        ask = json.loads(ASK.read_text())
+    except (OSError, ValueError):
+        ask = {}
+    ASK.unlink(missing_ok=True)       # the code is single-use either way
+    nonce = str(ask.get("nonce", ""))[:64]
+    try:
+        if ask.get("action") == "connect":
+            connect(ask)
+        elif ask.get("action") == "disconnect":
+            disconnect()
+        else:
+            return
+        publish(done=nonce)
+    except (ValueError, KeyError) as e:
+        log(f"{ask.get('action')}: {e}")
+        publish(done=nonce, error=str(e))
+
+
+def tailnet_name():
+    st = json.loads(subprocess.run(["tailscale", "status", "--json"], capture_output=True, check=True).stdout)
+    name = (st.get("Self") or {}).get("DNSName", "").rstrip(".")
+    if not name.endswith(".ts.net"):
+        sys.exit("this box has no Tailscale name: is Tailscale up, with MagicDNS and HTTPS on?")
+    return name
+
+
+def serve_path():
+    """tailscale serve passes https://<name>/gmail-callback, and nothing else, to the hub (port 80)."""
+    r = subprocess.run(["tailscale", "serve", "--bg", f"--set-path={CALLBACK}", f"http://127.0.0.1:80{CALLBACK}"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        log("tailscale serve refused the callback path: " + (r.stderr or r.stdout).strip()[-300:])
+
+
+def install():
+    need_root()
+    for name, text in UNITS.items():
+        pathlib.Path("/etc/systemd/system", name).write_text(text.format(script=pathlib.Path(__file__).resolve(),
+                                                                         state=STATE))
+    subprocess.run(["systemctl", "daemon-reload"], check=True)
+    for unit in ("bstar-gmail.timer", "bstar-gmail-ask.path"):
+        subprocess.run(["systemctl", "enable", "--now", unit], check=True, capture_output=True)
+    serve_path()
+    publish_client()
+    publish(connected=CRED_FILE.is_file())
+
+
+def ask(prompt, secret=False):
+    if sys.stdin.isatty():
+        return (getpass.getpass(prompt) if secret else input(prompt)).strip()
+    return sys.stdin.readline().strip()
+
+
+def set_client():
+    """make gmail-client: the OAuth client, once. Give it Google's JSON file on stdin, or type the two."""
+    need_root()
+    redirect = f"https://{tailnet_name()}{CALLBACK}"
+    if sys.stdin.isatty():
+        print("Make an OAuth client of type Web application in your Google Cloud project (docs, \"Assistant\"),")
+        print(f"with this as its Authorized redirect URI:\n\n  {redirect}\n")
+        client_id = ask("OAuth client ID: ")
+        secret = ask("OAuth client secret (it isn't shown): ", secret=True)
+    else:
+        data = json.loads(sys.stdin.read() or "{}")
+        data = data.get("web") or data
+        client_id, secret = data.get("client_id", ""), data.get("client_secret", "")
+        if data.get("redirect_uris") and redirect not in data["redirect_uris"]:
+            sys.exit(f"that client doesn't list {redirect} as a redirect URI: add it in Google Cloud first")
+    if not client_id.endswith(".apps.googleusercontent.com") or not secret:
+        sys.exit("that isn't an OAuth client ID (…apps.googleusercontent.com) and secret: nothing saved")
+    try:
+        save({"client_id": client_id, "client_secret": secret, "redirect_uri": redirect}, CLIENT)
+    except ValueError as e:
+        sys.exit(str(e))
+    install()
+    log(f"client kept encrypted in {CLIENT_FILE}. Now press Connect in the Gmail row of pollux's card on the hub.")
 
 
 def status():
     need_root()
+    if not CLIENT_FILE.is_file() and not CRED_FILE.is_file():
+        return log("no Google OAuth client yet (make gmail-client)")
     if not CRED_FILE.is_file():
-        return log("not connected (make gmail-login)")
+        return log("not connected (the Gmail row on pollux's hub: Connect)")
     try:
         t = json.loads(TOKEN_FILE.read_text())
         left = t["expires_at"] - time.time()
@@ -241,8 +350,14 @@ def status():
         log("connected, but no access token yet: sudo ./host/gmail.py refresh")
 
 
+def logout():
+    need_root()
+    disconnect()
+
+
 if __name__ == "__main__":
-    cmds = {"login": login, "logout": logout, "status": status, "refresh": refresh}
+    cmds = {"client": set_client, "install": install, "logout": logout, "status": status, "refresh": refresh,
+            "request": request}
     cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
     if cmd not in cmds:
         sys.exit(__doc__)

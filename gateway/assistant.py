@@ -15,7 +15,7 @@ Mail comes from Google's Gmail API with only the gmail.readonly permission: noth
 deleted, labelled or marked as read, by this or by anyone who copies what it holds. It holds no
 password or refresh token either, only an access token that host/gmail.py renews every 30 minutes
 into /gmail/token.json and that runs out within the hour. The mail tools are listed once that file
-exists (make gmail-login on pollux), the push once .env has NTFY_PUBLISH_PASSWORD. Mail's content
+exists (the Gmail row on pollux's hub: Connect), the push once .env has NTFY_PUBLISH_PASSWORD. Mail's content
 comes from other people, so each answer that carries it says so to the model.
 
 It needs ASSISTANT_KEY as a bearer key (Open WebUI has it; the code and terminal containers can reach
@@ -57,7 +57,7 @@ def access_token():
     try:
         t = json.loads(GMAIL_TOKEN.read_text())
     except FileNotFoundError:
-        raise ValueError("Gmail isn't connected: make gmail-login on pollux") from None
+        raise ValueError("Gmail isn't connected: press Connect in the Gmail row of pollux's card on the hub") from None
     if t.get("expires_at", 0) < time.time() + 30:
         raise ValueError("the Gmail access token has run out: on pollux, journalctl -u bstar-gmail says why "
                          "(sudo ./host/gmail.py status)")
@@ -363,6 +363,6 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     if not KEY:
         print("ASSISTANT_KEY is not set: every call is refused", file=sys.stderr, flush=True)
-    print(f"assistant tools on :8000; mail {'on' if mail_on() else 'off until make gmail-login'}, "
+    print(f"assistant tools on :8000; mail {'on' if mail_on() else 'off until Connect on the hub'}, "
           f"push {'on' if PUSH_ON else 'off'}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", 8000), Handler).serve_forever()

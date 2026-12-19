@@ -23,7 +23,7 @@ GATEWAY_SHAS = LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16
 	APPROVALS_SHA=$$(sha256sum gateway/approvals.py | cut -c1-16) \
 	ASSISTANT_SHA=$$(sha256sum gateway/assistant.py | cut -c1-16)
 
-.PHONY: help up down restart logs status webui gateway webui-models gmail-login gmail-logout ntfy ntfy-phone monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply cluster-switch pi-terminal desktop-terminal terminal-tools strix
+.PHONY: help up down restart logs status webui gateway webui-models gmail-client gmail-logout ntfy ntfy-phone monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply cluster-switch pi-terminal desktop-terminal terminal-tools strix
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -67,10 +67,10 @@ gateway:       ## Phase 2, on pollux: LiteLLM + Open WebUI in front of both boxe
 	-@./gateway/desktop-terminal.sh
 	-@$(MAKE) --no-print-directory terminal-tools
 
-gmail-login:   ## on pollux: let the assistant read your Gmail, read-only (asks for your OAuth client; kept encrypted with the TPM)
-	sudo ./host/gmail.py login
+gmail-client:  ## on pollux, once: your Google OAuth client for the hub's Gmail Connect button (kept encrypted with the TPM)
+	sudo ./host/gmail.py client
 
-gmail-logout:  ## on pollux: revoke the assistant's Gmail access at Google and delete it
+gmail-logout:  ## on pollux: revoke the assistant's Gmail access at Google and delete it (the hub's Disconnect does the same)
 	sudo ./host/gmail.py logout
 
 ntfy:          ## on pollux: the assistant's login to ntfy (the push to your phone), in step with NTFY_PUBLISH_PASSWORD

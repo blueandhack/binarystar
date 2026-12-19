@@ -277,7 +277,7 @@ services:
   # admins only (webui-models.py). No published port, but with the VPN off the code and terminal
   # containers can reach it too, so the key is its wall. Gmail: only an hour-long, read-only access
   # token, which host/gmail.py renews into /run/binarystar/gmail (RAM) every 30 minutes; the refresh
-  # token stays encrypted on the host (make gmail-login). The folder, not the file, is mounted, so each
+  # token stays encrypted on the host (the hub's Gmail Connect). The folder, not the file, is mounted, so each
   # renewal shows. It stays on the home connection with the VPN on. The box's timezone, so mail times
   # are local. make gateway puts the script's hash here, so a changed script recreates it.
   assistant:

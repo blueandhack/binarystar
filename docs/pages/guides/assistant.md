@@ -34,32 +34,34 @@ In a chat on Auto, the mail reads and the push run at once. A calendar change wa
 
 ## Connect Gmail
 
-The assistant uses Google's Gmail API with one permission, `gmail.readonly` ("View your email messages and settings"). You give it with your own OAuth client, once.
+The assistant uses Google's Gmail API with one permission, `gmail.readonly` ("View your email messages and settings"). After a one-time setup, connecting is a button.
 
-**Make the OAuth client** in the [Google Cloud console](https://console.cloud.google.com/), signed in with any Google account:
+**Connect:** on the hub, in pollux's card, press **Connect** in the **Gmail** row. Google's sign-in opens: pick the Gmail account the assistant should read and allow the one permission. Google warns that it hasn't verified the app. It's your own app, so choose **Advanced → Go to … (unsafe)**. Google then sends you back to pollux, which says "Gmail connected" and returns you to the hub. The row shows the account. A chat started before that needs a new one to see the mail tools.
+
+**Disconnect** in the same row revokes the access at Google and deletes it from pollux. Connect again to switch accounts.
+
+The way back from Google uses pollux's Tailscale HTTPS address, so the browser you connect from must be on your tailnet.
+
+### Once: your Google OAuth client
+
+Google lets an app ask for Gmail access only through an OAuth client registered in a Google Cloud project. Make your own once, in the [Google Cloud console](https://console.cloud.google.com/), signed in with any Google account:
 
 1. Create a project, for example `binarystar`.
 2. **APIs & Services → Library → Gmail API → Enable**.
-3. **Google Auth Platform**: under **Branding**, give the app a name and your support address. Under **Audience**, choose **External**, then **Publish app** so that its status is **In production**. While it is in **Testing**, Google ends the access after 7 days and you would have to sign in again every week. You don't need Google's verification: it's your own app, and only you will use it.
-4. **Clients → Create client → Desktop app**. Keep the window with its client ID and secret open.
+3. **Google Auth Platform**. Under **Branding**, give the app a name, your support address, a home page and a privacy policy link (the repo and this guide will do), with `github.com` as an authorized domain. Under **Audience**, choose **External**, then **Publish app** so that its status is **In production**. While it is in **Testing**, Google ends the access after 7 days. You don't need Google's verification: only you will use it.
+4. **Clients → Create client → Web application**. Under **Authorized redirect URIs**, add `https://<pollux's Tailscale name>/gmail-callback`. `make gmail-client` prints the exact address.
+5. On pollux, run `make gmail-client` and give it the client ID and secret. Or pipe in the JSON file Google offers: `sudo ./host/gmail.py client < client_secret.json`.
 
-**Sign in** on pollux:
-
-```sh
-make gmail-login
-```
-
-It asks for the client ID and secret and prints Google's sign-in address. Open the address in a browser and sign in to the Gmail account the assistant should read. Google warns that it hasn't verified the app: choose **Advanced → Go to … (unsafe)**, because the app is your own. Then allow the one permission. Google then sends the browser to `http://127.0.0.1:8765/…`, which won't open. That is expected: copy the whole address from the address bar and paste it into `make gmail-login`.
-
-It refuses any answer that grants more than read-only Gmail, checks the access, and prints which address it reads. A chat started before that needs a new one to see the mail tools.
+`make gmail-client` keeps the client encrypted and installs the rest: the units, and a `tailscale serve` path that passes `https://<pollux's Tailscale name>/gmail-callback`, and nothing else, to the hub. The hub then shows **Connect**.
 
 ### How the access is kept
 
-- **The secret lives only on pollux, encrypted.** `make gmail-login` keeps the client and the refresh token (what lets it get new access) in `/etc/credstore.encrypted/bstar-gmail`, encrypted with pollux's TPM and host key with `systemd-creds`, readable only by root. It isn't in `.env`, the repo, a command line, a log or the nightly backup. A copy of the file is useless on any other machine.
-- **The container gets an access token that expires within the hour, not the secret.** The `bstar-gmail.timer` (`host/gmail.py refresh`) decrypts the credential every 30 minutes and asks Google for an access token that lasts an hour. It writes only that token to `/run/binarystar/gmail/token.json`, which is in RAM, root only, and mounted read-only into the container. A token copied out of the container works for less than an hour and only for reading.
-- **You can take it back at any time.** `make gmail-logout` revokes the access at Google and deletes it. Google Account → Security → **Your connections to third-party apps** does the same from anywhere. Changing your Google password ends it too.
+- **The secrets live only on pollux, encrypted.** The client (`bstar-gmail-client`) and the refresh token (`bstar-gmail`, what lets it get new access) are in `/etc/credstore.encrypted/`, encrypted with pollux's TPM and host key with `systemd-creds`, readable only by root. They aren't in `.env`, the repo, a command line, a log or the nightly backup. A copy of either file is useless on any other machine.
+- **The hub never holds them.** Connect makes a one-time sign-in (PKCE). When Google sends the browser back with its one-time code, the hub writes the code to `gateway/state/gmail-ask.json` (root only). The path unit `bstar-gmail-ask.path` (`host/gmail.py request`, as root) trades it for the refresh token and deletes the file. It refuses any answer that grants more than read-only Gmail. `gateway/state/gmail.json` tells the hub how it went: connected or not, and the account, never a secret.
+- **The container gets an access token that expires within the hour, not the secret.** The `bstar-gmail.timer` (`host/gmail.py refresh`) asks Google for an access token every 30 minutes. Each token lasts an hour. It writes only that token to `/run/binarystar/gmail/token.json`, which is in RAM, root only, and mounted read-only into the container. A token copied out of the container works for less than an hour and only for reading.
+- **You can take it back at any time.** **Disconnect** on the hub, or `make gmail-logout`. Google Account → Security → **Your connections to third-party apps** does the same from anywhere. Changing your Google password ends it too.
 
-`sudo ./host/gmail.py status` says whether it's connected and how long the current token has left. If the access ends (revoked, a new password, or a client still in Testing), the timer logs why (`journalctl -u bstar-gmail`) and the mail tools say so. Then run `make gmail-login` again.
+`sudo ./host/gmail.py status` says whether it's connected and how long the current token has left. If the access ends (revoked, a new password, or a client still in Testing), the hub's Gmail row turns red, the timer logs why (`journalctl -u bstar-gmail`) and the mail tools say so. Then press **Connect** again.
 
 ## Notifications on your phone
 
@@ -111,7 +113,7 @@ The `assistant` container has no published port. With the VPN off, the code and 
 | File | What it is |
 | --- | --- |
 | `gateway/assistant.py` | The mail and push tools, an MCP server (standard library only) |
-| `host/gmail.py` | Gmail sign-in, the encrypted credential and the access-token timer (`make gmail-login`, `make gmail-logout`) |
+| `host/gmail.py` | The OAuth client, the hub's Connect and Disconnect, the encrypted credential and the access-token timer (`make gmail-client`, `make gmail-logout`) |
 | `gateway/ntfy.sh` | Keeps ntfy's two logins in step (`make ntfy`, `make ntfy-phone`) |
 | `gateway/webui-models.py` | The tool server, the Assistant model (`ASSISTANT`, with its system prompt) and the brief (`BRIEF`) |
 | `gateway/approvals.py` | Mail reads and the push run without asking |

@@ -17,6 +17,7 @@ hub over the cable.
 
 Standard library only.
 """
+import base64
 import getpass
 import gzip
 import hashlib
@@ -73,6 +74,16 @@ CLUSTER_STATUS = pathlib.Path("/vpn-state/cluster.json")
 CLUSTER_HALF_PORTS = {50052, 50060}   # pollux's half: llama.cpp's rpc-server, DeepSeek's rank 1 (cluster/)
 UPG_MAX_S = 3 * 3600          # bstar-upgrades.service's TimeoutStartSec: a run quiet longer than this died
 PENDING = {}    # model -> when its Load was pressed: "loading" before llama-swap lists it as starting
+# The assistant's Gmail (host/gmail.py, pollux): Connect sends the browser to Google's sign-in, Google
+# sends it back to https://<this box's Tailscale name>/gmail-callback (tailscale serve passes that one
+# path here), and the hub writes the one-time code for gmail.py's path unit, which keeps the access
+# encrypted as root. The hub never holds the client secret or a token; gmail.json says how it went.
+GMAIL_PUBLIC = pathlib.Path("/vpn-state/gmail.json")
+GMAIL_ASK = pathlib.Path("/vpn-state/gmail-ask.json")
+GMAIL_CALLBACK = "/gmail-callback"
+GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
+GMAIL_SIGNINS = {}   # state -> (PKCE verifier, where to send the browser back, when): a Connect not yet back
+GMAIL_LOCK = threading.Lock()
 
 # ---- Sign-in -------------------------------------------------------------------------------------
 # The hub and the Models page behind it (/models/, models/fetcher.py on 127.0.0.1:8090) ask for one
@@ -311,6 +322,7 @@ def local():
     out["ports"] = {p: tcp("127.0.0.1", p, 0.5) for p in PORTS.get(BOX, [])}
     out["chat_https"] = SNAP["chat_https"]
     out["vpn"] = vpn()
+    out["gmail"] = gmail()
     out["traffic"] = traffic()
     out["inflight"] = open_requests()
     try:
@@ -955,6 +967,79 @@ def vpn_switch(want):
     return 200, {"ok": True, "want": want}
 
 
+def gmail():
+    """The assistant's Gmail, from host/gmail.py's gmail.json; None on a box where it isn't installed."""
+    try:
+        g = json.loads(GMAIL_PUBLIC.read_text())
+    except (OSError, ValueError):
+        return None
+    return {"client": bool(g.get("client_id") and g.get("redirect_uri")), "connected": bool(g.get("connected")),
+            "account": g.get("account") or "", "error": g.get("error") or "", "busy": GMAIL_ASK.exists()}
+
+
+def gmail_ask(req):
+    """Hand host/gmail.py one Connect or Disconnect: root only, and gone once its path unit has read it."""
+    tmp = GMAIL_ASK.with_suffix(".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(req, f)
+    os.replace(tmp, GMAIL_ASK)
+
+
+def gmail_back(url):
+    """Where the browser goes after Google: a hub page on one of the boxes' own names, never elsewhere."""
+    u = urllib.parse.urlsplit(url or "")
+    if u.scheme in ("http", "https") and host_ok(u.netloc) and u.path in ("", "/") and not u.query:
+        return f"{u.scheme}://{u.netloc}/"
+    return f"http://{BOX}/"
+
+
+def gmail_switch(want, back, passed_on=False):
+    """Connect: the address of Google's sign-in, for the page to open. Disconnect: gmail.py revokes it.
+    On castor, pass it on to pollux's hub, where the assistant and gmail.py are."""
+    if want not in ("connect", "disconnect"):
+        return 400, {"error": "want connect or disconnect"}
+    g = gmail()
+    if g is None:
+        if passed_on or "=" not in PEER:
+            return 404, {"error": "the assistant's Gmail isn't set up on this box"}
+        base = PEER.split("=", 1)[1].rstrip("/")
+        req = urllib.request.Request(base + "/api/gmail", method="POST",
+                                     data=json.dumps({"want": want, "back": back}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return r.status, json.load(r)
+        except urllib.error.HTTPError as e:
+            return e.code, json.load(e)
+    if want == "disconnect":
+        gmail_ask({"action": "disconnect", "nonce": secrets.token_hex(8)})
+        return 200, {"ok": True}
+    if not g["client"]:
+        return 409, {"error": "no Google OAuth client yet: make gmail-client on pollux"}
+    pub = json.loads(GMAIL_PUBLIC.read_text())
+    verifier, state = secrets.token_urlsafe(64), secrets.token_urlsafe(24)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    with GMAIL_LOCK:
+        for k in [k for k, v in GMAIL_SIGNINS.items() if time.time() - v[2] > 900]:
+            del GMAIL_SIGNINS[k]
+        GMAIL_SIGNINS[state] = (verifier, gmail_back(back), time.time())
+    url = "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
+        "client_id": pub["client_id"], "redirect_uri": pub["redirect_uri"], "response_type": "code",
+        "scope": GMAIL_SCOPE, "access_type": "offline", "prompt": "consent", "state": state,
+        "code_challenge": challenge, "code_challenge_method": "S256"})
+    return 200, {"url": url}
+
+
+GMAIL_PAGE = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Gmail · %BOX%</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">%REFRESH%<link rel="icon" href="/favicon.svg">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f2ee;color:#141414;
+font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+main{max-width:30rem;padding:2rem;border-top:3px solid #141414}h1{font-size:1.1rem;margin:0 0 .5rem}
+p{margin:.4rem 0}a{color:inherit}.red{color:#b3261e}</style></head>
+<body><main><h1%CLASS%>%TITLE%</h1><p>%TEXT%</p><p><a href="%BACK%">Back to the hub</a></p></main></body></html>"""
+
+
 def cluster_mode():
     """The cluster switch and what host/cluster.py did with it; None before cluster.py is installed."""
     try:
@@ -1153,6 +1238,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except ValueError:
             return "person"
         if ip.is_loopback:
+            # tailscale serve passes https://<name>/gmail-callback on from 127.0.0.1: that is a person
+            if self.headers.get("X-Forwarded-For") or self.headers.get("Tailscale-User-Login"):
+                return "person"
             return "self"
         if PEER_IP and str(ip) == PEER_IP:
             return "peer"
@@ -1264,6 +1352,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(200, json.dumps(local_now()), "application/json")
             if path == "/mcp":     # no server-sent event stream: every answer comes back on its POST
                 return self.send(405, "use POST", "text/plain")
+            if path == GMAIL_CALLBACK:   # Google's way back: the sign-in's state stands in for the hub's
+                return self.gmail_callback()
             if not self.signed_in():
                 return self.refuse(path)
             if path in VIEW_PATHS:
@@ -1290,7 +1380,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.source() == "person":
                 return self.send(403, json.dumps({"error": "the lab tools answer this box's containers only"}), "application/json")
             return self.mcp_call()
-        if path in ("/api/model", "/api/vpn", "/api/upgrade", "/api/cluster"):
+        if path in ("/api/model", "/api/vpn", "/api/upgrade", "/api/cluster", "/api/gmail"):
             src = self.source()
             key = self.headers.get("X-Hub-Key") or ""
             if not (self.signed_in() or src == "peer"
@@ -1308,6 +1398,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     code, out = cluster_switch(req.get("want"), passed_on=src == "peer")
                 elif path == "/api/upgrade":
                     code, out = upgrade(req.get("box"), req.get("id"))
+                elif path == "/api/gmail":
+                    back = req.get("back") if src == "peer" else "http://" + (self.headers.get("Host") or BOX) + "/"
+                    code, out = gmail_switch(req.get("want"), back, passed_on=src == "peer")
                 else:
                     code, out = control(req.get("action"), req.get("model"))
             except Exception as e:
@@ -1328,6 +1421,47 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not out:
             return self.send(202, "", "text/plain")
         self.send(200, json.dumps(out), "application/json")
+
+    def gmail_page(self, code, title, text, back, ok=False):
+        html = (GMAIL_PAGE.replace("%BOX%", BOX).replace("%TITLE%", esc_html(title)).replace("%TEXT%", esc_html(text))
+                .replace("%BACK%", esc_html(back)).replace("%CLASS%", "" if ok else ' class="red"')
+                .replace("%REFRESH%", f'<meta http-equiv="refresh" content="3;url={esc_html(back)}">' if ok else ""))
+        self.send(code, html, "text/html; charset=utf-8")
+
+    def gmail_callback(self):
+        """Google sends the browser here after Connect, with a one-time code and the state the hub made
+        for it. gmail.py trades the code (it alone holds the client secret); this waits for how it went."""
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        with GMAIL_LOCK:
+            got = GMAIL_SIGNINS.pop((q.get("state") or [""])[0], None)
+        if not got or time.time() - got[2] > 900:
+            return self.gmail_page(400, "This sign-in has run out", "Nothing changed. On the hub, press Connect "
+                                   "in pollux's Gmail row again.", f"http://{BOX}/")
+        verifier, back, _ = got
+        if q.get("error"):
+            why = "You cancelled at Google" if q["error"][0] == "access_denied" else f"Google said {q['error'][0]}"
+            return self.gmail_page(200, "Gmail isn't connected", why + ": nothing changed.", back)
+        try:
+            pub = json.loads(GMAIL_PUBLIC.read_text())
+        except (OSError, ValueError):
+            return self.gmail_page(500, "Gmail isn't set up here", "make gmail-client on pollux.", back)
+        nonce = secrets.token_hex(8)
+        gmail_ask({"action": "connect", "code": (q.get("code") or [""])[0], "verifier": verifier,
+                   "redirect_uri": pub.get("redirect_uri"), "nonce": nonce})
+        for _ in range(60):
+            time.sleep(0.5)
+            try:
+                pub = json.loads(GMAIL_PUBLIC.read_text())
+            except (OSError, ValueError):
+                continue
+            if pub.get("done") == nonce:
+                if pub.get("error"):
+                    return self.gmail_page(200, "Gmail isn't connected", pub["error"], back)
+                SNAP["local"] = local()
+                return self.gmail_page(200, "Gmail connected", f"The assistant can now read {pub.get('account') or 'your mail'}, "
+                                       "read-only. Taking you back to the hub…", back, ok=True)
+        return self.gmail_page(504, "Still working", "pollux hasn't finished yet: the hub's Gmail row will say "
+                               "how it went (journalctl -u bstar-gmail-ask on pollux).", back)
 
     def do_DELETE(self):   # a client ending its session: there is none to end
         self.send(405, "no sessions", "text/plain")
@@ -2183,6 +2317,26 @@ function vpnRow(n){const b=B(n),v=b.vpn,none=t=>`<div class="one m mute">${t}</d
 async function vpnSet(want,el){el.disabled=true;el.textContent='Switching';VPNP={want,t:Date.now()};
  try{const r=await fetch('/api/vpn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({want})});if(signin(r))return;
   if(!r.ok){VPNP=null;el.textContent=((await r.json()).error||'failed').slice(0,10)}}catch(e){VPNP=null;el.textContent='failed'}setTimeout(refresh,1500)}
+// The assistant's Gmail, read-only (host/gmail.py, pollux). Connect opens Google's sign-in; Google sends
+// the browser back to pollux's /gmail-callback, which says how it went and returns here. Disconnect
+// revokes the access at Google (POST /api/gmail; castor's hub passes both on to pollux's).
+let GMP=null;   // {want,t}: a Disconnect not yet carried out
+function gmailRow(n){const b=B(n),g=b.gmail,none=t=>`<div class="one m mute">${t}</div><div class="x"></div>`;
+ if(b.down)return none('—');
+ if(!g)return none(n==='pollux'?'not set up · make gmail-client':'none · the assistant runs on pollux');
+ if(!g.client)return none('no Google client yet · make gmail-client');
+ if(GMP&&(g.connected===(GMP.want==='connect')&&!g.busy||Date.now()-GMP.t>60000))GMP=null;
+ const txt=g.connected?`<span class="ink">connected</span><span class="mute"> · ${esc(g.account||'your mail')} · read-only</span>`
+  :g.error?`<span class="red">off · ${esc(g.error)}</span>`:`<span class="ink">off</span><span class="mute"> · the assistant can't read mail</span>`;
+ const btn=GMP||g.busy?'<button class="act" disabled>Working</button>'
+  :g.connected?'<button class="act" data-gm="disconnect" title="Revokes the assistant\'s access at Google and deletes it from pollux">Disconnect</button>'
+  :'<button class="act" data-gm="connect" title="Sign in with Google: the assistant may read your mail, never send, delete or change it">Connect</button>';
+ return `<div class="one m mute ell" title="${esc(g.error||'')}">${txt}</div><div class="x b">${btn}</div>`}
+async function gmailSet(want,el){el.disabled=true;el.textContent=want==='connect'?'Opening':'Working';
+ try{const r=await fetch('/api/gmail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({want})});if(signin(r))return;
+  const o=await r.json();if(!r.ok){el.textContent=(o.error||'failed').slice(0,10);return setTimeout(drawBoxes,4000)}
+  if(want==='connect')return location.assign(o.url);
+  GMP={want,t:Date.now()}}catch(e){el.textContent='failed'}setTimeout(refresh,1500)}
 // DeepSeek cluster mode, on both boxes (host/cluster.py). Turn on asks twice: the second click within 6 s
 // sends it (POST /api/cluster), and the hub passes it on to the other box. Each box's half stops its
 // models, then the two find each other on the link and load (~10 min). Each card shows its own half.
@@ -2230,6 +2384,7 @@ function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),dow
   <div class="kv"><span class="k">Downloads</span><div>${d0?`<div class="top m"><span class="ell">${esc(d0.model.split('/').pop())}${dl.length>1?` <span class="mute">+${dl.length-1}</span>`:''}</span><span class="mute">${dlp.toFixed(1)}% of ${gb(d0.total)}${d0.eta?' · '+ago(d0.eta)+' left':''}</span></div>${meter(dlp)}`:'<span class="mute">none</span>'}</div><div class="x"></div></div>
   <div class="kv"><span class="k">Network</span>${net(n)}</div>
   <div class="kv"><span class="k">VPN</span>${vpnRow(n)}</div>
+  <div class="kv"><span class="k">Gmail</span>${gmailRow(n)}</div>
   <div class="kv"><span class="k">Cluster</span>${clusterRow(n)}</div>
  </section>`}).join(''))}
 
@@ -2487,13 +2642,14 @@ function copy(t,el){const was=el.textContent,done=()=>{el.textContent='Copied';s
  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).then(done);
  const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();   // plain HTTP: no clipboard API
  try{document.execCommand('copy');done()}finally{ta.remove()}}
-document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-cl],[data-up],[data-tab],[data-copycode],[data-sel],[data-svc],[data-kind],[data-upall],[data-full]');if(!t)return;
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-gm],[data-cl],[data-up],[data-tab],[data-copycode],[data-sel],[data-svc],[data-kind],[data-upall],[data-full]');if(!t)return;
  if(t.dataset.full)return fullDiagram(!FULL);
  if(t.dataset.upall){UPALL=!UPALL;try{localStorage.setItem('bstar-upg-all',UPALL?'1':'0')}catch(e){}return drawUpgrades()}
  if(t.dataset.kind){KIND=t.dataset.kind;try{localStorage.setItem('bstar-kind',KIND)}catch(e){}return drawModels()}
  if(t.dataset.copy!=null){ev.stopPropagation();return copy(t.dataset.copy,t)}
  if(t.dataset.ctl){ev.stopPropagation();return ctl(t.dataset.ctl,t.dataset.id,t)}
  if(t.dataset.vpn){ev.stopPropagation();return vpnSet(t.dataset.vpn,t)}
+ if(t.dataset.gm){ev.stopPropagation();return gmailSet(t.dataset.gm,t)}
  if(t.dataset.cl){ev.stopPropagation();return clusterSet(t.dataset.cl,t)}
  if(t.dataset.up){ev.stopPropagation();return upGo(t.dataset.up,t.dataset.uid,t)}
  if(t.dataset.tab){TAB=t.dataset.tab;return drawCall()}
