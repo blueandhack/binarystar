@@ -237,16 +237,19 @@ def connect(ask):
         who = profile(tok["access_token"]).get("emailAddress", "")
     except urllib.error.HTTPError as e:
         raise ValueError(f"Gmail refused the new access ({e.code}): is the Gmail API on in the project?") from None
-    old = None
+    old = {}
     if CRED_FILE.is_file():
         try:
-            old = load().get("refresh_token")
+            old = load()
         except ValueError:
             pass
-    save({"refresh_token": tok["refresh_token"]})
-    if old and old != tok["refresh_token"]:
+    save({"refresh_token": tok["refresh_token"], "account": who})
+    # Revoke the old access only when it was for another account. Google revokes a client's whole grant
+    # for an account at once, so revoking the same account's old token also kills the one just made
+    # (Add drafts, or a second Connect). An old token without an account is from before this: keep it.
+    if old.get("refresh_token") and old.get("account") and old["account"].lower() != who.lower():
         try:
-            post(REVOKE_URL, {"token": old})
+            post(REVOKE_URL, {"token": old["refresh_token"]})
         except ValueError:
             pass
     write_token(tok)
