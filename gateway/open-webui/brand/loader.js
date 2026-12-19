@@ -327,8 +327,8 @@
     btn.disabled = true;
     try {
       const r = await fetch('/api/binarystar/vpn', {
-        method: 'POST', cache: 'no-store',
-        headers: { Authorization: 'Bearer ' + localStorage.getItem('token'), 'Content-Type': 'application/json' },
+        method: 'POST', cache: 'no-store', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ want }),
       });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || 'HTTP ' + r.status);
@@ -344,11 +344,11 @@
   }
 
   async function poll() {
-    const token = localStorage.getItem('token');
-    if (!token) show(null);
-    if (!token || document.hidden) return schedule();
+    // Signed in by the page's cookie (Open WebUI keeps no token in localStorage); a 401 hides the badge.
+    if (location.pathname.startsWith('/auth')) show(null);
+    if (location.pathname.startsWith('/auth') || document.hidden) return schedule();
     try {
-      const r = await fetch('/api/binarystar/vpn', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
+      const r = await fetch('/api/binarystar/vpn', { credentials: 'same-origin', cache: 'no-store' });
       if (r.ok) {
         const s = await r.json(), p = pending();
         if (p && s.state === p.want && Date.now() - (p.at || 0) > SWITCH_MIN) sessionStorage.removeItem(KEY);    // the switch has taken

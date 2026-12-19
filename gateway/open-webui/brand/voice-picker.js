@@ -148,7 +148,8 @@
       if (!clips.has(voice)) {
         const r = await fetch('/api/v1/audio/speech', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.token}` },
+          credentials: 'same-origin',      // signed in by the page's cookie
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ input: text, voice }),
         });
         if (!r.ok) throw new Error(String(r.status));
@@ -184,7 +185,7 @@
   let voicesCache = null;
   async function voices() {
     if (voicesCache) return voicesCache;
-    const r = await fetch('/api/v1/audio/voices', { headers: { Authorization: `Bearer ${localStorage.token}` } });
+    const r = await fetch('/api/v1/audio/voices', { credentials: 'same-origin' });
     if (!r.ok) throw new Error(String(r.status));
     voicesCache = ((await r.json()).voices || []).map(v => about(v.id));
     return voicesCache;

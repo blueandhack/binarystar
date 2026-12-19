@@ -28,11 +28,9 @@
   const send = window.fetch;
 
   function tell(body, keepalive) {
-    const token = localStorage.getItem('token');
-    if (!token) return;
-    send.call(window, ROUTE, {
-      method: 'POST', keepalive: !!keepalive, cache: 'no-store',
-      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    send.call(window, ROUTE, {        // signed in by the page's cookie
+      method: 'POST', keepalive: !!keepalive, cache: 'no-store', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }).catch(() => {});             // the next beat tries again
   }
@@ -58,9 +56,9 @@
     beat();
   }
 
-  window.fetch = function (input, init) {
+  // Every request passes here (brand/fetch-hooks.js): this only reads it.
+  window.bstarFetch.use((url, init) => {
     try {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : '';
       const resumed = url.match(/\/api\/v1\/chats\/([^/?]+)\/runs\/resume(\?|$)/);
       if (resumed) learn(decodeURIComponent(resumed[1]));
       else if (init && typeof init.body === 'string' && /\/api\/(v1\/)?chat\/completions(\?|$)/.test(url)
@@ -70,8 +68,7 @@
     } catch (e) {
       // not JSON, or not ours: nothing to learn
     }
-    return send.apply(this, arguments);
-  };
+  });
 
   setInterval(() => {
     if (!current) return;

@@ -79,11 +79,10 @@
       if (!shown.some((l) => l.row.nextElementSibling === box)) box.remove();
     });
     if (!shown.length || asking) return;
-    const token = localStorage.getItem('token');
-    if (!token) return;
     asking = true;
     try {
-      const r = await send.call(window, ROUTE, { cache: 'no-store', headers: { Authorization: 'Bearer ' + token } });
+      // signed in by the page's cookie: Open WebUI keeps no token in localStorage
+      const r = await send.call(window, ROUTE, { cache: 'no-store', credentials: 'same-origin' });
       if (!r.ok) return;
       const { jobs = [] } = await r.json();
       for (const l of shown) {

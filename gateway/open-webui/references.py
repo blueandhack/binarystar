@@ -449,6 +449,57 @@ def strip_message_notes(messages) -> None:
         return
 
 
+CHIP_ID = re.compile(r"<@((?:ref|pose):[^|>]*)(?:\|([^>]*))?>")   # brand/image-chips.js's CHIP
+
+
+def _words(text) -> str:
+    """A chip's label as plain words: brand/image-chips.js's clean()."""
+    return re.sub(r"\s+", " ", re.sub(r"[|<>\n]", " ", str(text or ""))).strip()[:90]
+
+
+def _map_text(content, fn):
+    if isinstance(content, str):
+        return fn(content)
+    if isinstance(content, list):
+        return [{**p, "text": fn(p.get("text") or "")} if isinstance(p, dict) and p.get("type") == "text" else p
+                for p in content]
+    return content
+
+
+def chips_for_model(messages, metadata: dict | None) -> None:
+    """The + menu's chips (<@ref:...|label>, <@pose:...|label>) in the conversation the chat model gets.
+
+    Open WebUI sends only the new message and rebuilds the conversation from the stored chat, where
+    each message stays as typed (it is what the chat shows). So brand/image-chips.js sends what each
+    chip of the new message stands for, and the note for the chat model, as
+    features.image_generation.chips = {labels: {chip id: words}, note}, and this writes them into the
+    model's copy only: the new message's chips become those words (a chip without any, nothing) with
+    the note after it, and every earlier message's chips their names in brackets, as the page did
+    when it still sent the whole conversation."""
+    if not isinstance(messages, list):
+        return
+    image = (((metadata or {}).get("features") or {}).get("image_generation"))
+    chips = image.get("chips") if isinstance(image, dict) else None
+    chips = chips if isinstance(chips, dict) else {}
+    labels = chips.get("labels") if isinstance(chips.get("labels"), dict) else {}
+    note = chips.get("note") if isinstance(chips.get("note"), str) else ""
+    last = next((m for m in reversed(messages) if isinstance(m, dict) and m.get("role") == "user"), None)
+    as_words = lambda t: CHIP_ID.sub(lambda m: f"[{_words(m.group(2) or m.group(1))}]", t)
+    as_labels = lambda t: CHIP_ID.sub(lambda m: str(labels.get(m.group(1)) or ""), t)
+    for message in messages:
+        if not isinstance(message, dict) or message.get("role") != "user":
+            continue
+        if message is last and (labels or note):
+            content = _map_text(message.get("content"), as_labels)
+            if isinstance(content, str):
+                content += note
+            elif isinstance(content, list) and note.strip():
+                content = [*content, {"type": "text", "text": note.strip()}]
+            message["content"] = content
+        else:
+            message["content"] = _map_text(message.get("content"), as_words)
+
+
 STYLE = ("\nKeep the art style of picture 1 (its line work, shading and colours) and draw everything taken "
          "from the other pictures in that same style, not as a photo pasted on.")
 

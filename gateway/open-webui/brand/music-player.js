@@ -101,8 +101,8 @@ div:has(>video.bmp-src){flex:1 1 100%;min-width:0}
   const RECORDS = new Map();
   function record(src) {
     const id = (/^\/api\/v1\/files\/([^/]+)\/content/.exec(pathOf(src)) || [])[1];
-    if (!id || !localStorage.token) return Promise.resolve({});
-    if (!RECORDS.has(id)) RECORDS.set(id, fetch(`/api/v1/files/${id}`, { headers: { Authorization: `Bearer ${localStorage.token}` } })
+    if (!id) return Promise.resolve({});
+    if (!RECORDS.has(id)) RECORDS.set(id, fetch(`/api/v1/files/${id}`, { credentials: 'same-origin' })
       .then(r => (r.ok ? r.json() : null))
       .then(f => (f && f.meta && f.meta.data) || {})
       .catch(() => ({})));
@@ -110,8 +110,7 @@ div:has(>video.bmp-src){flex:1 1 100%;min-width:0}
   }
   async function blobOf(src) {
     const own = new URL(src, location.href).origin === location.origin;
-    const r = await fetch(src, own && localStorage.token
-      ? { headers: { Authorization: `Bearer ${localStorage.token}` }, credentials: 'same-origin' } : {});
+    const r = await fetch(src, own ? { credentials: 'same-origin' } : {});
     if (!r.ok) throw new Error(String(r.status));
     return r.blob();
   }

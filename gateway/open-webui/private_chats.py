@@ -335,32 +335,35 @@ def install(files_table, file_model, file_metadata_response):
     metadata_by_id = files_table.get_file_metadata_by_id
     delete_by_id = files_table.delete_file_by_id
 
-    async def get_file_by_id(self, id, db=None):
-        return get(id) or await by_id(self, id, db=db)
+    # Each wrapper passes on whatever else Open WebUI gives (db=, content=False, which skips a file's
+    # text): a new keyword in its own method must not break every file it reads. A file in RAM is
+    # small and always comes whole.
+    async def get_file_by_id(self, id, *args, **kwargs):
+        return get(id) or await by_id(self, id, *args, **kwargs)
 
-    async def get_file_by_id_and_user_id(self, id, user_id, db=None):
+    async def get_file_by_id_and_user_id(self, id, user_id, *args, **kwargs):
         item = get(id)
         if item:
             return item if item.user_id == user_id else None
-        return await by_id_and_user(self, id, user_id, db=db)
+        return await by_id_and_user(self, id, user_id, *args, **kwargs)
 
-    async def get_files_by_ids(self, ids, db=None):
+    async def get_files_by_ids(self, ids, *args, **kwargs):
         mine = [f for f in (get(i) for i in ids) if f]
         rest = [i for i in ids if not get(i)]
-        return mine + (await by_ids(self, rest, db=db) if rest else [])
+        return mine + (await by_ids(self, rest, *args, **kwargs) if rest else [])
 
-    async def get_file_metadata_by_id(self, id, db=None):
+    async def get_file_metadata_by_id(self, id, *args, **kwargs):
         item = get(id)
         if item:
             return _FileMetadataResponse(id=item.id, hash=None, meta=item.meta,
                                          created_at=item.created_at, updated_at=item.updated_at)
-        return await metadata_by_id(self, id, db=db)
+        return await metadata_by_id(self, id, *args, **kwargs)
 
-    async def delete_file_by_id(self, id, db=None):
+    async def delete_file_by_id(self, id, *args, **kwargs):
         if id in _files:
             _drop(id)
             return True
-        return await delete_by_id(self, id, db=db)
+        return await delete_by_id(self, id, *args, **kwargs)
 
     threading.Thread(target=_sweep, name='private-chats-sweep', daemon=True).start()
     files_table.get_file_by_id = get_file_by_id

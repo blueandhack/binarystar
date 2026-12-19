@@ -177,7 +177,12 @@
     }
   }
 
-  // Sending: the chips of the last message become the Image feature's references and pose.
+  // Sending: the chips of the last message become the Image feature's references and pose. Open WebUI
+  // now sends only the new message (user_message) and rebuilds the conversation from the stored chat,
+  // where the message stays as typed: then its text is left alone (it is what the chat shows), and the
+  // words each chip stands for and the note go along as features.image_generation.chips, for the
+  // server to write into the chat model's copy (references.chips_for_model). A request that still
+  // carries the messages has them rewritten here.
   const isChat = url => /\/api\/(v1\/)?chat\/completions(\?|$)/.test(url);
   const mapText = (content, fn) => {
     if (typeof content === 'string') return fn(content);
@@ -190,13 +195,15 @@
 
   function prepare(body) {
     const msgs = Array.isArray(body.messages) ? body.messages : [];
-    const last = msgs[msgs.length - 1];
-    // earlier messages: the chips as words
+    const inRequest = msgs.length > 0;
+    const last = inRequest ? msgs[msgs.length - 1]
+      : body.user_message && typeof body.user_message === 'object' ? body.user_message : null;
+    // earlier messages: the chips as words (the server does this for a conversation it rebuilds)
     msgs.forEach(m => { if (m && m !== last && m.role === 'user') m.content = mapText(m.content, words); });
-    if (!last || last.role !== 'user') return;
+    if (!last || (last.role && last.role !== 'user')) return;
     const found = [...textOf(last.content).matchAll(CHIP)].map(m => ({ id: m[1], label: m[2] || m[1] }));
     const image = body.features && body.features.image_generation;
-    if (!found.length || !image) { last.content = mapText(last.content, words); return; }
+    if (!found.length || !image) { if (inRequest) last.content = mapText(last.content, words); return; }
 
     const seen = new Set();
     const refs = [], poses = [];
@@ -220,7 +227,7 @@
     numbered.forEach((r, k) => label.set(r.id, `[reference ${k + 1}: ${r.kind} "${r.name}"]`));
     if (apart) poseRefs.forEach(r => label.set(r.id, `[the chosen pose "${r.name}"]`));
     if (mannequin) label.set(mannequin.id, `[the chosen pose "${nameOf(mannequin.label)}"]`);
-    last.content = mapText(last.content, t => t.replace(CHIP, (m, id, l) => label.get(id) || ''));
+    if (inRequest) last.content = mapText(last.content, t => t.replace(CHIP, (m, id, l) => label.get(id) || ''));
 
     body.features.image_generation = {
       ...(typeof image === 'object' ? image : {}),
@@ -245,24 +252,21 @@
         'pass it the picture to change if there is one (one attached to this message is used by itself), otherwise ' +
         'describe the picture to make. ') + 'The tool puts the character into this pose itself, so do not describe the pose.)';
     }
+    if (!inRequest) {
+      body.features.image_generation.chips = { labels: Object.fromEntries(label), note };
+      return;
+    }
     if (typeof last.content === 'string') last.content += note;
     else if (Array.isArray(last.content)) last.content.push({ type: 'text', text: note.trim() });
   }
 
-  const send = window.fetch;
-  window.fetch = function (input, init) {
-    try {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : '';
-      if (isChat(url) && init && typeof init.body === 'string' && init.body.includes('<@')) {
-        const body = JSON.parse(init.body);
-        prepare(body);
-        init = { ...init, body: JSON.stringify(body) };
-      }
-    } catch (e) {
-      // not JSON, or not ours: send it as it was
-    }
-    return send.call(this, input, init);
-  };
+  // (brand/fetch-hooks.js keeps this on every request, whatever Open WebUI does to window.fetch.)
+  window.bstarFetch.use((url, init) => {
+    if (!isChat(url) || !init || typeof init.body !== 'string' || !init.body.includes('<@')) return;
+    const body = JSON.parse(init.body);
+    prepare(body);
+    return { ...init, body: JSON.stringify(body) };
+  });
 
   const listeners = new Set();
   let lastKey = '';

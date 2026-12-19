@@ -50,28 +50,21 @@
   };
 
   // The request: add each size to its feature (the standard size is what the models make anyway).
-  const send = window.fetch;
-  window.fetch = function (input, init) {
-    try {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : '';
-      if (init && typeof init.body === 'string' && /\/api\/(v1\/)?chat\/completions(\?|$)/.test(url)) {
-        const body = JSON.parse(init.body);
-        let changed = false;
-        for (const m of MENUS) {
-          const size = chosen(m)[0];
-          const on = body && body.features && body.features[m.feature];
-          if (on && size !== m.standard) {
-            body.features[m.feature] = { ...(typeof on === 'object' ? on : {}), size };
-            changed = true;
-          }
-        }
-        if (changed) init = { ...init, body: JSON.stringify(body) };
+  // (brand/fetch-hooks.js keeps this on every request, whatever Open WebUI does to window.fetch.)
+  window.bstarFetch.use((url, init) => {
+    if (!init || typeof init.body !== 'string' || !/\/api\/(v1\/)?chat\/completions(\?|$)/.test(url)) return;
+    const body = JSON.parse(init.body);
+    let changed = false;
+    for (const m of MENUS) {
+      const size = chosen(m)[0];
+      const on = body && body.features && body.features[m.feature];
+      if (on && size !== m.standard) {
+        body.features[m.feature] = { ...(typeof on === 'object' ? on : {}), size };
+        changed = true;
       }
-    } catch (e) {
-      // not JSON, or not ours: send it as it was
     }
-    return send.call(this, input, init);
-  };
+    return changed ? { ...init, body: JSON.stringify(body) } : undefined;
+  });
 
   // A shape drawn to its ratio, in a 14x14 box.
   function glyph(w, h) {

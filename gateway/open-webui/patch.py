@@ -99,15 +99,18 @@ edit("routers/images.py",
      "        if chat_id and message_id:\n",
      "        if chat_id and message_id and not is_temporary_request():\n")
 
-# A temporary chat gets only the built-in tools that save nothing (TEMPORARY_CHAT_TOOLS).
+# A temporary chat gets only the built-in tools that save nothing (TEMPORARY_CHAT_TOOLS). Every list
+# of built-in tools becomes callables in _build_builtin_tools (a note chat's too), so it is filtered there.
 edit("utils/tools.py",
-     "    for func in builtin_functions:\n"
-     "        callable = await get_async_tool_function_and_apply_extra_params(\n",
+     "    tools_dict = {}\n"
+     "    user = extra_params.get('__user__', {})\n"
+     "    for func in dict.fromkeys(builtin_functions):\n",
+     "    tools_dict = {}\n"
+     "    user = extra_params.get('__user__', {})\n"
      "    " + IMPORT + "TEMPORARY_CHAT_TOOLS\n\n"
-     "    if is_temporary_chat_id(metadata.get('chat_id')):\n"
-     "        builtin_functions = [func for func in builtin_functions if func.__name__ in TEMPORARY_CHAT_TOOLS]\n\n"
-     "    for func in builtin_functions:\n"
-     "        callable = await get_async_tool_function_and_apply_extra_params(\n")
+     "    if is_temporary_chat_id((extra_params.get('__metadata__') or {}).get('chat_id')):\n"
+     "        builtin_functions = [func for func in builtin_functions if func.__name__ in TEMPORARY_CHAT_TOOLS]\n"
+     "    for func in dict.fromkeys(builtin_functions):\n")
 
 # A temporary chat never uses a machine (the open-terminal container): its tools write files that
 # stay, and the image handler copies the chat's pictures onto it. Dropped before anything reads it.
@@ -190,10 +193,10 @@ edit("utils/videos/connections.py",
 edit("tools/builtin.py",
      "                seconds=seconds,\n"
      "                size=size,\n"
-     "                image=image_url,\n",
+     "                image=await resolve(image_urls, image=True),\n",
      "                seconds=seconds,\n"
      "                size=get_requested_video_size(__metadata__) or size,\n"
-     "                image=image_url,\n")
+     "                image=await resolve(image_urls, image=True),\n")
 edit("tools/builtin.py",
      "from open_webui.utils.videos.connections import get_requested_video_model\n",
      "from open_webui.utils.videos.connections import get_requested_video_model, get_requested_video_size\n")
@@ -401,6 +404,15 @@ edit("utils/middleware.py",
 edit("utils/middleware.py",
      "from open_webui.utils.binarystar_references import adult_refusal\n",
      "from open_webui.utils.binarystar_references import adult_refusal, reference_pose_form\n")
+# The + menu's chips in the conversation the chat model gets (references.chips_for_model): Open WebUI
+# rebuilds it from the stored chat, where they stay as typed, so the page can no longer rewrite them.
+edit("utils/middleware.py",
+     "    if regeneration_prompt:\n"
+     "        form_data['messages'].append({'role': 'user', 'content': regeneration_prompt})\n",
+     "    from open_webui.utils.binarystar_references import chips_for_model as _bstar_chips_for_model\n\n"
+     "    _bstar_chips_for_model(form_data.get('messages'), metadata)\n\n"
+     "    if regeneration_prompt:\n"
+     "        form_data['messages'].append({'role': 'user', 'content': regeneration_prompt})\n")
 # A temporary chat's follow-ups, title and tags come from what was said (private_chats.task_messages).
 edit("utils/middleware.py",
      "        message = get_last_user_message_item(form_data.get('messages', []))\n"
@@ -462,10 +474,10 @@ edit("tools/builtin.py",
      "        _binarystar_progress.watch(__event_emitter__, __user__, __message_id__)\n"
      "        model = get_requested_image_model(__metadata__)\n")
 edit("tools/builtin.py",
-     "        user = UserModel(**__user__) if __user__ else None\n\n        if (\n            image_url\n",
+     "        user = UserModel(**__user__) if __user__ else None\n\n        async def resolve(",
      "        user = UserModel(**__user__) if __user__ else None\n"
      "        _binarystar_progress.watch(__event_emitter__, __user__, __message_id__)\n\n"
-     "        if (\n            image_url\n")
+     "        async def resolve(")
 edit("utils/middleware.py",
      "    if is_saved_chat_id(chat_id):\n        await __event_emitter__(\n            {\n                'type': 'status',\n"
      "                'data': {'description': 'Creating image', 'done': False},\n",
@@ -487,10 +499,10 @@ edit("utils/images/comfyui.py",
 with open(APP / "utils/images/comfyui.py", "a") as f:
     f.write("\n\n" + PROGRESS)
 edit("routers/videos.py",
-     "                job = await r.json(content_type=None)\n\n        if job.get('status') != 'completed':\n",
+     "                job = await r.json(content_type=None)\n\n        if job.get('status') not in ('completed', 'succeeded'):\n",
      "                job = await r.json(content_type=None)\n"
      "            _binarystar_progress.video_job(job)\n\n"
-     "        if job.get('status') != 'completed':\n")
+     "        if job.get('status') not in ('completed', 'succeeded'):\n")
 
 
 # Songs (music.py, with gateway/comfyui/ace-music.json beside it): the generate_music tool, for admins

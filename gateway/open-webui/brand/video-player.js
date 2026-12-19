@@ -139,19 +139,18 @@ div:has(>video.bvp-src){flex:1 1 100%;min-width:0}
   function madeBy(src) {
     let id;
     try { id = (/^\/api\/v1\/files\/([^/]+)\/content/.exec(new URL(src, location.href).pathname) || [])[1]; } catch (e) {}
-    if (!id || !localStorage.token) return Promise.resolve('');
-    if (!MADE.has(id)) MADE.set(id, fetch(`/api/v1/files/${id}`, { headers: { Authorization: `Bearer ${localStorage.token}` } })
+    if (!id) return Promise.resolve('');
+    if (!MADE.has(id)) MADE.set(id, fetch(`/api/v1/files/${id}`, { credentials: 'same-origin' })
       .then(r => (r.ok ? r.json() : null))
       .then(f => String((f && f.meta && f.meta.data && f.meta.data.binarystar_model) || ''))
       .catch(() => ''));
     return MADE.get(id);
   }
 
-  // The video's bytes: Open WebUI's own files answer to the sign-in token.
+  // The video's bytes: Open WebUI's own files answer to the sign-in cookie.
   async function blobOf(src) {
     const own = new URL(src, location.href).origin === location.origin;
-    const r = await fetch(src, own && localStorage.token
-      ? { headers: { Authorization: `Bearer ${localStorage.token}` }, credentials: 'same-origin' } : {});
+    const r = await fetch(src, own ? { credentials: 'same-origin' } : {});
     if (!r.ok) throw new Error(String(r.status));
     return r.blob();
   }
