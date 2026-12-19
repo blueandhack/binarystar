@@ -36,6 +36,28 @@ html.dark{--app-bg:#151513;--app-fg:#F2F1EC;--bstar-red:#FA653D}
 /* In the dark, Open WebUI darkens --app-bg by 60% for the page and 20% for panels, which turns the
    carbon to black. Keep the carbon, with panels a shade lighter, as paper2 is on the hub. */
 html.dark{--app-base-1000:var(--app-bg);--app-base-950:color-mix(in oklab,var(--app-fg) 4%,var(--app-bg))}
+/* Grey text reads. Open WebUI draws its greys as the ink mixed into the paper, thinly on paper: in
+   the light theme times and hints came out at 1.7:1, chat titles and menus under 5:1, on the
+   phone in daylight hard to read. Its text steps are set here as three tiers instead: quiet
+   (times, hints, captions) is the palette's muted grey, which check_palettes.py holds at 4.5:1 or
+   more on every palette; secondary (titles, menus, labels) about 7-11:1; the rest near the ink.
+   Each is the muted grey mixed toward the ink, so it never reads less than the grey does. The
+   steps kept for fills and rules (light 0-200, dark 700 and up) stay as Open WebUI has them. */
+html:not(.dark){
+ --app-base-300:color-mix(in oklab,var(--app-fg) 45%,var(--app-bg));
+ --app-base-400:var(--bstar-mute);
+ --app-base-500:color-mix(in oklab,var(--app-fg) 20%,var(--bstar-mute));
+ --app-base-600:color-mix(in oklab,var(--app-fg) 40%,var(--bstar-mute));
+ --app-base-700:color-mix(in oklab,var(--app-fg) 55%,var(--bstar-mute));
+ --app-base-800:color-mix(in oklab,var(--app-fg) 70%,var(--bstar-mute));
+ --app-base-850:color-mix(in oklab,var(--app-fg) 78%,var(--bstar-mute));
+ --app-base-900:color-mix(in oklab,var(--app-fg) 88%,var(--bstar-mute));
+ --app-base-950:color-mix(in oklab,var(--app-fg) 94%,var(--bstar-mute))}
+html.dark{
+ --app-base-300:color-mix(in oklab,var(--app-fg) 70%,var(--bstar-mute));
+ --app-base-400:color-mix(in oklab,var(--app-fg) 50%,var(--bstar-mute));
+ --app-base-500:color-mix(in oklab,var(--app-fg) 30%,var(--bstar-mute));
+ --app-base-600:var(--bstar-mute)}
 /* White text on a blue or green that the palette above turned to ink (the calendar's today) takes
    the paper, or it vanishes in the dark theme; on the fault red too, which is bright on carbon */
 :is(.bg-blue-300,.bg-blue-400,.bg-blue-500,.bg-blue-600,.bg-blue-700,.bg-blue-800,.bg-blue-900,.bg-blue-950,
