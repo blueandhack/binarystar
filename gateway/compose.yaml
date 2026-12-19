@@ -290,6 +290,7 @@ services:
   # Web push, the chat page's own notifications (brand/push.js turns them on, open-webui/webpush.py
   # passes a device here): cryptography encrypts each for its device and signs it with the key this
   # makes in the assistant volume, beside the devices that turned them on.
+  # Reminders and follow-ups are checked by the same thread, and kept in the volume too.
   # The watcher, a thread in it: new mail every few minutes, sorted by a model by the user's rules, and
   # the calendar every minute for reminders; its settings and what it has seen stay in the volume too.
   assistant:
@@ -317,6 +318,8 @@ services:
       - assistant:/data
       - /run/binarystar/gmail:/gmail:ro
       - /etc/localtime:/etc/localtime:ro
+      # Its reminders as the hub shows them (what and when only): the hub reads state/ as /vpn-state
+      - ./state/assistant:/public
     mem_limit: 128m
 
   # Web search for Open WebUI. No published port: only Open WebUI reaches it, by its compose name.

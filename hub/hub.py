@@ -81,6 +81,8 @@ PENDING = {}    # model -> when its Load was pressed: "loading" before llama-swa
 GMAIL_PUBLIC = pathlib.Path("/vpn-state/gmail.json")
 GMAIL_ASK = pathlib.Path("/vpn-state/gmail-ask.json")
 GMAIL_CALLBACK = "/gmail-callback"
+# The assistant's reminders and follow-ups (gateway/assistant.py writes what and when, nothing more)
+REMINDERS_PUBLIC = pathlib.Path("/vpn-state/assistant/reminders.json")
 GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 GMAIL_SIGNINS = {}   # state -> (PKCE verifier, where to send the browser back, when): a Connect not yet back
 GMAIL_LOCK = threading.Lock()
@@ -323,6 +325,7 @@ def local():
     out["chat_https"] = SNAP["chat_https"]
     out["vpn"] = vpn()
     out["gmail"] = gmail()
+    out["reminders"] = reminders()
     out["traffic"] = traffic()
     out["inflight"] = open_requests()
     try:
@@ -975,6 +978,16 @@ def gmail():
         return None
     return {"client": bool(g.get("client_id") and g.get("redirect_uri")), "connected": bool(g.get("connected")),
             "account": g.get("account") or "", "error": g.get("error") or "", "busy": GMAIL_ASK.exists()}
+
+
+def reminders():
+    """The assistant's reminders and follow-ups, soonest first; None on a box without the assistant."""
+    try:
+        r = json.loads(REMINDERS_PUBLIC.read_text())
+    except (OSError, ValueError):
+        return None
+    return [{"kind": x.get("kind"), "text": str(x.get("text") or "")[:200], "at": int(x.get("at") or 0),
+             "repeat": x.get("repeat") or ""} for x in (r.get("items") or [])[:20]]
 
 
 def gmail_ask(req):
@@ -2337,6 +2350,17 @@ async function gmailSet(want,el){el.disabled=true;el.textContent=want==='connect
   const o=await r.json();if(!r.ok){el.textContent=(o.error||'failed').slice(0,10);return setTimeout(drawBoxes,4000)}
   if(want==='connect')return location.assign(o.url);
   GMP={want,t:Date.now()}}catch(e){el.textContent='failed'}setTimeout(refresh,1500)}
+// The assistant's reminders and follow-ups (gateway/assistant.py, pollux), set and cancelled by asking the
+// Assistant in a chat: how many, and the next one; the rest in the tooltip.
+function whenAt(t){const d=new Date(t*1000),n=new Date(),day=(new Date(d).setHours(0,0,0,0)-new Date(n).setHours(0,0,0,0))/864e5;
+ const hm=d.toTimeString().slice(0,5);return (day===0?'today':day===1?'tomorrow':d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}))+' '+hm}
+function remindersRow(n){const b=B(n),r=b.reminders,none=t=>`<div class="one m mute">${t}</div><div class="x"></div>`;
+ if(b.down)return none('—');
+ if(!r)return none(n==='pollux'?'none yet · ask the Assistant: "remind me at 3pm to …"':'none · the assistant runs on pollux');
+ if(!r.length)return none('none set · ask the Assistant: "remind me at 3pm to …"');
+ const line=x=>`${whenAt(x.at)}${x.repeat?' ('+x.repeat+')':''} · ${x.kind==='follow'?'follow-up: ':''}${x.text}`;
+ return `<div class="one m ell" title="${esc(r.map(line).join('\n'))}"><span class="ink">${esc(line(r[0]))}</span></div>`+
+  `<div class="x cap m mute">${r.length} set</div>`}
 // DeepSeek cluster mode, on both boxes (host/cluster.py). Turn on asks twice: the second click within 6 s
 // sends it (POST /api/cluster), and the hub passes it on to the other box. Each box's half stops its
 // models, then the two find each other on the link and load (~10 min). Each card shows its own half.
@@ -2385,6 +2409,7 @@ function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),dow
   <div class="kv"><span class="k">Network</span>${net(n)}</div>
   <div class="kv"><span class="k">VPN</span>${vpnRow(n)}</div>
   <div class="kv"><span class="k">Gmail</span>${gmailRow(n)}</div>
+  <div class="kv"><span class="k">Reminders</span>${remindersRow(n)}</div>
   <div class="kv"><span class="k">Cluster</span>${clusterRow(n)}</div>
  </section>`}).join(''))}
 

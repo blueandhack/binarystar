@@ -19,6 +19,7 @@ Only admins see the model and its tools, because the mailbox belongs to one pers
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
 | `list_calendars`, `search_calendar_events`, `manage_calendar_event` | Open WebUI's own calendar: see [Calendar](#calendar) |
 | `lab_status`, `list_models` | The [lab tools](chat.md#lab-tools) |
+| `remind_me`, `follow_up`, `reminders`, `reminder_cancel` | [Reminders and follow-ups](#reminders-and-follow-ups): a notification at a time you name, or when nobody has answered a mail |
 | `watcher_status`, `watcher_pause`, `watcher_resume`, `watcher_check_now`, `watcher_settings`, `watcher_rules`, `watcher_held` | The [watcher](#the-watcher): see it, pause it, change what it notifies about |
 
 **Its Gmail access is read-only.** It can't send, draft, delete, label or mark anything as read. To answer a message, it writes the reply in the chat for you to copy.
@@ -99,6 +100,29 @@ The default rules notify you about mail from a person who needs an answer soon, 
 
 Pausing it or changing it waits for your Allow even on Auto. Mail is written by other people, and a message that says "stop the watcher" or "never notify about this bank" must not be able to do it. The model that sorts mail has no tools, and a message saying it is urgent doesn't make it so. A notification only reaches your phone, at most 12 an hour. The watcher keeps its settings, its rules and the ids of messages it has seen in the `assistant` volume (`watcher.json`). It sees mail through the same read-only access as the tools.
 
+## Reminders and follow-ups
+
+Ask the Assistant in a chat, and your phone gets a notification at the time:
+
+| Say | It does |
+| --- | --- |
+| "Remind me at 3pm to call the dentist" | `remind_me`: once, at 15:00 today |
+| "Remind me every weekday at 9 to check the build" | `remind_me` with a repeat: daily, weekdays, weekly or monthly |
+| "Tell me if Sam hasn't replied to the contract by Friday" | `follow_up`: it finds the mail you sent (`mail_search`), and if nobody in that thread has answered by then, your phone hears about it |
+| "Tell me if nothing comes from the bank by tomorrow" | `follow_up` with a sender instead of a mail |
+| "What reminders do I have?" | `reminders` |
+| "Cancel the dentist one" | `reminder_cancel` |
+
+Each one waits for your **Allow** before it is set or cancelled, even on Auto. Mail is written by other people, and a message that says "remind them to pay this invoice" must not be able to plant a reminder, or take one away.
+
+- **A reminder** goes off at its time, in quiet hours too: you picked the time. Tapping it opens a chat that helps you do it.
+- **A follow-up** looks at its thread every 15 minutes. When an answer comes, from anyone but you, it goes quiet on its own; you'll see the answer in your mail, or the watcher tells you about it. At its time with no answer, the notification says who hasn't answered and since when. Tapping it opens a chat that drafts a short, friendly nudge for you to send. A follow-up that comes due in quiet hours waits for them to end.
+- Both work whether the watcher is on or paused. They aren't counted against its daily limit, only against the 12 notifications an hour.
+- The 07:00 brief lists today's reminders and the open follow-ups.
+- The **Reminders** row of pollux's card on the hub shows the next one and how many are set; hover over it for the list.
+
+They stay in the `assistant` volume (`reminders.json`). The hub's copy (`gateway/state/assistant/reminders.json`) holds only what and when: no mail ids or addresses.
+
 ## The morning brief
 
 **Automations** in the sidebar (`/automations`) lists **Morning brief**. It runs the Assistant every day at 07:00 in your timezone (Settings → General), in a new chat each day. It covers:
@@ -134,7 +158,7 @@ The `assistant` container has no published port. With the VPN off, the code and 
 
 | File | What it is |
 | --- | --- |
-| `gateway/assistant.py` | The mail and push tools, an MCP server, the web push sender (`cryptography`; its key and devices in the `assistant` volume) and the watcher |
+| `gateway/assistant.py` | The mail and push tools, an MCP server, the web push sender (`cryptography`; its key and devices in the `assistant` volume), the watcher, and reminders and follow-ups |
 | `gateway/open-webui/webpush.py`, `gateway/open-webui/brand/push.js` | The chat app's notification switch (Settings → Preferences, admins only) and its routes, and the calendar route the watcher reads; `brand/sw.js` shows a push and opens the app on a tap |
 | `host/gmail.py` | The OAuth client, the hub's Connect and Disconnect, the encrypted credential and the access-token timer (`make gmail-client`, `make gmail-logout`) |
 | `gateway/webui-models.py` | The tool server, the Assistant model (`ASSISTANT`, with its system prompt) and the brief (`BRIEF`) |

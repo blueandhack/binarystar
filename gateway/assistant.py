@@ -12,6 +12,9 @@ one JSON answer) that Open WebUI connects to as the tool server "Assistant", whi
   send_push     a notification on your phone: to the chat page's home-screen app (web push)
   watcher_*     the watcher (below): its status, pause and resume, a check now, its settings and rules,
                 and what it held back for the brief
+  remind_me     a notification at a time the user names, once or repeating
+  follow_up     a notification if nobody has answered a mail (or written from someone) by a time
+  reminders, reminder_cancel   what is set, and taking one away
 
 Mail comes from Google's Gmail API with only the gmail.readonly permission: nothing can be sent,
 deleted, labelled or marked as read, by this or by anyone who copies what it holds. It holds no
@@ -36,6 +39,13 @@ for the brief instead. Its settings, rules and what it has seen stay in /data/wa
 or changing its settings or rules, waits for the user's Allow (gateway/approvals.py): mail is written
 by other people, and a message must not be able to silence it.
 
+Reminders and follow-ups: the same thread checks them every 30 seconds, whether the watcher is on
+or not (the user asked for each one). A reminder goes off at its time, quiet hours or not; a
+follow-up looks at the thread every 15 minutes and goes quiet once an answer comes, and at its time
+says nobody answered, after quiet hours. Setting or cancelling one waits for the user's Allow
+(approvals.py), so a mail can't plant one. They stay in /data/reminders.json; a copy without ids of
+mail goes to /public/reminders.json, which the hub shows on pollux's card.
+
 It needs ASSISTANT_KEY as a bearer key (Open WebUI has it; the code and terminal containers can reach
 this one, so being a container is not enough). It logs tool names and times, never mail or arguments.
 Standard library, and cryptography for web push (the image build in gateway/compose.yaml).
@@ -43,7 +53,7 @@ Standard library, and cryptography for web push (the image build in gateway/comp
 import base64, hashlib, hmac, html, html.parser, json, os, pathlib, re, secrets, sys, threading, time, \
     urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 KEY = os.environ.get("ASSISTANT_KEY", "")
@@ -645,10 +655,11 @@ def watch_once(force=False):
 
 def watch_loop():
     while True:
-        try:
-            watch_once()
-        except Exception as e:      # never let one bad pass end the thread
-            print(f"watcher: a pass failed: {e!r}", flush=True)
+        for one in (reminders_once, watch_once):
+            try:
+                one()
+            except Exception as e:      # never let one bad pass end the thread
+                print(f"watcher: a pass of {one.__name__} failed: {e!r}", flush=True)
         time.sleep(30)
 
 
@@ -759,6 +770,297 @@ def watcher_held(clear=False):
                        for h in held))
 
 
+# ---- Reminders and follow-ups ------------------------------------------------------------------
+
+REM_FILE = DATA / "reminders.json"
+PUBLIC = pathlib.Path(os.environ.get("ASSISTANT_PUBLIC", "/public"))
+REM_LOCK = threading.RLock()
+REM_MAX = 100
+REPEATS = ("daily", "weekdays", "weekly", "monthly")
+ME = {}
+
+
+def rem_load():
+    try:
+        r = json.loads(REM_FILE.read_text())
+    except (FileNotFoundError, ValueError):
+        r = {}
+    return {"items": [], "done": [], **r}
+
+
+def rem_save(r):
+    write_private(REM_FILE, json.dumps(r, indent=1).encode())
+    if PUBLIC.is_dir():                  # the hub's copy: what and when, no mail ids or addresses
+        pub = [{"id": x["id"], "kind": x["kind"], "text": x["text"][:200], "at": x["at"], "repeat": x.get("repeat") or ""}
+               for x in sorted(r["items"], key=lambda x: x["at"])]
+        tmp = PUBLIC / "reminders.json.tmp"
+        tmp.write_text(json.dumps({"items": pub, "updated": int(time.time())}))
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, PUBLIC / "reminders.json")
+
+
+def when_text(t):
+    d = datetime.fromtimestamp(t).astimezone()
+    today = datetime.now().astimezone().date()
+    day = "today" if d.date() == today else "tomorrow" if (d.date() - today).days == 1 else d.strftime("%a %b %-d")
+    return f"{day} {d.strftime('%H:%M')}"
+
+
+def parse_time(at=None, in_minutes=None, name="at"):
+    """A local time like 2026-12-20 15:00 (or 2026-12-20T15:00), or minutes from now: an epoch."""
+    now = time.time()
+    if in_minutes not in (None, ""):
+        t = now + max(1, int(in_minutes)) * 60
+    elif at:
+        text = str(at).strip().replace("T", " ")
+        text = re.sub(r"(:\d{2})(:\d{2})?(\.\d+)?([+-]\d{2}:?\d{2}|Z)?$", r"\1", text)
+        try:
+            t = datetime.strptime(text, "%Y-%m-%d %H:%M").astimezone().timestamp()
+        except ValueError:
+            try:
+                t = datetime.strptime(text, "%Y-%m-%d").replace(hour=9).astimezone().timestamp()
+            except ValueError:
+                raise ValueError(f"{name} is a local date and time like 2026-12-20 15:00") from None
+    else:
+        raise ValueError(f"give {name} (a local date and time like 2026-12-20 15:00) or in_minutes")
+    if t < now - 60:
+        raise ValueError(f"{when_text(t)} has passed; it is {when_text(now)} now")
+    if t > now + 366 * 86400:
+        raise ValueError("at most a year ahead")
+    return int(max(t, now))
+
+
+def next_time(t, repeat, dom=None):
+    """The next time after now; monthly keeps the day it was set for (dom), or the month's last. Steps in
+    local wall-clock time (a naive datetime), so 09:00 stays 09:00 across daylight saving."""
+    d = datetime.fromtimestamp(t)
+    now = time.time()
+    while d.timestamp() <= now:
+        if repeat == "daily":
+            d += timedelta(days=1)
+        elif repeat == "weekly":
+            d += timedelta(days=7)
+        elif repeat == "weekdays":
+            d += timedelta(days=1)
+            while d.weekday() >= 5:
+                d += timedelta(days=1)
+        else:                            # monthly: the same day, or the month's last
+            y, m = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
+            last = 29 if m == 2 and y % 4 == 0 and (y % 100 or y % 400 == 0) else 28 if m == 2 else \
+                30 if m in (4, 6, 9, 11) else 31
+            day = min(dom or d.day, last)
+            d = d.replace(year=y, month=m, day=day)
+    return int(d.timestamp())
+
+
+def new_id(r):
+    used = {x["id"] for x in r["items"] + r["done"]}
+    while True:
+        i = secrets.token_hex(2)
+        if i not in used:
+            return i
+
+
+def rem_add(item):
+    with REM_LOCK:
+        r = rem_load()
+        if len(r["items"]) >= REM_MAX:
+            raise ValueError(f"{REM_MAX} reminders are set already: cancel some first")
+        item = {"id": new_id(r), "created": int(time.time()), **item}
+        r["items"].append(item)
+        rem_save(r)
+    return item
+
+
+def remind_me(text, at=None, in_minutes=None, repeat=None):
+    text = re.sub(r"\s+", " ", str(text or "")).strip()[:300]
+    if not text:
+        raise ValueError("give what to remind the user of")
+    repeat = str(repeat or "").strip().lower() or None
+    if repeat in ("none", "once", "no"):
+        repeat = None
+    if repeat and repeat not in REPEATS:
+        raise ValueError("repeat is one of " + ", ".join(REPEATS))
+    t = parse_time(at, in_minutes)
+    item = rem_add({"kind": "remind", "text": text, "at": t, "repeat": repeat,
+                    **({"dom": datetime.fromtimestamp(t).day} if repeat == "monthly" else {})})
+    note = "" if push_on() else " No phone has notifications on yet (the chat page's Settings > Preferences), so it can't arrive."
+    return f"Reminder {item['id']} set for {when_text(item['at'])}{', ' + repeat if repeat else ''}: {text}.{note}"
+
+
+def my_address():
+    if not ME.get("address"):
+        ME["address"] = gmail("/profile").get("emailAddress", "").lower()
+    return ME["address"]
+
+
+def follow_up(by, message_id=None, sender=None, note=None):
+    if not mail_on():
+        raise ValueError("Gmail isn't connected (the hub's Gmail row)")
+    at = parse_time(by, None, "by")
+    note = re.sub(r"\s+", " ", str(note or "")).strip()[:200]
+    item = {"kind": "follow", "at": at, "checked": 0}
+    if message_id:
+        m = gmail(f"/messages/{message_id}", format="metadata", metadataHeaders=["From", "To", "Subject"])
+        h = headers(m.get("payload") or {})
+        mine = my_address() and my_address() in h.get("from", "").lower()
+        who = sender_name(h.get("to", "") if mine else h.get("from", "")) or "them"
+        item.update(thread=m["threadId"], message=m["id"], since=int(m.get("internalDate") or 0) // 1000,
+                    subject=(h.get("subject") or "(no subject)")[:200], who=who)
+        if replied(item):
+            return f"{who} has already answered \"{item['subject']}\" since it was sent: nothing to wait for."
+        what = f"{who} hasn't answered \"{item['subject']}\""
+    elif sender:
+        sender = re.sub(r"[()\"]", "", str(sender)).strip()[:120]
+        if not sender:
+            raise ValueError("give message_id or sender")
+        item.update(query=sender, since=int(time.time()), subject="", who=sender)
+        what = f"no mail from {sender} has come"
+    else:
+        raise ValueError("give message_id (the mail waiting for an answer, from mail_search) or sender")
+    item["text"] = (f"waiting: {what}" + (f" ({note})" if note else ""))[:300]
+    item = rem_add(item)
+    return (f"Follow-up {item['id']}: if {what} by {when_text(at)}, the user's phone gets a notification. "
+            "It goes quiet by itself once an answer comes.")
+
+
+def sender_name(header):
+    first = header.split(",")[0]
+    m = re.match(r'\s*"?([^"<]+?)"?\s*<([^>]+)>', first)
+    return (m[1] if m else first).strip()[:80]
+
+
+def replied(item):
+    """Whether an answer came: a later message in the thread not from the user, or mail from the sender."""
+    if item.get("thread"):
+        t = gmail(f"/threads/{item['thread']}", format="metadata", metadataHeaders=["From"])
+        me = my_address()
+        for m in t.get("messages") or []:
+            if int(m.get("internalDate") or 0) // 1000 > item["since"] and \
+                    not (me and me in headers(m.get("payload") or {}).get("from", "").lower()):
+                return True
+        return False
+    found = gmail("/messages", q=f"from:({item['query']}) after:{item['since']}", maxResults=1)
+    return bool(found.get("messages"))
+
+
+def reminders_once():
+    """Every 30 s: reminders that are due, and follow-ups (checked every 15 minutes, and at their time)."""
+    now = time.time()
+    with REM_LOCK:
+        r = rem_load()
+        changed = False
+        for x in list(r["items"]):
+            if x["kind"] == "remind":
+                if x["at"] > now:
+                    continue
+                try:
+                    send_push(x["text"], "Reminder", "high",
+                              chat_link(f"My reminder just went off: \"{x['text']}\". Help me get it done."))
+                    result = "sent"
+                except (OSError, ValueError) as e:
+                    if now - x["at"] < 600:
+                        continue                         # try again for ten minutes
+                    result = f"not sent: {e}"
+                print(f"reminders: {x['id']} {result}", flush=True)
+                if x.get("repeat"):
+                    x["at"] = next_time(x["at"], x["repeat"], x.get("dom"))
+                else:
+                    r["items"].remove(x)
+                    r["done"] = (r["done"] + [{**x, "result": result, "ended": int(now)}])[-20:]
+                changed = True
+                continue
+            due = x["at"] <= now
+            if not due and now - x.get("checked", 0) < 900 or due and quiet_now(watch_load(), now):
+                continue
+            try:
+                answered = mail_on() and replied(x)
+                x["checked"] = int(now)
+                changed = True
+            except (OSError, ValueError) as e:
+                if not due or now - x["at"] < 6 * 3600:
+                    continue
+                answered, x["error"] = False, str(e)[:200]
+            if answered:
+                result = "answered"
+            elif due:
+                sent = when_text(x["since"]) if x.get("subject") else ""
+                try:
+                    send_push((f"\"{x['subject']}\", sent {sent}" if x.get("subject") else x["text"]) +
+                              (" (couldn't check the mail)" if x.get("error") else ""),
+                              f"No answer from {x['who']}"[:200], "high",
+                              chat_link(f"{x['who']} hasn't answered " +
+                                        (f"\"{x['subject']}\" (mail id {x['message']}). Read it with mail_read and draft "
+                                         "a short, friendly follow-up I can send." if x.get("message") else
+                                         f"yet ({x['text']}). Help me decide what to do: search my mail for the "
+                                         "last message with them (mail_search) and draft a short note.")))
+                    result = "no answer: sent"
+                except (OSError, ValueError) as e:
+                    if now - x["at"] < 600:
+                        continue
+                    result = f"no answer: not sent: {e}"
+            else:
+                continue
+            print(f"reminders: follow-up {x['id']} {result}", flush=True)
+            r["items"].remove(x)
+            r["done"] = (r["done"] + [{**x, "result": result, "ended": int(now)}])[-20:]
+            changed = True
+        if changed:
+            rem_save(r)
+
+
+def reminders():
+    r = rem_load()
+    if not r["items"]:
+        out = ["No reminders or follow-ups are set."]
+    else:
+        out = [f"{len(r['items'])} set, soonest first:"]
+        for x in sorted(r["items"], key=lambda x: x["at"]):
+            kind = "follow-up" if x["kind"] == "follow" else "reminder"
+            out.append(f"- {x['id']} ({kind}) {when_text(x['at'])}{', ' + x['repeat'] if x.get('repeat') else ''}: {x['text']}")
+    if r["done"]:
+        out += ["", "Recently done:"] + [f"- {x['id']} {when_text(x['ended'])}: {x['text']} ({x['result']})"
+                                         for x in r["done"][-5:]]
+    return "\n".join(out)
+
+
+def reminder_cancel(id):
+    with REM_LOCK:
+        r = rem_load()
+        x = next((x for x in r["items"] if x["id"] == str(id).strip()), None)
+        if not x:
+            raise ValueError(f"no reminder {id!r} is set (reminders lists them)")
+        r["items"].remove(x)
+        r["done"] = (r["done"] + [{**x, "result": "cancelled", "ended": int(time.time())}])[-20:]
+        rem_save(r)
+    return f"Cancelled {x['id']}: {x['text']}."
+
+
+REMINDER_TOOLS = [
+    {"name": "remind_me",
+     "description": "A notification on the user's phone at a time they name, once or repeating. Work out the local "
+                    "date and time from what they said (or minutes from now). Only when the user asks.",
+     "inputSchema": {"type": "object", "required": ["text"], "properties": {
+         "text": {"type": "string", "description": "What to remind them of, in their words"},
+         "at": {"type": "string", "description": "Local date and time, like 2026-12-20 15:00"},
+         "in_minutes": {"type": "integer", "description": "Instead of at: minutes from now"},
+         "repeat": {"type": "string", "enum": list(REPEATS)}}}},
+    {"name": "follow_up",
+     "description": "Notify the user's phone if nobody has answered a mail by a time: give message_id (the mail "
+                    "waiting for an answer, usually one they sent: find it with mail_search, e.g. in:sent to:sam) or "
+                    "sender (whose mail they're waiting for). It goes quiet by itself once an answer comes. Only "
+                    "when the user asks.",
+     "inputSchema": {"type": "object", "required": ["by"], "properties": {
+         "by": {"type": "string", "description": "Local date and time, like 2026-12-20 17:00"},
+         "message_id": {"type": "string"}, "sender": {"type": "string", "description": "A name or email address"},
+         "note": {"type": "string"}}}},
+    {"name": "reminders", "description": "The reminders and follow-ups that are set, with their ids, and the last few done.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "reminder_cancel", "description": "Cancel a reminder or follow-up by its id (from reminders). Only when the user asks.",
+     "inputSchema": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}}},
+]
+
+
 # ---- MCP ---------------------------------------------------------------------------------------
 
 def tools():
@@ -793,7 +1095,7 @@ def tools():
                  "priority": {"type": "string", "enum": ["low", "default", "high"],
                               "description": "high only for something the user must see soon"},
                  "link": {"type": "string", "description": "A chat page address to open when tapped"}}}})
-    return out + WATCHER_TOOLS
+    return out + WATCHER_TOOLS + REMINDER_TOOLS
 
 
 WATCHER_TOOLS = [
@@ -833,6 +1135,7 @@ FUNCTIONS = {"mail_unread": mail_unread, "mail_search": mail_search, "mail_read"
              "watcher_status": watcher_status, "watcher_pause": watcher_pause, "watcher_resume": watcher_resume,
              "watcher_check_now": watcher_check_now, "watcher_settings": watcher_settings,
              "watcher_rules": watcher_rules, "watcher_held": watcher_held,
+             "remind_me": remind_me, "follow_up": follow_up, "reminders": reminders, "reminder_cancel": reminder_cancel,
              "send_push": send_push}
 
 

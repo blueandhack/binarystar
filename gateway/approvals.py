@@ -61,6 +61,8 @@ READS = {
     # Its watcher: looking at it, turning it back on, a check now (its pushes are capped), and what it held
     # for the brief, which the brief reads and empties with nobody there to press Allow
     "watcher_status", "watcher_resume", "watcher_check_now", "watcher_held",
+    # and the reminders and follow-ups that are set
+    "reminders",
 }
 # Messages only the user receives: a notification on their own phone (gateway/assistant.py's
 # send_push, which caps them per hour and links only to the chat page). A scheduled brief has nobody
@@ -76,6 +78,9 @@ ALWAYS_ASK = {
     # The assistant's watcher: pausing it or changing what it notifies about. Mail is written by other
     # people, and a message must not be able to silence it.
     "watcher_pause", "watcher_settings", "watcher_rules",
+    # Its reminders and follow-ups: a mail must not be able to plant one ("remind them to pay this") or
+    # take one away.
+    "remind_me", "follow_up", "reminder_cancel",
 }
 
 SYSTEM = """You review one tool call that an AI assistant wants to make for a user, before it runs.
