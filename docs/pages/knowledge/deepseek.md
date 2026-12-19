@@ -22,14 +22,14 @@ Neither engine is held back by the link here. llama.cpp splits the layers in tur
 
 The [thinking test](thinkingcap.md#thinking-test) set: 120 MMLU-Pro questions and 60 HumanEval tasks, thinking on, temperature 1.0 and top_p 1.0 (DeepSeek's recommendation), seed 1234, up to 32,768 tokens, four at a time.
 
-| | llama.cpp (2026-12-17) | hyukudan's engine, DSpark as shipped (2026-12-18) |
-|---|---|---|
-| MMLU-Pro right | 98 of 120 | 97 of 120 |
-| MMLU-Pro tokens, mean / median | 1,700 / 368 | 1,675 / 428 |
-| HumanEval passed | 60 of 60 | 54 of 60 |
-| Time for the set | about 2 h 20 min | 75 min |
+| | llama.cpp (2026-12-17) | hyukudan's engine, DSpark as shipped (2026-12-18) | Cluster mode as shipped (2026-12-18) |
+|---|---|---|---|
+| MMLU-Pro right | 98 of 120 | 97 of 120 | 100 of 120 |
+| MMLU-Pro tokens, mean / median | 1,700 / 368 | 1,675 / 428 | 1,673 / 474 |
+| HumanEval passed | 60 of 60 | 54 of 60 | 60 of 60 at temperature 0 (the [stray-token check](#the-stray-tokens)) |
+| Time | about 2 h 20 min for the set | 75 min for the set | 63 min for MMLU-Pro |
 
-The two engines agree on reasoning: 95 questions right on both, 2 only on hyukudan's, 3 only on llama.cpp. For comparison, stock Qwen4 got 100, Swift 97 and ThinkingCap 97 on the same set. All six HumanEval failures were right code with a stray token inside, such as `n % divisor == bleh FU(0)` or `for ch in s统计数据`.
+The middle column is the engine with DSpark drafting for several requests at once. The last is cluster mode with `cluster/deepseek.sh`'s settings, reached through port 8081, with MMLU-Pro rerun alone. In that rerun it got right every question the middle run did, and 3 more. Against llama.cpp: 96 right on both, 4 only in cluster mode, 2 only on llama.cpp. None of its 120 answers had a stray token, none was cut off, and each ended with a letter. For comparison, stock Qwen4 got 100, Swift 97 and ThinkingCap 97 on the same set. All six HumanEval failures of the middle run were right code with a stray token inside, such as `n % divisor == bleh FU(0)` or `for ch in s统计数据`.
 
 ## The stray tokens
 
