@@ -4,7 +4,7 @@ Two MINISFORUM MS-S1 MAX machines serve local models through one OpenAI-compatib
 
 [![Hub status with two requests running, GPU memory usage for each box and the latest NAS backup](assets/screenshots/status.webp)](assets/screenshots/status.webp)
 
-*The [hub](guides/hub.md) with sample readings. Open any screenshot at full size to see the details.*
+*The [hub](guides/hub.md) with sample readings. Select a screenshot to enlarge it, then tap the image to zoom in.*
 
 ## Start here
 
@@ -21,7 +21,7 @@ Two MINISFORUM MS-S1 MAX machines serve local models through one OpenAI-compatib
 
 ## How requests reach a model
 
-![Open WebUI and API clients send requests to LiteLLM on pollux. LiteLLM routes to llama-swap locally or over the private 10 GbE link to castor.](assets/routing.svg)
+[![Open WebUI and API clients send requests to LiteLLM on pollux. LiteLLM routes to llama-swap locally or over the private 10 GbE link to castor.](assets/routing.svg)](assets/routing.svg)
 
 In [two-node mode](start/two-nodes.md), each chat request runs on one box. Two Qwen4 IDs can use either box. Other IDs select a specific server. [Cluster mode](start/cluster.md) temporarily dedicates both boxes to the same model.
 

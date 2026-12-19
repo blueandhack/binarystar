@@ -2,7 +2,7 @@
 
 In [two-node mode](../start/two-nodes.md), Open WebUI and API clients send chat requests to LiteLLM on pollux. LiteLLM picks a box that serves the requested model. Each box runs its own llama-swap instance.
 
-![Chat requests go through LiteLLM to pollux or across the private link to castor.](../assets/routing.svg)
+[![Chat requests go through LiteLLM to pollux or across the private link to castor.](../assets/routing.svg)](../assets/routing.svg)
 
 - [Network and failover](network.md) explains how the boxes identify the private link and share an internet connection.
 - [Firewall and sign-in](access.md) lists the services you can reach from each network and the credentials they require.

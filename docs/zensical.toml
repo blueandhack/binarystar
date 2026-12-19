@@ -6,7 +6,8 @@ site_description = "Build, operate and benchmark a two-node local inference lab.
 repo_url = "https://github.com/blueandhack/binarystar"
 repo_name = "binarystar"
 docs_dir = "pages"
-extra_css = ["assets/brand.css"]
+extra_css = ["assets/brand.css", "assets/lightbox.css"]
+extra_javascript = ["assets/lightbox.js"]
 
 nav = [
   { "Handbook" = "index.md" },
