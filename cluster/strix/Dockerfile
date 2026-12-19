@@ -3,7 +3,7 @@
 # in the ROCm image its CI uses, with its own packaging script; nothing is installed on the box.
 #   make strix        # builds $STRIX_IMAGE (about 20 minutes, most of the CPU)
 # The commit and the image tag are pinned in .env.example (STRIX_COMMIT, STRIX_IMAGE): move both together.
-ARG ROCM_IMAGE=docker.io/rocm/dev-ubuntu-24.04@sha256:bdc8e61026cbb844ede93d44d2c50055f51ebb2041906b60182bf3bee3139054
+ARG ROCM_IMAGE=docker.io/rocm/dev-ubuntu-24.04@sha256:21801c0ba1bc4aba31f81ab11fe576c43daa7f2c7f42bac7baaa4d2f75273f86
 
 FROM ${ROCM_IMAGE} AS build
 ARG STRIX_COMMIT
