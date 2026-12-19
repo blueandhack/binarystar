@@ -32,7 +32,7 @@ description: "Find the code and configuration for llama-swap, LiteLLM, Open WebU
 | `gateway/approvals.py` | [Tool approval decisions](../guides/chat.md#tool-approvals) in Auto mode | pollux |
 | `gateway/comfyui/` and `llm/comfyui/` | [Image workflows](../guides/images.md) and the engine that runs them | pollux |
 | `gateway/videos.py` | [Video jobs](../guides/video.md) and MP4 conversion | pollux |
-| `gateway/assistant.py`, `gateway/ntfy.sh` | The [assistant's](../guides/assistant.md) mail and push tools, and ntfy's logins (`:2586`) | pollux |
+| `gateway/assistant.py` | The [assistant's](../guides/assistant.md) mail and push tools, and the push to the chat page's app | pollux |
 | `host/gmail.py` | The hub's Gmail row: the [assistant's](../guides/assistant.md#connect-gmail) read-only Gmail access (Connect, Disconnect), kept encrypted with the TPM, and its token timer | pollux |
 | `cluster/` | [Phase 3](../start/cluster.md): one huge model split across both boxes over llama.cpp RPC, on castor `:8081` | both |
 | `ops/` | node_exporter on both, Prometheus (`:9090`) and Grafana (`:3001`) on pollux | both / pollux |

@@ -1,8 +1,8 @@
-# Runs on pollux: the LiteLLM gateway (:4000), Open WebUI (:3000), ntfy (:2586, the assistant's
-# notifications), and the helpers only Open WebUI reaches (no published ports): SearXNG (web search),
-# Docling (reading files), Jupyter (running code), Open Terminal (a workspace where models run
-# commands and make files), Kokoro (speech), Playwright (a browser for reading web pages), videos
-# (making videos) and assistant (your Gmail, read-only, and the push).
+# Runs on pollux: the LiteLLM gateway (:4000), Open WebUI (:3000), and the helpers only Open WebUI
+# reaches (no published ports): SearXNG (web search), Docling (reading files), Jupyter (running code),
+# Open Terminal (a workspace where models run commands and make files), Kokoro (speech), Playwright
+# (a browser for reading web pages), videos (making videos) and assistant (your Gmail, read-only, and
+# the push to the chat page's app).
 services:
   litellm:
     image: ghcr.io/berriai/litellm:main-stable@sha256:bbd6a42197374609fba9da8ca2e4a48d96cae2c60662d94ecd4627fe3481bec3
@@ -276,7 +276,7 @@ services:
     mem_limit: 64m
 
   # The personal assistant's tools (gateway/assistant.py; docs, "Assistant"): your Gmail, read-only, and a
-  # push to your phone through ntfy below. An MCP server that Open WebUI uses with ASSISTANT_KEY, for
+  # push to your phone. An MCP server that Open WebUI uses with ASSISTANT_KEY, for
   # admins only (webui-models.py). No published port, but with the VPN off the code and terminal
   # containers can reach it too, so the key is its wall. Gmail: only an hour-long, read-only access
   # token, which host/gmail.py renews into /run/binarystar/gmail (RAM) every 30 minutes; the refresh
@@ -300,43 +300,12 @@ services:
       binarystar.config-sha: ${ASSISTANT_SHA:-}
     environment:
       ASSISTANT_KEY: ${ASSISTANT_KEY:-}
-      NTFY_URL: http://ntfy:8080
-      NTFY_PUBLISH_PASSWORD: ${NTFY_PUBLISH_PASSWORD:-}
       CHAT_URL: ${ASSISTANT_CHAT_URL:-http://pollux:3000/}
     volumes:
       - ./assistant.py:/app/assistant.py:ro
       - assistant:/data
       - /run/binarystar/gmail:/gmail:ro
       - /etc/localtime:/etc/localtime:ro
-    mem_limit: 128m
-
-  # Push notifications on your phone (ntfy; docs, "Assistant"): the assistant publishes to the topic
-  # "assistant", and the ntfy app subscribes to it at http://pollux:2586 (Tailscale; the firewall keeps
-  # the home network out). Nothing gets in without a login: gateway/ntfy.sh (make gateway) keeps the
-  # assistant's write-only user in step with NTFY_PUBLISH_PASSWORD, and make ntfy-phone asks for the
-  # phone's, read-only. Its users and the last day of messages stay in the ntfy volume. An iPhone
-  # shows a notification at once only with NTFY_UPSTREAM=https://ntfy.sh in .env: ntfy.sh then gets a
-  # wake-up with the message's id and a hash of the topic, never its text, and passes it to Apple.
-  # NTFY_BASE_URL (make ntfy-https) is its HTTPS address on Tailscale; the app's server must match it.
-  ntfy:
-    image: binwiederhier/ntfy:v2.38.4@sha256:921f9adcb8687d2e72904519b572f7dafdcba51fc37984d0df5466c88ec15559
-    container_name: ntfy
-    restart: unless-stopped
-    command: ["serve"]
-    environment:
-      NTFY_BASE_URL: ${NTFY_BASE_URL:-http://pollux:2586}
-      NTFY_LISTEN_HTTP: ":8080"
-      NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
-      NTFY_CACHE_DURATION: 24h
-      NTFY_AUTH_FILE: /var/lib/ntfy/user.db
-      NTFY_AUTH_DEFAULT_ACCESS: deny-all
-      NTFY_ENABLE_LOGIN: "true"
-      NTFY_REQUIRE_LOGIN: "true"
-      NTFY_UPSTREAM_BASE_URL: ${NTFY_UPSTREAM:-}
-    volumes:
-      - ntfy:/var/lib/ntfy
-    ports:
-      - "2586:8080"
     mem_limit: 128m
 
   # Web search for Open WebUI. No published port: only Open WebUI reaches it, by its compose name.
@@ -549,7 +518,6 @@ volumes:
   open-webui:
   jupyter:
   open-terminal:
-  ntfy:
   assistant:
 
 # A fixed range, so the resolver, the tools' VPN networks and the tunnels (compose.vpn.yaml) keep the

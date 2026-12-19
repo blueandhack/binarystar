@@ -9,19 +9,17 @@ one JSON answer) that Open WebUI connects to as the tool server "Assistant", whi
   mail_unread   unread mail in the inbox from the last hours: sender, subject, time, a snippet
   mail_search   search all mail with Gmail's search syntax
   mail_read     one message in full, as text, with its attachments' names
-  send_push     a notification on your phone: to the chat page's home-screen app (web push) and through
-                the ntfy container
+  send_push     a notification on your phone: to the chat page's home-screen app (web push)
 
 Mail comes from Google's Gmail API with only the gmail.readonly permission: nothing can be sent,
 deleted, labelled or marked as read, by this or by anyone who copies what it holds. It holds no
 password or refresh token either, only an access token that host/gmail.py renews every 30 minutes
 into /gmail/token.json and that runs out within the hour. The mail tools are listed once that file
-exists (the Gmail row on pollux's hub: Connect), the push once .env has NTFY_PUBLISH_PASSWORD or a device
-has turned on the chat page's notifications. Mail's content comes from other people, so each answer that
-carries it says so to the model.
+exists (the Gmail row on pollux's hub: Connect), the push once a device has turned on the chat page's
+notifications. Mail's content comes from other people, so each answer that carries it says so to the model.
 
-Web push: the chat page's home-screen app (and a browser) can take notifications of its own, which open
-the app when tapped; an iPhone opens ntfy's links in Safari instead. Settings > Preferences on the chat
+Web push: the chat page's home-screen app (and a browser) takes notifications of its own, which open the
+app when tapped; an iPhone opens another app's notification links in Safari. Settings > Preferences on the chat
 page (brand/push.js) subscribes a device through Open WebUI (open-webui/webpush.py, admins only), which
 passes it here on /push. The push goes from here to the device's push service (Apple's, Google's,
 Mozilla's or Microsoft's; no other host), encrypted for that device (RFC 8291): the service can't read
@@ -40,13 +38,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 KEY = os.environ.get("ASSISTANT_KEY", "")
 GMAIL_TOKEN = pathlib.Path(os.environ.get("GMAIL_TOKEN_FILE", "/gmail/token.json"))
 GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me"
-NTFY_URL = os.environ.get("NTFY_URL", "http://ntfy:8080").rstrip("/")
-NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "assistant")
-NTFY_USER = os.environ.get("NTFY_USER", "assistant")
-NTFY_PASSWORD = os.environ.get("NTFY_PUBLISH_PASSWORD", "")
-CHAT_URL = os.environ.get("CHAT_URL", "http://pollux:3000/")   # where tapping a notification leads
+CHAT_URL = os.environ.get("CHAT_URL", "http://pollux:3000/")   # the chat page: a push's link must be on it
 PUSH_PER_HOUR = int(os.environ.get("PUSH_PER_HOUR", "12"))     # a model stuck in a loop can't flood the phone
-NTFY_ON = bool(NTFY_PASSWORD)
 DATA = pathlib.Path(os.environ.get("ASSISTANT_DATA", "/data"))
 VAPID_FILE = DATA / "vapid.pem"            # the key that signs web pushes; made on first use
 DEVICES_FILE = DATA / "push-devices.json"  # the devices that turned notifications on
@@ -402,26 +395,14 @@ def device_remove(endpoint):
 def push_state():
     with DEVICES_LOCK:
         items = devices()
-    return {"key": b64u(raw_public(vapid_key())), "ntfy": NTFY_ON,
+    return {"key": b64u(raw_public(vapid_key())),
             "devices": [{"id": d["id"], "device": d.get("device", ""), "added": d.get("added", 0)} for d in items]}
 
 
 # ---- Push --------------------------------------------------------------------------------------
 
 def push_on():
-    return NTFY_ON or bool(devices())
-
-
-def send_ntfy(message, title, level, click):
-    body = {"topic": NTFY_TOPIC, "message": message, "title": title, "priority": level, "click": click}
-    auth = base64.b64encode(f"{NTFY_USER}:{NTFY_PASSWORD}".encode()).decode()
-    req = urllib.request.Request(NTFY_URL + "/", json.dumps(body).encode(),
-                                 {"Content-Type": "application/json", "Authorization": f"Basic {auth}"})
-    try:
-        with urllib.request.urlopen(req, timeout=15) as r:
-            r.read()
-    except urllib.error.HTTPError as e:
-        raise ValueError(f"ntfy refused it ({e.code}): check NTFY_PUBLISH_PASSWORD and make gateway") from None
+    return bool(devices())
 
 
 def send_push(message, title="", priority="default", link="", only=None):
@@ -432,27 +413,18 @@ def send_push(message, title="", priority="default", link="", only=None):
     PUSHES[:] = [t for t in PUSHES if now - t < 3600]
     if len(PUSHES) >= PUSH_PER_HOUR:
         raise ValueError(f"{PUSH_PER_HOUR} notifications in the last hour already: wait, or say it in the chat")
-    level = {"low": 2, "default": 3, "high": 4}.get(str(priority or "default").lower(), 3)
+    urgency = {"low": "low", "high": "high"}.get(str(priority or "default").lower(), "normal")
     title = str(title or "Binary Star")[:200]
     link = str(link or "").strip()
     click = link if link.startswith(CHAT_URL) else CHAT_URL   # only the chat page, whatever a model asks
-    sent, problems = [], []
-    if NTFY_ON and not only:
-        try:
-            send_ntfy(message[:4000], title, level, click)
-            sent.append("ntfy")
-        except (OSError, ValueError) as e:
-            problems.append(f"ntfy: {e}")
     # A web push carries at most about 4 KB; the app opens the link's path on its own address.
-    n, failed = web_push_all({"title": title, "body": message[:2000], "url": urllib.parse.urlsplit(click).path or "/"},
-                             {2: "low", 4: "high"}.get(level, "normal"), only)
-    problems += failed
-    if n:
-        sent.append(f"the chat app on {n} device{'s' if n > 1 else ''}")
-    if not sent:
-        raise ValueError("; ".join(problems) or "no device has notifications on")
+    n, problems = web_push_all({"title": title, "body": message[:2000], "url": urllib.parse.urlsplit(click).path or "/"},
+                               urgency, only)
+    if not n:
+        raise ValueError("; ".join(problems) or "no device has notifications on (the chat page's Settings > Preferences)")
     PUSHES.append(now)
-    return "Sent to the user's phone (" + ", ".join(sent) + ")." + (" Not delivered: " + "; ".join(problems) if problems else "")
+    return f"Sent to the user's phone (the chat app on {n} device{'s' if n > 1 else ''})." + \
+        (" Not delivered: " + "; ".join(problems) if problems else "")
 
 
 # ---- MCP ---------------------------------------------------------------------------------------
@@ -593,5 +565,5 @@ if __name__ == "__main__":
     if not KEY:
         print("ASSISTANT_KEY is not set: every call is refused", file=sys.stderr, flush=True)
     print(f"assistant tools on :8000; mail {'on' if mail_on() else 'off until Connect on the hub'}, "
-          f"push: ntfy {'on' if NTFY_ON else 'off'}, {len(devices())} device(s) for web push", flush=True)
+          f"push to {len(devices())} device(s)", flush=True)
     ThreadingHTTPServer(("0.0.0.0", 8000), Handler).serve_forever()

@@ -2,7 +2,7 @@
 (gateway/open-webui/brand/push.js).
 
 A home-screen app on an iPhone gets notifications only from its own site, and only those open it when
-tapped (ntfy's open Safari). The assistant container (gateway/assistant.py) sends them and keeps the
+tapped (another app's open Safari). The assistant container (gateway/assistant.py) sends them and keeps the
 devices; these routes pass a device's subscription to it with ASSISTANT_KEY, for admins only, since
 the notifications carry one person's mail and brief.
 

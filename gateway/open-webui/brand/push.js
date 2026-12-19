@@ -1,7 +1,7 @@
 /* Binary Star on the chat page: the assistant's notifications on this device, under Settings >
    Preferences (admins only: they carry one person's mail and brief).
 
-   On an iPhone, a link in another app's notification (ntfy's) opens Safari, never the app on the Home
+   On an iPhone, a link in another app's notification opens Safari, never the app on the Home
    Screen. A notification the chat page's own app takes opens the app. So this switch subscribes the
    device to web push: the browser asks its push service (Apple's, Google's, Mozilla's) for an
    address, Open WebUI passes it to the assistant (gateway/open-webui/webpush.py, then
@@ -34,7 +34,7 @@
 @media (pointer:coarse){#bstar-push .bp-test{min-height:44px}}`;
   document.head.append(style);
 
-  let state = null;     // the server's answer: {admin, key, devices, ntfy} or {error}
+  let state = null;     // the server's answer: {admin, key, devices} or {error}
   let sub = null;       // this device's subscription, when it has one for the assistant's current key
   let old = null;       // one for an earlier key (the assistant volume was made anew): cleared first
   let reg = null, appKey = null;   // ready before a tap, so the tap goes straight to subscribe()
@@ -135,10 +135,9 @@
     const n = (state.devices || []).length;
     const others = on ? n - 1 : n;
     const more = others > 0 ? ` ${others} other device${others > 1 ? 's' : ''} ${others > 1 ? 'have' : 'has'} them on.` : '';
-    const twice = on && state.ntfy ? ' ntfy sends them too: remove the assistant subscription in the ntfy app if each comes twice.' : '';
     return (on
       ? 'On for this device: the 07:00 brief and anything the assistant sends arrive here, and tapping one opens this app.'
-      : 'Off for this device. Turn on to get the 07:00 brief and the assistant\'s notifications here; tapping one opens this app.') + more + twice;
+      : 'Off for this device. Turn on to get the 07:00 brief and the assistant\'s notifications here; tapping one opens this app.') + more;
   }
 
   function build() {
