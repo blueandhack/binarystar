@@ -14,8 +14,8 @@
      colours or the palette's ink, or on a tile, redrawn in the palette in use (below).
    - Home-screen icon: the eclipse in six colourings (home-icons/). iPhone and iPad take the icon from
      <link rel=apple-touch-icon> when Safari adds the page to the Home Screen, and keep it, so a new
-     icon needs the page added again; the browser tab's icon follows at once. Android and computers
-     install from manifest.webmanifest, which keeps the standard icon.
+     icon needs the page added again. Android and computers install from manifest.webmanifest.
+     Browser tabs always use the transparent eclipse.
 
    The choices live in this browser (localStorage "bstar-look"), as Open WebUI's own Theme does. This
    file loads in <head> without defer (the image build in gateway/compose.yaml), so the palette is
@@ -50,22 +50,15 @@
     '\nhtml[data-bstar-theme=contrast] body::after{display:none}';
   (document.head || root).append(css);
 
-  const iconLinks = () => [...document.querySelectorAll('link[rel~=icon],link[rel=apple-touch-icon]')];
-  for (const l of iconLinks()) { l.dataset.bstarHref = l.getAttribute('href'); if (l.type) l.dataset.bstarType = l.type; }
   function apply() {
     if (look.theme && look.theme !== 'print' && PALETTES[look.theme]) root.dataset.bstarTheme = look.theme;
     else delete root.dataset.bstarTheme;
     root.toggleAttribute('data-bstar-aids', !!look.aids);
     const icon = ICONS[look.icon] && look.icon !== 'night' ? look.icon : '';
-    for (const l of iconLinks()) {
-      if (!l.dataset.bstarHref) { l.dataset.bstarHref = l.getAttribute('href'); if (l.type) l.dataset.bstarType = l.type; }
-      const apple = l.rel === 'apple-touch-icon';
-      const href = !icon ? l.dataset.bstarHref : `/static/home-icons/${icon}.${apple ? 'png' : 'svg'}`;
-      if (l.getAttribute('href') !== href) l.setAttribute('href', href);
-      if (!apple) {
-        const type = !icon ? l.dataset.bstarType : 'image/svg+xml';
-        if (type) l.type = type; else l.removeAttribute('type');
-      }
+    for (const link of document.querySelectorAll('link[rel=apple-touch-icon]')) {
+      link.dataset.bstarHref ??= link.getAttribute('href');
+      const href = icon ? `/static/home-icons/${icon}.png` : link.dataset.bstarHref;
+      if (link.getAttribute('href') !== href) link.setAttribute('href', href);
     }
   }
   apply();
@@ -329,7 +322,7 @@
     const own = (() => { try { return JSON.parse(localStorage.themeColors || '{}'); } catch (e) { return {}; } })();
     const note = box.querySelector('.bl-icon-note');
     note.textContent = !IOS
-      ? 'iPhone and iPad take this icon when Safari adds the chat page to the Home Screen. The browser tab shows it now; Android and computers install with the standard icon.'
+      ? 'iPhone and iPad take this icon when Safari adds the chat page to the Home Screen. Android and computers install with the standard icon. Browser tabs keep the transparent eclipse.'
       : STANDALONE
         ? 'An app on the Home Screen keeps the icon it was added with, and this choice is kept only inside it. To change the icon: open the chat page in Safari, choose it there under Settings > Preferences, then Share > Add to Home Screen, and remove the old one.'
         : 'Safari takes this icon when you tap Share > Add to Home Screen. To change an icon already on the Home Screen, add the page again after choosing, and remove the old one.';

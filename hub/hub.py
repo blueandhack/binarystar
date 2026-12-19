@@ -1244,6 +1244,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
         try:
+            # The sign-in page and the proxied Models page share the hub's icon.
+            if path == "/favicon.svg":
+                icon = pathlib.Path(__file__).resolve().parents[1] / "assets/logo/favicon.svg"
+                return self.send(200, icon.read_bytes(), "image/svg+xml")
+            if path == "/favicon.ico":
+                return self.redirect("/favicon.svg", code=302)
             if path == "/login":
                 q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 nxt = (q.get("next") or ["/"])[0]
@@ -1338,7 +1344,7 @@ PAGE = r"""<!doctype html>
 <title>Binary Star</title>
 <!-- Chrome: paint nothing until the script below has drawn every section (no half-drawn first frame). -->
 <link rel="expect" href="#drawn" blocking="render">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B0D12'/%3E%3Cg transform='translate(6.00 12.59) scale(0.34667) translate(-26 -4)'%3E%3Cmask id='m' maskUnits='userSpaceOnUse' x='26' y='4' width='150' height='112'%3E%3Crect x='26' y='4' width='150' height='112' fill='%23fff'/%3E%3Ccircle cx='122' cy='60' r='44' fill='none' stroke='%23000' stroke-width='22'/%3E%3C/mask%3E%3Ccircle cx='78' cy='60' r='46' fill='%23F5A742' mask='url(%23m)'/%3E%3Ccircle cx='122' cy='60' r='44' fill='none' stroke='%238CCBFF' stroke-width='12'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
 /* A printed operations sheet: paper, carbon ink, 1px rules, square corners. Red marks faults and
    nothing else; amber and blue only identify pollux and castor. Every row holding a live value has
@@ -2558,7 +2564,7 @@ LOGIN = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
 <title>Sign in · Binary Star</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B0D12'/%3E%3Cg transform='translate(6.00 12.59) scale(0.34667) translate(-26 -4)'%3E%3Cmask id='m' maskUnits='userSpaceOnUse' x='26' y='4' width='150' height='112'%3E%3Crect x='26' y='4' width='150' height='112' fill='%23fff'/%3E%3Ccircle cx='122' cy='60' r='44' fill='none' stroke='%23000' stroke-width='22'/%3E%3C/mask%3E%3Ccircle cx='78' cy='60' r='46' fill='%23F5A742' mask='url(%23m)'/%3E%3Ccircle cx='122' cy='60' r='44' fill='none' stroke='%238CCBFF' stroke-width='12'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
 :root{--paper:#F2F1EC;--paper2:#E8E6DF;--ink:#111110;--ink2:#2E2E2B;--mute:#6B6963;--faint:#A19E96;--hair:rgba(17,17,16,.14);--red:#D3241A;
 --pollux:#D9821A;--castor:#2E74C2;

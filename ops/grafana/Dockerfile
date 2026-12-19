@@ -25,8 +25,9 @@ RUN set -e; cd /usr/share/grafana/public; \
     swap icon.svg        img/grafana_icon.svg  build/img/grafana_icon.svg  build/static/img/grafana_icon.*.svg; \
     swap login-dark.svg  img/g8_login_dark.svg build/img/g8_login_dark.svg build/static/img/g8_login_dark.*.svg; \
     swap login-light.svg img/g8_login_light.svg build/img/g8_login_light.svg build/static/img/g8_login_light.*.svg; \
-    swap fav32.png img/fav32.png; \
-    swap apple-touch-icon.png img/apple-touch-icon.png; \
+    swap fav32.png img/fav32.png build/img/fav32.png; \
+    swap mask-icon.svg img/grafana_mask_icon.svg build/img/grafana_mask_icon.svg; \
+    swap apple-touch-icon.png img/apple-touch-icon.png build/img/apple-touch-icon.png; \
     cp /tmp/brand/lockup.svg img/binarystar-lockup.svg; \
     cp /tmp/brand/node-castor.svg /tmp/brand/node-pollux.svg img/; \
     rm -rf /tmp/brand

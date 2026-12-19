@@ -17,6 +17,7 @@ services:
       HUB_PASSWORD_HASH: ${HUB_PASSWORD_HASH:-}
     volumes:
       - ./hub.py:/app/hub.py:ro
+      - ../assets/logo/favicon.svg:/assets/logo/favicon.svg:ro
       - ${MODELS_DIR}:/host-models:ro
       - ../ops/textfile:/textfile:ro     # host/updates.py's findings, for the Updates line
       # The VPN switch: the hub writes on or off, host/vpn.py applies it. Also hub-key, which Open

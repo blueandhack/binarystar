@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="22 -20 160 160" role="img" aria-label="Binary Star">
+  <title>Binary Star</title>
+  <mask id="gap" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112">
+    <rect x="26" y="4" width="150" height="112" fill="white"/>
+    <circle cx="122" cy="60" r="44" fill="none" stroke="black" stroke-width="24"/>
+  </mask>
+  <circle id="pollux" cx="78" cy="60" r="46" fill="black" mask="url(#gap)"/>
+  <circle id="castor" cx="122" cy="60" r="44" fill="none" stroke="black" stroke-width="12"/>
+</svg>

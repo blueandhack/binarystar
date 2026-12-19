@@ -130,7 +130,7 @@ services:
         # answer, with that page's hash written in so a new one replaces the cached copy.
         # Open WebUI serves /static without Cache-Control, so a browser could keep running an old
         # script for a while after a rebuild: these script tags carry the file's hash (?v=), and so
-        # does custom.css's link (a phone kept the old styles after a deploy).
+        # do the stylesheet and favicons. Embed the SVG in the offline page before hashing it.
         COPY open-webui/brand/ /tmp/brand/
         COPY open-webui/check_palettes.py /tmp/
         RUN set -e; cd /app/build; \
@@ -138,6 +138,7 @@ services:
               [ -f "static/$$f" ] || { echo "brand: build/static/$$f is gone" >&2; exit 1; }; \
               cp "/tmp/brand/$$f" "static/$$f"; done; \
             cp /tmp/brand/favicon.png favicon.png; \
+            cp /tmp/brand/favicon.ico favicon.ico; \
             cp /tmp/brand/splash.svg /tmp/brand/splash-dark.svg static/; \
             for p in splash splash-dark; do \
               [ "$$(grep -o "'/static/$$p.png'" index.html | wc -l)" -eq 2 ] || { echo "brand: index.html no longer loads /static/$$p.png twice" >&2; exit 1; }; \
@@ -149,6 +150,10 @@ services:
             loader='<script src="/static/loader.js" defer crossorigin="use-credentials"></script>'; \
             [ "$$(grep -cF "$$loader" index.html)" -eq 1 ] || { echo "brand: index.html no longer loads /static/loader.js once" >&2; exit 1; }; \
             v() { sha256sum "static/$$1" | cut -c1-12; }; \
+            for f in favicon.png favicon-96x96.png favicon.ico favicon.svg; do \
+              sed -i "s#href=\"/static/$$f\"#href=\"/static/$$f?v=$$(v "$$f")\"#g" index.html; \
+              grep -qF "/static/$$f?v=" index.html || { echo "brand: missing $$f link" >&2; exit 1; }; done; \
+            sed -i "s#__FAVICON__#$$(base64 -w0 static/favicon.svg)#" static/offline.html; \
             sed "s#__OFFLINE_V__#$$(v offline.html)#" /tmp/brand/sw.js > sw.js; \
             grep -q "offline.html?v=$$(v offline.html)'" sw.js || { echo "brand: sw.js has no __OFFLINE_V__ to fill" >&2; exit 1; }; \
             manifest='<link rel="manifest" href="/manifest.json" crossorigin="use-credentials" />'; \
