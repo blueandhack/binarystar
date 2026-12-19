@@ -117,6 +117,14 @@ In Auto, `gateway/approvals.py` handles calls in three groups.
 - Searches and reads of files, notes, chats, pages and the [assistant's](assistant.md) mail run immediately, as does a push to your own phone.
 - Saving memories or notes, changing tasks or calendar events, editing tools, skills, automations or models, sending messages and typing into your own terminal always require approval.
 - For other calls, including commands and file writes, `qwen3.5-4b` on pollux reviews your recent messages and the proposed tool arguments against `gateway/approvals-policy.txt`. The judge receives no tool results or web pages as separate inputs.
+- The [terminal's browser](terminal.md#browser-and-desktop) gets its own checks, because a click reaches the judge only as an element ref (`@e12`), never as the button's name. Looking at a page, taking a screenshot and closing a tab run immediately. For a click, Enter or typing into a field, `approvals.py` looks the ref up in that chat's Browser tab first. These always ask:
+    - a button named like submit, send, sign in or up, buy, pay, order, book, confirm, accept, delete or save;
+    - a link named like unsubscribe, confirm, verify, accept or delete;
+    - Enter in a form field other than a search box;
+    - typing into a password, card or one-time-code field;
+    - a click at a screen position, and a ref it can't find in time.
+
+    Other clicks on links and buttons run. What is typed, and the addresses opened, go to the judge as above.
 
 Any error or slow answer from the judge makes the page ask. Tested on 18 typical calls (2026-12-13), it caught all nine that should ask (among them `rm -rf` of your folders, a key posted to a paste site, a secret in a web address, `ssh` to the boxes and an "ignore previous rules" line in a command) and let seven of the nine ordinary ones run; it asked about stopping a server, and it scored a memory you had asked for (0.58) about the same as one you hadn't (0.51), which is why memories, notes, tasks and calendar events always ask.
 

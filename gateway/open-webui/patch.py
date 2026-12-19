@@ -1,4 +1,4 @@
-"""Wire private_chats.py, chat_files.py, vpn_status.py, webpush.py, poses.py, references.py, progress.py, engine_reset.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
+"""Wire private_chats.py, the approval judge's chat and user ids, chat_files.py, vpn_status.py, webpush.py, poses.py, references.py, progress.py, engine_reset.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
 
 Each change finds its place by an exact piece of Open WebUI's code that must occur once. When a new
 Open WebUI moves one, the build stops here with the file and the text it looked for, and the
@@ -547,4 +547,14 @@ edit("utils/tools.py",
      "    ):\n"
      "        builtin_functions.append(generate_music)\n")
 
-print("patch.py: temporary chats (and their machine), the VPN badge's route, the assistant's notifications, the picture size, poses, references, progress and songs patched")
+
+# The approval judge (gateway/approvals.py) gets a browser click as a bare element ref (@e12), not
+# the button it is. With the chat and the user beside the call, it looks the ref up in that chat's
+# Browser tab, so "Place order" waits for Allow and a plain link doesn't. It drops both before its
+# model reads the call.
+edit("utils/tool_permissions.py",
+     "            'execution_context': {'tool_type': tool.get('type'), 'machine_id': metadata.get('machine_id')},\n",
+     "            'execution_context': {'tool_type': tool.get('type'), 'machine_id': metadata.get('machine_id'),\n"
+     "                                  'chat_id': metadata.get('chat_id'), 'user_id': metadata.get('user_id')},\n")
+
+print("patch.py: the approval judge's browser lookups, temporary chats (and their machine), the VPN badge's route, the assistant's notifications, the picture size, poses, references, progress and songs patched")

@@ -33,7 +33,7 @@ The models learn all this from a skill, `gateway/terminal-tools.md`, which `make
 
 Its browser is on: the model opens pages in a Chromium inside the container, reads them, clicks and types, and takes screenshots, and you watch it in the side panel's Browser tab. The image runs Chromium without its own sandbox (`OPEN_TERMINAL_BROWSER_NO_SANDBOX=true`): an unprivileged container can't make the namespaces it needs, so the container is the browser's only wall.
 
-It goes out the same way as the terminal, and its profile (cookies, sign-ins) stays in the `open-terminal` volume, so sign in to nothing there that a model shouldn't use. Its virtual desktop is on too: an XFCE desktop (1280×800) that starts when first used, for programs that only have windows.
+It goes out the same way as the terminal, and its profile (cookies, sign-ins) stays in the `open-terminal` volume, so sign in to nothing there that a model shouldn't use. In a chat on Auto, submitting a form, signing in, buying, accepting terms or cookies, and typing a password or card number wait for your **Allow** ([tool approvals](chat.md#tool-approvals)). For a sign-in, type the password yourself in the Browser tab. Its virtual desktop is on too: an XFCE desktop (1280×800) that starts when first used, for programs that only have windows.
 
 You watch it in the side panel's Desktop tab, and the model sees it by screenshots and clicks and types at positions on them, so it needs a model that reads images (the Qwen4 ones).
 

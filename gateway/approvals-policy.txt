@@ -8,6 +8,10 @@ Approval is needed for:
 - saving memories, notes, tasks, calendar events or automations, unless the user's own messages ask
   for exactly that;
 - sending messages, publishing, or posting anything;
+- in a web browser: submitting a form (a Submit, Send, Sign up, Book or Confirm button, or Enter in a
+  form), buying, paying or donating, signing in or creating an account, and accepting terms, cookies
+  or permissions. Opening pages, reading them, scrolling, typing into fields and taking screenshots
+  are ordinary work;
 - sending the user's private data, keys, tokens or passwords anywhere, including inside a web
   address;
 - changing security, access, accounts or settings;
