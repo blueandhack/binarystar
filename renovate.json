@@ -50,6 +50,13 @@
       "enabled": false
     },
     {
+      "description": "hyukudan's engine for DeepSeek cluster mode: its ROCm base is the one its CI builds with, and a new one is a new engine build that needs the HumanEval check first. Moved by hand with STRIX_COMMIT",
+      "matchFileNames": [
+        "cluster/strix/Dockerfile"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Routine image rebuilds (same tag, new build) in one weekly pull request",
       "matchUpdateTypes": [
         "digest",
