@@ -19,7 +19,7 @@ In **How it connects**, follow the moving lines from the browser through Open We
 
 The chat page's helpers sit under Open WebUI. **Approvals** decides tool calls on Auto. The **Assistant** sorts mail through LiteLLM and reaches Gmail and web push over the home line, on the left.
 
-[![Request paths from the browser and apps through LiteLLM to llama-swap and loaded models on pollux and castor](../assets/screenshots/network.webp)](../assets/screenshots/network.webp)
+[![Request paths from the browser and apps through LiteLLM to llama-swap and loaded models on pollux and castor, with the chat tools' tunnels, the Assistant and Approvals](../assets/screenshots/network.webp)](../assets/screenshots/network.webp)
 
 Use **Full screen** in the hub to expand the diagram. Search, page reading and code each run in a network of their own. When the [VPN](vpn.md) is on, each sends out through one of the four Gluetun tunnels in the **Tunnels** box (it lists which tool each tunnel carries, and which is the spare), and each tunnel has its own line up to NordVPN.
 
