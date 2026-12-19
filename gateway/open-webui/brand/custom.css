@@ -642,17 +642,22 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
     height, its rows overlapping, and the box sat mid-page. Here the grid is one column of
     widgets at their own height, starting below the top bar (which the page scrolls under), the
     box last and held at the bottom, and Edit Home (Open WebUI's pencil, left in the bottom corner
-    under the box) at the top right, the greeting kept clear of it. */
+    under the box) at the top right, the greeting kept clear of it.
+    Open WebUI writes each widget's stacking order and a 10 px gap on it (Activity 1, the box 0), so
+    the box's order is forced, or Activity's rows drew over it and it looked see-through. While you
+    type, Activity goes: the keyboard leaves the greeting and the box room, and the box no longer
+    sits mid-page over the list. */
  #chat-pane div.text-center:has(.isolate.grid #message-input-container){position:relative;display:flex;flex-direction:column;
   align-self:stretch;min-height:100%;margin:0;padding:48px 4px 0}
  #chat-pane div.text-center>div:has(>.text-start>.isolate.grid #message-input-container),
  #chat-pane div.text-center>div>.text-start:has(>.isolate.grid #message-input-container){flex:1;display:flex;flex-direction:column;margin-bottom:0!important}
  .isolate.grid:has(>* #message-input-container){display:flex;flex-direction:column;flex:1}
- .isolate.grid:has(>* #message-input-container)>*{height:auto!important;flex:none;order:2}
+ .isolate.grid:has(>* #message-input-container)>*{height:auto!important;flex:none;order:2;margin-bottom:0!important}
  .isolate.grid:has(>* #message-input-container) .h-full{height:auto}
  .isolate.grid:has(>* #message-input-container)>:has(.text-3xl){order:1;margin-top:auto;padding-inline:36px}
  .isolate.grid:has(>* #message-input-container)>:has(#activity-heading){margin-block:16px auto}
- .isolate.grid:has(>* #message-input-container)>:has(#message-input-container){order:3;position:sticky;bottom:0;z-index:20;
+ .isolate.grid:has(>* #message-input-container:focus-within)>:has(#activity-heading){display:none}
+ .isolate.grid:has(>* #message-input-container)>:has(#message-input-container){order:3;position:sticky;bottom:0;z-index:20!important;
   margin-top:16px;padding:0 0 max(.5rem,calc(env(safe-area-inset-bottom)/2));background:var(--app-bg)}
  #chat-pane div.text-center>.absolute:has(button[aria-label="Edit Home"]){top:60px;bottom:auto;inset-inline:auto 4px;width:auto;z-index:21}
  #chat-pane div.text-center>.absolute button[aria-label="Edit Home"]{width:44px;height:44px;color:var(--bstar-ink)}
