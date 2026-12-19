@@ -109,8 +109,8 @@ Use **+ → Tool Permissions** to pick a mode. Open WebUI remembers the choice f
 
 In Auto, `gateway/approvals.py` handles calls in three groups.
 
-- Searches and reads of files, notes, chats and pages run immediately.
-- Saving memories or notes, changing tasks or calendar events, editing tools, skills, automations or models, sending messages and typing into your own terminal always require approval.
+- Searches and reads of files, notes, chats, pages and the [assistant's](assistant.md) mail run immediately, as does a push to your own phone.
+- Saving memories or notes, changing tasks or calendar events, editing tools, skills, automations or models, sending messages, saving a mail draft and typing into your own terminal always require approval.
 - For other calls, including commands and file writes, `qwen3.5-4b` on pollux reviews your recent messages and the proposed tool arguments against `gateway/approvals-policy.txt`. The judge receives no tool results or web pages as separate inputs.
 
 Any error or slow answer from the judge makes the page ask. Tested on 18 typical calls (2026-12-13), it caught all nine that should ask (among them `rm -rf` of your folders, a key posted to a paste site, a secret in a web address, `ssh` to the boxes and an "ignore previous rules" line in a command) and let seven of the nine ordinary ones run; it asked about stopping a server, and it scored a memory you had asked for (0.58) about the same as one you hadn't (0.51), which is why memories, notes, tasks and calendar events always ask.

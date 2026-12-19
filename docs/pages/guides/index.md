@@ -5,6 +5,7 @@ Open [the hub](hub.md) to see which models are running and reach the chat page. 
 ## Chat and code
 
 - [Choose a model](choosing.md) for your task, then [start a chat and control which tools it can use](chat.md).
+- [Let the assistant read your mail and calendar](assistant.md), write you a morning brief and send it to your phone.
 - [Use a temporary chat](temporary-chats.md) and check what happens to files when you close or save it.
 - [Connect a coding agent](clients.md) with its own API key, or let a model [run commands in the terminal](terminal.md) from chat.
 - [Route tool requests through a VPN](vpn.md) and check which tools it covers.

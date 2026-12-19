@@ -202,7 +202,7 @@ def set_password():
     print(f"Saved its hash in {env}. Restarting the hub signs every browser out.")
 
 # What each box runs: (port, path for the link). Status is a plain TCP check of the port.
-PORTS = {"castor": [8080, 8081, 8090], "pollux": [3000, 3001, 4000, 8080, 8090, 9090]}
+PORTS = {"castor": [8080, 8081, 8090], "pollux": [2586, 3000, 3001, 4000, 8080, 8090, 9090]}
 
 
 def tcp(host, port, timeout=1.5):
@@ -813,7 +813,7 @@ def status():
 # The same facts as tools for the chat page (Open WebUI connects to /mcp as an MCP server), so a
 # model can answer "what's loaded?" or "is castor busy?". MCP's Streamable HTTP transport, the
 # plain-JSON half of it: each POST carries one JSON-RPC message and gets one JSON answer.
-SERVICES = {3000: "chat page (Open WebUI)", 3001: "Grafana", 4000: "LiteLLM gateway", 8080: "llama-swap",
+SERVICES = {2586: "push notifications (ntfy)", 3000: "chat page (Open WebUI)", 3001: "Grafana", 4000: "LiteLLM gateway", 8080: "llama-swap",
             8090: "model fetcher", 9090: "Prometheus"}     # 8081, the cluster model, is "cluster mode"
 TOOLS = [
     {"name": "lab_status",
@@ -1755,7 +1755,7 @@ function host(box){const m=HOST.match(/^(castor|pollux)(.*)$/);return m?box+m[2]
 // The model servers and Prometheus have no login, so the firewall (host/firewall.sh) keeps them to
 // Tailscale and the link: from a .local page they open by the box's Tailscale name. The Models page
 // (:8090) answers only this box and the other one; people open it through the hub, at /models/.
-const TAILNET_ONLY=[8080,8081,9090];
+const TAILNET_ONLY=[2586,8080,8081,9090];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const GiB=2**30;
 const gib=b=>b==null?'—':(b/GiB).toFixed(b>=100*GiB?0:1)+' GiB';
@@ -1803,6 +1803,7 @@ const EP=[
  ['Models page','The library on the NAS and both boxes; paste a Hugging Face link to download','pollux',8090,'/models/','login',{via:1}],
  ['Models page','The same page, served by castor\'s hub','castor',8090,'/models/','login',{via:1}],
  ['Prometheus','Raw metrics behind Grafana, kept 90 days','pollux',9090,'/','none'],
+ ['Push','ntfy: the assistant\'s notifications; subscribe to "assistant" in the ntfy app (make ntfy-phone)','pollux',2586,'/','login'],
  ['Hub MCP','lab_status and list_models tools for the chat page; answers the box\'s containers only','pollux',80,'/mcp','none',{nolink:1,hub:1}],
  ['NAS','Synology DSM; models in /volume1/models, nightly backups','nas',5000,'/','login'],
  ['Tailscale','Machines, keys, SSH','ext','https://login.tailscale.com/admin/machines','','login'],

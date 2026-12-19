@@ -25,6 +25,7 @@ nav = [
     { "Connecting a coding agent" = "guides/clients.md" },
     { "Choosing a model" = "guides/choosing.md" },
     { "Chat and tools" = "guides/chat.md" },
+    { "The assistant: mail, calendar and briefs" = "guides/assistant.md" },
     { "The models’ terminal" = "guides/terminal.md" },
     { "VPN for the chat page’s tools" = "guides/vpn.md" },
     { "Temporary chats" = "guides/temporary-chats.md" },
