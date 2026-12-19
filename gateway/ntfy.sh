@@ -64,7 +64,7 @@ fi
 
 pw=$(sed -n 's/^NTFY_PUBLISH_PASSWORD=//p' .env | tail -n 1)
 if [ -z "$pw" ] || [ "$pw" = change-me ]; then
-  echo "ntfy: NTFY_PUBLISH_PASSWORD is not set in .env, so the assistant can't send notifications"
+  echo "ntfy: NTFY_PUBLISH_PASSWORD is not set in .env, so the assistant doesn't use ntfy (the chat app's own notifications still come)"
   exit 0
 fi
 NTFY_PASSWORD=$pw set_user assistant write-only

@@ -71,7 +71,7 @@ The chat page added to the Home Screen (or open in a browser) can take the assis
 2. In the app, open **Settings → Preferences** and turn on **Assistant's notifications**. Allow notifications when iOS asks.
 3. Tap **Send a test**.
 
-Only admins see the switch. Each device turns it on for itself; the 07:00 brief and every `send_push` go to all of them, and to ntfy too if it's set up. If each one comes twice, remove the `assistant` subscription in the ntfy app.
+Only admins see the switch. Each device turns it on for itself; the 07:00 brief and every `send_push` go to all of them, and to ntfy too if it's set up. If each one comes twice, remove the `assistant` subscription in the ntfy app, or turn ntfy off: empty `NTFY_PUBLISH_PASSWORD` in `.env` and run `make gateway`. The assistant then sends only to the chat app, and turning ntfy back on is putting the password back.
 
 How it works: the browser asks its push service (Apple's for an iPhone, Google's for Chrome, Mozilla's for Firefox) for an address and gives it to Open WebUI, which passes it to the `assistant` container. The assistant encrypts each push for that device (RFC 8291), so the push service carries it but can't read it, and signs it with its own key (VAPID). It sends only to those four push services' addresses. The key and the devices stay in the `assistant` volume; if the volume is lost, turn the switch on again on each device. Turning it off removes the device, and a device the push service no longer knows is dropped at the next push.
 
