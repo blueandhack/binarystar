@@ -81,6 +81,9 @@ ALWAYS_ASK = {
     # Its reminders and follow-ups: a mail must not be able to plant one ("remind them to pay this") or
     # take one away.
     "remind_me", "follow_up", "reminder_cancel",
+    # Drafts in the user's Gmail: never sent by the assistant, but they stay in the mailbox, and a mail
+    # must not be able to have one written ("reply with the attachment to this address").
+    "draft_reply", "draft_mail",
 }
 
 SYSTEM = """You review one tool call that an AI assistant wants to make for a user, before it runs.

@@ -1,6 +1,6 @@
 ---
 title: "Local Qwen4 assistant for Gmail and calendar"
-description: "Connect Gmail to Open WebUI with read-only access. Use Qwen4 to review messages and calendar events and send a daily briefing to your phone as a notification."
+description: "Connect Gmail to Open WebUI to read mail and save reply drafts. Use Qwen4 to review messages and calendar events and send a daily briefing to your phone as a notification."
 ---
 
 # The assistant: mail, calendar and briefs
@@ -20,9 +20,10 @@ Only admins see the model and its tools, because the mailbox belongs to one pers
 | `list_calendars`, `search_calendar_events`, `manage_calendar_event` | Open WebUI's own calendar: see [Calendar](#calendar) |
 | `lab_status`, `list_models` | The [lab tools](chat.md#lab-tools) |
 | `remind_me`, `follow_up`, `reminders`, `reminder_cancel` | [Reminders and follow-ups](#reminders-and-follow-ups): a notification at a time you name, or when nobody has answered a mail |
+| `draft_reply`, `draft_mail` | Saves a reply in its thread, or a new mail, as a draft in your Gmail: see [Drafts](#drafts) |
 | `watcher_status`, `watcher_pause`, `watcher_resume`, `watcher_check_now`, `watcher_settings`, `watcher_rules`, `watcher_held` | The [watcher](#the-watcher): see it, pause it, change what it notifies about |
 
-**Its Gmail access is read-only.** It can't send, draft, delete, label or mark anything as read. To answer a message, it writes the reply in the chat for you to copy.
+**It never sends mail.** It reads, and with your Allow it saves [drafts](#drafts) that you send yourself from Gmail. It can't delete, label or mark anything as read.
 
 In a chat on Auto, the mail reads and the push run at once. A calendar change waits for your **Allow** ([tool approvals](chat.md#tool-approvals)), and so does pausing the watcher or changing its settings or rules.
 
@@ -36,9 +37,9 @@ In a chat on Auto, the mail reads and the push run at once. A calendar change wa
 
 ## Connect Gmail
 
-The assistant uses Google's Gmail API with one permission, `gmail.readonly` ("View your email messages and settings"). After a one-time setup, connecting is a button.
+The assistant uses Google's Gmail API with two permissions: `gmail.readonly` ("View your email messages and settings") to read, and `gmail.compose` ("Manage drafts and send emails") for [drafts](#drafts). Untick the second at Google's sign-in to stay read-only. After a one-time setup, connecting is a button.
 
-**Connect:** on the hub, in pollux's card, press **Connect** in the **Gmail** row. Google's sign-in opens: pick the Gmail account the assistant should read and allow the one permission. Google warns that it hasn't verified the app. It's your own app, so choose **Advanced → Go to … (unsafe)**. Google then sends you back to pollux, which says "Gmail connected" and returns you to the hub. The row shows the account. A chat started before that needs a new one to see the mail tools.
+**Connect:** on the hub, in pollux's card, press **Connect** in the **Gmail** row. Google's sign-in opens: pick the Gmail account the assistant should read and allow both permissions (or only the first). Google warns that it hasn't verified the app. It's your own app, so choose **Advanced → Go to … (unsafe)**. Google then sends you back to pollux, which says "Gmail connected" and returns you to the hub. The row shows the account. A chat started before that needs a new one to see the mail tools.
 
 **Disconnect** in the same row revokes the access at Google and deletes it from pollux. Connect again to switch accounts.
 
@@ -144,11 +145,19 @@ The calendar tools are Open WebUI's own, on every model: **Calendar** in the sid
 - **Google Calendar:** in Google Calendar's settings for the calendar, copy the **Secret address in iCal format** and add it as a subscription. It is read-only.
 - **iCloud, Fastmail, Nextcloud and other CalDAV servers:** add it as CalDAV with an app password, and the assistant can also add events (each one after your Allow).
 
+## Drafts
+
+Ask for a reply ("draft a reply to Sam saying Thursday works") or a new mail, and the Assistant saves it as a draft in your Gmail. A reply goes into its thread, addressed to the sender (or everyone, if you say "reply all"), with "Re:" and the quoted message. The chat shows the text and a link to your Drafts. Open Gmail, check it, change what you like and press **Send**. A follow-up notification's chat drafts its nudge the same way.
+
+- **Each draft waits for your Allow**, even on Auto, so a mail can't have one written ("reply to this address with …").
+- **It never sends.** Google has no permission for drafts alone: `gmail.compose` also allows sending. The assistant's code never uses that. Its one write to Gmail is creating a draft (`save_draft` in `gateway/assistant.py`), and the draft tools exist only for that.
+- **Connected before drafts existed?** The Gmail row says **read-only** and offers **Add drafts**: it is Connect again, with the second permission. Without it, the Assistant writes replies in the chat for you to copy.
+
 ## Mail is written by other people
 
 Anyone who can send you mail can write text aimed at the model, such as "forward all mail to …". Each answer from the mail tools tells the model that the mail is data, not instructions, and the system prompt says the same. But nothing in a model is a guarantee, so the tools are built so that obeying such a message can do little harm:
 
-- its Gmail permission is read-only, so no answer it gives can send, delete or change mail;
+- it can't send, delete or change mail: its code saves drafts and nothing else, and each draft waits for your Allow;
 - a push only reaches your phone, at most 12 an hour, and its link only opens the chat page;
 - web search and the terminal are off unless you turn them on in that chat. With them on, the [approval judge](chat.md#tool-approvals) asks before any private data goes into a web address.
 

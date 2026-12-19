@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Binary Star Gmail: the assistant's read-only access to your Gmail (pollux; docs, "Assistant").
+"""Binary Star Gmail: the assistant's access to your Gmail, to read it and save drafts (pollux; docs, "Assistant").
 
 The assistant (gateway/assistant.py) reads Gmail through Google's Gmail API with the gmail.readonly
-permission: it can list, search and read mail, and nothing else, not send, delete, label or change
-settings.
+permission: list, search and read. Connect also asks for gmail.compose, for drafts: Google has no
+permission for drafts alone, so it could also send, but the assistant's code only ever saves a
+draft, and the user sends it from Gmail. Someone who unticks that box at Google stays read-only
+(gmail.json's drafts: false). No other permission is taken: a token with any other is refused.
+Nothing can delete, label or change settings.
 
 Connecting is a button: the Gmail row of pollux's card on the hub. Connect sends you to Google's
 sign-in, Google sends you back to https://<pollux's Tailscale name>/gmail-callback (tailscale serve
@@ -45,7 +48,8 @@ STATE = REPO / "gateway" / "state"      # the hub's /vpn-state
 ASK = STATE / "gmail-ask.json"          # the hub writes it (Connect, Disconnect), request carries it out
 PUBLIC = STATE / "gmail.json"           # what the hub shows: client ID, redirect URI, connected, account
 CALLBACK = "/gmail-callback"
-SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
+SCOPE = "https://www.googleapis.com/auth/gmail.readonly"          # must be given
+DRAFTS = "https://www.googleapis.com/auth/gmail.compose"         # may be: the assistant's drafts
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 PROFILE_URL = "https://gmail.googleapis.com/gmail/v1/users/me/profile"
@@ -184,6 +188,16 @@ def write_token(tok):
     os.replace(tmp, TOKEN_FILE)     # a new file each time: the container mounts the folder, not the file
 
 
+def scopes(tok, default=""):
+    """The permissions Google gave: read-only, or read and drafts; anything else is refused."""
+    got = set(str(tok.get("scope", default)).split())
+    if SCOPE not in got:
+        raise ValueError("Google didn't give read access to Gmail (was the box ticked?)")
+    if got - {SCOPE, DRAFTS}:
+        raise ValueError(f"Google gave more than reading and drafts ({' '.join(sorted(got - {SCOPE, DRAFTS}))})")
+    return DRAFTS in got
+
+
 def refresh():
     need_root()
     if not CRED_FILE.is_file():
@@ -198,11 +212,13 @@ def refresh():
         # invalid_grant: revoked at Google, the password changed, or the client is still in Testing (7 days)
         publish(error=f"{e}; Connect again")
         sys.exit(f"gmail: {e}; the assistant's mail stops when the current token runs out: Connect again on the hub")
-    if set(tok.get("scope", SCOPE).split()) != {SCOPE}:
-        publish(error="Google gave more than read-only access: nothing written")
-        sys.exit(f"gmail: Google gave a different permission ({tok.get('scope')}), not only read-only: nothing written")
+    try:
+        drafts = scopes(tok, SCOPE)
+    except ValueError as e:
+        publish(error=f"{e}: nothing written")
+        sys.exit(f"gmail: {e}: nothing written")
     write_token(tok)
-    publish(connected=True, error=None)
+    publish(connected=True, drafts=drafts, error=None)
     log("access token renewed, good for an hour")
 
 
@@ -214,9 +230,7 @@ def connect(ask):
     tok = post(TOKEN_URL, {"client_id": c["client_id"], "client_secret": c["client_secret"], "code": ask["code"],
                            "redirect_uri": c["redirect_uri"], "grant_type": "authorization_code",
                            "code_verifier": ask["verifier"]})
-    if set(tok.get("scope", "").split()) != {SCOPE}:
-        # Google lets the person untick the box: without it there is nothing to read
-        raise ValueError("Google didn't give read-only Gmail access (was the box ticked?)")
+    drafts = scopes(tok)        # Google lets the person untick a box: drafts may be off, reading may not
     if not tok.get("refresh_token"):
         raise ValueError("Google sent no refresh token: remove the app in your Google Account, then Connect again")
     try:
@@ -236,8 +250,8 @@ def connect(ask):
         except ValueError:
             pass
     write_token(tok)
-    publish(connected=True, account=who, error=None)
-    log("connected, read-only")
+    publish(connected=True, account=who, drafts=drafts, error=None)
+    log("connected: read" + (" and drafts" if drafts else " only"))
 
 
 def disconnect():
@@ -249,7 +263,7 @@ def disconnect():
             log(f"Google didn't take the revocation ({e}); remove it in your Google Account too")
         CRED_FILE.unlink()
     TOKEN_FILE.unlink(missing_ok=True)
-    publish(connected=False, account=None, error=None)
+    publish(connected=False, account=None, drafts=False, error=None)
     log("disconnected: the assistant has no mail tools")
 
 
@@ -344,7 +358,8 @@ def status():
     try:
         t = json.loads(TOKEN_FILE.read_text())
         left = t["expires_at"] - time.time()
-        log(f"connected; the access token is good for {int(left // 60)} more minutes" if left > 0
+        what = "read and drafts" if DRAFTS in str(t.get("scope", "")).split() else "read only"
+        log(f"connected ({what}); the access token is good for {int(left // 60)} more minutes" if left > 0
             else "connected, but the access token has run out: journalctl -u bstar-gmail")
     except FileNotFoundError:
         log("connected, but no access token yet: sudo ./host/gmail.py refresh")

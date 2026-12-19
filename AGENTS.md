@@ -15,7 +15,7 @@ message or a code default.
 | Passwords and keys (LiteLLM master key, Postgres, Grafana, Open WebUI secret) | `.env` on each box (gitignored) | the `change-me` placeholders in `.env.example` |
 | The hub's password (hub and Models page) | its PBKDF2 hash, `HUB_PASSWORD_HASH` in `.env` on each box, written by `make password` | the empty line in `.env.example`; never a hash of a real password |
 | Alert email address, mail server login (`ALERT_EMAIL`, `SMTP_*`) | `.env` on pollux | the empty lines in `.env.example`, `<who gets the alerts>` |
-| The assistant's Gmail access (OAuth client and refresh token, read-only) | `/etc/credstore.encrypted/bstar-gmail-client` and `bstar-gmail` on pollux, encrypted with its TPM (`make gmail-client`, then the hub's Connect); containers get only an hour-long access token in `/run/binarystar/gmail` | nothing; never in `.env`, a file in the repo, a command line or a log |
+| The assistant's Gmail access (OAuth client and refresh token: reading, and drafts) | `/etc/credstore.encrypted/bstar-gmail-client` and `bstar-gmail` on pollux, encrypted with its TPM (`make gmail-client`, then the hub's Connect); containers get only an hour-long access token in `/run/binarystar/gmail` | nothing; never in `.env`, a file in the repo, a command line or a log |
 | The assistant's key (`ASSISTANT_KEY`) | `.env` on pollux | the `change-me` line in `.env.example` |
 | The assistant's web push key (VAPID) and the devices that turned notifications on | the `assistant` volume on pollux, made by the assistant on first use | nothing |
 | NordVPN key and country, the tunnels' control key (`NORDVPN_PRIVATE_KEY`, `NORDVPN_COUNTRY`, `VPN_CONTROL_KEY`) | `.env` on pollux | the empty lines in `.env.example`, `<access token>` |

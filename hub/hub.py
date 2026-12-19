@@ -83,7 +83,8 @@ GMAIL_ASK = pathlib.Path("/vpn-state/gmail-ask.json")
 GMAIL_CALLBACK = "/gmail-callback"
 # The assistant's reminders and follow-ups (gateway/assistant.py writes what and when, nothing more)
 REMINDERS_PUBLIC = pathlib.Path("/vpn-state/assistant/reminders.json")
-GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
+# Reading, and drafts the user sends from Gmail (host/gmail.py says why compose; it refuses any other)
+GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose"
 GMAIL_SIGNINS = {}   # state -> (PKCE verifier, where to send the browser back, when): a Connect not yet back
 GMAIL_LOCK = threading.Lock()
 
@@ -977,7 +978,8 @@ def gmail():
     except (OSError, ValueError):
         return None
     return {"client": bool(g.get("client_id") and g.get("redirect_uri")), "connected": bool(g.get("connected")),
-            "account": g.get("account") or "", "error": g.get("error") or "", "busy": GMAIL_ASK.exists()}
+            "account": g.get("account") or "", "drafts": bool(g.get("drafts")), "error": g.get("error") or "",
+            "busy": GMAIL_ASK.exists()}
 
 
 def reminders():
@@ -1471,8 +1473,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if pub.get("error"):
                     return self.gmail_page(200, "Gmail isn't connected", pub["error"], back)
                 SNAP["local"] = local()
-                return self.gmail_page(200, "Gmail connected", f"The assistant can now read {pub.get('account') or 'your mail'}, "
-                                       "read-only. Taking you back to the hub…", back, ok=True)
+                return self.gmail_page(200, "Gmail connected", f"The assistant can now read {pub.get('account') or 'your mail'}"
+                                       + (" and save drafts for you to send" if pub.get("drafts") else ", read-only")
+                                       + ". Taking you back to the hub…", back, ok=True)
         return self.gmail_page(504, "Still working", "pollux hasn't finished yet: the hub's Gmail row will say "
                                "how it went (journalctl -u bstar-gmail-ask on pollux).", back)
 
@@ -2330,7 +2333,8 @@ function vpnRow(n){const b=B(n),v=b.vpn,none=t=>`<div class="one m mute">${t}</d
 async function vpnSet(want,el){el.disabled=true;el.textContent='Switching';VPNP={want,t:Date.now()};
  try{const r=await fetch('/api/vpn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({want})});if(signin(r))return;
   if(!r.ok){VPNP=null;el.textContent=((await r.json()).error||'failed').slice(0,10)}}catch(e){VPNP=null;el.textContent='failed'}setTimeout(refresh,1500)}
-// The assistant's Gmail, read-only (host/gmail.py, pollux). Connect opens Google's sign-in; Google sends
+// The assistant's Gmail: reading, and drafts you send yourself (host/gmail.py, pollux). Connected without
+// drafts (an older Connect, or the box unticked at Google), the button offers them: it is Connect again. Connect opens Google's sign-in; Google sends
 // the browser back to pollux's /gmail-callback, which says how it went and returns here. Disconnect
 // revokes the access at Google (POST /api/gmail; castor's hub passes both on to pollux's).
 let GMP=null;   // {want,t}: a Disconnect not yet carried out
@@ -2339,11 +2343,12 @@ function gmailRow(n){const b=B(n),g=b.gmail,none=t=>`<div class="one m mute">${t
  if(!g)return none(n==='pollux'?'not set up · make gmail-client':'none · the assistant runs on pollux');
  if(!g.client)return none('no Google client yet · make gmail-client');
  if(GMP&&(g.connected===(GMP.want==='connect')&&!g.busy||Date.now()-GMP.t>60000))GMP=null;
- const txt=g.connected?`<span class="ink">connected</span><span class="mute"> · ${esc(g.account||'your mail')} · read-only</span>`
+ const txt=g.connected?`<span class="ink">connected</span><span class="mute"> · ${esc(g.account||'your mail')} · ${g.drafts?'read · drafts':'read-only'}</span>`
   :g.error?`<span class="red">off · ${esc(g.error)}</span>`:`<span class="ink">off</span><span class="mute"> · the assistant can't read mail</span>`;
  const btn=GMP||g.busy?'<button class="act" disabled>Working</button>'
+  :g.connected&&!g.drafts?'<button class="act" data-gm="connect" title="Sign in with Google again and allow drafts: the assistant saves replies in your Drafts, and you send them from Gmail">Add drafts</button>'
   :g.connected?'<button class="act" data-gm="disconnect" title="Revokes the assistant\'s access at Google and deletes it from pollux">Disconnect</button>'
-  :'<button class="act" data-gm="connect" title="Sign in with Google: the assistant may read your mail, never send, delete or change it">Connect</button>';
+  :'<button class="act" data-gm="connect" title="Sign in with Google: the assistant may read your mail and save drafts that you send yourself; it never sends, deletes or changes anything">Connect</button>';
  return `<div class="one m mute ell" title="${esc(g.error||'')}">${txt}</div><div class="x b">${btn}</div>`}
 async function gmailSet(want,el){el.disabled=true;el.textContent=want==='connect'?'Opening':'Working';
  try{const r=await fetch('/api/gmail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({want})});if(signin(r))return;

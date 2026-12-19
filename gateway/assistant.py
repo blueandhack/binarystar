@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The personal assistant's tools for the chat page (docs, "Assistant"): your Gmail, read-only, and a push to
-your phone.
+"""The personal assistant's tools for the chat page (docs, "Assistant"): your Gmail (read, and drafts that
+you send yourself), and a push to your phone.
 
 An MCP server (Streamable HTTP, the plain-JSON half: each POST carries one JSON-RPC message and gets
 one JSON answer) that Open WebUI connects to as the tool server "Assistant", which only admins can use
@@ -9,6 +9,8 @@ one JSON answer) that Open WebUI connects to as the tool server "Assistant", whi
   mail_unread   unread mail in the inbox from the last hours: sender, subject, time, a snippet
   mail_search   search all mail with Gmail's search syntax
   mail_read     one message in full, as text, with its attachments' names
+  draft_reply   a reply to a message, saved as a Gmail draft in its thread: never sent
+  draft_mail    a new mail, saved as a Gmail draft: never sent
   send_push     a notification on your phone: to the chat page's home-screen app (web push)
   watcher_*     the watcher (below): its status, pause and resume, a check now, its settings and rules,
                 and what it held back for the brief
@@ -16,8 +18,11 @@ one JSON answer) that Open WebUI connects to as the tool server "Assistant", whi
   follow_up     a notification if nobody has answered a mail (or written from someone) by a time
   reminders, reminder_cancel   what is set, and taking one away
 
-Mail comes from Google's Gmail API with only the gmail.readonly permission: nothing can be sent,
-deleted, labelled or marked as read, by this or by anyone who copies what it holds. It holds no
+Mail comes from Google's Gmail API with the gmail.readonly permission, and gmail.compose for drafts
+when the user allowed it at Connect (the draft tools are listed only then). Google has no permission
+for drafts alone: gmail.compose could also send. This file never does: its one write to Gmail is
+save_draft, a POST to /drafts, the user sends each draft from Gmail, and each draft waits for their
+Allow (approvals.py). Nothing can be deleted, labelled or marked as read. It holds no
 password or refresh token either, only an access token that host/gmail.py renews every 30 minutes
 into /gmail/token.json and that runs out within the hour. The mail tools are listed once that file
 exists (the Gmail row on pollux's hub: Connect), the push once a device has turned on the chat page's
@@ -59,6 +64,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 KEY = os.environ.get("ASSISTANT_KEY", "")
 GMAIL_TOKEN = pathlib.Path(os.environ.get("GMAIL_TOKEN_FILE", "/gmail/token.json"))
 GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me"
+DRAFTS_SCOPE = "https://www.googleapis.com/auth/gmail.compose"
 CHAT_URL = os.environ.get("CHAT_URL", "http://pollux:3000/")   # the chat page: a push's link must be on it
 PUSH_PER_HOUR = int(os.environ.get("PUSH_PER_HOUR", "12"))     # a model stuck in a loop can't flood the phone
 LITELLM = os.environ.get("LITELLM_URL", "http://litellm:4000/v1").rstrip("/")
@@ -86,6 +92,14 @@ PUSHES = []                      # when each recent push was sent
 
 def mail_on():
     return GMAIL_TOKEN.is_file()
+
+
+def drafts_on():
+    """Whether the user allowed drafts (gmail.compose) when they connected Gmail."""
+    try:
+        return DRAFTS_SCOPE in str(json.loads(GMAIL_TOKEN.read_text()).get("scope", "")).split()
+    except (OSError, ValueError):
+        return False
 
 
 def access_token():
@@ -255,6 +269,125 @@ def mail_read(id):
     if files:
         lines.append("attachments (not opened): " + "; ".join(files))
     return UNTRUSTED + "\n".join(lines) + "\n\n" + (text or "(no text)")
+
+
+# ---- Drafts -------------------------------------------------------------------------------------
+# The one write to Gmail: save_draft. Nothing here sends; the user does, from Gmail's Drafts.
+
+DRAFT_MAX = 20000
+
+
+def save_draft(msg, thread=None):
+    body = {"message": {"raw": base64.urlsafe_b64encode(msg.as_bytes()).decode(), **({"threadId": thread} if thread else {})}}
+    req = urllib.request.Request(GMAIL + "/drafts", json.dumps(body).encode(), method="POST",
+                                 headers={"Authorization": f"Bearer {access_token()}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        try:
+            detail = json.load(e)["error"]["message"]
+        except Exception:
+            detail = e.reason
+        raise ValueError(f"Gmail refused the draft ({e.code}: {detail})") from None
+
+
+def addresses(value, name):
+    """'Sam <sam@example.com>, b@example.com' as a clean list; refuses anything that isn't an address."""
+    import email.utils
+    out = []
+    for nm, addr in email.utils.getaddresses([str(value or "")]):
+        if not re.fullmatch(r"[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+", addr):
+            raise ValueError(f"{name}: {addr or value!r} is not an email address")
+        out.append(email.utils.formataddr((nm, addr)) if nm else addr)
+    if len(out) > 20:
+        raise ValueError(f"{name}: at most 20 addresses")
+    return out
+
+
+def draft_message(to, cc, subject, text):
+    from email.message import EmailMessage
+    msg = EmailMessage()
+    try:
+        msg["To"] = ", ".join(to)
+        if cc:
+            msg["Cc"] = ", ".join(cc)
+        msg["Subject"] = subject
+    except ValueError:
+        raise ValueError("an address or the subject has a line break in it") from None
+    msg.set_content(text)
+    return msg
+
+
+def draft_done(d, what):
+    mid = (d.get("message") or {}).get("id", "")
+    return (f"Saved {what} as a draft in Gmail; it is not sent. The user checks it in Gmail's Drafts and presses "
+            f"Send: https://mail.google.com/mail/#drafts?compose={mid}")
+
+
+def draft_reply(message_id, body, reply_all=False):
+    msg_id = str(message_id or "").strip()
+    if not re.fullmatch(r"[0-9a-fA-F]{6,32}", msg_id):
+        raise ValueError("message_id is the id mail_unread, mail_search or mail_read gave")
+    text = str(body or "").strip()
+    if not text:
+        raise ValueError("give the reply's text")
+    m = gmail(f"/messages/{msg_id}", format="full")
+    payload = m.get("payload") or {}
+    h = headers(payload)
+    me = my_address()
+    mine = bool(me) and me in h.get("from", "").lower()
+    to = addresses(h.get("to") if mine else h.get("reply-to") or h.get("from"), "to")
+    cc = []
+    if reply_all:
+        taken = {re.sub(r".*<|>.*", "", a).lower() for a in to} | {me}
+        for a in addresses(", ".join(x for x in (h.get("to"), h.get("cc")) if x), "cc"):
+            bare = re.sub(r".*<|>.*", "", a).lower()
+            if bare not in taken:
+                cc.append(a)
+                taken.add(bare)
+    subject = h.get("subject") or ""
+    if not re.match(r"(?i)re:", subject):
+        subject = "Re: " + subject
+    original, _ = body_text(msg_id, payload)
+    quoted = "\n".join("> " + line for line in original[:4000].splitlines())
+    msg = draft_message(to, cc, subject, f"{text[:DRAFT_MAX]}\n\nOn {h.get('date', 'an earlier date')}, "
+                                         f"{h.get('from', 'they')} wrote:\n{quoted}\n")
+    if h.get("message-id"):
+        msg["In-Reply-To"] = h["message-id"]
+        msg["References"] = (h.get("references", "") + " " + h["message-id"]).strip()
+    d = save_draft(msg, m.get("threadId"))
+    return draft_done(d, f"a reply to \"{h.get('subject', '')}\" to {', '.join(to)}" + (f", cc {', '.join(cc)}" if cc else ""))
+
+
+def draft_mail(to, subject, body, cc=None):
+    to_ = addresses(to, "to")
+    if not to_:
+        raise ValueError("give to: one or more email addresses")
+    text = str(body or "").strip()
+    if not text:
+        raise ValueError("give the mail's text")
+    msg = draft_message(to_, addresses(cc, "cc") if cc else [], str(subject or "").strip()[:300], text[:DRAFT_MAX])
+    return draft_done(save_draft(msg), f"a mail to {', '.join(to_)}")
+
+
+DRAFT_TOOLS = [
+    {"name": "draft_reply",
+     "description": "Save a reply to one message as a draft in the user's Gmail, in its thread, to its sender (or to "
+                    "everyone with reply_all; a reply to the user's own mail goes to whom they wrote). It is never "
+                    "sent: the user checks it in Gmail and presses Send. Write the body in the user's voice, plain "
+                    "text, without a subject or quote: those are added. Only when the user asks for a draft or a reply.",
+     "inputSchema": {"type": "object", "required": ["message_id", "body"], "properties": {
+         "message_id": {"type": "string", "description": "From mail_unread, mail_search or mail_read"},
+         "body": {"type": "string"}, "reply_all": {"type": "boolean"}}}},
+    {"name": "draft_mail",
+     "description": "Save a new mail as a draft in the user's Gmail. It is never sent: the user checks it in Gmail "
+                    "and presses Send. Only when the user asks.",
+     "inputSchema": {"type": "object", "required": ["to", "subject", "body"], "properties": {
+         "to": {"type": "string", "description": "Email addresses, comma-separated"},
+         "subject": {"type": "string"}, "body": {"type": "string"},
+         "cc": {"type": "string"}}}},
+]
 
 
 # ---- Web push (RFC 8030, 8291, 8292) -----------------------------------------------------------
@@ -991,7 +1124,7 @@ def reminders_once():
                               f"No answer from {x['who']}"[:200], "high",
                               chat_link(f"{x['who']} hasn't answered " +
                                         (f"\"{x['subject']}\" (mail id {x['message']}). Read it with mail_read and draft "
-                                         "a short, friendly follow-up I can send." if x.get("message") else
+                                         "a short, friendly follow-up I can send (as a Gmail draft, if you can)." if x.get("message") else
                                          f"yet ({x['text']}). Help me decide what to do: search my mail for the "
                                          "last message with them (mail_search) and draft a short note.")))
                     result = "no answer: sent"
@@ -1084,6 +1217,8 @@ def tools():
                             "mail_unread or mail_search listed it with.",
              "inputSchema": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}}},
         ]
+    if drafts_on():
+        out += DRAFT_TOOLS
     if push_on():
         out.append(
             {"name": "send_push",
@@ -1135,6 +1270,7 @@ FUNCTIONS = {"mail_unread": mail_unread, "mail_search": mail_search, "mail_read"
              "watcher_status": watcher_status, "watcher_pause": watcher_pause, "watcher_resume": watcher_resume,
              "watcher_check_now": watcher_check_now, "watcher_settings": watcher_settings,
              "watcher_rules": watcher_rules, "watcher_held": watcher_held,
+             "draft_reply": draft_reply, "draft_mail": draft_mail,
              "remind_me": remind_me, "follow_up": follow_up, "reminders": reminders, "reminder_cancel": reminder_cancel,
              "send_push": send_push}
 
@@ -1235,7 +1371,8 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     if not KEY:
         print("ASSISTANT_KEY is not set: every call is refused", file=sys.stderr, flush=True)
-    print(f"assistant tools on :8000; mail {'on' if mail_on() else 'off until Connect on the hub'}, "
+    print(f"assistant tools on :8000; mail {'on' if mail_on() else 'off until Connect on the hub'}"
+          f"{', drafts on' if drafts_on() else ''}, "
           f"push to {len(devices())} device(s)", flush=True)
     threading.Thread(target=watch_loop, name="watcher", daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", 8000), Handler).serve_forever()
