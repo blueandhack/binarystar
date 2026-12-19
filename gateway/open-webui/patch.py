@@ -1,4 +1,4 @@
-"""Wire private_chats.py, chat_files.py, vpn_status.py, poses.py, references.py, progress.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
+"""Wire private_chats.py, chat_files.py, vpn_status.py, webpush.py, poses.py, references.py, progress.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
 
 Each change finds its place by an exact piece of Open WebUI's code that must occur once. When a new
 Open WebUI moves one, the build stops here with the file and the text it looked for, and the
@@ -136,6 +136,14 @@ edit("main.py",
      "\nfrom open_webui.utils.binarystar_vpn import router as _binarystar_vpn_router\n\n"
      "app.include_router(_binarystar_vpn_router)\n\n\n"
      "@app.get('/health')\n")
+
+# The assistant's notifications in the chat page's app (webpush.py; brand/push.js is its switch).
+shutil.copy(HERE / "webpush.py", APP / "utils" / "binarystar_push.py")
+edit("main.py",
+     "app.include_router(_binarystar_vpn_router)\n",
+     "app.include_router(_binarystar_vpn_router)\n"
+     "from open_webui.utils.binarystar_push import router as _binarystar_push_router\n\n"
+     "app.include_router(_binarystar_push_router)\n")
 
 # The temporary chats' check-in route (private_chats.router; brand/temporary-chat.js calls it).
 edit("main.py",
@@ -522,4 +530,4 @@ edit("utils/tools.py",
      "    ):\n"
      "        builtin_functions.append(generate_music)\n")
 
-print("patch.py: temporary chats (and their machine), the VPN badge's route, the picture size, poses, references, progress and songs patched")
+print("patch.py: temporary chats (and their machine), the VPN badge's route, the assistant's notifications, the picture size, poses, references, progress and songs patched")

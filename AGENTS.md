@@ -17,6 +17,7 @@ message or a code default.
 | Alert email address, mail server login (`ALERT_EMAIL`, `SMTP_*`) | `.env` on pollux | the empty lines in `.env.example`, `<who gets the alerts>` |
 | The assistant's Gmail access (OAuth client and refresh token, read-only) | `/etc/credstore.encrypted/bstar-gmail-client` and `bstar-gmail` on pollux, encrypted with its TPM (`make gmail-client`, then the hub's Connect); containers get only an hour-long access token in `/run/binarystar/gmail` | nothing; never in `.env`, a file in the repo, a command line or a log |
 | The assistant's keys (`ASSISTANT_KEY`, `NTFY_PUBLISH_PASSWORD`) | `.env` on pollux | the `change-me` and empty lines in `.env.example` |
+| The assistant's web push key (VAPID) and the devices that turned notifications on | the `assistant` volume on pollux, made by the assistant on first use | nothing |
 | The ntfy app's password (the phone's login) | its bcrypt hash in the `ntfy` volume on pollux, written by `make ntfy-phone` | nothing |
 | NordVPN key and country, the tunnels' control key (`NORDVPN_PRIVATE_KEY`, `NORDVPN_COUNTRY`, `VPN_CONTROL_KEY`) | `.env` on pollux | the empty lines in `.env.example`, `<access token>` |
 | Hugging Face token | `~/.cache/huggingface/token` on each box | nothing; read the file |

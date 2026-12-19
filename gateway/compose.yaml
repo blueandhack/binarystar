@@ -90,12 +90,13 @@ services:
         # Temporary chats leave nothing on disk (open-webui/private_chats.py, README "Temporary chats").
         # Deleting a chat deletes the files only it used, with SQLite's foreign keys on (open-webui/chat_files.py).
         # The VPN badge's status route (open-webui/vpn_status.py; its badge is brand/loader.js).
+        # The assistant's notifications in the chat page's app (open-webui/webpush.py; brand/push.js).
         # The Pose picker, its pose editor and the References sheet (open-webui/poses.py,
         # pose-editor.html, references.py; their + menu rows are brand/image-pose.js and
         # image-references.js). How far along a picture or video is, and its time left
         # (open-webui/progress.py; brand/progress.js draws it). Songs: the generate_music tool and
         # its ACE Music workflow (open-webui/music.py, comfyui/ace-music.json).
-        COPY open-webui/patch.py open-webui/private_chats.py open-webui/chat_files.py open-webui/vpn_status.py open-webui/poses.py open-webui/pose-editor.html open-webui/references.py open-webui/progress.py open-webui/music.py comfyui/ace-music.json /tmp/binarystar/
+        COPY open-webui/patch.py open-webui/private_chats.py open-webui/chat_files.py open-webui/vpn_status.py open-webui/webpush.py open-webui/poses.py open-webui/pose-editor.html open-webui/references.py open-webui/progress.py open-webui/music.py comfyui/ace-music.json /tmp/binarystar/
         RUN python3 /tmp/binarystar/patch.py && rm -rf /tmp/binarystar
         # Binary Star's look (open-webui/brand): the hub's printed-sheet style in custom.css, which
         # Open WebUI loads on every page, the VPN badge in loader.js (loaded the same way), and the
@@ -114,8 +115,9 @@ services:
         # progress.js (a bar and the time left under a picture's or video's status line),
         # video-player.js (the video player: inline, loop, slow motion, frame steps, the model),
         # music-player.js (a song's player: its waveform, the ACE Music link its licence asks for),
-        # voice-picker.js (Settings > Audio's voice: every Kokoro voice by name, a sample, mixes), and
-        # follow-ups.js (a reply's follow-up questions whole, and Edit to change one before asking).
+        # voice-picker.js (Settings > Audio's voice: every Kokoro voice by name, a sample, mixes),
+        # follow-ups.js (a reply's follow-up questions whole, and Edit to change one before asking), and
+        # push.js (Settings > Preferences: the assistant's notifications on this device, web push).
         # fetch-hooks.js comes before everything, without defer: it holds the page scripts' request hooks
         # (the sizes, references and poses, temporary chats) outside the fetch wrapper Open WebUI sets.
         # look.js comes next and also without defer, so a palette is in place before the first paint
@@ -143,7 +145,7 @@ services:
             for p in splash splash-dark; do \
               [ "$$(grep -o "'/static/$$p.png'" index.html | wc -l)" -eq 2 ] || { echo "brand: index.html no longer loads /static/$$p.png twice" >&2; exit 1; }; \
               sed -i "s#'/static/$$p.png'#'/static/$$p.svg'#g" index.html; done; \
-            cp /tmp/brand/fetch-hooks.js /tmp/brand/touch.js /tmp/brand/temporary-chat.js /tmp/brand/image-size.js /tmp/brand/image-chips.js /tmp/brand/image-pose.js /tmp/brand/image-references.js /tmp/brand/image-viewer.js /tmp/brand/progress.js /tmp/brand/video-player.js /tmp/brand/music-player.js /tmp/brand/voice-picker.js /tmp/brand/follow-ups.js /tmp/brand/look.js static/; \
+            cp /tmp/brand/fetch-hooks.js /tmp/brand/touch.js /tmp/brand/temporary-chat.js /tmp/brand/image-size.js /tmp/brand/image-chips.js /tmp/brand/image-pose.js /tmp/brand/image-references.js /tmp/brand/image-viewer.js /tmp/brand/progress.js /tmp/brand/video-player.js /tmp/brand/music-player.js /tmp/brand/voice-picker.js /tmp/brand/follow-ups.js /tmp/brand/push.js /tmp/brand/look.js static/; \
             python3 /tmp/check_palettes.py > /dev/null || { python3 /tmp/check_palettes.py >&2; echo "brand: a palette in look.js fails its checks" >&2; exit 1; }; \
             cp -r /tmp/brand/home-icons /tmp/brand/model-icons static/; \
             cp /tmp/brand/manifest.webmanifest /tmp/brand/offline.html /tmp/brand/icon-192.png /tmp/brand/icon-512.png /tmp/brand/icon-maskable-192.png /tmp/brand/icon-maskable-512.png static/; \
@@ -161,8 +163,8 @@ services:
             sed -i "s#$$manifest#<link rel=\"manifest\" href=\"/static/manifest.webmanifest?v=$$(v manifest.webmanifest)\" crossorigin=\"use-credentials\" />#" index.html; \
             sed -i "s#href=\"/static/custom.css\"#href=\"/static/custom.css?v=$$(v custom.css)\"#" index.html; \
             grep -q '/static/custom.css?v=' index.html || { echo "brand: index.html no longer links /static/custom.css" >&2; exit 1; }; \
-            sed -i "s#$$loader#<script src=\"/static/fetch-hooks.js?v=$$(v fetch-hooks.js)\" crossorigin=\"use-credentials\"></script><script src=\"/static/look.js?v=$$(v look.js)\" crossorigin=\"use-credentials\"></script><script src=\"/static/loader.js?v=$$(v loader.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/touch.js?v=$$(v touch.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/temporary-chat.js?v=$$(v temporary-chat.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-size.js?v=$$(v image-size.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-chips.js?v=$$(v image-chips.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-pose.js?v=$$(v image-pose.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-references.js?v=$$(v image-references.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-viewer.js?v=$$(v image-viewer.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/progress.js?v=$$(v progress.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/video-player.js?v=$$(v video-player.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/music-player.js?v=$$(v music-player.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/voice-picker.js?v=$$(v voice-picker.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/follow-ups.js?v=$$(v follow-ups.js)\" defer crossorigin=\"use-credentials\"></script><meta name=\"apple-mobile-web-app-capable\" content=\"yes\" /><meta name=\"mobile-web-app-capable\" content=\"yes\" /><meta name=\"apple-mobile-web-app-status-bar-style\" content=\"default\" /><meta name=\"apple-mobile-web-app-title\" content=\"Binary Star\" />#" index.html; \
-            grep -q '/static/touch.js' index.html; grep -q '/static/temporary-chat.js' index.html; grep -q '/static/image-size.js' index.html; grep -q '/static/image-chips.js' index.html; grep -q '/static/image-pose.js' index.html; grep -q '/static/image-references.js' index.html; grep -q '/static/image-viewer.js' index.html; grep -q '/static/progress.js' index.html; grep -q '/static/video-player.js' index.html; grep -q '/static/music-player.js' index.html; grep -q '/static/voice-picker.js' index.html; grep -q '/static/follow-ups.js' index.html; grep -q '/static/look.js' index.html; grep -q '/static/fetch-hooks.js' index.html; grep -q '/static/manifest.webmanifest?v=' index.html; \
+            sed -i "s#$$loader#<script src=\"/static/fetch-hooks.js?v=$$(v fetch-hooks.js)\" crossorigin=\"use-credentials\"></script><script src=\"/static/look.js?v=$$(v look.js)\" crossorigin=\"use-credentials\"></script><script src=\"/static/loader.js?v=$$(v loader.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/touch.js?v=$$(v touch.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/temporary-chat.js?v=$$(v temporary-chat.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-size.js?v=$$(v image-size.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-chips.js?v=$$(v image-chips.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-pose.js?v=$$(v image-pose.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-references.js?v=$$(v image-references.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/image-viewer.js?v=$$(v image-viewer.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/progress.js?v=$$(v progress.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/video-player.js?v=$$(v video-player.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/music-player.js?v=$$(v music-player.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/voice-picker.js?v=$$(v voice-picker.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/follow-ups.js?v=$$(v follow-ups.js)\" defer crossorigin=\"use-credentials\"></script><script src=\"/static/push.js?v=$$(v push.js)\" defer crossorigin=\"use-credentials\"></script><meta name=\"apple-mobile-web-app-capable\" content=\"yes\" /><meta name=\"mobile-web-app-capable\" content=\"yes\" /><meta name=\"apple-mobile-web-app-status-bar-style\" content=\"default\" /><meta name=\"apple-mobile-web-app-title\" content=\"Binary Star\" />#" index.html; \
+            grep -q '/static/touch.js' index.html; grep -q '/static/temporary-chat.js' index.html; grep -q '/static/image-size.js' index.html; grep -q '/static/image-chips.js' index.html; grep -q '/static/image-pose.js' index.html; grep -q '/static/image-references.js' index.html; grep -q '/static/image-viewer.js' index.html; grep -q '/static/progress.js' index.html; grep -q '/static/video-player.js' index.html; grep -q '/static/music-player.js' index.html; grep -q '/static/voice-picker.js' index.html; grep -q '/static/follow-ups.js' index.html; grep -q '/static/push.js' index.html; grep -q '/static/look.js' index.html; grep -q '/static/fetch-hooks.js' index.html; grep -q '/static/manifest.webmanifest?v=' index.html; \
             rm -rf /tmp/brand /tmp/check_palettes.py
     image: binarystar/open-webui
     container_name: open-webui
@@ -280,8 +282,16 @@ services:
   # token stays encrypted on the host (the hub's Gmail Connect). The folder, not the file, is mounted, so each
   # renewal shows. It stays on the home connection with the VPN on. The box's timezone, so mail times
   # are local. make gateway puts the script's hash here, so a changed script recreates it.
+  # Web push, the chat page's own notifications (brand/push.js turns them on, open-webui/webpush.py
+  # passes a device here): cryptography encrypts each for its device and signs it with the key this
+  # makes in the assistant volume, beside the devices that turned them on.
   assistant:
-    image: python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
+        RUN pip install --no-cache-dir --root-user-action=ignore cryptography==51.0.1 cffi==2.1.1 pycparser==3.12
+    image: binarystar/assistant
     container_name: assistant
     restart: unless-stopped
     command: ["python3", "-u", "/app/assistant.py"]
@@ -294,6 +304,7 @@ services:
       CHAT_URL: ${ASSISTANT_CHAT_URL:-http://pollux:3000/}
     volumes:
       - ./assistant.py:/app/assistant.py:ro
+      - assistant:/data
       - /run/binarystar/gmail:/gmail:ro
       - /etc/localtime:/etc/localtime:ro
     mem_limit: 128m
@@ -538,6 +549,7 @@ volumes:
   jupyter:
   open-terminal:
   ntfy:
+  assistant:
 
 # A fixed range, so the resolver, the tools' VPN networks and the tunnels (compose.vpn.yaml) keep the
 # addresses that Open WebUI's DNS and the hub point at. Outside Docker's own ranges (172.17-31, 192.168), so it never clashes with them.

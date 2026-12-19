@@ -16,7 +16,7 @@ Only admins see the model and its tools, because the mailbox belongs to one pers
 | `mail_unread` | Unread mail in the inbox from the last hours: sender, subject, time and a snippet |
 | `mail_search` | Searches all mail with Gmail's syntax: `from:`, `subject:`, `newer_than:7d`, `has:attachment`, `label:` |
 | `mail_read` | One message in full, as text, with the names of its attachments (it doesn't open them) |
-| `send_push` | A notification on your phone, through ntfy. It's limited to 12 an hour, and tapping one opens the chat page |
+| `send_push` | A notification on your phone: to the chat page's app ([web push](#notifications-in-the-chat-app)) and through ntfy. It's limited to 12 an hour, and tapping one opens the chat page |
 | `list_calendars`, `search_calendar_events`, `manage_calendar_event` | Open WebUI's own calendar: see [Calendar](#calendar) |
 | `lab_status`, `list_models` | The [lab tools](chat.md#lab-tools) |
 
@@ -62,6 +62,18 @@ Google lets an app ask for Gmail access only through an OAuth client registered 
 - **You can take it back at any time.** **Disconnect** on the hub, or `make gmail-logout`. Google Account → Security → **Your connections to third-party apps** does the same from anywhere. Changing your Google password ends it too.
 
 `sudo ./host/gmail.py status` says whether it's connected and how long the current token has left. If the access ends (revoked, a new password, or a client still in Testing), the hub's Gmail row turns red, the timer logs why (`journalctl -u bstar-gmail`) and the mail tools say so. Then press **Connect** again.
+
+## Notifications in the chat app
+
+The chat page added to the Home Screen (or open in a browser) can take the assistant's notifications itself, and tapping one opens the app. On an iPhone this is the only way to land in the app: iOS opens a link from another app's notification, ntfy's included, in Safari.
+
+1. On an iPhone or iPad, open the chat page in Safari at its HTTPS address (`https://pollux.<your tailnet>.ts.net/`), tap **Share → Add to Home Screen**, and open **Binary Star** from the Home Screen. iOS offers notifications only to a web app added this way.
+2. In the app, open **Settings → Preferences** and turn on **Assistant's notifications**. Allow notifications when iOS asks.
+3. Tap **Send a test**.
+
+Only admins see the switch. Each device turns it on for itself; the 07:00 brief and every `send_push` go to all of them, and to ntfy too if it's set up. If each one comes twice, remove the `assistant` subscription in the ntfy app.
+
+How it works: the browser asks its push service (Apple's for an iPhone, Google's for Chrome, Mozilla's for Firefox) for an address and gives it to Open WebUI, which passes it to the `assistant` container. The assistant encrypts each push for that device (RFC 8291), so the push service carries it but can't read it, and signs it with its own key (VAPID). It sends only to those four push services' addresses. The key and the devices stay in the `assistant` volume; if the volume is lost, turn the switch on again on each device. Turning it off removes the device, and a device the push service no longer knows is dropped at the next push.
 
 ## Notifications on your phone
 
@@ -114,7 +126,8 @@ The `assistant` container has no published port. With the VPN off, the code and 
 
 | File | What it is |
 | --- | --- |
-| `gateway/assistant.py` | The mail and push tools, an MCP server (standard library only) |
+| `gateway/assistant.py` | The mail and push tools, an MCP server, and the web push sender (`cryptography`; its key and devices in the `assistant` volume) |
+| `gateway/open-webui/webpush.py`, `gateway/open-webui/brand/push.js` | The chat app's notification switch (Settings → Preferences, admins only) and its routes; `brand/sw.js` shows a push and opens the app on a tap |
 | `host/gmail.py` | The OAuth client, the hub's Connect and Disconnect, the encrypted credential and the access-token timer (`make gmail-client`, `make gmail-logout`) |
 | `gateway/ntfy.sh` | Keeps ntfy's two logins in step (`make ntfy`, `make ntfy-phone`) |
 | `gateway/webui-models.py` | The tool server, the Assistant model (`ASSISTANT`, with its system prompt) and the brief (`BRIEF`) |

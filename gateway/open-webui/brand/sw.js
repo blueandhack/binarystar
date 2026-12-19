@@ -8,7 +8,11 @@
 
    The image build (gateway/compose.yaml) serves this file at /sw.js, so its scope is the whole
    site, and writes offline.html's hash into OFFLINE: a new offline page is a new worker, which
-   fetches it again. touch.js registers it. */
+   fetches it again. touch.js registers it.
+
+   It also shows the assistant's notifications (web push: gateway/assistant.py sends them, push.js turns
+   them on under Settings > Preferences). Tapping one opens this app, on the page the push names, never
+   another site's. */
 const OFFLINE = '/static/offline.html?v=__OFFLINE_V__';
 const CACHE = 'bstar-offline';
 
@@ -47,5 +51,35 @@ self.addEventListener('fetch', e => {
     }
     if (r.status === 502 || r.status === 503 || r.status === 504) return (await offline(String(r.status))) || r;
     return r;
+  })());
+});
+
+
+// The assistant's notifications: {title, body, url}, encrypted for this device by gateway/assistant.py.
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Binary Star', {
+    body: d.body || '', icon: '/static/icon-192.png', badge: '/static/icon-192.png',
+    data: { url: d.url || '/' },
+  }));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  let url = new URL('/', self.location.origin);
+  try {
+    const u = new URL(e.notification.data && e.notification.data.url || '/', self.location.origin);
+    if (u.origin === self.location.origin) url = u;   // this app's own pages only
+  } catch (err) {}
+  e.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const here = open.find(c => new URL(c.url).origin === url.origin);
+    if (here) {
+      await here.focus();
+      if (url.pathname !== '/' && new URL(here.url).pathname !== url.pathname) await here.navigate(url.href).catch(() => {});
+      return;
+    }
+    await self.clients.openWindow(url.href);
   })());
 });
