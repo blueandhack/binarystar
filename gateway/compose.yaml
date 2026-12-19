@@ -305,13 +305,14 @@ services:
   # phone's, read-only. Its users and the last day of messages stay in the ntfy volume. An iPhone
   # shows a notification at once only with NTFY_UPSTREAM=https://ntfy.sh in .env: ntfy.sh then gets a
   # wake-up with the message's id and a hash of the topic, never its text, and passes it to Apple.
+  # NTFY_BASE_URL (make ntfy-https) is its HTTPS address on Tailscale; the app's server must match it.
   ntfy:
     image: binwiederhier/ntfy:v2.38.4@sha256:921f9adcb8687d2e72904519b572f7dafdcba51fc37984d0df5466c88ec15559
     container_name: ntfy
     restart: unless-stopped
     command: ["serve"]
     environment:
-      NTFY_BASE_URL: http://pollux:2586
+      NTFY_BASE_URL: ${NTFY_BASE_URL:-http://pollux:2586}
       NTFY_LISTEN_HTTP: ":8080"
       NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
       NTFY_CACHE_DURATION: 24h

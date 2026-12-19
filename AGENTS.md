@@ -56,6 +56,7 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
 | The assistant's Gmail: another account, or none (pollux) | nothing | the Gmail row of pollux's card on the hub: Disconnect, then Connect (Google's sign-in); `make gmail-logout` does the same as Disconnect |
 | The assistant's Google OAuth client (pollux) | nothing: `make gmail-client` asks and keeps it encrypted | `make gmail-client` (it prints the redirect URI to give Google) |
 | The assistant's key or its ntfy login (pollux) | `ASSISTANT_KEY`, `NTFY_PUBLISH_PASSWORD`, `NTFY_UPSTREAM` in `.env` | `make gateway` |
+| The ntfy app's HTTPS address, and the notifications' link (pollux) | nothing: `make ntfy-https` sets `NTFY_BASE_URL` and `ASSISTANT_CHAT_URL` in `.env` | `make ntfy-https`, then `make gateway` |
 | The ntfy app's password (the phone) | nothing: `make ntfy-phone` asks for it | `make ntfy-phone` |
 | NordVPN for the chat page's tools: key, country, or removing it (pollux) | `NORDVPN_PRIVATE_KEY`, `NORDVPN_COUNTRY` in `.env` (empty key: no VPN). To turn it off and on, use the hub's VPN row or the chat page's badge (admins) instead | `make gateway`, then `docker logs vpn-search 2>&1 \| grep -i 'public ip'` (and `vpn-read`, `vpn-code`) |
 | A port the home network may reach | `LAN_TCP` in `host/firewall.sh` (in the repo; it is not personal) | `sudo ./host/firewall.sh install` |

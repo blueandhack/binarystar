@@ -73,6 +73,8 @@ The push goes through ntfy, an open-source notification server in the `ntfy` con
 
 On a Mac, the same page at `http://pollux:2586` subscribes in the browser.
 
+**HTTPS:** run `make ntfy-https`, then `make gateway`. Tailscale then serves ntfy at `https://pollux.<your tailnet>.ts.net:8443`, with its own certificate, and `NTFY_BASE_URL` in `.env` names that address. Use it as the app's server, in the user and the subscription alike, and set it as the app's **Default server**: an iPhone's wake-ups only match a server written exactly as `NTFY_BASE_URL`. When Tailscale serves the chat page at `https://pollux.<your tailnet>.ts.net/`, it also sets `ASSISTANT_CHAT_URL` to that address, so tapping a notification opens the chat page over HTTPS. `http://pollux:2586` keeps working. `sudo tailscale serve --https=8443 off` and empty `NTFY_BASE_URL` and `ASSISTANT_CHAT_URL` undo it.
+
 **iPhone:** Apple lets only ntfy.sh wake the app. With `NTFY_UPSTREAM=https://ntfy.sh`, pollux sends ntfy.sh a wake-up that carries the message's id and a hash of the topic, never its text. The phone then fetches the message from pollux over Tailscale. Without it, an iPhone gets notifications only when the app is opened. Android and the web app need nothing extra.
 
 ntfy keeps its users (bcrypt hashes) and the last day of messages in the `ntfy` volume. To change the assistant's password, edit `NTFY_PUBLISH_PASSWORD` and run `make gateway`. To change the phone's, run `make ntfy-phone` again.

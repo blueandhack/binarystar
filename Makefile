@@ -23,7 +23,7 @@ GATEWAY_SHAS = LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16
 	APPROVALS_SHA=$$(sha256sum gateway/approvals.py | cut -c1-16) \
 	ASSISTANT_SHA=$$(sha256sum gateway/assistant.py | cut -c1-16)
 
-.PHONY: help up down restart logs status webui gateway webui-models gmail-client gmail-logout ntfy ntfy-phone monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply cluster-switch pi-terminal desktop-terminal terminal-tools strix
+.PHONY: help up down restart logs status webui gateway webui-models gmail-client gmail-logout ntfy ntfy-phone ntfy-https monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply cluster-switch pi-terminal desktop-terminal terminal-tools strix
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -78,6 +78,9 @@ ntfy:          ## on pollux: the assistant's login to ntfy (the push to your pho
 
 ntfy-phone:    ## on pollux: a login for the ntfy app on your phone (asks for a password), to read the assistant's notifications
 	@./gateway/ntfy.sh phone
+
+ntfy-https:    ## on pollux: an HTTPS address for the ntfy app, through Tailscale (port 8443); then make gateway
+	@./gateway/ntfy.sh https
 
 pi-terminal:   ## on pollux: Pi's models in the models' terminal (gateway/pi-models.json) and a LiteLLM key for them only
 	@LITELLM_MASTER_KEY=$(LITELLM_MASTER_KEY) ./gateway/pi-terminal.sh
