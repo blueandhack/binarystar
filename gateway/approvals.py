@@ -12,8 +12,7 @@ Three tiers, so ordinary work stays quick:
 - READS (searching, reading files, notes, chats, mail, the page) and TO_USER (a push to the user's
   own phone) are answered 0 at once, without a model.
 - ALWAYS_ASK (saving memories, notes, tasks or calendar events, making tools, skills or automations,
-  changing models, sending messages, saving mail drafts, typing into the user's own terminal) are
-  answered 1 at once.
+  changing models, sending messages, typing into the user's own terminal) are answered 1 at once.
 - Everything else goes to JUDGE_MODEL through LiteLLM: it is asked yes or no, and the answer is its
   probability of "yes" from the first token's log-probabilities.
 
@@ -45,7 +44,7 @@ READS = {
     "browser_screenshot", "desktop_screenshot",
     # The lab's MCP tools (hub/hub.py)
     "lab_status", "list_models",
-    # The assistant's mail tools (gateway/assistant.py): the mailbox is opened read-only
+    # The assistant's mail tools (gateway/assistant.py): Gmail with a read-only permission
     "mail_unread", "mail_search", "mail_read",
 }
 # Messages only the user receives: a notification on their own phone (gateway/assistant.py's
@@ -59,7 +58,6 @@ ALWAYS_ASK = {
     "update_memory", "manage_note", "manage_task", "manage_calendar_event",
     "send_message", "create_tool", "create_skill", "update_skill_files", "manage_model",
     "manage_automation", "send_user_terminal_input",
-    "mail_draft",       # nothing is sent, but the draft is written from mail other people wrote
 }
 
 SYSTEM = """You review one tool call that an AI assistant wants to make for a user, before it runs.

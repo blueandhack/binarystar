@@ -15,7 +15,7 @@ message or a code default.
 | Passwords and keys (LiteLLM master key, Postgres, Grafana, Open WebUI secret) | `.env` on each box (gitignored) | the `change-me` placeholders in `.env.example` |
 | The hub's password (hub and Models page) | its PBKDF2 hash, `HUB_PASSWORD_HASH` in `.env` on each box, written by `make password` | the empty line in `.env.example`; never a hash of a real password |
 | Alert email address, mail server login (`ALERT_EMAIL`, `SMTP_*`) | `.env` on pollux | the empty lines in `.env.example`, `<who gets the alerts>` |
-| The assistant's mailbox login (`MAIL_IMAP_HOST`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM`) | `.env` on pollux | the empty lines in `.env.example` |
+| The assistant's Gmail access (OAuth client and refresh token, read-only) | `/etc/credstore.encrypted/bstar-gmail` on pollux, encrypted with its TPM (`make gmail-login`); containers get only an hour-long access token in `/run/binarystar/gmail` | nothing; never in `.env`, a file in the repo, a command line or a log |
 | The assistant's keys (`ASSISTANT_KEY`, `NTFY_PUBLISH_PASSWORD`) | `.env` on pollux | the `change-me` and empty lines in `.env.example` |
 | The ntfy app's password (the phone's login) | its bcrypt hash in the `ntfy` volume on pollux, written by `make ntfy-phone` | nothing |
 | NordVPN key and country, the tunnels' control key (`NORDVPN_PRIVATE_KEY`, `NORDVPN_COUNTRY`, `VPN_CONTROL_KEY`) | `.env` on pollux | the empty lines in `.env.example`, `<access token>` |
@@ -53,7 +53,8 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
 | Grafana admin password (pollux) | `GRAFANA_ADMIN_PASSWORD` in `.env`. Grafana reads it only on its first start, so `make monitor` alone changes nothing | `sed -n 's/^GRAFANA_ADMIN_PASSWORD=//p' .env \| tr -d '\n' \| docker exec -i grafana grafana cli admin reset-admin-password --password-from-stdin` |
 | Postgres password (pollux) | `POSTGRES_PASSWORD` in `.env`. Postgres reads it only on its first start | `docker exec litellm-db psql -U litellm -c "ALTER USER litellm PASSWORD '$(sed -n 's/^POSTGRES_PASSWORD=//p' .env)'"`, then `make gateway` |
 | Alert email: address, mail server, app password (pollux) | `ALERT_EMAIL`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` in `.env` | `make monitor`, then Test on Grafana's contact point |
-| The assistant's mailbox, its key or its ntfy login (pollux) | `MAIL_*`, `ASSISTANT_KEY`, `NTFY_PUBLISH_PASSWORD`, `NTFY_UPSTREAM` in `.env` | `make gateway` |
+| The assistant's Gmail: another account or client, or none (pollux) | nothing: `make gmail-login` asks and keeps it encrypted | `make gmail-login`; `make gmail-logout` revokes it at Google and deletes it |
+| The assistant's key or its ntfy login (pollux) | `ASSISTANT_KEY`, `NTFY_PUBLISH_PASSWORD`, `NTFY_UPSTREAM` in `.env` | `make gateway` |
 | The ntfy app's password (the phone) | nothing: `make ntfy-phone` asks for it | `make ntfy-phone` |
 | NordVPN for the chat page's tools: key, country, or removing it (pollux) | `NORDVPN_PRIVATE_KEY`, `NORDVPN_COUNTRY` in `.env` (empty key: no VPN). To turn it off and on, use the hub's VPN row or the chat page's badge (admins) instead | `make gateway`, then `docker logs vpn-search 2>&1 \| grep -i 'public ip'` (and `vpn-read`, `vpn-code`) |
 | A port the home network may reach | `LAN_TCP` in `host/firewall.sh` (in the repo; it is not personal) | `sudo ./host/firewall.sh install` |
@@ -71,7 +72,7 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
   image change. LiteLLM reads `gateway/litellm.yaml` only when it starts; `make gateway` restarts
   it when that file has changed and leaves it running when it hasn't.
 - `host/updates.py`, `host/autoupdate.py`, `host/memory.py` and `host/cleanup.py` run from `~/binarystar` by systemd timers, and
-  `host/vpn.py` by a path unit and a timer on pollux, `host/cluster.py` by a path unit and a boot unit (the hub's Cluster row), and `host/upgrades.py` by a path unit and timers (the hub's Upgrades list), so a copied file takes effect at its next run; rerun
+  `host/vpn.py` by a path unit and a timer on pollux, `host/gmail.py` by a timer on pollux, `host/cluster.py` by a path unit and a boot unit (the hub's Cluster row), and `host/upgrades.py` by a path unit and timers (the hub's Upgrades list), so a copied file takes effect at its next run; rerun
   `sudo ./host/<script>.py install` only when its `UNITS` change. The hub's Deploy button (`host/upgrades.py`) deploys
   merged Renovate changes the same way, and refuses a file that isn't a committed version. When a Renovate pull request changes a pin in `.env.example`, set the same value in each
   box's `.env` before rebuilding, or the Grafana row of `.env` pins that differ will list it.

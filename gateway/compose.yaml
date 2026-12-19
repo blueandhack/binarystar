@@ -2,7 +2,7 @@
 # notifications), and the helpers only Open WebUI reaches (no published ports): SearXNG (web search),
 # Docling (reading files), Jupyter (running code), Open Terminal (a workspace where models run
 # commands and make files), Kokoro (speech), Playwright (a browser for reading web pages), videos
-# (making videos) and assistant (your mail and the push).
+# (making videos) and assistant (your Gmail, read-only, and the push).
 services:
   litellm:
     image: ghcr.io/berriai/litellm:main-stable@sha256:bbd6a42197374609fba9da8ca2e4a48d96cae2c60662d94ecd4627fe3481bec3
@@ -267,13 +267,14 @@ services:
       - ./approvals.py:/app/approvals.py:ro
     mem_limit: 64m
 
-  # The personal assistant's tools (gateway/assistant.py; docs, "Assistant"): your mail over IMAP,
-  # read-only plus drafts, and a push to your phone through ntfy below. An MCP server that Open WebUI
-  # uses with ASSISTANT_KEY, for admins only (webui-models.py). No published port, but with the VPN off
-  # the code and terminal containers can reach it too, so the key is its wall. It stays on the home
-  # connection with the VPN on: a mailbox locks out a login from a VPN exit that keeps moving. The box's
-  # timezone, so mail times are local. make gateway puts the script's hash here, so a changed script
-  # recreates it.
+  # The personal assistant's tools (gateway/assistant.py; docs, "Assistant"): your Gmail, read-only, and a
+  # push to your phone through ntfy below. An MCP server that Open WebUI uses with ASSISTANT_KEY, for
+  # admins only (webui-models.py). No published port, but with the VPN off the code and terminal
+  # containers can reach it too, so the key is its wall. Gmail: only an hour-long, read-only access
+  # token, which host/gmail.py renews into /run/binarystar/gmail (RAM) every 30 minutes; the refresh
+  # token stays encrypted on the host (make gmail-login). The folder, not the file, is mounted, so each
+  # renewal shows. It stays on the home connection with the VPN on. The box's timezone, so mail times
+  # are local. make gateway puts the script's hash here, so a changed script recreates it.
   assistant:
     image: python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
     container_name: assistant
@@ -283,15 +284,12 @@ services:
       binarystar.config-sha: ${ASSISTANT_SHA:-}
     environment:
       ASSISTANT_KEY: ${ASSISTANT_KEY:-}
-      MAIL_IMAP_HOST: ${MAIL_IMAP_HOST:-}
-      MAIL_USER: ${MAIL_USER:-}
-      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
-      MAIL_FROM: ${MAIL_FROM:-}
       NTFY_URL: http://ntfy:8080
       NTFY_PUBLISH_PASSWORD: ${NTFY_PUBLISH_PASSWORD:-}
       CHAT_URL: ${ASSISTANT_CHAT_URL:-http://pollux:3000/}
     volumes:
       - ./assistant.py:/app/assistant.py:ro
+      - /run/binarystar/gmail:/gmail:ro
       - /etc/localtime:/etc/localtime:ro
     mem_limit: 128m
 
