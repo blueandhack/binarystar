@@ -1664,6 +1664,7 @@ a{color:inherit}
 .kv .flags{display:flex;gap:16px;white-space:nowrap;overflow:hidden}
 .kv .x.cap{text-align:right}
 .kv .x.b{display:flex;justify-content:flex-end}
+.kv .x.b button.act{width:96px}
 .kv .nps{display:flex;gap:18px;overflow:hidden;white-space:nowrap}
 .kv .np{flex:none}.kv .np .h{display:block;margin-bottom:3px}.kv .np .sp{text-transform:none;letter-spacing:0}.kv .np .m{color:var(--ink)}
 .mk{flex:none}.mk.pollux{color:var(--pollux)}.mk.castor{color:var(--castor)}.mk.idle{opacity:.4}.mk.down{color:var(--faint)}
