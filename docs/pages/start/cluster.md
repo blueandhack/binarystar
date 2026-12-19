@@ -62,6 +62,8 @@ Qwen3.5-397B UD-IQ4_XS across both boxes, the same day: ready in 5 minutes; writ
 
 ## Downloads and RPC
 
+See [cluster model credits](../reference/model-credits.md#cluster-models) for the original DeepSeek, Qwen and MiniMax releases and the files each engine uses.
+
 To speed up the download, fetch one model on each box (`./models/pull.sh reap` on castor, `./models/pull.sh qwen397` on pollux), then copy pollux's to castor over the cable: `rsync -a /srv/models/unsloth/Qwen3.5-397B-A17B-GGUF/ castor-link:/srv/models/unsloth/Qwen3.5-397B-A17B-GGUF/`.
 
 The model files only need to be on castor: it sends pollux its share at load time. The worker keeps a copy of that share on pollux's disk (Docker volume `binarystar-rpc-cache`, about half of each model), so the next load is faster. Clear it with `docker volume rm binarystar-rpc-cache` when the space is needed.

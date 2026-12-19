@@ -124,6 +124,7 @@ footer { border-top: 1px solid var(--ink); min-height: 114px; }
 footer .brand { font-size: 19px; }
 @media (max-width: 1050px) {
   body { width: 91%; }
+  footer { gap: 18px; font-size: 14px; }
   .button { padding: 0 16px; font-size: 15px; min-height: 48px; }
   .hero { padding: 56px 0; }
   .lead { width: 94%; }
@@ -153,7 +154,7 @@ footer .brand { font-size: 19px; }
   .screens { margin-top: 24px; }
   .tour button { padding-inline: 13px; }
   .summary { font-size: 23px; }
-  footer { flex-wrap: wrap; gap: 18px; padding: 30px 0; font-size: 14px; }
+  footer { flex-wrap: wrap; padding: 30px 0; }
   footer .brand { width: 100%; }
 }
 @media (max-width: 440px) {

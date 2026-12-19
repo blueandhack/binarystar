@@ -34,6 +34,8 @@ A song in a reply plays in Binary Star's player (`gateway/open-webui/brand/music
 
 ## The model
 
+See [ACE Music credits and files](../reference/model-credits.md#video-and-music) for the original model card and the checkpoint used here.
+
 `ace-music` in `llm/config/pollux.yaml`: ACE Music V1 Flash as Comfy-Org's int8 checkpoint, one 6.9 GB file with the language model, the diffusion model and the decoder. Run `./models/pull.sh music` on pollux. It runs on ComfyUI (v0.49.0 or later), started by `halogen-ctl` like the image models on ComfyUI. Open WebUI sends the workflow in `gateway/comfyui/ace-music.json`, Comfy-Org's own template:
 
 1. The language model writes a plan and a score (ABC notation) from the style and lyrics.

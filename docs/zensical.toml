@@ -2,6 +2,7 @@
 site_url = "https://binarystarlab.com/docs/"
 extra.homepage = "/"
 site_name = "Binary Star"
+copyright = 'Built by <a href="https://yujia.dev/" rel="author">yujia.dev</a>'
 site_description = "Run and benchmark local LLMs on two MINISFORUM MS-S1 MAX mini PCs with AMD Ryzen AI Max+ 395 processors."
 repo_url = "https://github.com/blueandhack/binarystar"
 repo_name = "binarystar"
@@ -51,6 +52,7 @@ nav = [
   ] },
   { "Reference" = [
     { "Quick lookup" = "reference/index.md" },
+    { "Model credits and resources" = "reference/model-credits.md" },
     { "Commands" = "reference/commands.md" },
     { "Endpoints" = "reference/endpoints.md" },
     { "Configuration" = "reference/settings.md" },

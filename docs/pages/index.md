@@ -20,6 +20,7 @@ Binary Star runs local LLMs on two [MINISFORUM MS-S1 MAX mini PCs](start/hardwar
 | --- | --- |
 | Build a lab | [Prepare the hardware](start/hardware.md) → [Run one box](start/one-box.md) → [Connect both](start/two-nodes.md) |
 | Start a chat | [Choose a model](guides/choosing.md) · [Use chat and tools](guides/chat.md) · [See what temporary chats keep](guides/temporary-chats.md) |
+| Find a model’s source | [Model credits, checkpoints and adapters](reference/model-credits.md) |
 | Work with code | [Connect an app](guides/clients.md) · [Use the models’ terminal](guides/terminal.md) · [Check tool permissions](guides/chat.md#tool-approvals) |
 | Make something | [Generate or edit images](guides/images.md) · [Make a video with sound](guides/video.md) · [Make a song](guides/music.md) · [Export a reply](guides/chat.md#export-buttons) |
 | Manage a running lab | [Open the hub](guides/hub.md) · [Get more models](guides/models.md) · [Set up monitoring](operations/monitoring.md) · [Review updates](operations/updates.md) |

@@ -40,6 +40,8 @@ Open WebUI grants access per connection. The separate `binarystar-video-nsfw` co
 
 ## Models and licenses
 
+See [video model credits](../reference/model-credits.md#video-and-music) for the original releases, distilled checkpoints and adapters.
+
 **License.** MiniMax H3's license (the MiniMax H3 Community License) covers use only outside its "Excluded Territories": the United States, the European Union, the United Kingdom and South Korea. In those it grants no right to use the model or what it makes, even privately; MiniMax offers separate licenses.
 
 Check where you are before running `pull.sh video` or `pull.sh video-nsfw`. Organizations making over $20M a year need MiniMax's written permission, and a commercial product must show "MiniMax H3". LTX-2.5 is under the LTX-2.x Community License, which has no such country list (only the usual sanctions clause): free to use, also commercially, for organizations making under $10M a year; larger ones need a paid license from Lightricks.

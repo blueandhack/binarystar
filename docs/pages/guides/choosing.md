@@ -28,6 +28,8 @@ Use `qwen4-35b-a3b-pollux` or `qwen4-35b-pollux` to stay on pollux. The Pi model
 
 ## Which model is which
 
+See [model credits and resources](../reference/model-credits.md#chat-and-coding) for the original model cards, fine-tunes and conversions behind each API ID.
+
 In an app, the model is its id (`"model": "qwen4-35b-a3b"`); `GET http://pollux:4000/v1/models` with the app's key lists them all. The hub’s **Connect** page shows every id beside its name, what it is for, its context and whether it is loaded, with a button to copy the id.
 
 The names and one-line descriptions live in the llama-swap configs (`name`, `description` in `llm/config/*.yaml`), so llama-swap's page, the hub and the chat page all show the same ones. `make gateway` (or `make webui-models` after a change) copies them into Open WebUI with each box's mark as the model's icon (`gateway/open-webui/brand/model-icons`), sorts the menu, makes `qwen4-35b-a3b` the default for new chats unless another default was already chosen, and hides the embedding, reranking and helper models from the menu.

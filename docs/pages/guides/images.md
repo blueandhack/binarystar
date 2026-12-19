@@ -82,6 +82,8 @@ Clicking a picture in a chat opens Binary Star's viewer instead of Open WebUI's 
 
 ## Model loading and downloads
 
+For the model cards and conversions behind each download, see [image model credits](../reference/model-credits.md#images).
+
 An image model unloads after 15 idle minutes. It stays loaded beside pollux's chat model and the other image models as long as they fit in pollux's memory (see [Sharing memory](../architecture/memory.md)): Qwen4 with any one image model, gpt-oss-120b with Z-Image, UnCanny or Ideogram.
 
 Otherwise it takes the place of what it doesn't fit beside, image models first. The hub's model list has **Load** and **Unload** buttons for the image models, so a picture can be ready before you ask for it, or its memory freed at once; the same buttons work from either box's hub.

@@ -75,4 +75,6 @@ Open the [homepage](http://127.0.0.1:8000/) or [handbook](http://127.0.0.1:8000/
 
 ## License
 
+Built by [yujia.dev](https://yujia.dev/) · [Model credits and resources](docs/pages/reference/model-credits.md)
+
 [MIT](LICENSE) covers this repository. The models, llama.cpp, llama-swap, Loom, Halogen, LiteLLM, Open WebUI and Grafana retain their own licenses. Halogen is proprietary and free to use under its own EULA.
