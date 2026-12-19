@@ -46,6 +46,9 @@ READS = {
     "lab_status", "list_models",
     # The assistant's mail tools (gateway/assistant.py): Gmail with a read-only permission
     "mail_unread", "mail_search", "mail_read",
+    # Its watcher: looking at it, turning it back on, a check now (its pushes are capped), and what it held
+    # for the brief, which the brief reads and empties with nobody there to press Allow
+    "watcher_status", "watcher_resume", "watcher_check_now", "watcher_held",
 }
 # Messages only the user receives: a notification on their own phone (gateway/assistant.py's
 # send_push, which caps them per hour and links only to the chat page). A scheduled brief has nobody
@@ -58,6 +61,9 @@ ALWAYS_ASK = {
     "update_memory", "manage_note", "manage_task", "manage_calendar_event",
     "send_message", "create_tool", "create_skill", "update_skill_files", "manage_model",
     "manage_automation", "send_user_terminal_input",
+    # The assistant's watcher: pausing it or changing what it notifies about. Mail is written by other
+    # people, and a message must not be able to silence it.
+    "watcher_pause", "watcher_settings", "watcher_rules",
 }
 
 SYSTEM = """You review one tool call that an AI assistant wants to make for a user, before it runs.

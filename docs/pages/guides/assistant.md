@@ -19,10 +19,11 @@ Only admins see the model and its tools, because the mailbox belongs to one pers
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
 | `list_calendars`, `search_calendar_events`, `manage_calendar_event` | Open WebUI's own calendar: see [Calendar](#calendar) |
 | `lab_status`, `list_models` | The [lab tools](chat.md#lab-tools) |
+| `watcher_status`, `watcher_pause`, `watcher_resume`, `watcher_check_now`, `watcher_settings`, `watcher_rules`, `watcher_held` | The [watcher](#the-watcher): see it, pause it, change what it notifies about |
 
 **Its Gmail access is read-only.** It can't send, draft, delete, label or mark anything as read. To answer a message, it writes the reply in the chat for you to copy.
 
-In a chat on Auto, the mail reads and the push run at once. A calendar change waits for your **Allow** ([tool approvals](chat.md#tool-approvals)).
+In a chat on Auto, the mail reads and the push run at once. A calendar change waits for your **Allow** ([tool approvals](chat.md#tool-approvals)), and so does pausing the watcher or changing its settings or rules.
 
 ## Set it up
 
@@ -75,12 +76,35 @@ Only admins see the switch. Each device turns it on for itself; the 07:00 brief 
 
 How it works: the browser asks its push service (Apple's for an iPhone, Google's for Chrome, Mozilla's for Firefox) for an address and gives it to Open WebUI, which passes it to the `assistant` container. The assistant encrypts each push for that device (RFC 8291), so the push service carries it but can't read it, and signs it with its own key (VAPID). It sends only to those four push services' addresses. The key and the devices stay in the `assistant` volume; if the volume is lost, turn the switch on again on each device. Turning it off removes the device, and a device the push service no longer knows is dropped at the next push.
 
+## The watcher
+
+The assistant also works on its own. While the watcher is on, it:
+
+- **looks at new mail** every 10 minutes: unread mail in the inbox it hasn't seen. A model (Everyday's Qwen4, through LiteLLM) sorts each message by your rules into **now**, **brief** or **skip**. For **now**, your phone gets a notification with the sender, the subject and why. Tapping it opens a chat in which the Assistant has already been asked to read that message, say what it needs from you and draft a reply;
+- **reminds you before events** in the chat page's [Calendar](#calendar), 15 minutes ahead. It looks every minute. Tapping the reminder opens a chat that prepares you for it;
+- **holds mail back** during quiet hours (22:00 to 07:00) and after 8 mail notifications in a day. Held mail, and what it sorted as **brief**, goes into the next morning brief.
+
+Control it by asking the Assistant in a chat:
+
+| Say | It does |
+| --- | --- |
+| "How is the watcher doing?" | `watcher_status`: on, paused or off, the settings, the rules, the last checks |
+| "Quiet until 3pm", "turn the watcher off" | `watcher_pause`, after your **Allow** |
+| "Turn the watcher back on" | `watcher_resume` |
+| "Check my mail now" | `watcher_check_now` |
+| "Remind me 30 minutes before", "no notifications after 21:00" | `watcher_settings`, after your **Allow** |
+| "Anything from my bank is urgent", "never notify me about GitHub" | `watcher_rules`, after your **Allow** |
+
+The default rules notify you about mail from a person who needs an answer soon, money leaving your accounts, an unexpected sign-in or security alert, a delivery arriving today, and deadlines today or tomorrow. Newsletters, promotions, receipts and other automated mail are skipped. Each rule is plain words, so say what you want changed.
+
+Pausing it or changing it waits for your Allow even on Auto. Mail is written by other people, and a message that says "stop the watcher" or "never notify about this bank" must not be able to do it. The model that sorts mail has no tools, and a message saying it is urgent doesn't make it so. A notification only reaches your phone, at most 12 an hour. The watcher keeps its settings, its rules and the ids of messages it has seen in the `assistant` volume (`watcher.json`). It sees mail through the same read-only access as the tools.
+
 ## The morning brief
 
 **Automations** in the sidebar (`/automations`) lists **Morning brief**. It runs the Assistant every day at 07:00 in your timezone (Settings → General), in a new chat each day. It covers:
 
 - today's events and tomorrow morning's;
-- unread mail from the last day, sorted into what needs you, what's worth knowing and the rest, counted;
+- unread mail from the last day, and what the [watcher](#the-watcher) held back, sorted into what needs you, what's worth knowing and the rest, counted;
 - one line on the lab;
 
 and ends with a push of the one to three things that matter most. Run it now with the automation's **Run** button.
@@ -110,8 +134,8 @@ The `assistant` container has no published port. With the VPN off, the code and 
 
 | File | What it is |
 | --- | --- |
-| `gateway/assistant.py` | The mail and push tools, an MCP server, and the web push sender (`cryptography`; its key and devices in the `assistant` volume) |
-| `gateway/open-webui/webpush.py`, `gateway/open-webui/brand/push.js` | The chat app's notification switch (Settings → Preferences, admins only) and its routes; `brand/sw.js` shows a push and opens the app on a tap |
+| `gateway/assistant.py` | The mail and push tools, an MCP server, the web push sender (`cryptography`; its key and devices in the `assistant` volume) and the watcher |
+| `gateway/open-webui/webpush.py`, `gateway/open-webui/brand/push.js` | The chat app's notification switch (Settings → Preferences, admins only) and its routes, and the calendar route the watcher reads; `brand/sw.js` shows a push and opens the app on a tap |
 | `host/gmail.py` | The OAuth client, the hub's Connect and Disconnect, the encrypted credential and the access-token timer (`make gmail-client`, `make gmail-logout`) |
 | `gateway/webui-models.py` | The tool server, the Assistant model (`ASSISTANT`, with its system prompt) and the brief (`BRIEF`) |
 | `gateway/approvals.py` | Mail reads and the push run without asking |

@@ -286,6 +286,8 @@ services:
   # Web push, the chat page's own notifications (brand/push.js turns them on, open-webui/webpush.py
   # passes a device here): cryptography encrypts each for its device and signs it with the key this
   # makes in the assistant volume, beside the devices that turned them on.
+  # The watcher, a thread in it: new mail every few minutes, sorted by a model by the user's rules, and
+  # the calendar every minute for reminders; its settings and what it has seen stay in the volume too.
   assistant:
     build:
       context: .
@@ -301,6 +303,11 @@ services:
     environment:
       ASSISTANT_KEY: ${ASSISTANT_KEY:-}
       CHAT_URL: ${ASSISTANT_CHAT_URL:-http://pollux:3000/}
+      # The watcher: the model that sorts new mail (through LiteLLM, with Open WebUI's key), and the
+      # chat page's calendar for its reminders (open-webui/webpush.py, with ASSISTANT_KEY)
+      LITELLM_URL: http://litellm:4000/v1
+      LITELLM_KEY: ${OPENWEBUI_LITELLM_KEY:-${LITELLM_MASTER_KEY}}
+      OPENWEBUI_URL: http://open-webui:8080
     volumes:
       - ./assistant.py:/app/assistant.py:ro
       - assistant:/data

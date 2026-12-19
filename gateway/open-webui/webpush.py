@@ -13,14 +13,23 @@ POST /api/binarystar/push/remove  admins: {"subscription": {"endpoint": ...}}
 POST /api/binarystar/push/test    admins: a test notification to that device only
 POST /api/binarystar/push/report  admins: {"device", "note"}: what went wrong on a device, into this log
 
+And one route the other way, for the assistant's watcher (its meeting reminders), with ASSISTANT_KEY:
+
+GET  /api/binarystar/assistant/events?minutes=N   the first admin's calendar events starting in the
+                                                  next N minutes (the chat page's Calendar, its
+                                                  subscriptions included; repeats expanded; no
+                                                  Scheduled Tasks runs)
+
 Copied into Open WebUI by patch.py.
 """
+import hmac
 import json
 import os
+from datetime import datetime, timedelta, timezone
 import urllib.error
 import urllib.request
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
@@ -72,3 +81,27 @@ async def push_change(action: str, form: Device, user=Depends(get_admin_user)):
     if action not in ("add", "remove", "test"):
         raise HTTPException(404, "no such action")
     return await run_in_threadpool(_call, f"/push/{action}", form.model_dump(exclude={"note"}))
+
+
+@router.get("/api/binarystar/assistant/events")
+async def assistant_events(request: Request, minutes: int = 30):
+    key = os.environ.get("BINARYSTAR_ASSISTANT_KEY", "")
+    got = request.headers.get("authorization") or ""
+    if not key or not hmac.compare_digest(got.encode(), f"Bearer {key}".encode()):
+        raise HTTPException(403, "the assistant's key only")
+    from open_webui.models.users import Users
+    from open_webui.routers.calendar import SCHEDULED_TASKS_CALENDAR_ID, get_events
+
+    owner = await Users.get_super_admin_user()
+    if not owner:
+        return {"events": []}
+    now = datetime.now(timezone.utc)
+    end = now + timedelta(minutes=max(1, min(minutes, 24 * 60)))
+    found = await get_events(request, now.isoformat(), end.isoformat(), None, owner)
+    out = []
+    for e in found:
+        e = e if isinstance(e, dict) else e.model_dump()
+        if e.get("calendar_id") == SCHEDULED_TASKS_CALENDAR_ID or e.get("is_cancelled"):
+            continue
+        out.append({k: e.get(k) for k in ("id", "title", "start_at", "end_at", "all_day", "location")})
+    return {"events": out}
