@@ -57,6 +57,11 @@ WORDS = {"picture": ("Making the picture", "Picture made{by} in {t}", "The pictu
          "edit": ("Changing the picture", "Picture changed{by} in {t}", "The change stopped after {t}{on}"),
          "video": ("Making the video", "Video made{by} in {t}", "The video stopped after {t}{on}"),
          "song": ("Making the song", "Song made{by} in {t}", "The song stopped after {t}{on}")}
+# The end line of the second and later job of a kind in one reply counts them all, timed from the first's
+# start: "4 pictures made by Qwen-Image 2.1 in 1 min 20 s", not only the last picture's 18 s.
+SEVERAL = {"picture": "{n} pictures made{by} in {t}", "edit": "{n} pictures changed{by} in {t}",
+           "video": "{n} videos made{by} in {t}", "song": "{n} songs made{by} in {t}"}
+DONE = {}               # (message id, kind) -> (jobs done, the first one's start), the newest few replies
 
 try:
     TIMINGS = json.loads(FILE.read_text())
@@ -140,10 +145,20 @@ class Job:
                 "left": None if left is None else round(left),
                 "percent": self.shown if left is not None or self.shown else None}
 
-    def words(self, which, elapsed):
+    def words(self, which, elapsed, n=1):
         m = self.model
-        return WORDS[self.kind][which].format(t=duration(elapsed), by=f" by {m}" if m else "",
-                                              on=f" ({m})" if m else "")
+        text = SEVERAL[self.kind] if which == 1 and n > 1 else WORDS[self.kind][which]
+        return text.format(t=duration(elapsed), n=n, by=f" by {m}" if m else "", on=f" ({m})" if m else "")
+
+    def done(self):
+        """How many jobs of this kind this reply has finished, this one included, and since when."""
+        if not self.message:
+            return 1, self.start
+        n, first = DONE.pop((self.message, self.kind), (0, self.start))
+        DONE[(self.message, self.kind)] = (n + 1, first)
+        while len(DONE) > 64:
+            DONE.pop(next(iter(DONE)))
+        return n + 1, first
 
     async def say(self, description, done):
         try:
@@ -188,7 +203,8 @@ def timed(kind, key_of):
                 raise
             else:
                 job.remember()
-                await job.say(job.words(1, time.monotonic() - job.start), True)
+                n, first = job.done()
+                await job.say(job.words(1, time.monotonic() - (first if n > 1 else job.start), n), True)
                 return out
             finally:
                 JOB.reset(token)

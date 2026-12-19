@@ -207,6 +207,26 @@ html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-
 .bstar-progress-text span{white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.bstar-progress-bar span{transition:none}.bstar-progress-running .bstar-progress-bar span{animation:none;left:0;width:100%;opacity:.35}}
 
+/* The pictures in a reply. Open WebUI shows each at the chat's full width, one under another: four
+   portrait pictures were 3,000 px of scrolling, and one was taller than the window.
+   - One picture: at most three quarters of the window's height.
+   - Several (and no video or song in the row): a grid, 2 across for two or four, else 3; 2 on a phone.
+     Each keeps its own shape (nothing cropped) and its number, in the corner in mono, so "change the
+     third one" points at what you see. A click opens the viewer (image-viewer.js) at that picture. */
+.chat-assistant .flex-wrap.gap-2>div:only-child img[data-cy=image]{max-height:75dvh;width:auto}
+.chat-assistant .flex-wrap.gap-2:has(>div:nth-child(2) img[data-cy=image]):not(:has(video,audio,iframe)){
+ display:grid;grid-template-columns:repeat(var(--bstar-cols,3),minmax(0,1fr));gap:8px;align-items:start;overflow:visible;counter-reset:bstar-pic}
+.chat-assistant .flex-wrap.gap-2:is(:has(>div:nth-child(2):last-child),:has(>div:nth-child(4):last-child)){--bstar-cols:2}
+@media (max-width:767px){.chat-assistant .flex-wrap.gap-2{--bstar-cols:2}}
+.chat-assistant .flex-wrap.gap-2:has(>div:nth-child(2) img[data-cy=image])>div:has(img[data-cy=image]){
+ position:relative;min-width:0;counter-increment:bstar-pic}
+.chat-assistant .flex-wrap.gap-2:has(>div:nth-child(2) img[data-cy=image])>div:has(img[data-cy=image])::before{
+ content:counter(bstar-pic);position:absolute;top:0;left:0;z-index:1;min-width:22px;height:22px;padding:0 6px;
+ font:500 11px/22px var(--font-mono);text-align:center;background:var(--app-bg);color:var(--app-fg);pointer-events:none}
+.chat-assistant .flex-wrap.gap-2:has(>div:nth-child(2) img[data-cy=image]) :is(.w-fit:has(>button>img),button:has(>img[data-cy=image])){display:block;width:100%}
+.chat-assistant .flex-wrap.gap-2:has(>div:nth-child(2) img[data-cy=image]) img[data-cy=image]{display:block;width:100%;height:auto;max-height:none}
+.chat-assistant .flex-wrap.gap-2:has(>div:nth-child(2) img[data-cy=image]) button:has(>img[data-cy=image]):is(:hover,:focus-visible)>img{outline:1px solid var(--app-fg);outline-offset:-1px}
+
 /* Activity on the home screen: a section head with a 1px ink rule, hairlines between rows. */
 div:has(>#activity-heading){padding-bottom:6px;border-bottom:1px solid var(--bstar-ink);margin-bottom:0}
 #activity-heading,[aria-label="Chat history"] h2,[aria-label="Chat history"] h2 *{color:var(--bstar-ink)!important}
