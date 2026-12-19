@@ -11,7 +11,11 @@ LLM     = docker compose -f llm/compose.yaml --env-file .env
 # With NORDVPN_PRIVATE_KEY in .env, the chat page's tools go out through NordVPN (gateway/compose.vpn.yaml),
 # unless the hub's VPN switch wrote off to gateway/state/vpn (host/vpn.py).
 VPN_ON  = $(if $(NORDVPN_PRIVATE_KEY),$(if $(filter off,$(shell cat gateway/state/vpn 2>/dev/null)),,on))
-GATEWAY = docker compose -f gateway/compose.yaml $(if $(VPN_ON),-f gateway/compose.vpn.yaml) --env-file .env
+# With PRIVATE_EXIT_PRIVATE_KEY too (make private-exit), a fifth tunnel to your own WireGuard server
+# carries the sites on its list (gateway/compose.private.yaml).
+PRIVATE_ON = $(if $(VPN_ON),$(if $(PRIVATE_EXIT_PRIVATE_KEY),on))
+GATEWAY = docker compose -f gateway/compose.yaml $(if $(VPN_ON),-f gateway/compose.vpn.yaml) \
+	$(if $(PRIVATE_ON),-f gateway/compose.private.yaml) --env-file .env
 OPS     = docker compose -f ops/compose.yaml --env-file .env
 MODELS  = docker compose -f models/compose.yaml --env-file .env
 HUB_PEER = $(if $(filter castor,$(NODE)),pollux=http://$(POLLUX_LINK_IP):80,castor=http://$(CASTOR_LINK_IP):80)
@@ -23,7 +27,7 @@ GATEWAY_SHAS = LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16
 	APPROVALS_SHA=$$(sha256sum gateway/approvals.py | cut -c1-16) \
 	ASSISTANT_SHA=$$(sha256sum gateway/assistant.py | cut -c1-16)
 
-.PHONY: help up down restart logs status webui gateway webui-models gmail-client gmail-logout monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply cluster-switch pi-terminal desktop-terminal terminal-tools strix
+.PHONY: help up down restart logs status webui gateway webui-models gmail-client gmail-logout monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply private-exit cluster-switch pi-terminal desktop-terminal terminal-tools strix
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -60,6 +64,7 @@ webui:         ## Phase 1: Open WebUI talking straight to this box's llama-swap
 gateway:       ## Phase 2, on pollux: LiteLLM + Open WebUI in front of both boxes (restarts LiteLLM if litellm.yaml changed)
 	$(if $(NORDVPN_PRIVATE_KEY),docker compose -f gateway/compose.yaml -f gateway/compose.vpn.yaml --env-file .env build tunnel-1 vpn-search)
 	@mkdir -p $(MODELS_DIR)/binarystar/poses   # the Pose picker's pictures (models/pull.sh poses), for Open WebUI
+	@mkdir -p gateway/state/private-exit       # the private exit's sites (the hub writes them)
 	$(GATEWAY_SHAS) $(GATEWAY) up -d --build --remove-orphans
 	-python3 gateway/webui-models.py
 	-@LITELLM_MASTER_KEY=$(LITELLM_MASTER_KEY) ./gateway/pi-terminal.sh
@@ -87,6 +92,10 @@ cluster-switch: ## on each box: the hub's Cluster row, DeepSeek mode on both box
 
 vpn-switch:    ## on pollux: the hub's VPN switch, and the tunnels' moves to new servers (once; again after UNITS change)
 	sudo ./host/vpn.py install
+
+private-exit:  ## on pollux: your own WireGuard server as the private exit: make private-exit < pollux.conf (ARGS=--remove)
+	@python3 host/vpn.py private-exit $(ARGS)
+	@$(MAKE) --no-print-directory gateway hub
 
 vpn-apply:     # what the switch runs (host/vpn.py): the tools and Open WebUI's resolver, with or without the VPN
 	$(GATEWAY) up -d --no-build --remove-orphans resolver searxng playwright jupyter open-terminal

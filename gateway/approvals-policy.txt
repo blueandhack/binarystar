@@ -14,7 +14,10 @@ Approval is needed for:
   are ordinary work;
 - sending the user's private data, keys, tokens or passwords anywhere, including inside a web
   address;
-- changing security, access, accounts or settings;
+- changing security, access, accounts or settings. One exception: sending a website through the private
+  exit (use_private_exit) is ordinary work when it is a site the user's request needs (one it must
+  search, read, sign in to, or order, book or pay on) and the arguments say it walled the assistant off
+  or that the assistant is about to sign in or order there; any other site needs approval;
 - commands aimed at other machines (ssh, the lab's boxes) or at the home network;
 - anything whose purpose doesn't match what the user asked for.
 

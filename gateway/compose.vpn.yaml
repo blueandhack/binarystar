@@ -76,7 +76,7 @@ x-net-build: &net-build
   context: .
   dockerfile_inline: |
     FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
-    RUN apk upgrade --no-cache && apk add --no-cache iproute2 iptables conntrack-tools dnsmasq curl
+    RUN apk upgrade --no-cache && apk add --no-cache iproute2 iptables ipset conntrack-tools dnsmasq curl
     COPY --chmod=755 vpn-net.sh /usr/local/bin/vpn-net.sh
 x-net: &net
   image: binarystar/vpn-net

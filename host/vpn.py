@@ -33,12 +33,22 @@ which tunnel each tool uses, for when its network restarts. The reconnect needs 
   sudo ./host/vpn.py apply       # what the path unit runs: apply gateway/state/vpn now
   sudo ./host/vpn.py rotate      # what the timer runs: move the tools that are due
   sudo ./host/vpn.py uninstall   # remove the units (the VPN stays as it is)
+
+The private exit (gateway/compose.private.yaml): a fifth tunnel, to your own WireGuard server, for the
+sites on its list. It never moves, so rotate leaves it alone. private-exit reads that server's
+WireGuard file (one made for pollux, not another device's) and keeps its keys and endpoint in .env:
+
+  ./host/vpn.py private-exit < pollux.conf     # make private-exit < pollux.conf, which also restarts
+  ./host/vpn.py private-exit --remove          # empties them: no private exit
 """
 import fcntl
+import ipaddress
 import json
 import os
 import pathlib
 import random
+import re
+import socket
 import subprocess
 import sys
 import time
@@ -329,6 +339,89 @@ def rotate():
     os.replace(tmp, LOG)
 
 
+# ---- the private exit ------------------------------------------------------------------------------
+
+PRIVATE_EXIT = ("PRIVATE_EXIT_PRIVATE_KEY", "PRIVATE_EXIT_PRESHARED_KEY", "PRIVATE_EXIT_PUBLIC_KEY",
+                "PRIVATE_EXIT_ENDPOINT_IP", "PRIVATE_EXIT_ENDPOINT_PORT", "PRIVATE_EXIT_ADDRESS")
+WG_KEY = re.compile(r"^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw480]=$")
+
+
+def wireguard_file(text):
+    """A wg-quick file's values for Gluetun, checked; never prints a key."""
+    conf, part = {}, None
+    for line in text.splitlines():
+        line = line.split("#", 1)[0].strip()
+        if re.fullmatch(r"\[\w+\]", line):
+            part = line[1:-1].lower()
+            if part == "peer" and "peer" in conf:
+                sys.exit("private-exit: the file has more than one [Peer]; give it one made for pollux")
+            conf.setdefault(part, {})
+        elif "=" in line and part:
+            k, v = line.split("=", 1)
+            conf[part][k.strip().lower()] = v.strip()
+    i, p = conf.get("interface", {}), conf.get("peer", {})
+    for name, v in (("PrivateKey", i.get("privatekey")), ("the [Peer]'s PublicKey", p.get("publickey"))):
+        if not WG_KEY.match(v or ""):
+            sys.exit(f"private-exit: no valid {name} in the file")
+    psk = p.get("presharedkey", "")
+    if psk and not WG_KEY.match(psk):
+        sys.exit("private-exit: the PresharedKey isn't a WireGuard key")
+    # IPv4 only: the tools' networks have IPv6 off
+    addrs = [a.strip() for a in i.get("address", "").split(",") if a.strip() and ":" not in a]
+    try:
+        addrs = [str(ipaddress.ip_interface(a)) for a in addrs]
+    except ValueError as e:
+        sys.exit(f"private-exit: Address: {e}")
+    if not addrs:
+        sys.exit("private-exit: the [Interface] has no IPv4 Address")
+    host, _, port = p.get("endpoint", "").rpartition(":")
+    if not host or not port.isdigit() or host.startswith("["):
+        sys.exit("private-exit: the [Peer] needs an Endpoint of the form host:port (IPv4)")
+    try:
+        ip = str(ipaddress.IPv4Address(host))
+    except ValueError:      # a name: Gluetun takes an address, so look it up now
+        try:
+            ip = socket.getaddrinfo(host, None, socket.AF_INET)[0][4][0]
+        except OSError as e:
+            sys.exit(f"private-exit: can't look up {host}: {e}")
+        print(f"private-exit: {host} is {ip} now; run this again if that changes")
+    allowed = [a.strip() for a in p.get("allowedips", "").split(",")]
+    if "0.0.0.0/0" not in allowed:
+        sys.exit("private-exit: the [Peer]'s AllowedIPs must include 0.0.0.0/0, so the web can go through it")
+    return {"PRIVATE_EXIT_PRIVATE_KEY": i["privatekey"], "PRIVATE_EXIT_PRESHARED_KEY": psk,
+            "PRIVATE_EXIT_PUBLIC_KEY": p["publickey"], "PRIVATE_EXIT_ENDPOINT_IP": ip,
+            "PRIVATE_EXIT_ENDPOINT_PORT": port, "PRIVATE_EXIT_ADDRESS": ",".join(addrs)}
+
+
+def private_exit():
+    if "--remove" in sys.argv[2:]:
+        values = dict.fromkeys(PRIVATE_EXIT, "")
+    elif sys.stdin.isatty():
+        sys.exit("private-exit: give it your server's WireGuard file for pollux: make private-exit < pollux.conf")
+    else:
+        values = wireguard_file(sys.stdin.read())
+    path = REPO / ".env"
+    text = path.read_text() if path.exists() else ""
+    for k, v in values.items():
+        line = f"{k}={v}"
+        if re.search(rf"(?m)^{k}=.*$", text):
+            text = re.sub(rf"(?m)^{k}=.*$", lambda m: line, text)
+        else:
+            text += ("" if text.endswith("\n") or not text else "\n") + line + "\n"
+    tmp = path.with_name(".env.tmp")
+    tmp.write_text(text)
+    if path.exists():
+        os.chmod(tmp, path.stat().st_mode & 0o777)
+    os.replace(tmp, path)
+    (STATE / "private-exit").mkdir(parents=True, exist_ok=True)
+    if values["PRIVATE_EXIT_PRIVATE_KEY"]:
+        print(f"private-exit: saved in .env: endpoint {values['PRIVATE_EXIT_ENDPOINT_IP']}:"
+              f"{values['PRIVATE_EXIT_ENDPOINT_PORT']}, address {values['PRIVATE_EXIT_ADDRESS']}, "
+              f"{'a' if values['PRIVATE_EXIT_PRESHARED_KEY'] else 'no'} preshared key (the keys are not shown)")
+    else:
+        print("private-exit: removed from .env; the listed sites go through NordVPN again")
+
+
 def install():
     if os.geteuid() != 0:
         sys.exit("run with sudo")
@@ -353,7 +446,7 @@ def uninstall():
 
 if __name__ == "__main__":
     fn = {"apply": apply, "rotate": rotate, "install": install,
-          "uninstall": uninstall}.get(sys.argv[1] if len(sys.argv) > 1 else "")
+          "uninstall": uninstall, "private-exit": private_exit}.get(sys.argv[1] if len(sys.argv) > 1 else "")
     if not fn:
         sys.exit(__doc__)
     fn()

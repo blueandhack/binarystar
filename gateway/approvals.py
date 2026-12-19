@@ -55,7 +55,7 @@ READS = {
     "list_processes", "get_process_status", "read_user_terminal", "browser_tabs", "browser_snapshot",
     "browser_screenshot", "desktop_screenshot",
     # The lab's MCP tools (hub/hub.py)
-    "lab_status", "list_models",
+    "lab_status", "list_models", "private_exit_sites",
     # The assistant's mail tools (gateway/assistant.py): Gmail with a read-only permission
     "mail_unread", "mail_search", "mail_read",
     # Its watcher: looking at it, turning it back on, a check now (its pushes are capped), and what it held

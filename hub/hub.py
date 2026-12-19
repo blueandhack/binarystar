@@ -61,6 +61,24 @@ VPN = os.environ.get("VPN") == "yes"
 VPN_TUNNELS = [("vpn-search", "search", "10.77.10.53"), ("vpn-read", "page reading", "10.77.10.54"),
                ("vpn-code", "code", "10.77.10.55")]
 VPN_STATE = pathlib.Path("/vpn-state/vpn")
+# The private exit (gateway/compose.private.yaml): a fifth tunnel, to the owner's own WireGuard server,
+# for the sites on its list. The hub keeps the list (the models' use_private_exit tool and the Private
+# exit row write it); each tool's network reads it every 5 s (gateway/vpn-net.sh).
+PRIVATE_EXIT = VPN and os.environ.get("PRIVATE_EXIT") == "yes"
+PX_SITES = pathlib.Path("/vpn-state/private-exit/sites")
+PX_CTL = "10.77.10.60"       # tunnel-private's control server
+PX_MAX = 100
+# Names the list refuses: the lab's own, and suffixes under which anyone has a name (the whole of
+# github.io would take every site there along).
+PX_LOCAL = (".local", ".lan", ".home", ".internal", ".arpa", ".ts.net", ".localhost", ".test", ".invalid")
+PX_SHARED = {"co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "co.jp", "ne.jp", "com.cn", "com.br",
+             "co.nz", "co.in", "com.mx", "co.kr", "com.tw", "com.hk", "com.sg", "github.io", "gitlab.io",
+             "herokuapp.com", "vercel.app", "netlify.app", "pages.dev", "workers.dev", "web.app",
+             "firebaseapp.com", "appspot.com", "blogspot.com", "cloudfront.net", "amazonaws.com",
+             "azurewebsites.net", "fly.dev", "onrender.com", "ngrok.io", "ngrok-free.app"}
+# The tools' networks (compose.vpn.yaml): Playwright and SearXNG fetch pages from anywhere, so
+# whatever they send to /mcp may not write the list.
+TOOL_NETS = {"10.77.10.53", "10.77.10.54", "10.77.10.55"}
 VPN_ROTATE = pathlib.Path("/vpn-state/rotate/vpn.json")
 # The Upgrades section: host/upgrades.py lists what is waiting with a verdict for each, and does what a
 # button asks as root (the hub writes a request and never gets Docker or the repo).
@@ -838,6 +856,33 @@ TOOLS = [
                     "and whether it is loaded now. Loading a model that isn't loaded takes 5-60 seconds.",
      "inputSchema": {"type": "object", "properties": {}}},
 ]
+# Only on the box with the private exit (PRIVATE_EXIT).
+PX_TOOLS = [
+    {"name": "use_private_exit",
+     "description": "Send one website through the private exit: the user's own server, whose address sites trust, "
+                    "instead of the rotating NordVPN addresses that web search, page reading, the terminal and its "
+                    "browser use. Use it when a site walls you off: a CAPTCHA or 'verify you are human' page, a "
+                    "Cloudflare or bot check, 403 or 429 'access denied', 'unusual activity', or a sign-in that asks "
+                    "to confirm a new device. Use it also before signing in, ordering, booking or paying on a site, "
+                    "so the account always sees one steady address. Not for searching or for sites that work. The "
+                    "site and all its subdomains move within 5 seconds and stay until removed; then reload the page. "
+                    "If the page still fails, or parts of it don't load, add the domain they come from too (a "
+                    "separate sign-in or checkout domain).",
+     "inputSchema": {"type": "object", "properties": {
+         "site": {"type": "string", "description": "The site's domain, e.g. example.com (a web address works too)."},
+         "reason": {"type": "string", "description": "What walled you off, or what you are about to do there."}},
+         "required": ["site"]}},
+    {"name": "stop_private_exit",
+     "description": "Take a website off the private exit: it goes through the rotating NordVPN addresses again.",
+     "inputSchema": {"type": "object", "properties": {
+         "site": {"type": "string", "description": "The site's domain, as private_exit_sites lists it."}},
+         "required": ["site"]}},
+    {"name": "private_exit_sites",
+     "description": "The websites that go through the private exit (the user's own server) instead of NordVPN, "
+                    "and whether the private exit is up.",
+     "inputSchema": {"type": "object", "properties": {}}},
+]
+PX_WRITES = {"use_private_exit", "stop_private_exit"}
 
 
 def lab_status():
@@ -884,8 +929,141 @@ def list_models():
     return "\n".join(lines)
 
 
-def mcp(msg):
-    """One JSON-RPC message in, its answer out (None for a notification)."""
+def px_sites():
+    """The private exit's list: [{site, t, by, why}], oldest first."""
+    out = []
+    try:
+        for line in PX_SITES.read_text().splitlines():
+            f = line.split("\t")
+            if f and f[0]:
+                out.append({"site": f[0], "t": int(f[1]) if len(f) > 1 and f[1].isdigit() else 0,
+                            "by": f[2] if len(f) > 2 else "", "why": f[3] if len(f) > 3 else ""})
+    except OSError:
+        pass
+    return out
+
+
+def px_save(sites):
+    PX_SITES.parent.mkdir(parents=True, exist_ok=True)
+    tmp = PX_SITES.with_suffix(".tmp")
+    tmp.write_text("".join(f"{x['site']}\t{x['t']}\t{x['by']}\t{x['why']}\n" for x in sites))
+    tmp.chmod(0o644)
+    os.replace(tmp, PX_SITES)
+
+
+def px_name(site):
+    """A site as the list keeps it (example.com), or ValueError saying why not."""
+    s = (site or "").strip().lower()
+    s = re.sub(r"^[a-z][a-z0-9+.-]*://", "", s)
+    s = re.split(r"[/?#]", s, 1)[0].rsplit("@", 1)[-1]
+    s = re.sub(r":\d+$", "", s).strip(".")
+    s = re.sub(r"^(\*\.|www\.)", "", s)
+    try:
+        s = s.encode("idna").decode() if s else s
+    except UnicodeError:
+        raise ValueError(f"{site!r} isn't a domain")
+    if not s:
+        raise ValueError("give a domain, e.g. example.com")
+    try:
+        ipaddress.ip_address(s)
+    except ValueError:
+        pass
+    else:
+        raise ValueError("give the site's domain, not an address")
+    if (len(s) > 253 or "." not in s
+            or not re.fullmatch(r"([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}", s) or s.split(".")[-1].isdigit()):
+        raise ValueError(f"{site!r} isn't a domain")
+    if s.endswith(PX_LOCAL) or s.split(".")[0] in ("castor", "pollux") and s.count(".") == 1:
+        raise ValueError(f"{s} is a name inside the home network, not a website")
+    if s in PX_SHARED:
+        raise ValueError(f"{s} is shared by many sites; give the site's own name under it")
+    return s
+
+
+def px_change(action, site, by="you", why=""):
+    """Add a site to the private exit's list or take one off: (code, answer)."""
+    if not PRIVATE_EXIT:
+        return 404, {"error": "no private exit on this box"}
+    try:
+        name = px_name(site)
+    except ValueError as e:
+        return 400, {"error": str(e)}
+    sites = px_sites()
+    have = next((x for x in sites if x["site"] == name), None)
+    if action == "add":
+        if have:
+            return 200, {"ok": True, "site": name, "already": True}
+        if any(name.endswith("." + x["site"]) for x in sites):
+            return 200, {"ok": True, "site": name, "already": True}
+        if len(sites) >= PX_MAX:
+            return 409, {"error": f"the list holds {PX_MAX} sites; remove some first"}
+        why = re.sub(r"\s+", " ", why or "").strip()[:160]
+        sites = [x for x in sites if not x["site"].endswith("." + name)]   # example.com covers shop.example.com
+        sites.append({"site": name, "t": int(time.time()), "by": by, "why": why})
+    elif action == "remove":
+        if not have:
+            return 404, {"error": f"{name} isn't on the list"}
+        sites = [x for x in sites if x is not have]
+    else:
+        return 400, {"error": "action is add or remove"}
+    px_save(sites)
+    return 200, {"ok": True, "site": name}
+
+
+def px_status():
+    """The private exit: its tunnel's state and exit, and the list; None on a box without it."""
+    if not PRIVATE_EXIT:
+        return None
+    out = {"status": None, "sites": px_sites()}
+    if vpn_want() == "off":      # no tunnels: the hub wouldn't get an answer, only wait for one
+        return out
+    try:
+        out["status"] = get_json(f"http://{PX_CTL}:8000/v1/vpn/status", 1)["status"]
+        ip = get_json(f"http://{PX_CTL}:8000/v1/publicip/ip", 1)
+        out.update(ip=ip.get("public_ip"), city=ip.get("city"), country=ip.get("country"))
+    except Exception:
+        pass
+    return out
+
+
+def px_state_text(p):
+    if vpn_want() == "off":
+        return "The VPN is off right now, so every site, listed or not, uses the home connection; the list applies once it is on."
+    if p["status"] == "running" and p.get("ip"):
+        return f"The private exit is up ({', '.join(x for x in (p.get('city'), p.get('country')) if x) or 'connected'})."
+    return "The private exit is down right now: the listed sites can't be reached until it is back (they never fall back to NordVPN or the home connection)."
+
+
+def use_private_exit(site="", reason=""):
+    code, out = px_change("add", site, "model", reason)
+    if code != 200:
+        raise ValueError(out["error"])
+    name, p = out["site"], px_status()
+    head = (f"{name} was already on the private exit." if out.get("already") else
+            f"{name} and its subdomains now go through the private exit, for new connections within 5 seconds.")
+    return (f"{head} {px_state_text(p)} Reload the page (a page already open keeps its old connections until "
+            f"then). If it still walls you off or parts don't load, add the domain they come from with this tool.")
+
+
+def stop_private_exit(site=""):
+    code, out = px_change("remove", site)
+    if code != 200:
+        raise ValueError(out["error"])
+    return f"{out['site']} goes through the rotating NordVPN addresses again, for new connections within 5 seconds."
+
+
+def private_exit_sites():
+    p = px_status()
+    lines = [px_state_text(p)]
+    lines += [f"{x['site']} (added by {'the model' if x['by'] == 'model' else 'the user'}"
+              f"{', ' + time.strftime('%Y-%m-%d', time.localtime(x['t'])) if x['t'] else ''}"
+              f"{': ' + x['why'] if x['why'] else ''})" for x in p["sites"]] or ["No sites on the list."]
+    return "\n".join(lines)
+
+
+def mcp(msg, may_write=True):
+    """One JSON-RPC message in, its answer out (None for a notification). may_write: the request may
+    change the private exit's list (it came from Open WebUI, not from a tool that fetches web pages)."""
     method, mid, params = msg.get("method"), msg.get("id"), msg.get("params") or {}
     if mid is None:
         return None
@@ -895,13 +1073,21 @@ def mcp(msg):
     elif method == "ping":
         result = {}
     elif method == "tools/list":
-        result = {"tools": TOOLS}
+        result = {"tools": TOOLS + (PX_TOOLS if PRIVATE_EXIT else [])}
     elif method == "tools/call":
-        fn = {"lab_status": lab_status, "list_models": list_models}.get(params.get("name"))
+        name, args = params.get("name"), params.get("arguments") or {}
+        fns = {"lab_status": lab_status, "list_models": list_models}
+        if PRIVATE_EXIT:
+            fns.update(use_private_exit=use_private_exit, stop_private_exit=stop_private_exit,
+                       private_exit_sites=private_exit_sites)
+        fn = fns.get(name)
         if not fn:
-            return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": f"no tool {params.get('name')}"}}
+            return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": f"no tool {name}"}}
+        if name in PX_WRITES and not may_write:
+            return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32603, "message": "not from here"}}
         try:
-            result = {"content": [{"type": "text", "text": fn()}], "isError": False}
+            kw = {k: str(args[k]) for k in ("site", "reason") if k in args and name in PX_WRITES}
+            result = {"content": [{"type": "text", "text": fn(**kw)}], "isError": False}
         except Exception as e:
             result = {"content": [{"type": "text", "text": f"failed: {e}"}], "isError": True}
     else:
@@ -941,7 +1127,7 @@ def vpn():
     spare = [{"name": k, **v} for k, v in (log.get("pool") or {}).items() if v.get("use") in ("spare", "draining")]
     up = sum(1 for t in tunnels if t["status"] == "running" and t.get("ip"))
     return {"want": vpn_want(), "tunnels": tunnels, "up": up, "any": any(t["status"] for t in tunnels),
-            "moves": log.get("moves", [])[-5:], "spare": spare}
+            "moves": log.get("moves", [])[-5:], "spare": spare, "private": px_status()}
 
 
 def vpn_switch(want):
@@ -966,6 +1152,26 @@ def vpn_switch(want):
     os.replace(tmp, VPN_STATE)
     SNAP["local"] = local()
     return 200, {"ok": True, "want": want}
+
+
+def px_api(action, site, passed_on=False):
+    """The Private exit row's Add and Remove: here, or passed on to the box that has it."""
+    if PRIVATE_EXIT or passed_on or "=" not in PEER:
+        return px_change(action, site)
+    base = PEER.split("=", 1)[1].rstrip("/")
+    req = urllib.request.Request(base + "/api/private-exit", method="POST",
+                                 data=json.dumps({"action": action, "site": site}).encode(),
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            out = r.status, json.load(r)
+    except urllib.error.HTTPError as e:
+        out = e.code, json.load(e)
+    try:
+        SNAP["peer"], SNAP["peer_t"] = get_json(base + "/api/local", 6), time.time()
+    except Exception:
+        pass
+    return out
 
 
 def gmail():
@@ -1342,7 +1548,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.source() == "person":
                 return self.send(403, json.dumps({"error": "the lab tools answer this box's containers only"}), "application/json")
             return self.mcp_call()
-        if path in ("/api/model", "/api/vpn", "/api/upgrade", "/api/cluster"):
+        if path in ("/api/model", "/api/vpn", "/api/upgrade", "/api/cluster", "/api/private-exit"):
             src = self.source()
             key = self.headers.get("X-Hub-Key") or ""
             if not (self.signed_in() or src == "peer"
@@ -1358,6 +1564,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     code, out = vpn_switch(req.get("want"))
                 elif path == "/api/cluster":
                     code, out = cluster_switch(req.get("want"), passed_on=src == "peer")
+                elif path == "/api/private-exit":
+                    code, out = px_api(req.get("action"), req.get("site"), passed_on=src == "peer")
                 elif path == "/api/upgrade":
                     code, out = upgrade(req.get("box"), req.get("id"))
                 else:
@@ -1372,9 +1580,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send(404, "not found", "text/plain")
 
     def mcp_call(self):
+        # Writes only in JSON (a page elsewhere can't send that without a CORS preflight, which this
+        # server doesn't answer), and never from the tools that fetch web pages.
+        may = ((self.headers.get("Content-Type") or "").startswith("application/json")
+               and self.client_address[0].removeprefix("::ffff:") not in TOOL_NETS)
         try:
             msg = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"null")
-            out = [r for r in map(mcp, msg) if r] if isinstance(msg, list) else mcp(msg)
+            out = [r for r in (mcp(m, may) for m in msg) if r] if isinstance(msg, list) else mcp(msg, may)
         except Exception as e:
             out = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": str(e)}}
         if not out:
@@ -1620,6 +1832,19 @@ button.lnk:hover{color:var(--ink);border-bottom-color:var(--ink)}
 button.act{font:600 10.5px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink);background:transparent;border:1px solid var(--ink);height:26px;width:74px;cursor:pointer;transition:background .15s,color .15s}
 button.act:hover{background:var(--ink);color:var(--paper)}button.act:active{transform:translateY(1px)}
 button.act:disabled{color:var(--faint);border-color:var(--faint);background:transparent;cursor:default;transform:none}
+/* The private exit's sites: a dialog over the page (pxDraw) */
+dialog.pxd{width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:1px solid var(--ink);background:var(--paper);color:var(--ink);overflow:hidden;flex-direction:column}
+dialog.pxd[open]{display:flex}dialog.pxd::backdrop{background:rgba(17,17,16,.32)}
+.pxd .pxh{display:flex;justify-content:space-between;align-items:center;gap:12px;flex:none;height:56px;padding:0 20px;border-bottom:1px solid var(--ink)}
+.pxd h4{margin:0;font:800 20px/1 var(--grot);letter-spacing:-.03em;text-transform:uppercase}
+.pxd .pxs{flex:none;margin:0;padding:14px 20px;line-height:1.55;color:var(--ink2);border-bottom:1px solid var(--hair)}
+.pxd .pxl{flex:1 1 auto;min-height:46px;overflow:auto}
+.pxd .pr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;min-height:46px;padding:7px 20px;border-bottom:1px solid var(--hair)}
+.pxd .w{overflow-wrap:anywhere;line-height:1.5}
+.pxd .pxa{display:flex;gap:10px;flex:none;padding:14px 20px 6px}
+.pxd input{flex:1;min-width:0;height:26px;padding:0 10px;font:12px var(--mono);color:var(--ink);background:transparent;border:1px solid var(--ink);border-radius:0}
+.pxd input:focus{outline:2px solid var(--ink);outline-offset:-2px}
+.pxd .pxe{flex:none;margin:0;padding:0 20px 14px;min-height:18px}
 .call{display:grid;grid-template-columns:300px minmax(0,1fr);height:220px;border-bottom:1px solid var(--ink)}
 /* under the chosen model's row (drawModels moves it there): one piece with it */
 .models .call{min-width:900px;background:var(--paper2);box-shadow:inset 3px 0 0 var(--ink);padding-left:21px;border-bottom:1px solid var(--hair)}
@@ -1780,6 +2005,10 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
 <section class="sec"><div class="sh"><span class="no">03</span><h2>Boxes</h2><span class="note cap">the GPU may use 114 GiB of each box's 128 GB</span></div>
  <div class="boxes" id="boxes"></div></section>
 </div>
+<dialog class="pxd" id="pxd" aria-labelledby="pxt"><div class="pxh"><h4 id="pxt">Private exit</h4><button class="act" type="button" data-pxc="1">Close</button></div>
+ <p class="pxs m" id="pxs"></p><div class="pxl" id="pxl"></div>
+ <form class="pxa" id="pxa"><input id="pxi" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="example.com" aria-label="A site to send through the private exit"><button class="act">Add</button></form>
+ <p class="pxe m red" id="pxe"></p></dialog>
 
 <section class="sec" data-pg="containers"><div class="sh"><span class="no">01</span><h2>Containers</h2><span class="note cap" id="cmeta"></span></div>
  <div class="tbl ctrs" id="ctrs"></div></section>
@@ -2273,6 +2502,36 @@ function vpnRow(n){const b=B(n),v=b.vpn,none=t=>`<div class="one m mute">${t}</d
  const btn=VPNP?'<button class="act" disabled>Switching</button>'
   :`<button class="act" data-vpn="${v.want==='off'?'on':'off'}" title="Restarts the chat page's tools (10-30 s); the chat page stays up">${v.want==='off'?'Turn on':'Turn off'}</button>`;
  return `<div class="one m mute" title="${esc(tip)}">${txt}</div><div class="x b">${btn}</div>`}
+// The private exit (gateway/compose.private.yaml): the owner's own WireGuard server, for the sites on its
+// list; everything else keeps NordVPN. Sites opens the list in a dialog over the page: the cards are
+// redrawn every few seconds, which would wipe out a field being typed into, and a dialog moves nothing.
+function pxRow(n){const b=B(n),v=b.vpn,none=t=>`<div class="one m mute">${t}</div><div class="x"></div>`;
+ if(b.down)return none('—');
+ if(!v)return none(n==='pollux'?'needs the VPN · NORDVPN_PRIVATE_KEY':'none · the chat tools run on pollux');
+ const p=v.private;if(!p)return none('not set up · make private-exit');
+ const k=p.sites.length,ns=k+' site'+(k===1?'':'s'),up=p.status==='running'&&p.ip;
+ const tip=(k?p.sites.map(x=>x.site+(x.by==='model'?' · added by the model':'')+(x.why?' · '+x.why:'')).join('\n'):'no sites yet')
+  +'\n\nThese sites go out through your own server, everything else through NordVPN.'+(up?`\n${[p.city,p.country].filter(Boolean).join(', ')} · ${p.ip}`:'');
+ const txt=v.want==='off'?`<span class="ink">off</span><span class="mute"> · the VPN is off · ${ns} waiting</span>`
+  :up?`<span class="ink">on</span><span class="mute"> · ${esc(p.city||'connected')} · ${ns}</span>`
+  :`<span class="red">down · ${ns} can't be reached</span>`;
+ return `<div class="one m mute" title="${esc(tip)}">${txt}</div><div class="x b"><button class="act" data-px="1" title="See and change which sites use it">Sites</button></div>`}
+function pxDraw(){const d=$('pxd');if(!d||!d.open)return;const v=B('pollux').vpn,p=v&&v.private;
+ if(!p){put('pxl','');setText('pxs','No private exit: run make private-exit on pollux.');return}
+ const up=p.status==='running'&&p.ip;
+ setText('pxs',(v.want==='off'?'The VPN is off: every site uses the home connection until it is on. '
+  :up?`Up · ${[p.city,p.country].filter(Boolean).join(', ')} · ${p.ip}. `:'Down: the listed sites can\'t be reached until it is back. ')
+  +'These sites and their subdomains go out through your own server, from search, page reading and the models\' browser; everything else through NordVPN. The models add a site when it walls them off.');
+ put('pxl',pxList(p.sites))}
+const pxList=sites=>sites.length?sites.slice().reverse().map(x=>`<div class="pr"><div><div class="m ink w">${esc(x.site)}</div><div class="m mute w">${x.by==='model'?'added by the model':'added by you'}${x.t?' · '+new Date(x.t*1000).toLocaleDateString():''}${x.why?' · '+esc(x.why):''}</div></div><button class="act" type="button" data-pxr="${esc(x.site)}">Remove</button></div>`).join('')
+ :'<div class="pr"><div class="m mute">No sites yet.</div></div>';
+async function pxSet(action,site,el){setText('pxe','');if(el)el.disabled=true;
+ try{const r=await fetch('/api/private-exit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,site})});if(signin(r))return;
+  const o=await r.json();if(!r.ok){setText('pxe',o.error||'failed');if(el)el.disabled=false;return}
+  if(action==='add')$('pxi').value=''}catch(e){setText('pxe','failed: '+e.message);if(el)el.disabled=false;return}
+ await refresh()}
+document.addEventListener('submit',ev=>{if(ev.target.id!=='pxa')return;ev.preventDefault();const s=$('pxi').value.trim();if(s)pxSet('add',s,null)});
+document.addEventListener('click',ev=>{if(ev.target.id==='pxd')ev.target.close()});   // the backdrop
 async function vpnSet(want,el){el.disabled=true;el.textContent='Switching';VPNP={want,t:Date.now()};
  try{const r=await fetch('/api/vpn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({want})});if(signin(r))return;
   if(!r.ok){VPNP=null;el.textContent=((await r.json()).error||'failed').slice(0,10)}}catch(e){VPNP=null;el.textContent='failed'}setTimeout(refresh,1500)}
@@ -2357,6 +2616,7 @@ function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),dow
   <div class="kv"><span class="k">Downloads</span><div>${d0?`<div class="top m"><span class="ell">${esc(d0.model.split('/').pop())}${dl.length>1?` <span class="mute">+${dl.length-1}</span>`:''}</span><span class="mute">${dlp.toFixed(1)}% of ${gb(d0.total)}${d0.eta?' · '+ago(d0.eta)+' left':''}</span></div>${meter(dlp)}`:'<span class="mute">none</span>'}</div><div class="x"></div></div>
   <div class="kv"><span class="k">Network</span>${net(n)}</div>
   <div class="kv"><span class="k">VPN</span>${vpnRow(n)}</div>
+  <div class="kv"><span class="k">Private exit</span>${pxRow(n)}</div>
   <div class="kv"><span class="k">Gmail</span>${gmailRow(n)}</div>
   <div class="kv"><span class="k">Reminders</span>${remindersRow(n)}</div>
   <div class="kv"><span class="k">Memory</span>${memoryRow(n)}</div>
@@ -2617,7 +2877,10 @@ function copy(t,el){const was=el.textContent,done=()=>{el.textContent='Copied';s
  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).then(done);
  const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();   // plain HTTP: no clipboard API
  try{document.execCommand('copy');done()}finally{ta.remove()}}
-document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-gm],[data-cl],[data-up],[data-tab],[data-copycode],[data-sel],[data-svc],[data-kind],[data-upall],[data-full]');if(!t)return;
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-gm],[data-cl],[data-up],[data-tab],[data-copycode],[data-sel],[data-svc],[data-kind],[data-upall],[data-full],[data-px],[data-pxr],[data-pxc]');if(!t)return;
+ if(t.dataset.px){ev.stopPropagation();setText('pxe','');$('pxd').showModal();return pxDraw()}
+ if(t.dataset.pxc)return $('pxd').close();
+ if(t.dataset.pxr)return pxSet('remove',t.dataset.pxr,t);
  if(t.dataset.full)return fullDiagram(!FULL);
  if(t.dataset.upall){UPALL=!UPALL;try{localStorage.setItem('bstar-upg-all',UPALL?'1':'0')}catch(e){}return drawUpgrades()}
  if(t.dataset.kind){KIND=t.dataset.kind;try{localStorage.setItem('bstar-kind',KIND)}catch(e){}return drawModels()}
@@ -2642,7 +2905,7 @@ const NAME={status:'Status',connect:'Connect',containers:'Containers',upkeep:'Up
 const VIEW={status:()=>{drawKpis();drawDiagram();drawBoxes()},connect:()=>{drawModels();drawEndpoints()},
             containers:()=>drawContainers(),upkeep:()=>{drawUpkeep();drawUpgrades()}};
 let PAGE=VIEW[document.documentElement.dataset.page]?document.documentElement.dataset.page:'status';
-function draw(){drawAttention();VIEW[PAGE]();tick()}
+function draw(){drawAttention();VIEW[PAGE]();pxDraw();tick()}
 function go(pg,push){if(!VIEW[pg])pg='status';if(FULL&&pg!=='status')fullDiagram(false);
  if(pg!==PAGE){PAGE=pg;document.documentElement.dataset.page=pg;
   document.title=(pg==='status'?'':NAME[pg]+' · ')+'Binary Star';

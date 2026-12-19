@@ -12,6 +12,7 @@ services:
       PEER: ${HUB_PEER}
       NAS_HOST: ${NAS_HOST:-}          # the NAS card's link and up/down check
       VPN: ${NORDVPN_PRIVATE_KEY:+yes}  # this box has the chat tools' VPN; yes or empty, never the key
+      PRIVATE_EXIT: ${PRIVATE_EXIT_PRIVATE_KEY:+yes}   # and the private exit (gateway/compose.private.yaml)
       # The sign-in for the hub and the Models page: the password's PBKDF2 hash, set by make password.
       # Empty: nobody can sign in.
       HUB_PASSWORD_HASH: ${HUB_PASSWORD_HASH:-}

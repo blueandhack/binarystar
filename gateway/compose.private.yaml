@@ -1,0 +1,58 @@
+# Added by make gateway after compose.vpn.yaml when PRIVATE_EXIT_PRIVATE_KEY is set in .env and the VPN
+# switch is on: the private exit, a fifth tunnel, to your own WireGuard server (a VPS), whose address
+# sites don't wall off the way they wall off NordVPN's (CAPTCHAs, "unusual sign-in", refused orders).
+#
+# It carries only the sites on its list, gateway/state/private-exit/sites: the chat page's models add a
+# site there when it walls them off, or before signing in or ordering (the hub's use_private_exit tool,
+# hub/hub.py), and the hub's Private exit row shows and edits it. Each tool's network (vpn-net.sh) looks
+# those sites' names up through this tunnel and sends every new connection to their addresses through
+# it, from search, page reading and the models' terminal and browser alike, so a site always sees the
+# one address. Everything else keeps the rotating NordVPN tunnels. It never moves (host/vpn.py leaves
+# it alone) and is never the spare.
+#
+# The kill switch holds: while this tunnel is down, the listed sites can't be reached at all, and
+# nothing goes out the home connection. Its keys and endpoint are in .env (make private-exit).
+services:
+  tunnel-private:
+    image: binarystar/gluetun        # tunnel-1's build (compose.vpn.yaml)
+    pull_policy: never
+    container_name: tunnel-private
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    healthcheck:
+      test: ["CMD-SHELL", "/gluetun-entrypoint healthcheck"]
+      interval: 5s
+      timeout: 5s
+      start_period: 90s
+      retries: 3
+    environment:
+      VPN_SERVICE_PROVIDER: custom
+      VPN_TYPE: wireguard
+      VPN_ENDPOINT_IP: ${PRIVATE_EXIT_ENDPOINT_IP:?set the private exit with make private-exit (see .env.example)}
+      VPN_ENDPOINT_PORT: ${PRIVATE_EXIT_ENDPOINT_PORT:-51820}
+      WIREGUARD_PUBLIC_KEY: ${PRIVATE_EXIT_PUBLIC_KEY:?set the private exit with make private-exit}
+      WIREGUARD_PRIVATE_KEY: ${PRIVATE_EXIT_PRIVATE_KEY}
+      WIREGUARD_PRESHARED_KEY: ${PRIVATE_EXIT_PRESHARED_KEY:-}
+      WIREGUARD_ADDRESSES: ${PRIVATE_EXIT_ADDRESS:?set the private exit with make private-exit}
+      # As the NordVPN tunnels: reading its state and exit address needs no key (gluetun-auth.toml);
+      # anything else does, and code in jupyter and open-terminal can't see it.
+      HTTP_CONTROL_SERVER_AUTH_DEFAULT_ROLE: '{"auth":"apikey","apikey":"${VPN_CONTROL_KEY:?set VPN_CONTROL_KEY in .env (see .env.example)}"}'
+    volumes:
+      - ./gluetun-auth.toml:/gluetun/auth/config.toml:ro
+      - ./gluetun-router-rules.txt:/iptables/post-rules.txt:ro
+    networks:
+      default: {ipv4_address: 10.77.10.60, gw_priority: 1}   # its way out, and the control server
+      vpn-link: {ipv4_address: 10.77.11.15}
+
+  # The tools' networks: the private tunnel's link address, and the list (the hub writes it).
+  vpn-search: &private
+    environment:
+      PRIVATE: 10.77.11.15
+    volumes:
+      - ./state/private-exit:/private:ro
+    depends_on:
+      tunnel-private: {condition: service_started}
+  vpn-read: *private
+  vpn-code: *private
