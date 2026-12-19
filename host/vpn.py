@@ -413,7 +413,6 @@ def private_exit():
     if path.exists():
         os.chmod(tmp, path.stat().st_mode & 0o777)
     os.replace(tmp, path)
-    (STATE / "private-exit").mkdir(parents=True, exist_ok=True)
     if values["PRIVATE_EXIT_PRIVATE_KEY"]:
         print(f"private-exit: saved in .env: endpoint {values['PRIVATE_EXIT_ENDPOINT_IP']}:"
               f"{values['PRIVATE_EXIT_ENDPOINT_PORT']}, address {values['PRIVATE_EXIT_ADDRESS']}, "
