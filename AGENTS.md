@@ -66,7 +66,7 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
   image change. LiteLLM reads `gateway/litellm.yaml` only when it starts; `make gateway` restarts
   it when that file has changed and leaves it running when it hasn't.
 - `host/updates.py`, `host/autoupdate.py`, `host/memory.py` and `host/cleanup.py` run from `~/binarystar` by systemd timers, and
-  `host/vpn.py` by a path unit and a timer on pollux, and `host/upgrades.py` by a path unit and timers (the hub's Upgrades list), so a copied file takes effect at its next run; rerun
+  `host/vpn.py` by a path unit and a timer on pollux, `host/cluster.py` by a path unit and a boot unit (the hub's Cluster row), and `host/upgrades.py` by a path unit and timers (the hub's Upgrades list), so a copied file takes effect at its next run; rerun
   `sudo ./host/<script>.py install` only when its `UNITS` change. The hub's Deploy button (`host/upgrades.py`) deploys
   merged Renovate changes the same way, and refuses a file that isn't a committed version. When a Renovate pull request changes a pin in `.env.example`, set the same value in each
   box's `.env` before rebuilding, or the Grafana row of `.env` pins that differ will list it.

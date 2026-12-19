@@ -22,7 +22,7 @@ GATEWAY_SHAS = LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16
 	VIDEOS_SHA=$$(sha256sum gateway/videos.py | cut -c1-16) \
 	APPROVALS_SHA=$$(sha256sum gateway/approvals.py | cut -c1-16)
 
-.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply pi-terminal desktop-terminal terminal-tools strix
+.PHONY: help up down restart logs status webui gateway webui-models monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply cluster-switch pi-terminal desktop-terminal terminal-tools strix
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -74,6 +74,9 @@ desktop-terminal: ## on pollux: a smoother Desktop tab in the models' terminal (
 terminal-tools: ## on pollux: tell the models' terminal what it has installed (gateway/terminal-tools.md, as a skill)
 	@docker exec -i open-terminal sh -c 'mkdir -p ~/.agents/skills/workspace-tools && cat > ~/.agents/skills/workspace-tools/SKILL.md' < gateway/terminal-tools.md
 	@echo "terminal-tools: the workspace-tools skill written"
+
+cluster-switch: ## on each box: the hub's Cluster row, DeepSeek mode on both boxes (host/cluster.py; once, again after UNITS change)
+	sudo ./host/cluster.py install
 
 vpn-switch:    ## on pollux: the hub's VPN switch, and the tunnels' moves to new servers (once; again after UNITS change)
 	sudo ./host/vpn.py install

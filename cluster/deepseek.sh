@@ -37,7 +37,7 @@ docker rm -f binarystar-cluster binarystar-rpc >/dev/null 2>&1 || true
 groups=()
 for d in /dev/kfd /dev/dri/renderD*; do groups+=(--group-add "$(stat -c %g "$d")"); done
 
-# The model card's launch line, plus what our tests needed (docs/pages/knowledge/deepseek-v4.1-flash-cluster.md):
+# The model card's launch line, plus what our tests needed (docs/pages/knowledge/deepseek.md):
 #  - the slim base needs its routed overlay named: STRIX_HYBRID_ROT_LUT_* are the GGUF's
 #    deepseek41.slim.checkpoint and deepseek41.slim.pack.
 #  - --dspark-max-inflight 1 and STRIX_DS41_LOOKUP=0: with two or more requests drafting in one

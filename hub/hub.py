@@ -8,7 +8,8 @@ both boxes (GPU memory, power, disk, downloads, updates), every model with its i
 web page and API with who can reach it and its login, and the commands worth remembering. Live
 numbers (tokens per second, requests, power, versions, backups) come from Prometheus on pollux. The same facts are tools for
 the chat page at /mcp (an MCP server). Its only controls are Load and Unload buttons for the image and video
-models (CONTROL), the switch for the chat tools' VPN (host/vpn.py) and the Upgrade and Deploy buttons
+models (CONTROL), the switch for the chat tools' VPN (host/vpn.py), the switch for DeepSeek cluster
+mode (host/cluster.py) and the Upgrade and Deploy buttons
 of the Upgrades list (host/upgrades.py). It also serves the Models page
 (models/fetcher.py) at /models/, and asks one password for both (make password; see "Sign-in" below).
 Runs on both boxes ("hub" in hub/compose.yaml); each checks its own services and asks the other box's
@@ -65,6 +66,11 @@ VPN_ROTATE = pathlib.Path("/vpn-state/rotate/vpn.json")
 UPG_ASK = pathlib.Path("/vpn-state/upgrade")
 UPG_LIST = pathlib.Path("/vpn-state/upgrades.json")
 UPG_RUN = pathlib.Path("/vpn-state/upgrade-run.json")
+# DeepSeek cluster mode's switch (host/cluster.py, on both boxes): the hub writes deepseek or off, passes
+# it on to the other box's hub, and reads what cluster.py did from cluster.json.
+CLUSTER_SWITCH = pathlib.Path("/vpn-state/cluster")
+CLUSTER_STATUS = pathlib.Path("/vpn-state/cluster.json")
+CLUSTER_HALF_PORTS = {50052, 50060}   # pollux's half: llama.cpp's rpc-server, DeepSeek's rank 1 (cluster/)
 UPG_MAX_S = 3 * 3600          # bstar-upgrades.service's TimeoutStartSec: a run quiet longer than this died
 PENDING = {}    # model -> when its Load was pressed: "loading" before llama-swap lists it as starting
 
@@ -74,7 +80,7 @@ PENDING = {}    # model -> when its Load was pressed: "loading" before llama-swa
 # browser holds a cookie signed with a key made from that hash, so a new password signs every browser
 # out. With no hash set, nobody gets in: the sign-in page says how to set one. Machines get in without
 # the password, each only where it needs to:
-#   the other box's hub, over the link      /api/local, and the Load, Unload, VPN and Upgrades buttons it passes on
+#   the other box's hub, over the link      /api/local, and the Load, Unload, VPN, Cluster and Upgrades buttons it passes on
 #   this box's containers                   /mcp, the lab tools for the chat page (read-only)
 #   Open WebUI's VPN badge                  /api/vpn, with the key the hub keeps in gateway/state/hub-key;
 #                                           the code and terminal containers can reach the hub, so being
@@ -207,6 +213,28 @@ def tcp(host, port, timeout=1.5):
         return False
 
 
+def listening(ports):
+    """Which of these local ports are listening, or connected to the other box, read from the kernel's
+    table: connecting to see would be taken as the peer by a cluster half waiting on its port. A
+    connection to anything else is an outgoing one that happened to get that port."""
+    found = set()
+    for f in ("/proc/net/tcp", "/proc/net/tcp6"):
+        try:
+            for line in pathlib.Path(f).read_text().splitlines()[1:]:
+                p = line.split()
+                port = int(p[1].rsplit(":", 1)[1], 16)
+                if port not in ports:
+                    continue
+                if p[3] == "0A":                                  # LISTEN
+                    found.add(port)
+                elif p[3] == "01" and f.endswith("tcp") and PEER_IP:   # ESTABLISHED, from the other box
+                    if socket.inet_ntoa(struct.pack("<I", int(p[2].split(":")[0], 16))) == PEER_IP:
+                        found.add(port)
+        except (OSError, ValueError, IndexError, struct.error):
+            continue
+    return found
+
+
 def get_json(url, timeout=3):
     with urllib.request.urlopen(url, timeout=timeout) as r:
         return json.load(r)
@@ -268,7 +296,9 @@ def local():
                          for m in get_json("http://127.0.0.1:8080/v1/models")["data"]]
     except Exception:
         out["models"] = []
-    out["cluster"] = tcp("127.0.0.1", 8081, 0.5)
+    # castor serves the cluster model on :8081; pollux lends its GPU through a half that listens for castor
+    out["cluster"] = tcp("127.0.0.1", 8081, 0.5) or bool(listening(CLUSTER_HALF_PORTS))
+    out["cluster_mode"] = cluster_mode()
     for dev in sorted(pathlib.Path("/sys/class/drm").glob("card[0-9]/device")):
         try:
             out["gpu_used"] = int((dev / "mem_info_gtt_used").read_text())
@@ -810,7 +840,9 @@ def lab_status():
             lines.append(f"  GPU memory: {b['gpu_used'] / GiB:.0f} of {b['gpu_total'] / GiB:.0f} GiB in use")
         if b.get("disk_size"):
             lines.append(f"  model disk: {b['disk_free'] / GiB:.0f} GiB free of {b['disk_size'] / GiB:.0f}")
-        lines.append("  cluster mode: " + ("on" if b.get("cluster") else "off"))
+        cm = b.get("cluster_mode") or {}
+        lines.append("  cluster mode: " + (("on" + (" (DeepSeek V4.1 Flash)" if cm.get("model") == "deepseek" and cm.get("state") == "on" else ""))
+                                           if b.get("cluster") else "starting DeepSeek V4.1 Flash" if cm.get("state") == "starting" else "off"))
         u = b.get("updates")
         if u:
             lines.append(f"  updates: {u['security']} security and {u['other']} other Ubuntu updates waiting"
@@ -919,6 +951,53 @@ def vpn_switch(want):
     tmp = VPN_STATE.with_suffix(".tmp")
     tmp.write_text(want + "\n")
     os.replace(tmp, VPN_STATE)
+    SNAP["local"] = local()
+    return 200, {"ok": True, "want": want}
+
+
+def cluster_mode():
+    """The cluster switch and what host/cluster.py did with it; None before cluster.py is installed."""
+    try:
+        st = json.loads(CLUSTER_STATUS.read_text())
+    except (OSError, ValueError):
+        return None
+    try:
+        st["switch"] = "deepseek" if CLUSTER_SWITCH.read_text().strip() == "deepseek" else "off"
+    except OSError:
+        st["switch"] = "off"
+    return st
+
+
+def cluster_switch(want, passed_on=False):
+    """DeepSeek mode on or off on both boxes: pass it on to the other box's hub, then write this box's
+    switch; host/cluster.py does the rest. Turning it on takes every model on both boxes offline, so
+    it is refused while a model is answering (the page asks twice before it sends this)."""
+    if want not in ("deepseek", "off"):
+        return 400, {"error": "want deepseek or off"}
+    if not passed_on:
+        if want == "deepseek":
+            busy = [q["model"] for q in open_requests() if not q["done"]]
+            busy += [q["model"] for q in (SNAP.get("peer") or {}).get("inflight") or [] if not q.get("done")]
+            if busy:
+                return 409, {"error": f"{len(busy)} running", "busy": busy}
+        if "=" in PEER:
+            base = PEER.split("=", 1)[1].rstrip("/")
+            req = urllib.request.Request(base + "/api/cluster", method="POST", data=json.dumps({"want": want}).encode(),
+                                         headers={"Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    r.read()
+            except Exception as e:
+                return 502, {"error": f"{OTHER} didn't take it: {e}"}
+            try:
+                SNAP["peer"], SNAP["peer_t"] = get_json(base + "/api/local", 6), time.time()
+            except Exception:
+                pass
+    if cluster_mode() is None:
+        return 404, {"error": f"no cluster switch on {BOX}: make cluster-switch"}
+    tmp = CLUSTER_SWITCH.with_suffix(".tmp")
+    tmp.write_text(want + "\n")
+    os.replace(tmp, CLUSTER_SWITCH)
     SNAP["local"] = local()
     return 200, {"ok": True, "want": want}
 
@@ -1205,7 +1284,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.source() == "person":
                 return self.send(403, json.dumps({"error": "the lab tools answer this box's containers only"}), "application/json")
             return self.mcp_call()
-        if path in ("/api/model", "/api/vpn", "/api/upgrade"):
+        if path in ("/api/model", "/api/vpn", "/api/upgrade", "/api/cluster"):
             src = self.source()
             key = self.headers.get("X-Hub-Key") or ""
             if not (self.signed_in() or src == "peer"
@@ -1219,6 +1298,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                 if path == "/api/vpn":
                     code, out = vpn_switch(req.get("want"))
+                elif path == "/api/cluster":
+                    code, out = cluster_switch(req.get("want"), passed_on=src == "peer")
                 elif path == "/api/upgrade":
                     code, out = upgrade(req.get("box"), req.get("id"))
                 else:
@@ -1857,7 +1938,7 @@ const TUN=['vpn-search','vpn-read','vpn-code'],HELP=['docling','kokoro','videos'
 // written short: no "v" before a dotted number, SearXNG's date without its commit.
 const VER=s=>String(s||'').replace(/^1\.1\.1-dev /,'').replace(/^v(?=\d+\.)/,'').replace(/^(\d{4}\.\d+\.\d+)-\w+$/,'$1');
 const verOf=n=>{const p=PB(n.box),vs=p.versions||{},ct=p.ct||{};
- if(n.swap)return VER(vs['llama-swap']);if(n.engine)return VER(vs.halogen);if(n.id==='cluster')return VER(vs['llama.cpp']);
+ if(n.swap)return VER(vs['llama-swap']);if(n.engine)return VER(vs.halogen);if(n.id==='cluster'){const c=B('castor').cluster_mode||{};return c.model==='deepseek'&&c.state!=='off'&&c.engine?'strix '+c.engine:VER(vs['llama.cpp'])}
  if(n.tunnel)return VER((ct['tunnel-1']||{}).version);   // Gluetun's: the four tunnels share one image
  return VER(((n.ct&&ct[n.ct[0]])||{}).version)};   // its own container's: a tunnel's tools have theirs
 function setVer(id,t){const el=$(id),bg=$(id+'-bg');if(!el||el.textContent===t)return;el.textContent=t;if(!bg)return;
@@ -2030,9 +2111,10 @@ function drawDiagram(){
   const el=$('dse-'+box);if(el)for(let k=engines.length-1;k>0&&el.getComputedTextLength()>sw.w-28;k--)el.textContent=engines.slice(0,k).join(' · ')+` +${engines.length-k}`;
   const g=gpu(box);
   let rows=(b.loaded||[]).map(id=>({id,on:1})).concat((b.starting||[]).filter(id=>!(b.loaded||[]).includes(id)).map(id=>({id,ld:1})));
-  if(box==='castor'&&b.cluster)rows.unshift({id:'cluster',on:1,eng:'llama.cpp RPC'});
+  const ceng=(b.cluster_mode||{}).model==='deepseek'&&(b.cluster_mode||{}).state!=='off'?'strix pair':'llama.cpp RPC';
+  if(box==='castor'&&b.cluster)rows.unshift({id:'cluster',on:1,eng:ceng});
   const mem=MEM(box);
-  for(const id of Object.keys(mem.g))if(!rows.some(r=>r.id===id))rows.push({id,on:1,eng:id==='cluster'?'llama.cpp RPC':''});
+  for(const id of Object.keys(mem.g))if(!rows.some(r=>r.id===id))rows.push({id,on:1,eng:id==='cluster'?ceng:''});
   for(const [pn,v] of Object.entries(mem.o))rows.push({id:pn,on:1,eng:'not a model',gb:v,other:1});
   const {X,Y,W,max,two}=memBox(box),R=X+W-16,more=rows.length>max?rows.length-(max-1):0,shown=more?rows.slice(0,max-1):rows,rh=two?36:22;
   let h=`<text class="mh" x="${X+16}" y="${Y+23}">In memory</text><text class="mhr" x="${R}" y="${Y+23}" text-anchor="end">${g.used!=null?gib(g.used)+' / '+gib(g.total):''}</text>
@@ -2094,6 +2176,33 @@ function vpnRow(n){const b=B(n),v=b.vpn,none=t=>`<div class="one m mute">${t}</d
 async function vpnSet(want,el){el.disabled=true;el.textContent='Switching';VPNP={want,t:Date.now()};
  try{const r=await fetch('/api/vpn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({want})});if(signin(r))return;
   if(!r.ok){VPNP=null;el.textContent=((await r.json()).error||'failed').slice(0,10)}}catch(e){VPNP=null;el.textContent='failed'}setTimeout(refresh,1500)}
+// DeepSeek cluster mode, on both boxes (host/cluster.py). Turn on asks twice: the second click within 6 s
+// sends it (POST /api/cluster), and the hub passes it on to the other box. Each box's half stops its
+// models, then the two find each other on the link and load (~10 min). Each card shows its own half.
+let CLP=null,CLC=0;   // CLP {want,t}: a click not yet carried out; CLC: when Turn on was clicked once
+function clusterRow(n){const b=B(n),c=b.cluster_mode,none=t=>`<div class="one m mute">${t}</div><div class="x"></div>`;
+ if(b.down)return none('—');
+ if(!c)return none('not set up · make cluster-switch');
+ if(CLP&&(BOXES.every(m=>(B(m).cluster_mode||{}).switch===CLP.want)||Date.now()-CLP.t>60000))CLP=null;
+ const mins=t=>Math.max(0,Math.round((Date.now()/1000-t)/60))+' min',head=n==='castor',ds=c.model==='deepseek';
+ let txt,btn;
+ if(c.state==='starting'){txt=head?`starting DeepSeek · ${mins(c.since)}<span class="mute"> · ready in about 10</span>`
+   :b.cluster?`starting DeepSeek · ${mins(c.since)}<span class="mute"> · loading with castor</span>`:`starting DeepSeek<span class="mute"> · waiting for castor</span>`;btn='off'}
+ else if(c.state==='stopping')txt='switching off';
+ else if(b.cluster){txt=c.state==='on'&&ds?`<span class="ink">DeepSeek V4.1 Flash</span><span class="mute"> · ${head?'ready on :8081, since '+mins(c.since):'second half, for castor'}</span>`
+   :`<span class="ink">on</span><span class="mute"> · started by hand (./cluster/)</span>`;btn='off'}
+ else if(Date.now()-CLC<6000){txt='<span class="red">takes every model on both boxes offline</span>';btn='confirm'}
+ else{txt=`<span class="ink">off</span><span class="mute"> · ${c.error?`<span class="red">last try: ${esc(c.error)}</span>`:'DeepSeek V4.1 Flash on both boxes'}</span>`;btn='on'}
+ const tip=c.error?'Last try: '+c.error:'DeepSeek V4.1 Flash across both boxes: ~57 tok/s on code for one chat, the gateway\'s cluster model. Its models are offline meanwhile.';
+ const bt=CLP||c.state==='stopping'||!btn?'<button class="act" disabled>Switching</button>'
+  :btn==='on'?`<button class="act" data-cl="ask" title="Stops every model on both boxes for DeepSeek (about 10 min to load)">Turn on</button>`
+  :btn==='confirm'?'<button class="act" data-cl="deepseek">Confirm</button>'
+  :`<button class="act" data-cl="off" title="Both boxes go back to their models (about 30 s)">Turn off</button>`;
+ return `<div class="one m mute ell" title="${esc(tip)}">${txt}</div><div class="x b">${bt}</div>`}
+async function clusterSet(want,el){if(want==='ask'){CLC=Date.now();drawBoxes();return setTimeout(drawBoxes,6100)}
+ CLC=0;el.disabled=true;el.textContent='Switching';CLP={want,t:Date.now()};
+ try{const r=await fetch('/api/cluster',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({want})});if(signin(r))return;
+  if(!r.ok){CLP=null;el.textContent=((await r.json()).error||'failed').slice(0,10);setTimeout(drawBoxes,4000)}}catch(e){CLP=null;el.textContent='failed'}setTimeout(refresh,1500)}
 function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),down=!!b.down;
  const gp=pct(g.used,g.total),dp=b.disk_size?100*(1-b.disk_free/b.disk_size):0,mp=b.mem_total?100*(1-b.mem_avail/b.mem_total):0;
  const state=down?'<span class="cap red">■ not answering</span>':!b.llm&&!b.cluster?'<span class="cap red">■ model server down</span>':b.cluster?'<span class="cap ink">□ cluster mode</span>':'<span class="cap ink">■ up</span>';
@@ -2111,10 +2220,11 @@ function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),dow
   <div class="kv"><span class="k">Downloads</span><div>${d0?`<div class="top m"><span class="ell">${esc(d0.model.split('/').pop())}${dl.length>1?` <span class="mute">+${dl.length-1}</span>`:''}</span><span class="mute">${dlp.toFixed(1)}% of ${gb(d0.total)}${d0.eta?' · '+ago(d0.eta)+' left':''}</span></div>${meter(dlp)}`:'<span class="mute">none</span>'}</div><div class="x"></div></div>
   <div class="kv"><span class="k">Network</span>${net(n)}</div>
   <div class="kv"><span class="k">VPN</span>${vpnRow(n)}</div>
+  <div class="kv"><span class="k">Cluster</span>${clusterRow(n)}</div>
  </section>`}).join(''))}
 
 // ---- Models --------------------------------------------------------------------------------
-const CLUSTER={id:'cluster',ctx:65536,name:'Cluster: one huge model on both boxes',desc:'Answers only while cluster mode is on: Qwen3.5 397B or MiniMax REAP 139B across both boxes.'};
+const CLUSTER={id:'cluster',ctx:65536,name:'Cluster: one huge model on both boxes',desc:'Answers only while cluster mode is on (the Cluster row of each box): DeepSeek V4.1 Flash, Qwen3.5 397B or MiniMax REAP 139B across both boxes.'};
 // Same order as the chat menu (gateway/webui-models.py, ORDER): the usual first choice first.
 const ORDER=['qwen4-35b-a3b','qwen4-35b-thinkingcap','qwen3.8-flash-next','gpt-oss-120b','qwen4-35b','qwen3.8-flash-next-uncensored','qwen4-35b-cyber','qwen4-35b-a3b-pollux','qwen4-35b-pollux','qwen4-35b-pi','qwen4-35b-pi-uncensored','qwen4-35b-pi-pollux','qwen4-35b-pi-uncensored-pollux','qwen3.8-flash-next-1m','minimax-m2.5','cluster','qwen-image-edit','qwen-rapid-sfw','qwen-rapid-nsfw','z-image-turbo','qwen-image-2.1','qwen-image-2.1-nsfw','ideogram-4.6','chroma-uncanny','minimax-h3','minimax-h3-nsfw','ltx-2.5','ace-music','qwen3-embedding-0.6b','qwen3-reranker-0.6b','qwen3.5-4b'];
 const rank=id=>{const i=ORDER.indexOf(id);return i<0?ORDER.length:i};
@@ -2349,7 +2459,7 @@ const CMDS=[["./host/status.py","Everything at a glance: boxes, downloads, NAS c
  ["ssh castor","Log in. Same for pollux. The repo is in ~/binarystar.","Mac"],
  ["make key APP=zed","New gateway key for an app.","pollux"],
  ["make bench MODEL=gpt-oss-120b","Speed test a model; the result appears in Grafana and the Models table.","either box"],
- ["./cluster/rpc-worker.sh","Lend pollux's GPU to cluster mode, then on castor: ./cluster/serve.sh reap","pollux"],
+ ["./cluster/rpc-worker.sh","Lend pollux's GPU to cluster mode, then on castor: ./cluster/serve.sh reap. DeepSeek: the Cluster row's button.","pollux"],
  ["./cluster/down.sh","Leave cluster mode and go back to normal, on both boxes.","both"],
  ["./models/nas.sh list","What is on this box and on the NAS; push and pull copy models.","either box"],
  ["./host/updates.py status","What the last update check and vulnerability scan found.","either box"],
@@ -2367,13 +2477,14 @@ function copy(t,el){const was=el.textContent,done=()=>{el.textContent='Copied';s
  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).then(done);
  const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();   // plain HTTP: no clipboard API
  try{document.execCommand('copy');done()}finally{ta.remove()}}
-document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-up],[data-tab],[data-copycode],[data-sel],[data-svc],[data-kind],[data-upall],[data-full]');if(!t)return;
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-cl],[data-up],[data-tab],[data-copycode],[data-sel],[data-svc],[data-kind],[data-upall],[data-full]');if(!t)return;
  if(t.dataset.full)return fullDiagram(!FULL);
  if(t.dataset.upall){UPALL=!UPALL;try{localStorage.setItem('bstar-upg-all',UPALL?'1':'0')}catch(e){}return drawUpgrades()}
  if(t.dataset.kind){KIND=t.dataset.kind;try{localStorage.setItem('bstar-kind',KIND)}catch(e){}return drawModels()}
  if(t.dataset.copy!=null){ev.stopPropagation();return copy(t.dataset.copy,t)}
  if(t.dataset.ctl){ev.stopPropagation();return ctl(t.dataset.ctl,t.dataset.id,t)}
  if(t.dataset.vpn){ev.stopPropagation();return vpnSet(t.dataset.vpn,t)}
+ if(t.dataset.cl){ev.stopPropagation();return clusterSet(t.dataset.cl,t)}
  if(t.dataset.up){ev.stopPropagation();return upGo(t.dataset.up,t.dataset.uid,t)}
  if(t.dataset.tab){TAB=t.dataset.tab;return drawCall()}
  if(t.dataset.copycode)return copy($('code').textContent,t);

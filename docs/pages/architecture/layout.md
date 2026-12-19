@@ -17,6 +17,7 @@
 | `host/upgrades.py` | The hub's Upgrades list: every upgrade waiting (newer image builds, Renovate's version updates, merged changes not deployed), a verdict from the release notes and the local helper model, and the Upgrade and Deploy buttons, which roll back by themselves (`make upgrades`) | both |
 | `host/autoupdate.py` | [Nightly Docker and Tailscale updates](../operations/updates.md#docker-and-tailscale) when both hosts are idle | both |
 | `host/vpn.py` | [VPN switching and tunnel rotation](../guides/vpn.md) for chat tools | pollux |
+| `host/cluster.py` | The hub's Cluster row: [DeepSeek cluster mode](../start/cluster.md#deepseek-v41-flash) on or off, and the boxes' own models after a reboot | both |
 | `host/cleanup.py` | Weekly: removes the images no container uses and no compose file, Dockerfile or `.env` pin names any more, the ones each pull and rebuild leaves behind (`make cleanup`) | both |
 | `host/memory.py` | Every 15 s: GPU memory each loaded model holds, and every container's state, health, uptime, restarts, CPU and RAM, for the hub (`make memory`) | both |
 | `host/status.py` | One command that shows everything: boxes, loaded models, downloads, NAS copies, jobs | Mac or either box |
