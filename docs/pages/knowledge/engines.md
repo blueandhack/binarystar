@@ -1,9 +1,10 @@
 ---
-title: "Qwen4 on Strix Halo with llama.cpp and Halogen"
-description: "Compare llama.cpp, Halogen, Loom and Gufo on AMD Ryzen AI Max+ 395. See Qwen4 speeds for code, prose, file edits and prompt processing."
+title: "Qwen4 35B benchmarks on Strix Halo with four engines"
+description: "Compare llama.cpp, Halogen, Loom and Gufo on the Ryzen AI Max+ 395. See Qwen4 tokens per second for code, prose and edits, plus time to first word."
+keywords: ["Qwen4 35B", "Strix Halo", "llama.cpp", "Halogen", "Loom", "Gufo"]
 ---
 
-# Engines
+# Qwen4 35B inference benchmarks on AMD Strix Halo {#engines}
 
 These tests compare llama.cpp, Halogen, Loom and Gufo on one [MINISFORUM MS-S1 MAX](../start/hardware.md) with an AMD Ryzen AI Max+ 395 processor and Radeon 8060S graphics. For Qwen4 35B, Halogen generated code and prose fastest in this test. llama.cpp took the lead when the model had to reproduce a file with one change.
 

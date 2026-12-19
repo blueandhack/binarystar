@@ -1,9 +1,10 @@
 ---
 title: "Local image generation and editing in Open WebUI"
 description: "Choose Z-Image Turbo, Qwen-Image, Ideogram or an editing model. Set image size, use reference pictures and track progress on the Radeon 8060S."
+keywords: ["Qwen-Image 2.1", "Z-Image Turbo", "Ideogram 4.6", "ComfyUI", "Open WebUI"]
 ---
 
-# Images
+# Generate and edit images in Open WebUI {#images}
 
 The chat page makes and edits pictures with eight models on pollux, under llama-swap. Five run on stable-diffusion.cpp's `sd-server` (its upstream Vulkan build, pinned in `llm/Dockerfile`), and llama-swap passes on the OpenAI image routes (`/v1/images/generations`, `/v1/images/edits`). Qwen-Image 2.1 Turbo, Qwen-Image 2.1 NSFW and Ideogram 4.6 run on [ComfyUI](../knowledge/image-tests.md#comfyui), which is twice as fast for Qwen-Image:
 

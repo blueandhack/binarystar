@@ -1,9 +1,10 @@
 ---
 title: "MINISFORUM MS-S1 MAX BIOS and Linux setup"
 description: "Prepare a Ryzen AI Max+ 395 mini PC for local LLMs. Set UMA memory, install Ubuntu Server or Fedora and check the Radeon 8060S GPU and 10 GbE link."
+keywords: ["MINISFORUM MS-S1 MAX", "AMD Ryzen AI Max+ 395", "Radeon 8060S", "UMA frame buffer", "Ubuntu Server", "Fedora"]
 ---
 
-# Phase 0 · Hardware and OS
+# Phase 0 · MS-S1 MAX BIOS and Linux setup {#phase-0-hardware-and-os}
 
 The lab uses two [MINISFORUM MS-S1 MAX](https://store.minisforum.com/products/minisforum-ms-s1-max-mini-pc) mini PCs. Each has an [AMD Ryzen AI Max+ 395](https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html) processor (Strix Halo) with integrated Radeon 8060S graphics. The CPU and GPU share 128 GB of memory on each machine.
 

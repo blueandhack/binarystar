@@ -1,9 +1,10 @@
 ---
 title: "Local LLM lab handbook for the MINISFORUM MS-S1 MAX"
 description: "Build a local AI server with AMD Ryzen AI Max+ 395 mini PCs. Set up Open WebUI and LiteLLM, choose models and compare single-node and cluster benchmarks."
+keywords: ["MINISFORUM MS-S1 MAX", "AMD Ryzen AI Max+ 395", "Open WebUI", "LiteLLM", "local LLM server"]
 ---
 
-# Binary Star
+# Binary Star local LLM handbook {#binary-star}
 
 Binary Star runs local LLMs on two [MINISFORUM MS-S1 MAX mini PCs](start/hardware.md). Each has an AMD Ryzen AI Max+ 395 processor, Radeon 8060S graphics and 128 GB of unified memory.
 

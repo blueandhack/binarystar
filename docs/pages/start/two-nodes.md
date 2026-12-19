@@ -1,9 +1,10 @@
 ---
 title: "Set up a two-node LiteLLM gateway for local LLMs"
 description: "Connect two MINISFORUM MS-S1 MAX machines over 10 GbE. Configure llama-swap and Open WebUI, check model downloads and create a key for each app."
+keywords: ["LiteLLM", "Open WebUI", "llama-swap", "10 GbE", "MINISFORUM MS-S1 MAX"]
 ---
 
-# Phase 2 · Two nodes
+# Phase 2 · Connect two MS-S1 MAX nodes with LiteLLM {#phase-2-two-nodes}
 
 [Prepare both hosts](hardware.md) and run the commands below from `~/binarystar` on the named box. Set `NODE=castor` and `LLM_CONFIG=castor.yaml` on castor. Set `NODE=pollux` and `LLM_CONFIG=pollux.yaml` on pollux, including when upgrading from Phase 1. Keep the existing secrets.
 

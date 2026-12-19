@@ -1,16 +1,19 @@
 ---
-title: "LLM memory limits on Ryzen AI Max+ 395"
-description: "See which language, image and video models fit together on a 128 GB Strix Halo mini PC. Check llama-swap memory pools and measure a model’s peak use."
+title: "LLM memory on a 128 GB Ryzen AI Max+ 395 mini PC"
+description: "Check Qwen4, gpt-oss-120b and image model memory budgets on the MS-S1 MAX. See which models can stay loaded together and how to measure peak use."
+keywords: ["Strix Halo", "128 GB unified memory", "llama-swap", "Qwen4 35B", "gpt-oss-120b"]
 ---
 
-# Sharing memory
+# Which models fit in 128 GB of unified memory? {#sharing-memory}
 
-In [Phase 2](../start/two-nodes.md), llama-swap adds up the `capacities.mem` values in each box’s config. Models can stay loaded together when the total fits the pool. The pool leaves room for the OS, services and file cache.
+On each [MINISFORUM MS-S1 MAX](../start/hardware.md), the Ryzen AI Max+ 395 CPU and Radeon 8060S GPU share 128 GB. In [Phase 2](../start/two-nodes.md), llama-swap adds up the `capacities.mem` values in each box’s config. Models can stay loaded together when the total fits the pool. The pool leaves room for the OS, services and file cache.
 
 | Box | Pool | Example that fits | Example that needs a swap |
 | --- | ---: | --- | --- |
 | [Castor](#castor) | 110 GiB | Two Qwen4s (88 GiB) | Three Qwen4s (132 GiB) |
 | [Pollux](#pollux) | 90 GiB | Qwen4 and Qwen-Image 2.1 Turbo (88 GiB) | Qwen4 and LTX-2.5 (98 GiB) |
+
+For example, gpt-oss-120b in MXFP4 uses a 67 GiB budget on pollux. Z-Image Turbo adds 14 GiB, so both can stay loaded at 81 GiB. Adding the 54 GiB Qwen4 copy to gpt-oss-120b would require 121 GiB. See [how these models perform](../knowledge/index.md) and [which model to choose](../guides/choosing.md).
 
 Chat models expire after an idle hour in Phase 2. Image and video models expire after 15 idle minutes. Phase 1 loads one model at a time with a 30-minute timeout.
 

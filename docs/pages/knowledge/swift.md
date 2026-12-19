@@ -1,9 +1,10 @@
 ---
 title: "Swift-Qwen4 35B tests on Ryzen AI Max+ 395"
-description: "Compare Swift-Qwen4 with stock Qwen4 on reasoning tasks. Review the Halogen build, verification checks and how to switch back."
+description: "Compare Swift-Qwen4 35B with stock Qwen4 on 120 MMLU-Pro questions and 60 HumanEval tasks. See how token counts and accuracy changed on Strix Halo."
+keywords: ["Swift-Qwen4 35B", "Halogen", "MMLU-Pro", "HumanEval"]
 ---
 
-# Swift-Qwen4
+# Swift-Qwen4 35B vs. stock Qwen4 {#swift-qwen4}
 
 Since 2026-12-14 the default Qwen4 on both boxes (`qwen4-35b-a3b` on castor, `qwen4-35b-a3b-pollux` on pollux) runs UkiSai's Swift-Qwen4 (`ukisai/Swift-Qwen4-35B-A3B`, Apache-2.0) in place of the stock checkpoint. It is the official Qwen4 fine-tuned to think less before it answers; its card claims 25–50% fewer thinking tokens at the same accuracy. The model names stay the same, so the chat page, the hub and the models' terminal need no change.
 

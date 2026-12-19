@@ -1,9 +1,10 @@
 ---
 title: "Choose a local LLM for chat, coding and vision"
 description: "Compare Qwen4 35B, ThinkingCap, Qwen3.8 Flash-Next and gpt-oss-120b. Match Open WebUI names to API IDs and see which machine answers."
+keywords: ["Swift-Qwen4", "Qwen4 35B", "Qwen3.8 Flash-Next", "gpt-oss-120b", "Open WebUI"]
 ---
 
-# Choosing a model
+# Choosing a local LLM for chat, coding or vision {#choosing-a-model}
 
 After [Phase 2](../start/two-nodes.md), the chat menu offers the models below and a [blind comparison](chat.md#compare-models). On a fresh installation, start with **Second opinion** until the [additional checkpoints](../start/two-nodes.md#model-downloads) are in place. Phase 1 has its own [three starter models](../start/one-box.md#check-the-first-reply).
 

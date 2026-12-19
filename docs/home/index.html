@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Local LLMs on MINISFORUM MS-S1 MAX | Binary Star Lab</title>
-  <meta name="description" content="Run Qwen4 35B and DeepSeek V4.1 Flash locally on two MINISFORUM MS-S1 MAX mini PCs. Explore AMD Ryzen AI Max+ 395 setup guides and inference benchmarks.">
+  <title>MINISFORUM MS-S1 MAX LLM benchmarks and setup | Binary Star Lab</title>
+  <meta name="description" content="Compare Qwen4 35B and DeepSeek V4.1 Flash inference speeds on AMD Ryzen AI Max+ 395 (Strix Halo). Set up one or two 128 GB MINISFORUM MS-S1 MAX mini PCs.">
   <link rel="canonical" href="https://binarystarlab.com/">
   <meta property="og:site_name" content="Binary Star Lab">
-  <meta property="og:title" content="Local LLMs on MINISFORUM MS-S1 MAX | Binary Star Lab">
+  <meta property="og:title" content="MINISFORUM MS-S1 MAX LLM benchmarks and setup | Binary Star Lab">
   <meta property="og:description" content="Build a two-node AMD Ryzen AI Max+ 395 lab. Compare Qwen4 inference engines and see how DeepSeek V4.1 Flash runs across both mini PCs.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://binarystarlab.com/">
@@ -22,6 +22,7 @@
     "url": "https://binarystarlab.com/",
     "name": "Binary Star Lab",
     "alternateName": "Binary Star",
+    "keywords": ["MINISFORUM MS-S1 MAX", "AMD Ryzen AI Max+ 395", "Strix Halo", "Radeon 8060S", "local LLM benchmarks", "Qwen4 35B", "DeepSeek V4.1 Flash"],
     "inLanguage": "en",
     "description": "Setup guides and local LLM benchmarks for two MINISFORUM MS-S1 MAX mini PCs with AMD Ryzen AI Max+ 395 processors.",
     "about": {
@@ -58,7 +59,7 @@
       <div class="intro">
         <p class="label kicker">Open source &nbsp;/&nbsp; Local inference</p>
         <h1 id="project">Binary Star</h1>
-        <p class="lead">Two MINISFORUM MS-S1 MAX mini PCs run local LLMs for chat and code. Apps share one OpenAI-compatible endpoint.</p>
+        <p class="lead">Two MINISFORUM MS-S1 MAX mini PCs run local LLMs for chat and code. See what fits on one and when to use both.</p>
         <div class="actions">
           <a class="button primary" href="/docs/">Read the docs <span aria-hidden="true">→</span></a>
           <a class="button" href="https://github.com/blueandhack/binarystar">
@@ -115,20 +116,20 @@
     <section class="chapter" id="system" aria-labelledby="system-title">
       <h2 id="system-title">Local LLMs</h2>
       <div>
-        <p class="summary">Qwen4 35B and gpt-oss-120b each fit on one machine. DeepSeek V4.1 Flash uses both.</p>
+        <p class="summary">Qwen4 35B and gpt-oss-120b each fit on one 128 GB mini PC. DeepSeek V4.1 Flash uses both.</p>
         <div role="group" aria-label="Serving mode" class="switch" hidden>
           <button aria-pressed="true" aria-controls="independent">Independent</button>
           <button aria-pressed="false" aria-controls="cluster">Cluster</button>
         </div>
         <article id="independent">
           <h3>Independent mode</h3>
-          <p>Open WebUI and coding agents share a LiteLLM gateway on pollux. For the default Swift-Qwen4 model, LiteLLM sends the request to the less busy copy. Castor wins a tie. Each machine manages its own memory with llama-swap.</p>
-          <a class="more" href="/docs/start/two-nodes/">Set up both nodes <span aria-hidden="true">→</span></a>
+          <p>Open WebUI and coding agents share one OpenAI-compatible API through LiteLLM on pollux. For the default Swift-Qwen4 model, LiteLLM sends the request to the less busy copy. Castor wins a tie. Each machine manages its own memory with llama-swap.</p>
+          <a class="more" href="/docs/start/two-nodes/">Set up LiteLLM on two nodes <span aria-hidden="true">→</span></a>
         </article>
         <article id="cluster">
           <h3>Cluster mode</h3>
           <p>The two machines split one model over their private 10 GbE link. DeepSeek V4.1 Flash uses the Strix Halo engine. Qwen3.5 397B and MiniMax M2.5 REAP use llama.cpp RPC. Cluster mode pauses the regular model servers.</p>
-          <a class="more" href="/docs/start/cluster/">Explore cluster mode <span aria-hidden="true">→</span></a>
+          <a class="more" href="/docs/start/cluster/">Run DeepSeek across two mini PCs <span aria-hidden="true">→</span></a>
         </article>
       </div>
     </section>
@@ -146,11 +147,11 @@
     </section>
 
     <section class="chapter" id="benchmarks" aria-labelledby="bench-title">
-      <h2 id="bench-title">Benchmarks</h2>
+      <h2 id="bench-title">Qwen4 35B benchmarks</h2>
       <div>
-        <p class="summary">On AMD Ryzen AI Max+ 395, Halogen led on code and prose. llama.cpp was fastest at editing a file.</p>
+        <p class="summary">On the AMD Ryzen AI Max+ 395 (Strix Halo), Halogen generated code and prose fastest. llama.cpp led on file edits.</p>
         <table>
-          <caption>Qwen4 35B · Radeon 8060S · Tokens per second</caption>
+          <caption>One MS-S1 MAX · Radeon 8060S · Tokens per second</caption>
           <thead><tr><th scope="col">Engine</th><th scope="col">Code</th><th scope="col">Prose</th><th scope="col">File edit</th></tr></thead>
           <tbody>
             <tr><th scope="row">Halogen</th><td><strong>137–140</strong></td><td><strong>109</strong></td><td>231–241</td></tr>
@@ -168,9 +169,11 @@
     <section class="chapter" aria-labelledby="build-title">
       <h2 id="build-title">Build your own</h2>
       <div class="guides">
-        <a href="/docs/start/hardware/">Set up the MS-S1 MAX BIOS and Linux <span aria-hidden="true">↗</span></a>
-        <a href="/docs/start/one-box/">Run Open WebUI on one mini PC <span aria-hidden="true">↗</span></a>
+        <a href="/docs/start/hardware/">Set up the MINISFORUM MS-S1 MAX BIOS and Linux <span aria-hidden="true">↗</span></a>
+        <a href="/docs/start/one-box/">Run gpt-oss-120b with Open WebUI <span aria-hidden="true">↗</span></a>
         <a href="/docs/guides/clients/">Connect a coding agent <span aria-hidden="true">↗</span></a>
+        <a href="/docs/architecture/memory/">Check which models fit in 128 GB <span aria-hidden="true">↗</span></a>
+        <a href="/docs/knowledge/">Browse Strix Halo benchmarks <span aria-hidden="true">↗</span></a>
         <a href="/docs/knowledge/speed/">Benchmark your setup <span aria-hidden="true">↗</span></a>
       </div>
     </section>

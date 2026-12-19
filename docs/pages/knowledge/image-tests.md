@@ -1,9 +1,10 @@
 ---
 title: "AI image benchmarks on AMD Radeon 8060S"
 description: "Compare local image generation and editing times on the MS-S1 MAX by model, resolution and step count, including Z-Image Turbo and Qwen-Image."
+keywords: ["Radeon 8060S", "Qwen-Image 2.1", "Z-Image Turbo", "Ideogram 4.6", "ComfyUI"]
 ---
 
-# Image benchmarks
+# Image generation benchmarks on AMD Radeon 8060S {#image-benchmarks}
 
 See [Images](../guides/images.md) for the models and controls.
 

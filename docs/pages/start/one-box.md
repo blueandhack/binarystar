@@ -1,9 +1,10 @@
 ---
 title: "Run Open WebUI and llama-swap on one MS-S1 MAX"
-description: "Start a local chat server on one AMD Strix Halo mini PC. Download gpt-oss-120b and Qwen models, check the first reply and compare Vulkan with ROCm."
+description: "Run gpt-oss-120b and Qwen3-Coder-Next on a 128 GB Strix Halo mini PC. Check the first Open WebUI reply and compare Vulkan with ROCm."
+keywords: ["Open WebUI", "llama-swap", "gpt-oss-120b", "Qwen3-Coder-Next", "Strix Halo"]
 ---
 
-# Phase 1 · One box
+# Phase 1 · Run Open WebUI on one MS-S1 MAX {#phase-1-one-box}
 
 Start with [a prepared pollux](hardware.md). Set `LLM_CONFIG=phase1.yaml` in `.env` and allow about 140 GB for the three starter models. Run the following commands from `~/binarystar`.
 

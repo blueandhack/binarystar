@@ -13,12 +13,30 @@
     <meta property="og:image:alt" content="A pixel art rocket flies from orange Pollux toward blue Castor.">
     <meta name="twitter:card" content="summary_large_image">
     <script type="application/ld+json">
-      {{ {"@context": "https://schema.org", "@type": "TechArticle",
-          "headline": title, "description": summary, "url": page.canonical_url,
-          "image": "https://binarystarlab.com/static/binary-star.webp",
-          "isPartOf": {"@id": "https://binarystarlab.com/#website"},
-          "inLanguage": "en"} | tojson | safe }}
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": {{ title | tojson | safe }},
+        "description": {{ summary | tojson | safe }},
+        "url": {{ page.canonical_url | tojson | safe }},
+        {% if page.meta.keywords %}"keywords": {{ page.meta.keywords | tojson | safe }},{% endif %}
+        "image": "https://binarystarlab.com/static/binary-star.webp",
+        "isPartOf": {"@id": "https://binarystarlab.com/#website"},
+        "inLanguage": "en"
+      }
     </script>
+    {% set section = page.ancestors | first %}
+    {% if section %}
+      {# Each handbook section starts with its overview, also used by navigation.path. #}
+      {% set overview = section.children | first %}
+      {% set handbook = {"@type": "ListItem", "position": 1, "name": "Handbook", "item": config.site_url} %}
+      {% set group = {"@type": "ListItem", "position": 2, "name": section.title, "item": config.site_url ~ overview.url} %}
+      {% set article = {"@type": "ListItem", "position": 3, "name": title, "item": page.canonical_url} %}
+      <script type="application/ld+json">
+        {{ {"@context": "https://schema.org", "@type": "BreadcrumbList",
+            "itemListElement": [handbook, group] if page.url == overview.url else [handbook, group, article]} | tojson | safe }}
+      </script>
+    {% endif %}
   {% else %}
     <meta name="robots" content="noindex">
   {% endif %}

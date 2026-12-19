@@ -1,9 +1,10 @@
 ---
 title: "Build a local AI lab on one or two MS-S1 MAX PCs"
 description: "Set up one MINISFORUM MS-S1 MAX for local chat, then add a second node for model routing, cluster inference and monitoring."
+keywords: ["MINISFORUM MS-S1 MAX", "local AI server", "two-node inference"]
 ---
 
-# Get started
+# Build a local AI server on the MS-S1 MAX {#get-started}
 
 Start with pollux. You can try chat on one machine before setting up castor.
 

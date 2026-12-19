@@ -1,9 +1,10 @@
 ---
 title: "Benchmark local LLMs on AMD Ryzen AI Max+ 395"
-description: "Run repeatable prompt tests on Strix Halo. Compare tokens per second, memory bandwidth, multi-token prediction and speculative decoding."
+description: "Measure prompt processing and generation speed on Strix Halo. Compare gpt-oss-120b, MiniMax M2.5 and Qwen results with llama.cpp settings for each test."
+keywords: ["AMD Ryzen AI Max+ 395", "llama.cpp", "gpt-oss-120b", "Qwen3-Coder-Next", "speculative decoding"]
 ---
 
-# Speed
+# How to benchmark local LLMs on AMD Ryzen AI Max+ 395 {#speed}
 
 These benchmarks measure local LLM inference on the [MINISFORUM MS-S1 MAX](../start/hardware.md) with AMD Ryzen AI Max+ 395. For a comparison using the same Qwen4 prompts, see [llama.cpp, Halogen, Loom and Gufo](engines.md).
 

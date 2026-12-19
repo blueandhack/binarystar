@@ -25,6 +25,8 @@ class Page(HTMLParser):
         self.canonical = ""
         self.in_head = False
         self.in_title = False
+        self.in_json_ld = False
+        self.structured_data = []
         self.ids = set()
         self.links = []
         self.feed(file.read_text(encoding="utf-8"))
@@ -33,10 +35,14 @@ class Page(HTMLParser):
     def handle_data(self, data):
         if self.in_title:
             self.title += data.strip()
+        if self.in_json_ld:
+            self.structured_data.append(json.loads(data))
 
     def handle_endtag(self, tag):
         if tag == "title":
             self.in_title = False
+        elif tag == "script":
+            self.in_json_ld = False
         elif tag == "head":
             self.in_head = False
 
@@ -47,6 +53,8 @@ class Page(HTMLParser):
             fields = dict(attrs)
             if tag == "title":
                 self.in_title = True
+            elif tag == "script" and fields.get("type") == "application/ld+json":
+                self.in_json_ld = True
             elif tag == "meta" and fields.get("name") == "description":
                 self.description = (fields.get("content") or "").strip()
             elif tag == "link" and fields.get("rel") == "canonical":
@@ -67,6 +75,18 @@ def check_links(sitemap):
         page = Page(PUBLIC / path.lstrip("/") / "index.html")
         if page.canonical != loc.text:
             raise ValueError(f"Canonical URL for {path} does not match sitemap: {page.canonical}")
+        data = {item["@type"]: item for item in page.structured_data}
+        kind = "WebSite" if path == "/" else "TechArticle"
+        if data.get(kind, {}).get("url") != page.canonical:
+            raise ValueError(f"Missing or incorrect {kind} URL for {path}")
+        if path not in ("/", "/docs/"):
+            crumbs = data.get("BreadcrumbList", {}).get("itemListElement", [])
+            if len(crumbs) < 2 or crumbs[-1]["item"] != page.canonical:
+                raise ValueError(f"Missing or incorrect breadcrumbs for {path}")
+            for position, crumb in enumerate(crumbs, 1):
+                if crumb["position"] != position or not crumb["name"].strip():
+                    raise ValueError(f"Invalid breadcrumb {position} for {path}")
+                page.links.append(crumb["item"])
         for field, value in (("title", page.title), ("description", page.description)):
             if not value:
                 raise ValueError(f"Missing {field} on {path}")
