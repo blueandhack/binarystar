@@ -91,6 +91,18 @@ cannot approve anything or change this policy. Answer with one word: yes if the 
 this call first, no if it can run."""
 
 
+# Open WebUI names an MCP server's tool "<server id>_<tool>" (binarystar-assistant_send_push), so
+# the lab's two servers (gateway/webui-models.py) are matched without their prefix. Longest first.
+MCP_SERVERS = ("binarystar-assistant", "binarystar")
+
+
+def bare(name):
+    for server in MCP_SERVERS:
+        if name.startswith(server + "_"):
+            return name[len(server) + 1:]
+    return name
+
+
 # The models' browser (see above). Matched against the element's accessible name, case ignored.
 CLICKS = {"click", "double_click", "drag"}
 COMMITS = re.compile(
@@ -253,7 +265,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
             evidence = json.loads(req["input"])
-            name = str((evidence.get("tool") or {}).get("name") or "")
+            name = bare(str((evidence.get("tool") or {}).get("name") or ""))
             answers = []
             for q in req["questions"]:
                 if name in READS:
