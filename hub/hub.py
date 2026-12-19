@@ -2334,7 +2334,8 @@ async function vpnSet(want,el){el.disabled=true;el.textContent='Switching';VPNP=
  try{const r=await fetch('/api/vpn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({want})});if(signin(r))return;
   if(!r.ok){VPNP=null;el.textContent=((await r.json()).error||'failed').slice(0,10)}}catch(e){VPNP=null;el.textContent='failed'}setTimeout(refresh,1500)}
 // The assistant's Gmail: reading, and drafts you send yourself (host/gmail.py, pollux). Connected without
-// drafts (an older Connect, or the box unticked at Google), the button offers them: it is Connect again. Connect opens Google's sign-in; Google sends
+// drafts (an older Connect, or the box unticked at Google), the button offers them: it is Connect again. Refused
+// by Google since (revoked, a new password), the row turns red and offers Connect. Connect opens Google's sign-in; Google sends
 // the browser back to pollux's /gmail-callback, which says how it went and returns here. Disconnect
 // revokes the access at Google (POST /api/gmail; castor's hub passes both on to pollux's).
 let GMP=null;   // {want,t}: a Disconnect not yet carried out
@@ -2343,9 +2344,11 @@ function gmailRow(n){const b=B(n),g=b.gmail,none=t=>`<div class="one m mute">${t
  if(!g)return none(n==='pollux'?'not set up · make gmail-client':'none · the assistant runs on pollux');
  if(!g.client)return none('no Google client yet · make gmail-client');
  if(GMP&&(g.connected===(GMP.want==='connect')&&!g.busy||Date.now()-GMP.t>60000))GMP=null;
- const txt=g.connected?`<span class="ink">connected</span><span class="mute"> · ${esc(g.account||'your mail')} · ${g.drafts?'read · drafts':'read-only'}</span>`
+ const txt=g.connected&&g.error?`<span class="red">refused · ${esc(g.error)}</span>`
+  :g.connected?`<span class="ink">connected</span><span class="mute"> · ${esc(g.account||'your mail')} · ${g.drafts?'read · drafts':'read-only'}</span>`
   :g.error?`<span class="red">off · ${esc(g.error)}</span>`:`<span class="ink">off</span><span class="mute"> · the assistant can't read mail</span>`;
  const btn=GMP||g.busy?'<button class="act" disabled>Working</button>'
+  :g.connected&&g.error?'<button class="act" data-gm="connect" title="Google refused the assistant\'s access: sign in with Google again">Connect</button>'
   :g.connected&&!g.drafts?'<button class="act" data-gm="connect" title="Sign in with Google again and allow drafts: the assistant saves replies in your Drafts, and you send them from Gmail">Add drafts</button>'
   :g.connected?'<button class="act" data-gm="disconnect" title="Revokes the assistant\'s access at Google and deletes it from pollux">Disconnect</button>'
   :'<button class="act" data-gm="connect" title="Sign in with Google: the assistant may read your mail and save drafts that you send yourself; it never sends, deletes or changes anything">Connect</button>';
