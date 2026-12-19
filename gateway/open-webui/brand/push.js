@@ -36,6 +36,8 @@
 
   let state = null;     // the server's answer: {admin, key, devices, ntfy} or {error}
   let sub = null;       // this device's subscription, when it has one for the assistant's current key
+  let old = null;       // one for an earlier key (the assistant volume was made anew): cleared first
+  let reg = null, appKey = null;   // ready before a tap, so the tap goes straight to subscribe()
   let on = false, busy = false, said = '', bad = false, loading = false, switchLook = null;
   let seen = null;      // the Preferences tab this has looked at: asked once each time it opens
 
@@ -59,33 +61,41 @@
       : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'Linux';
     return kind + (STANDALONE ? ' app' : ' browser');
   }
-  async function registration() {
-    return (await navigator.serviceWorker.getRegistration('/')) || navigator.serviceWorker.register('/sw.js', { scope: '/' });
-  }
-
   async function load() {
     try { state = await api(''); } catch (e) { state = { error: e.message }; }
-    sub = null; on = false;
+    sub = null; old = null; on = false;
     if (CAN && state.key) {
-      const reg = await navigator.serviceWorker.getRegistration('/');
+      appKey = bytes(state.key);
+      try {
+        // touch.js registers the worker once the page has loaded; this waits for it, a few seconds at most
+        if (!await navigator.serviceWorker.getRegistration('/')) await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+        reg = await Promise.race([navigator.serviceWorker.ready, new Promise(ok => setTimeout(() => ok(null), 5000))]);
+      } catch (e) { reg = null; }
       const s = reg && await reg.pushManager.getSubscription();
-      if (s && same(s.options && s.options.applicationServerKey, bytes(state.key))) {
+      if (s && same(s.options && s.options.applicationServerKey, appKey)) {
         sub = s;
         const mine = await id(s.endpoint);
         on = (state.devices || []).some(d => d.id === mine);
-      }
+      } else if (s) old = s;
     }
   }
 
   async function turnOn() {
-    // first, while the tap still counts: iOS asks only in answer to one
-    const perm = await Notification.requestPermission();
-    if (perm !== 'granted') throw new Error(perm === 'denied' ? 'notifications are blocked for this app' : 'not allowed');
-    const reg = await registration();
-    await navigator.serviceWorker.ready;
-    let s = await reg.pushManager.getSubscription();
-    if (s && !same(s.options && s.options.applicationServerKey, bytes(state.key))) { await s.unsubscribe(); s = null; }
-    s = s || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(state.key) });
+    if (!reg) throw new Error('this app\'s service worker isn\'t running: close the app and open it again');
+    if (old) {
+      const o = old;
+      old = null;
+      await o.unsubscribe().catch(() => {});
+      throw new Error('an old subscription was cleared: tap the switch again');
+    }
+    // Straight from the tap, with nothing awaited before it: Safari asks for permission inside
+    // subscribe(), and only while the tap still counts (asking first and then subscribing failed there).
+    let s;
+    try {
+      s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey });
+    } catch (e) {
+      throw new Error(e && e.name === 'NotAllowedError' ? 'notifications weren\'t allowed' : (e && (e.message || e.name)) || 'no subscription');
+    }
     state = { ...state, ...await api('/add', { subscription: s.toJSON(), device: label() }) };
     sub = s; on = true;
     say('On. Send a test to see one arrive.');
