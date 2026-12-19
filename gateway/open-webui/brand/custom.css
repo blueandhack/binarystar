@@ -470,11 +470,16 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  .bstar-orb[data-state=muted] .bo-pic{opacity:.4;filter:grayscale(1)}
  @media (prefers-reduced-motion:reduce){.bo-orbit,.bo-wave{animation:none!important}.bo-ring{transition:none}}
  #messages-container button:has(>[class*=line-clamp]),#messages-container button.w-full,
- #messages-container [role=button]{min-height:44px}
- #messages-container [role=button]{display:flex;align-items:center}
+ #messages-container [role=button]:not(code){min-height:44px}
+ #messages-container [role=button]:not(code){display:flex;align-items:center}
+ /* (not inline code: Open WebUI made it a button that copies it, and as a 44 px flex row each one
+    broke its sentence into a ruled block) */
  [aria-label^="Get information on"]{min-width:44px;min-height:44px}
 
- /* Home: the activity rows */
+ /* Home: the activity rows (each li, held to 32 px and shrunk to share the list's height, takes
+    its 44 px row: otherwise the rows overlapped and their rules ran through the text) */
+ div:has(>#activity-heading)+ul>li{max-height:none;flex:none}
+ .group\/widget:has(#activity-heading){overflow-y:auto}
  div:has(>#activity-heading)+ul a{height:44px!important}
  div:has(>#activity-heading) button{min-width:44px;min-height:44px}
 
@@ -610,13 +615,26 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  /* The message box, an app's. On a new chat it waits at the bottom, under the thumb and where it
     stays once the chat begins, with the greeting and Activity above it (Open WebUI centres it on
     the page, as on a desktop). The model it talks to gets the box's top line, named in full in
-    the mono, so the row under the text keeps its width for the icons. */
- #chat-pane div.text-center:has(>div #message-input-container){display:flex;flex-direction:column;align-self:stretch;
-  min-height:100%;margin:0;padding:16px 4px 0}
- #chat-pane div.text-center:has(>div #message-input-container)>:is(:first-child,.mb-0\.5:has(>.text-xs.w-fit>svg:first-child):first-child+*){margin-top:auto}
- #chat-pane div.text-center:has(>div #message-input-container)>:not(:first-child,.mb-0\.5:has(>.text-xs.w-fit>svg:first-child):first-child+*,:has(#message-input-container)){order:2;margin-bottom:auto;width:100%}
- #chat-pane div.text-center:has(>div #message-input-container)>:has(#message-input-container){order:3;position:sticky;bottom:0;z-index:20;
+    the mono, so the row under the text keeps its width for the icons.
+    The new chat page is a grid of widgets (the greeting, the message box, Activity), each placed
+    and sized on rows of 1 px for a desktop, so on a phone Activity was squeezed into a fixed
+    height, its rows overlapping, and the box sat mid-page. Here the grid is one column of
+    widgets at their own height, starting below the top bar (which the page scrolls under), the
+    box last and held at the bottom, and Edit Home (Open WebUI's pencil, left in the bottom corner
+    under the box) at the top right, the greeting kept clear of it. */
+ #chat-pane div.text-center:has(.isolate.grid #message-input-container){position:relative;display:flex;flex-direction:column;
+  align-self:stretch;min-height:100%;margin:0;padding:48px 4px 0}
+ #chat-pane div.text-center>div:has(>.text-start>.isolate.grid #message-input-container),
+ #chat-pane div.text-center>div>.text-start:has(>.isolate.grid #message-input-container){flex:1;display:flex;flex-direction:column;margin-bottom:0!important}
+ .isolate.grid:has(>* #message-input-container){display:flex;flex-direction:column;flex:1}
+ .isolate.grid:has(>* #message-input-container)>*{height:auto!important;flex:none;order:2}
+ .isolate.grid:has(>* #message-input-container) .h-full{height:auto}
+ .isolate.grid:has(>* #message-input-container)>:has(.text-3xl){order:1;margin-top:auto;padding-inline:36px}
+ .isolate.grid:has(>* #message-input-container)>:has(#activity-heading){margin-block:16px auto}
+ .isolate.grid:has(>* #message-input-container)>:has(#message-input-container){order:3;position:sticky;bottom:0;z-index:20;
   margin-top:16px;padding:0 0 max(.5rem,calc(env(safe-area-inset-bottom)/2));background:var(--app-bg)}
+ #chat-pane div.text-center>.absolute:has(button[aria-label="Edit Home"]){top:60px;bottom:auto;inset-inline:auto 4px;width:auto;z-index:21}
+ #chat-pane div.text-center>.absolute button[aria-label="Edit Home"]{width:44px;height:44px;color:var(--bstar-ink)}
  #message-input-container{padding-top:44px}
  #message-input-container .max-w-\[10rem\]:has(#model-selector-model-button){position:absolute;top:0;left:0;right:0;height:44px;
   max-width:none;padding:0 6px;border-bottom:1px solid var(--bstar-hair)}
