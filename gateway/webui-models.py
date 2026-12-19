@@ -255,8 +255,14 @@ ARENA = {"id": "arena", "box": "cluster", "name": "Compare: blind pick",
          "description": "Answers with a random chat model and hides which one until you rate it. Pick it twice "
                         "side by side to compare two. Loading a model can add 10-60 s.",
          "routes": ["qwen4-35b-a3b", "qwen3.8-flash-next", "gpt-oss-120b"]}
-SETTINGS_VERSION = 29
+SETTINGS_VERSION = 30
 SETTINGS = {
+    # A picture you send is shrunk in the browser to 2048 px on its longest side before it is uploaded
+    # (brand/image-upload.js makes that shrink sharp). Halogen refuses a picture over 14.7 MP (a 24 MP
+    # iPhone photo), every picture goes to the chat model again on each turn, and the edit models work
+    # at about 1 to 2 MP.
+    "file.image_compression_width": 2048,
+    "file.image_compression_height": 2048,
     "ollama.enable": False,                       # no Ollama here; asking for one fails on every model list
     "ui.enable_community_sharing": False,         # no "share to the Open WebUI community" button
     # Documents, knowledge and web pages are searched with the always-on embedding model on pollux,
