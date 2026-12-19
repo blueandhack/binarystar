@@ -56,6 +56,19 @@ A 6 MB download (60 s at 100 KB/s) that started before the switch finished whole
 
 NordVPN took at most five connections at once from the one key: with seven, two never connected until two others stopped. A tunnel that reconnects while all five are in use is refused by server after server for about five minutes (290 s in one test, against 11 s with one free), so the lab uses four and leaves one free.
 
+## Send walled sites through a private exit
+
+On 2026-12-19 a WireGuard server of the owner's (a VPS) joined the four NordVPN tunnels as a fifth, for the sites that wall off NordVPN addresses (see the [VPN guide](../guides/vpn.md#the-private-exit)). The question was how traffic should choose between them. Four ways were weighed:
+
+| Way | Why not, or why |
+|---|---|
+| One tool on the VPS (the models' terminal, with its browser) | That tool's code downloads would come from the one clean address too, and the browser shares its network with the code runners |
+| Switch only on a wall, for the rest of a session | A site sees the address change between sign-ins, which is what sets off new-device checks |
+| An exit argument on every fetch, the model choosing each time | The least predictable, and every tool would need it |
+| **A list of sites, which the models add to when walled off** | A listed site always sees one address, whichever tool reaches it; everything else keeps NordVPN's rotation; you can see and edit the list |
+
+The routing is per connection, like the moves: dnsmasq adds a listed site's addresses to an ipset, and a mangle rule gives new connections to them the private tunnel's mark. Tested on pollux the same day: an IP echo site added through `use_private_exit` (as Open WebUI calls it) answered with the VPS address from both the code network and the page-reading network within 7 s, while another echo site kept answering with the NordVPN exit. With `tunnel-private` stopped, the listed site got no answer at all, and the other still worked. Removing the site put it back on NordVPN. The hub refused writes from Playwright's network and writes sent as `text/plain`.
+
 ## Transcribe speech with Cohere Transcribe 2
 
 Until 2026-12-14 the chat page's microphone went to Whisper `large-v3-turbo` inside Open WebUI (faster-whisper on the CPU, int8, beam size 5, voice-activity filter, language detected). Cohere Transcribe 2 (Q8_0, 2.35 GB, MIT-licensed [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) 0.6.0) replaced it after both transcribed the same 420 clips on pollux (62 min): 120 each from LibriSpeech test-clean and test-other, 60 each from FLEURS English, Spanish and Mandarin. Both were scored after Whisper's English text normalizer, Mandarin by character.

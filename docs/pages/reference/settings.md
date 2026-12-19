@@ -21,6 +21,7 @@ Copy [`.env.example`](https://github.com/blueandhack/binarystar/blob/main/.env.e
 | Alerts | `ALERT_EMAIL` and `SMTP_*` on pollux | `make monitor` and [test delivery](../operations/monitoring.md#email-alerts) |
 | Model archive | `NAS_HOST` and the NFS mount on both boxes | Follow the [mount procedure](../operations/storage.md#configure-the-mount) |
 | Tool traffic | `NORDVPN_PRIVATE_KEY`, `NORDVPN_COUNTRY`, `VPN_CONTROL_KEY` on pollux | Follow the [VPN guide](../guides/vpn.md) |
+| Private exit for walled sites | `PRIVATE_EXIT_*` on pollux, written by `make private-exit < pollux.conf` | The command restarts the gateway and hub ([private exit](../guides/vpn.md#the-private-exit)) |
 
 Generate each secret separately. For example, `openssl rand -hex 32` produces a random value. Keep real addresses, keys, credentials and hashes off the public repository. The GitHub token for upgrades uses [encrypted storage](../operations/updates.md#the-github-token-for-approve) on each box.
 

@@ -29,6 +29,34 @@ If a tool's tunnel goes down (Gluetun reconnecting by itself), the next check mo
 
 All four tunnels use the one NordVPN key, so NordVPN itself still sees all of it. NordVPN accepts at most five connections at once from one key: four are in use, and the fifth is what a reconnecting tunnel needs. NordVPN holds on to a session for a few minutes after it ends, so without that free connection, a reconnect waits that long. Gluetun's control server allows only reading a tunnel's state and exit address without a key (`gateway/gluetun-auth.toml`); reconnecting needs `VPN_CONTROL_KEY` from `.env`, which only the timer has, so code the model runs can't stop a tunnel or read its settings.
 
+## The private exit
+
+Some sites wall off every NordVPN address: a CAPTCHA on each page, a Cloudflare check that never passes, an order refused, or a sign-in that asks to confirm a new device every time the address changes. For those, the tools can go out through a server of your own instead (a VPS running WireGuard), whose single address such sites accept. `gateway/compose.private.yaml` adds it as a fifth tunnel, `tunnel-private` (`10.77.10.60`, `10.77.11.15` on `vpn-link`), when `PRIVATE_EXIT_PRIVATE_KEY` is set and the VPN is on.
+
+It carries only the sites on its list, `gateway/state/private-exit/sites` on pollux, and each one with all its subdomains. Every tool's network reads the list every 5 s (`gateway/vpn-net.sh`): it looks those sites up through the private tunnel, and its dnsmasq puts the addresses it answers into an ipset. Each new connection to one of those addresses takes the private tunnel's mark instead of the NordVPN tunnel's. So search, page reading, and the models' terminal and browser all reach a listed site from the one address, and everything else still leaves through the rotating NordVPN exits. A change to the list restarts dnsmasq and looks each site up at once through both exits, so a browser that still has the old answer cached goes the new way too. Connections already open finish where they started.
+
+The models change the list themselves, with three tools from the hub's lab tools (`hub/hub.py`):
+
+- `use_private_exit(site, reason)` adds a site. Its description tells the model to call it when a site walls it off (a CAPTCHA, a bot check, 403 or 429, "unusual activity", a new-device check) and before it signs in, orders, books or pays on a site, so the account always sees one steady address. Not for searching.
+- `stop_private_exit(site)` takes a site off.
+- `private_exit_sites()` lists them, and says whether the private exit is up.
+
+In a chat on Auto, the approval judge lets `use_private_exit` through for a site the user's request needs, and asks first for any other (`gateway/approvals-policy.txt`). Only Open WebUI can change the list: the hub refuses writes that aren't JSON and writes that come from the tools' networks, since Playwright and SearXNG fetch pages from anywhere. It refuses names inside the home network, bare addresses, and shared suffixes such as `github.io` too. The list holds at most 100 sites.
+
+The Private exit row on pollux's card in the hub shows its city and how many sites it carries; **Sites** opens the list, where you can add and remove them. Hover over the row for the list.
+
+The kill switch holds: while the private tunnel is down, the listed sites can't be reached at all (the row turns red). They never fall back to NordVPN or the home connection. While the VPN is off, every site uses the home connection, and the list waits. The private exit never moves and is never the spare: `host/vpn.py rotate` leaves it alone.
+
+Two things it can't do. A site's address may serve other sites too (a CDN), and those then go out through your server as well, for up to an hour after the last lookup. And it is your address, tied to the server you rent: keep anonymous browsing on NordVPN, and the list to sites that already know who you are.
+
+### Set up the private exit
+
+1. On your WireGuard server, make a peer for pollux. Don't reuse another device's file: two devices with one key knock each other off the tunnel. Its `AllowedIPs` must include `0.0.0.0/0`.
+2. Copy the peer's file to your Mac (not into the repo), then from the Mac run `ssh pollux 'cd ~/binarystar && make private-exit' < pollux.conf`. It writes the keys, endpoint and address into pollux's `.env` (the `PRIVATE_EXIT_*` lines; IPv4 only; a host name is looked up once), then runs `make gateway hub`. It never prints a key.
+3. Check the row on the hub, or `curl -s 10.77.10.60:8000/v1/publicip/ip` on pollux.
+
+To use another server, run step 2 again with its file. To remove it, run `make private-exit ARGS=--remove` on pollux: the listed sites go back to NordVPN, and the list stays for next time.
+
 ## Configure NordVPN
 
 To get the key, make an access token in NordVPN's dashboard (NordVPN → Manual setup). Then on pollux run `curl -s -u token:<access token> https://api.nordvpn.com/v1/users/services/credentials | python3 -c 'import json,sys; print(json.load(sys.stdin)["nordlynx_private_key"])'`, put the printed key in `.env` as `NORDVPN_PRIVATE_KEY`, add `VPN_CONTROL_KEY=` with the output of `openssl rand -hex 24`, and run `make gateway`.
