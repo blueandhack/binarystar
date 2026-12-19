@@ -2,7 +2,19 @@
 
 Open **http://pollux.local** or **http://castor.local** on the home network. Over Tailscale, use **http://pollux** or **http://castor**. [Set the password](../architecture/access.md#signing-in) on each box before signing in.
 
-The hub opens with what needs attention, live totals (tokens per second, requests, GPU memory and power, the last backup) and a live diagram of how it all connects: each box's Docker networks and the containers on them, how a request flows (client, Open WebUI or LiteLLM, llama-swap on each box, castor's over the link, and the models in memory, each line moving while traffic really crosses it), and how the chat tools reach the internet. When the [VPN](vpn.md) is enabled, the diagram shows the exit city for search, page reading and code execution.
+Start with **Attention** for problems. In **Readouts**, compare **Requests** with **Writing now** to see how many requests are running and how fast the boxes are generating tokens. **Last backup** shows when the last successful [NAS backup](../operations/backups.md) finished.
+
+[![Status showing one request per box, the combined writing speed and the last backup](../assets/screenshots/status.webp)](../assets/screenshots/status.webp)
+
+*The screenshots use sample data. Here both boxes are writing and no requests are queued.*
+
+## Follow a request
+
+In **How it connects**, follow the moving lines from the browser through Open WebUI to LiteLLM. Apps and coding agents go straight to LiteLLM. From there, a request either stays on pollux or crosses the private link to castor. Check **In memory** on the right to see which model is writing.
+
+[![Request paths from the browser and apps through LiteLLM to llama-swap and loaded models on pollux and castor](../assets/screenshots/network.webp)](../assets/screenshots/network.webp)
+
+Use **Full screen** in the hub to expand the diagram. When the [VPN](vpn.md) is enabled, the top of the diagram shows the tunnels for search, page reading and code execution.
 
 ## Live measurements
 

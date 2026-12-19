@@ -6,6 +6,10 @@ Run `make key APP=pi` from `~/binarystar` on pollux, replacing `pi` with the app
 
 The hub’s **Connect** page has model IDs and examples. For agent-specific settings, open **Models → Guide**, select the agent and model, and fill in the key. For Pi this gives you a provider for `~/.pi/agent/models.json` and the environment setting it reads. [Pi inside Open WebUI](terminal.md#pi) has its own key and configuration.
 
+[![Connect with Everyday selected and a Python example that reads the API key from the environment](../assets/screenshots/connect.webp)](../assets/screenshots/connect.webp)
+
+*Sample view of **Connect**. Select a model, then choose **Python** to copy a client example.* The hub example reads `LITELLM_KEY`. If you already set `LITELLM_API_KEY` for the checks below, use that name in the example too.
+
 ## Check the gateway
 
 First ask the gateway which IDs the key can use. Then send a short chat request to a model whose weights you installed. The first call checks the gateway and key. The second checks the route to the serving box, model loading and generation.

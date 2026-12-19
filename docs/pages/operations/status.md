@@ -8,6 +8,14 @@ It shows whether each box and its services are up, which models are loaded, GPU 
 
 The script uses non-interactive SSH. From a Mac it uses `castor` and `pollux` as configured in SSH. Between hosts it uses `castor-link` and `pollux-link`. If readings are missing, check that SSH works without a password prompt and that Prometheus is running on pollux.
 
+## Compare the two boxes
+
+In the [hub](../guides/hub.md), open **Status** and scroll to **Boxes**. Check **GPU memory** for room to load a model and **Model drive** for room to download its files. Expand **Services** for the memory used by each container.
+
+[![Side-by-side GPU, memory, storage and network readings for pollux and castor](../assets/screenshots/boxes.webp)](../assets/screenshots/boxes.webp)
+
+*In this example, pollux has more GPU memory free. Check the [model’s memory requirements](../architecture/memory.md) before loading it alongside another model.*
+
 ## What each model and service costs in memory
 
 `host/memory.py` runs every 15 s on each box (a systemd timer; `make memory` installs it once per box and prints the numbers). It reads each process's GPU memory from the amdgpu driver and matches it to the llama-swap model it serves, by the port on its command line, or `HALOGEN_API_PORT` for Halogen, which serves on an inner port; cluster mode counts as `cluster` on both boxes.

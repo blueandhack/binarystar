@@ -91,6 +91,19 @@ h2 { font-size: clamp(38px, 4.3vw, 65px); line-height: 1.05; letter-spacing: -.0
 .switch { display: inline-flex; margin-top: 2em; border: 1px solid var(--ink); border-radius: 5px; overflow: hidden; }
 .switch button { padding: 10px 22px; font-weight: 500; }
 .switch button:focus-visible { outline-offset: -5px; }
+.tour { grid-template-columns: 36% 64%; }
+.tour h2 { font-size: clamp(35px, 3.8vw, 58px); }
+.tour p { margin-top: 20px; max-width: 32ch; padding-right: 24px; color: var(--soft); font-size: 18px; }
+.tour button { padding-inline: clamp(9px, 1.3vw, 20px); }
+.screens { display: grid; gap: 28px; }
+.screens figure { margin: 0; }
+.screens figure > a {
+  display: grid; align-items: center; aspect-ratio: 1710 / 932;
+  background: #f2f1ec; border: 1px solid var(--rule); cursor: zoom-in;
+}
+.screens figure > a:hover { border-color: var(--link); }
+.screens img { display: block; width: 100%; height: auto; }
+.screens figcaption { margin-top: 12px; font-weight: 500; }
 .switch:not([hidden]) ~ article h3 { display: none; }
 article { margin-top: 22px; }
 article p { color: var(--soft); max-width: 59ch; font-size: 18px; }
@@ -136,6 +149,10 @@ footer .brand { font-size: 19px; }
   .specs .label { font-size: 10px; letter-spacing: .04em; }
   dd { font-size: clamp(17px, 4.4vw, 24px); }
   .chapter h2 { margin-bottom: 24px; }
+  .tour p { padding: 0; max-width: none; }
+  .tour .switch { margin-top: 20px; }
+  .screens { margin-top: 24px; }
+  .tour button { padding-inline: 13px; }
   .summary { font-size: 23px; }
   footer { flex-wrap: wrap; gap: 18px; padding: 30px 0; font-size: 14px; }
   footer .brand { width: 100%; }

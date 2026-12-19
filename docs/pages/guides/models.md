@@ -4,6 +4,10 @@ Choose **Models** in either hub. On the home network, open `http://pollux.local/
 
 **Library** lists every model on the NAS and on both boxes: where each version is, which are served, the size, and, once opened, the model card: maker, architecture, parameters, context, license, base model, downloads, and the Hugging Face README. Cards are fetched by the box that serves the page and kept for a week in `$MODELS_DIR/.library`.
 
+[![Library showing storage and serving labels for each model, with one model stored only on the NAS](../assets/screenshots/library.webp)](../assets/screenshots/library.webp)
+
+*In this sample library, both boxes serve Qwen4. Expand the last row to see models stored only on the NAS.*
+
 Loom packages show their settings from `model.json` and the card of the loom-fun repo they came from; Halogen packages (`.hgn` files) are listed as one version each. Models built on the boxes (`local/`) show the card of the Hugging Face repo they were published to, listed in `models/published.json`.
 
 Use **Copy to NAS** to archive a version and **Copy to `<box>`** to bring it back. Confirm that the copy is complete before removing local weights. The library can list a model even if the current llama-swap configuration uses a different checkpoint from that repository.
@@ -13,6 +17,10 @@ Use **Copy to NAS** to archive a version and **Copy to `<box>`** to bring it bac
 To get a new model, paste any Hugging Face link: a repo, a folder (`/tree/main/UD-Q4_K_XL`), or a file (`/blob/main/x.gguf`). The page lists each GGUF version with its size. It marks each as fitting one box, needing cluster mode, or too big, and as "tight" when it leaves little room for context. It also shows whether the box or the NAS already has it.
 
 Pick the box and press Download. Downloads run one at a time per box over a single connection, resume after dropped connections, check each file's SHA-256, join mradermacher-style `.partXofY` files, and can copy the result to the NAS. If the NAS already has the model, the page offers to copy it from there instead.
+
+[![Download results with Q4_K_M selected, marked as fitting one box and available to copy from the NAS](../assets/screenshots/download.webp)](../assets/screenshots/download.webp)
+
+*Example results after **Check**. The selected version has an **On NAS** label, so **Copy from NAS to pollux** saves a second download.*
 
 ### Serve a GGUF
 

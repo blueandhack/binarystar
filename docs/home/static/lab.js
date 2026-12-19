@@ -17,16 +17,17 @@ theme.addEventListener('click', () => {
   try { localStorage.setItem('lab-theme', preference); } catch {}
 });
 
-const modes = document.querySelector('.switch');
-const buttons = modes.querySelectorAll('button');
-function selectMode(selected) {
-  for (const button of buttons) {
-    button.setAttribute('aria-pressed', String(button === selected));
-    document.getElementById(button.getAttribute('aria-controls')).hidden = button !== selected;
+for (const group of document.querySelectorAll('.switch')) {
+  const buttons = group.querySelectorAll('button');
+  function select(selected) {
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', String(button === selected));
+      document.getElementById(button.getAttribute('aria-controls')).hidden = button !== selected;
+    }
   }
+  for (const button of buttons) {
+    button.addEventListener('click', () => select(button));
+  }
+  select(buttons[0]);
+  group.hidden = false;
 }
-for (const button of buttons) {
-  button.addEventListener('click', () => selectMode(button));
-}
-selectMode(buttons[0]);
-modes.hidden = false;

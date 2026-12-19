@@ -2,6 +2,10 @@
 
 Two MINISFORUM MS-S1 MAX machines serve local models through one OpenAI-compatible endpoint. **Pollux** hosts chat, the gateway, media generation and monitoring. **Castor** serves chat and coding models and leads inference when a model needs both machines.
 
+[![Hub status with two requests running, GPU memory usage for each box and the latest NAS backup](assets/screenshots/status.webp)](assets/screenshots/status.webp)
+
+*The [hub](guides/hub.md) with sample readings. Open any screenshot at full size to see the details.*
+
 ## Start here
 
 | I want to… | Where to start |

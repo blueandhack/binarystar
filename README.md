@@ -9,6 +9,10 @@ Binary Star serves local language models to chat and coding agents through one O
 
 [Project home](https://binarystarlab.com/) · **[Read the documentation](https://binarystarlab.com/docs/)** · [Install](docs/pages/start/hardware.md) · [Connect an app](docs/pages/guides/clients.md) · [Troubleshoot](docs/pages/operations/troubleshooting.md)
 
+[![Binary Star hub showing two active requests, GPU memory and the last backup](docs/pages/assets/screenshots/status.webp)](docs/pages/assets/screenshots/status.webp)
+
+*Hub with sample data. See [request routing](docs/pages/guides/hub.md), [client setup](docs/pages/guides/clients.md) and the [model library](docs/pages/guides/models.md).*
+
 ## How it works
 
 ```text

@@ -24,6 +24,7 @@
       <img src="/static/mark-on-light.svg" alt="" width="43" height="32">Binary Star Lab
     </a>
     <nav aria-label="Main">
+      <a href="#hub">Screenshots</a>
       <a href="#system">System</a>
       <a href="#benchmarks">Benchmarks</a>
       <a href="/docs/">Docs <span aria-hidden="true">↗</span></a>
@@ -57,6 +58,38 @@
       <div><dt class="label">Unified memory</dt><dd>2 × 128 GB</dd></div>
       <div><dt class="label">Direct link</dt><dd>10 GbE</dd></div>
     </dl>
+
+    <section class="chapter tour" id="hub" aria-labelledby="hub-title">
+      <div>
+        <h2 id="hub-title">Inside the hub</h2>
+        <p>Check both machines, connect an app or find a model. These screenshots use sample data.</p>
+        <div role="group" aria-label="Hub screenshot" class="switch" hidden>
+          <button aria-pressed="true" aria-controls="status">Status</button>
+          <button aria-pressed="false" aria-controls="connect">Connect</button>
+          <button aria-pressed="false" aria-controls="library">Library</button>
+        </div>
+      </div>
+      <div class="screens">
+        <figure id="status">
+          <a href="/docs/assets/screenshots/status.webp" aria-label="Open the Status screenshot at full size">
+            <img src="/docs/assets/screenshots/status.webp" width="1710" height="932" loading="lazy" alt="The hub shows one request on each box, GPU memory and the last backup.">
+          </a>
+          <figcaption><a href="/docs/guides/hub/">Read the live status indicators →</a></figcaption>
+        </figure>
+        <figure id="connect">
+          <a href="/docs/assets/screenshots/connect.webp" aria-label="Open the Connect screenshot at full size">
+            <img src="/docs/assets/screenshots/connect.webp" width="1920" height="981" loading="lazy" alt="Selecting a model in Connect reveals its API ID and a Python example.">
+          </a>
+          <figcaption><a href="/docs/guides/clients/">Connect a coding agent →</a></figcaption>
+        </figure>
+        <figure id="library">
+          <a href="/docs/assets/screenshots/library.webp" aria-label="Open the Library screenshot at full size">
+            <img src="/docs/assets/screenshots/library.webp" width="1515" height="822" loading="lazy" alt="The model library lists copies on castor, pollux and the NAS.">
+          </a>
+          <figcaption><a href="/docs/guides/models/">Find and copy models →</a></figcaption>
+        </figure>
+      </div>
+    </section>
 
     <section class="chapter" id="system" aria-labelledby="system-title">
       <h2 id="system-title">How it works</h2>

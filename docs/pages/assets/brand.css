@@ -34,3 +34,8 @@
   text-transform: uppercase;
 }
 .md-typeset table:not([class]) td { min-width: 7rem; }
+.md-typeset a[href*="assets/screenshots/"] img {
+  display: block;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  cursor: zoom-in;
+}
