@@ -26,6 +26,8 @@ On real HumanEval answers with thinking on, one at a time, the engine averaged 4
 
 Neither engine is held back by the link here. llama.cpp splits the layers in turn and sends about 5 MB/s. hyukudan's engine exchanges partial results every layer, but its plain step took about 41 ms over the 10 GbE link, against the 40 ms its source quotes for the pair over USB4. Over the two Thunderbolt 5 cables, as plain network ports, a round trip was slower than over 10 GbE: 0.26 ms against 0.14 ms for 20 KB, 0.06 against 0.04 ms for 56 bytes. Faster still would need hyukudan's USB4 stream driver, which needs a newer kernel or DKMS modules, the IOMMU on and Secure Boot keys. It was not tried.
 
+Three more settings from the engine's docs were tried on 2026-12-19, each a full restart of the pair on top of cluster mode's settings: `--dspark-window expert:200` (the draft window priced by expert traffic, which its docs suggest for this 275+325 pack), `STRIX_DS41_BATCH_GRAPHS=1` with `STRIX_DS41_DSPARK_GRAPHS=1` (HIP graphs, experimental), and context lookup back on (no `STRIX_DS41_LOOKUP=0`). Every run, the baseline too, gave 55.6 to 55.9 tok/s on code, 30.1 to 30.4 on prose and 53.7 to 54.0 on the edit, whole answers end to end, and none of the settings showed in the log. The pair serves through the 8-slot cohort route, which these settings may not reach. On code this is already above the card's 50.1 over USB4; the card's prose figure, 38.6, is the one place where the USB4 transport would show.
+
 ## Quality
 
 The [thinking test](thinkingcap.md#thinking-test) set: 120 MMLU-Pro questions and 60 HumanEval tasks, thinking on, temperature 1.0 and top_p 1.0 (DeepSeek's recommendation), seed 1234, up to 32,768 tokens, four at a time.
@@ -71,3 +73,5 @@ On 2026-12-18, every DeepSeek build for this engine was hyukudan's:
 - **1214 K2+K1, 74 GiB.** It would fit one box, but its card says to hold off downloading: a repetition bug, with a re-quantization under way. It is also a lower-fidelity tier than S2.
 - **1017 Q2 with the U6 dense overlay.** This is the engine's earlier production setup, on the older checkpoint, and it uses DSpark too.
 - **The 1017 trellis packs.** They need a separate `strix-trellis` library.
+
+Outside this engine, Harsha001's one-box 1214 build (`IQ1_S_ROCMIQ-E312`, 312 of 384 experts, on the ROCmFPX fork of llama.cpp with Vulkan) was retested on castor on 2026-12-19, after its author changed the start command to `-lm dio -lzm on` (the first try, with `-lm mmap`, filled the RAM and hung the GPU driver). It loaded in 46 s with 100 GiB on the GPU and wrote 18.4 tok/s. Per token, about 37 of 56 ms went to the Q8_0 dense weights, read at about 215 GB/s; a copy with those in Q5_K (the output head in Q6_K, experts unchanged) wrote 21.3 tok/s, with a perplexity within 0.1% of the original's on 22,000 tokens. Its DSpark drafter was slower on prose, so it stays a test: a third of the pair's speed.
