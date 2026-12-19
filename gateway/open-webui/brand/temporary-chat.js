@@ -15,15 +15,32 @@
    The chat's id ("temporary:<socket>:<uuid>") is never in the address bar: it is read from the
    page's own requests, a message sent (/api/chat/completions) or a chat picked up again after the
    connection dropped (/api/v1/chats/<id>/runs/resume). The chat is open while the page shows its
-   Save Chat button (#save-temporary-chat-button, which custom.css's hatched look also keys on).
-   Where that button never shows (temporary chats enforced for this user), the chat ends when the
-   next one starts or the tab goes. */
+   Save Chat button (#save-temporary-chat-button) or its messages away from a saved chat's address
+   (/c/<id>, where Save Chat goes): Open WebUI hides Save Chat while a reply runs, and never shows it
+   where temporary chats are enforced for this user. New Chat clears the messages, so it ends the
+   chat too.
+
+   While the chat is open the page carries html.bstar-temporary, which custom.css's hatched look
+   keys on, so the look stays while a reply runs. */
 (() => {
   const ROUTE = '/api/binarystar/temporary-chats';
   const BEAT = 2 * 60 * 1000;       // alive this often
-  const LOOK = 2 * 1000;            // look for the Save Chat button this often
+  const LOOK = 2 * 1000;            // look for the chat this often
   const TEMPORARY = /^(temporary|local):/;
-  let current = '', seen = false, misses = 0, beatTimer = null;
+  const root = document.documentElement;
+  let current = '', misses = 0, beatTimer = null, queued = false;
+
+  // Open WebUI gives each message id="message-<id>" in #messages-container.
+  function open() {
+    if (document.getElementById('save-temporary-chat-button')) return true;
+    if (location.pathname.startsWith('/c/')) return false;
+    return !!document.querySelector('#messages-container [id^="message-"]');
+  }
+
+  function mark() {
+    queued = false;
+    root.classList.toggle('bstar-temporary', !!current && open());
+  }
 
   const send = window.fetch;
 
@@ -47,13 +64,15 @@
     tell({ ended: [current] }, keepalive);
     current = '';
     clearTimeout(beatTimer);
+    mark();
   }
 
   function learn(id) {
     if (!id || !TEMPORARY.test(id) || id === current) return;
     end();                          // a new temporary chat: the last one is over
-    current = id; seen = false; misses = 0;
+    current = id; misses = 0;
     beat();
+    mark();
   }
 
   // Every request passes here (brand/fetch-hooks.js): this only reads it.
@@ -72,11 +91,15 @@
 
   setInterval(() => {
     if (!current) return;
-    if (document.getElementById('save-temporary-chat-button')) { seen = true; misses = 0; return; }
-    // Gone twice in a row (a re-render can drop it for a moment): the chat was left. Before it has
-    // shown, only opening a saved chat counts.
-    if (seen ? ++misses >= 2 : location.pathname.startsWith('/c/')) end();
+    if (open()) { misses = 0; return; }
+    // Gone twice in a row (a re-render can drop it for a moment, and the first message takes a
+    // moment to show): the chat was left.
+    if (++misses >= 2) end();
   }, LOOK);
+
+  // The look follows at once, not at the next look: New Chat or a saved chat drops it as it opens.
+  new MutationObserver(() => { if (current && !queued) { queued = true; requestAnimationFrame(mark); } })
+    .observe(root, { childList: true, subtree: true });
 
   // A closed or reloaded tab loses the chat; one kept in the back-forward cache may come back, and
   // its files then wait out the thirty minutes instead.
