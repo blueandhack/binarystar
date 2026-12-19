@@ -2185,8 +2185,11 @@ function clusterRow(n){const b=B(n),c=b.cluster_mode,none=t=>`<div class="one m 
  if(!c)return none('not set up · make cluster-switch');
  if(CLP&&(BOXES.every(m=>(B(m).cluster_mode||{}).switch===CLP.want)||Date.now()-CLP.t>60000))CLP=null;
  const mins=t=>Math.max(0,Math.round((Date.now()/1000-t)/60))+' min',head=n==='castor',ds=c.model==='deepseek';
+ // pollux's half is "on" once castor's has connected, ~9 min before castor's is ready: until then it loads
+ const hc=B('castor').cluster_mode||{},early=!head&&c.state==='on'&&ds&&hc.state==='starting';
  let txt,btn;
- if(c.state==='starting'){txt=head?`starting DeepSeek · ${mins(c.since)}<span class="mute"> · ready in about 10</span>`
+ if(early){txt=`starting DeepSeek · ${mins(hc.since)}<span class="mute"> · loading with castor</span>`;btn='off'}
+ else if(c.state==='starting'){txt=head?`starting DeepSeek · ${mins(c.since)}<span class="mute"> · ready in about 10</span>`
    :b.cluster?`starting DeepSeek · ${mins(c.since)}<span class="mute"> · loading with castor</span>`:`starting DeepSeek<span class="mute"> · waiting for castor</span>`;btn='off'}
  else if(c.state==='stopping')txt='switching off';
  else if(b.cluster){txt=c.state==='on'&&ds?`<span class="ink">DeepSeek V4.1 Flash</span><span class="mute"> · ${head?'ready on :8081, since '+mins(c.since):'second half, for castor'}</span>`
@@ -2197,7 +2200,7 @@ function clusterRow(n){const b=B(n),c=b.cluster_mode,none=t=>`<div class="one m 
  const bt=CLP||c.state==='stopping'||!btn?'<button class="act" disabled>Switching</button>'
   :btn==='on'?`<button class="act" data-cl="ask" title="Stops every model on both boxes for DeepSeek (about 10 min to load)">Turn on</button>`
   :btn==='confirm'?'<button class="act" data-cl="deepseek">Confirm</button>'
-  :`<button class="act" data-cl="off" title="Both boxes go back to their models (about 30 s)">Turn off</button>`;
+  :`<button class="act" data-cl="off" title="Both boxes go back to their models in a few seconds; each loads at its first chat">Turn off</button>`;
  return `<div class="one m mute ell" title="${esc(tip)}">${txt}</div><div class="x b">${bt}</div>`}
 async function clusterSet(want,el){if(want==='ask'){CLC=Date.now();drawBoxes();return setTimeout(drawBoxes,6100)}
  CLC=0;el.disabled=true;el.textContent='Switching';CLP={want,t:Date.now()};

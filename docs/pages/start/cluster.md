@@ -24,7 +24,7 @@ Then, once on each box, run `make cluster-switch`. It installs `host/cluster.py`
 
 To switch it on, use the Cluster row of either box on the hub: click **Turn on**, then **Confirm** within 6 seconds. The hub refuses while a model is answering on either box, so wait for chats, image jobs and video jobs to finish. Each box's half stops its models, and the two find each other on the link. The row counts the minutes while it loads, about 10. When castor's row says *ready on :8081*, pick the `cluster` model on the chat page or in the gateway. Its context is 131,072 tokens, and it calls tools. If a half stops before it is ready, both boxes go back to their models, and the row shows why.
 
-**Turn off** on either row puts both boxes back on their models in about 30 seconds. It also ends the other cluster models when they were started by hand. A reboot ends cluster mode too: each box starts its own models again.
+**Turn off** on either row puts both boxes back on their models in a few seconds. Each model then loads at its first request, as after a restart: Everyday's first chat waited 26 s in the test on 2026-12-18. It also ends the other cluster models when they were started by hand. A reboot ends cluster mode too: each box starts its own models again.
 
 Without the hub, the same by hand:
 
