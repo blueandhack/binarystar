@@ -16,9 +16,11 @@ Open WebUI stores generated files in RAM. The [NAS backup](../operations/backups
 | **Save Chat** | Saves the conversation and moves the generated files it references into `data/uploads`. Each file gets a database record with its name, type and size. |
 | Leave the chat, close the tab or reload | The browser tells the server to delete that chat’s temporary files. If the message never arrives, the expiry rules below apply. |
 | **Clear temporary files** under a reply | Deletes **your temporary files across all chats**, including other open tabs. It also clears entries older than a minute from the shared voice-input and read-aloud caches. |
-| Restart Open WebUI | Clears the temporary files and audio caches for everyone. |
+| Restart Open WebUI (`make gateway`) | Clears the temporary files and audio caches for everyone. An open temporary chat goes on: its next message works, but pictures made before the restart no longer open, and an edit has to start from a new upload. |
 
 The tab checks in every two minutes, even in the background. After 30 minutes without a check-in the server expires the files. A sleeping phone can wake up with the text still visible and the pictures gone. Before the first check-in, the fallback lifetime is one hour. Each file has a maximum lifetime of 12 hours. The shared RAM folder holds up to 4 GB.
+
+Which user owns which open temporary chat is the one thing written to disk: `data/binarystar-temporary-chat-owners.json`, keyed by a hash of the chat's id, with no content, for up to 24 hours. Open WebUI kept it only in memory, so after a restart the next message in an open temporary chat failed with "Temporary chat expired or unavailable".
 
 `gateway/open-webui/private_chats.py` checks that the folder is a tmpfs before writing. It uses `TEMPORARY_CHAT_IDLE`, `TEMPORARY_CHAT_TTL` and `TEMPORARY_CHAT_MAX_AGE` for those limits and sweeps expired files every minute. The browser sends check-ins from `brand/temporary-chat.js`.
 

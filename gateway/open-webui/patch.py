@@ -1,4 +1,4 @@
-"""Wire private_chats.py, chat_files.py, vpn_status.py, webpush.py, poses.py, references.py, progress.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
+"""Wire private_chats.py, chat_files.py, vpn_status.py, webpush.py, poses.py, references.py, progress.py, engine_reset.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
 
 Each change finds its place by an exact piece of Open WebUI's code that must occur once. When a new
 Open WebUI moves one, the build stops here with the file and the text it looked for, and the
@@ -38,6 +38,14 @@ edit("main.py",
      "                raise HTTPException(status_code=404, detail='Temporary chat expired or unavailable')\n"
      "            " + IMPORT + "TEMPORARY_CHAT_REQUEST\n\n"
      "            TEMPORARY_CHAT_REQUEST.set(metadata['chat_id'])\n")
+
+# Who owns which temporary chat survives a restart (private_chats.Owners); it lived only in memory, so
+# after each `make gateway` an open temporary chat's next message got "Temporary chat expired or unavailable".
+edit("utils/chat.py",
+     "_temporary_chat_owners: dict[str, tuple[float, dict]] = {}\n",
+     "_temporary_chat_owners: dict[str, tuple[float, dict]] = {}\n"
+     + IMPORT + "OWNERS_FILE as _OWNERS_FILE, Owners as _Owners\n\n"
+     "_temporary_chat_owners = _Owners(_OWNERS_FILE)\n")
 
 # SQLite's foreign keys on, so the schema's ON DELETE CASCADE works as it does on Postgres (a deleted
 # chat left its chat_file rows behind). Migrations use their own engine (migrations/env.py), so a
@@ -449,6 +457,15 @@ edit("routers/images.py",
      "\n@router.get('/models')\n",
      "\nfrom open_webui.utils.binarystar_poses import is_pose_connection\n\n\n@router.get('/models')\n")
 
+
+# A llama-swap picture model whose engine broke while loaded (every job a 500 at once) is unloaded and
+# the job runs once more on a fresh copy (engine_reset.py). Wrapped first, so progress.py's job wraps both tries.
+shutil.copy(HERE / "engine_reset.py", APP / "utils" / "binarystar_engine_reset.py")
+with open(APP / "routers/images.py", "a") as f:
+    f.write("\n\nfrom open_webui.utils import binarystar_engine_reset as _binarystar_engine_reset\n"
+            "image_generations = _binarystar_engine_reset.resetting(image_generations)\n"
+            "image_edits = _binarystar_engine_reset.resetting(image_edits)\n"
+            "resolve_image_model = _binarystar_engine_reset.resolving(resolve_image_model)\n")
 
 # How far along a picture or video is, and the time left (progress.py; brand/progress.js draws it).
 # Open WebUI's calls that make them become jobs while a chat is watching: the image and video tools,

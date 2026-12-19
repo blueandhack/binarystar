@@ -25,6 +25,9 @@ prompt, and the file in data/uploads, kept for good. Here:
   in there) moves each of the person's files the chat names from RAM to Open WebUI's storage and
   database under the same id, so the saved chat's links still work, and links it to the chat like a
   picture made in a saved chat. Only that row holds no prompt (meta is name, type and size).
+- Open WebUI's table of who owns which temporary chat is written to disk (Owners, by a hash of the
+  chat's id, with no content), so an open chat goes on after a restart instead of answering
+  "Temporary chat expired or unavailable". Its pictures don't: they were in RAM.
 - The read-aloud and voice-input caches (also tmpfs, gateway/compose.yaml) belong to no one chat:
   each file goes TTL after it last changed, at a restart, or with the same button.
 - The Files table looks here first, so showing, downloading and editing those files still work.
@@ -46,6 +49,8 @@ prompt, and the file in data/uploads, kept for good. Here:
   pictures are not copied there.
 """
 import contextvars
+import hashlib
+import json
 import logging
 import mimetypes
 import os
@@ -62,6 +67,8 @@ TTL = int(os.environ.get('TEMPORARY_CHAT_TTL', 60 * 60))            # seconds, u
 IDLE = int(os.environ.get('TEMPORARY_CHAT_IDLE', 30 * 60))          # seconds after the last check-in
 MAX_AGE = int(os.environ.get('TEMPORARY_CHAT_MAX_AGE', 12 * 60 * 60))  # seconds after a file was made
 SWEEP_EVERY = 60
+OWNERS_FILE = os.path.join(os.environ.get('DATA_DIR', '/app/backend/data'), 'binarystar-temporary-chat-owners.json')
+OWNER_TTL = 24 * 60 * 60 + 60                                      # utils/chat.py's TEMPORARY_CHAT_TTL, and a minute
 CHAT_ID_PREFIXES = ('temporary:', 'local:')                         # open_webui/utils/chat_id.py
 AUDIO_CACHES = ('/app/backend/data/cache/audio/speech', '/app/backend/data/cache/audio/transcriptions')
 
@@ -288,6 +295,67 @@ def inline_attachments(metadata):
     return [{**item, 'context': 'full'} for item in (metadata.get('files') or [])
             if isinstance(item, dict) and item.get('type') == 'text' and item.get('content')
             and not item.get('file') and not item.get('collection_name')]
+
+
+class Owners(dict):
+    """Open WebUI's table of who owns which temporary chat (utils/chat.py's _temporary_chat_owners: chat
+    id -> (time.monotonic() it expires, {'user_id', 'session_id'})), kept across a restart.
+
+    Without Redis it lived only in memory. After a restart (each `make gateway`) the page reconnects
+    with a new socket id, which no longer matches the one in the chat's id, and with no record left
+    Open WebUI refused the chat's next message: "Temporary chat expired or unavailable". So each
+    change is also written to OWNERS_FILE, by a hash of the chat's id: the file says which user had
+    a temporary chat until when, never its id or anything said in it. A record read back is matched
+    by that hash and moved to memory on its chat's next message. Expiry times are CLOCK_MONOTONIC,
+    which counts from the host's boot, so they hold across a container restart; one further off than
+    Open WebUI's 24 hours is from before a reboot and is dropped. The chat's pictures don't come
+    back: they were in RAM (above)."""
+
+    def __init__(self, path):
+        super().__init__()
+        self._path, self._saved = path, {}
+        try:
+            with open(path) as f:
+                saved = json.load(f)
+            now = time.monotonic()
+            self._saved = {k: (float(v[0]), v[1]) for k, v in saved.items()
+                           if 0 < float(v[0]) - now <= OWNER_TTL and isinstance(v[1], dict)}
+        except (OSError, ValueError, TypeError, IndexError, AttributeError):
+            pass
+
+    @staticmethod
+    def _hash(chat_id):
+        return hashlib.sha256(chat_id.encode()).hexdigest()
+
+    def get(self, chat_id, default=None):
+        if chat_id not in self and isinstance(chat_id, str) and self._saved:
+            hit = self._saved.pop(self._hash(chat_id), None)
+            if hit:
+                super().__setitem__(chat_id, hit)
+        return super().get(chat_id, default)
+
+    def __setitem__(self, chat_id, value):
+        super().__setitem__(chat_id, value)
+        self._save()
+
+    def pop(self, chat_id, *default):
+        out = super().pop(chat_id, *default)
+        self._saved.pop(self._hash(chat_id), None)
+        self._save()
+        return out
+
+    def _save(self):
+        now = time.monotonic()
+        rows = {k: v for k, v in self._saved.items() if v[0] > now}
+        rows.update({self._hash(k): v for k, v in self.items() if v[0] > now})
+        self._saved = {k: v for k, v in self._saved.items() if v[0] > now}
+        try:
+            tmp = f'{self._path}.tmp'
+            with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as f:
+                json.dump(rows, f)
+            os.replace(tmp, self._path)
+        except OSError as e:
+            log.warning('temporary chat owners not saved: %s', e)
 
 
 def router():

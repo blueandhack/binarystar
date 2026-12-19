@@ -96,7 +96,9 @@ services:
         # image-references.js). How far along a picture or video is, and its time left
         # (open-webui/progress.py; brand/progress.js draws it). Songs: the generate_music tool and
         # its ACE Music workflow (open-webui/music.py, comfyui/ace-music.json).
-        COPY open-webui/patch.py open-webui/private_chats.py open-webui/chat_files.py open-webui/vpn_status.py open-webui/webpush.py open-webui/poses.py open-webui/pose-editor.html open-webui/references.py open-webui/progress.py open-webui/music.py comfyui/ace-music.json /tmp/binarystar/
+        # A picture model whose engine broke while loaded is unloaded and the job runs once more
+        # (open-webui/engine_reset.py).
+        COPY open-webui/patch.py open-webui/private_chats.py open-webui/chat_files.py open-webui/vpn_status.py open-webui/webpush.py open-webui/poses.py open-webui/pose-editor.html open-webui/references.py open-webui/progress.py open-webui/engine_reset.py open-webui/music.py comfyui/ace-music.json /tmp/binarystar/
         RUN python3 /tmp/binarystar/patch.py && rm -rf /tmp/binarystar
         # Binary Star's look (open-webui/brand): the hub's printed-sheet style in custom.css, which
         # Open WebUI loads on every page, the VPN badge in loader.js (loaded the same way), and the

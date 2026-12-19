@@ -92,6 +92,8 @@ An image model unloads after 15 idle minutes. It stays loaded beside pollux's ch
 
 Otherwise it takes the place of what it doesn't fit beside, image models first. The hub's model list has **Load** and **Unload** buttons for the image models, so a picture can be ready before you ask for it, or its memory freed at once; the same buttons work from either box's hub.
 
+A picture model on sd-server (Qwen Rapid, Z-Image Turbo, UnCanny) can break while it stays loaded: every job then fails at once with the engine's 500, such as "VAE encode failed", and a freshly loaded copy works. The chat page then unloads that model and makes the picture once more, about a minute longer than usual (`gateway/open-webui/engine_reset.py`). It does this for a model at most once in 10 minutes; if the fresh copy fails too, the error stands. The ComfyUI models and the videos aren't covered.
+
 On pollux, run `make up` with `LLM_CONFIG=pollux.yaml` before converting weights. Both `./models/pull.sh pollux` and `./models/pull.sh images` fetch Qwen-Image-Edit, Z-Image Turbo, Qwen-Image 2.1 Turbo, Ideogram and UnCanny. [Check Ideogram access](../start/hardware.md#prepare-model-downloads) first. Rapid and the full Qwen-Image 2.1 variant have separate downloads listed above.
 
 The `images` preset also tries to build the pose and reference libraries. The `pollux` preset skips them. After `make gateway` builds the browser image, you can populate either picker separately or retry a failed build.
