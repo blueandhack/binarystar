@@ -523,7 +523,7 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
     its 44 px row: otherwise the rows overlapped and their rules ran through the text) */
  div:has(>#activity-heading)+ul>li{max-height:none;flex:none}
  .group\/widget:has(#activity-heading){overflow-y:auto}
- div:has(>#activity-heading)+ul a{height:44px!important}
+ div:has(>#activity-heading)+ul a{height:auto!important;min-height:44px;padding-block:10px;align-items:flex-start}
  div:has(>#activity-heading) button{min-width:44px;min-height:44px}
 
  /* Side panel: every row 44-48 px, its ⋯ menus 44 px squares */
@@ -653,7 +653,7 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  [role=navigation][aria-label="Chat history"]{padding-top:env(safe-area-inset-top)}
  /* A long model name fits: smaller, and over two lines if it must. */
  #chat-pane .text-3xl h2{font-size:24px;line-height:1.05}
- #chat-pane .text-3xl h2,#chat-pane .text-3xl h2 .line-clamp-1{-webkit-line-clamp:2;line-clamp:2}
+ #chat-pane .text-3xl h2,#chat-pane .text-3xl h2 .line-clamp-1{display:block;-webkit-line-clamp:unset;line-clamp:none}
 
  /* The message box, an app's. On a new chat it waits at the bottom, under the thumb and where it
     stays once the chat begins, with the greeting and Activity above it (Open WebUI centres it on
@@ -718,9 +718,9 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
   border:solid var(--bstar-mute);border-width:1.5px 1.5px 0 0;rotate:45deg}
  [data-bstar-settings=list] #settings-tabs-container .tabs [role=tab][aria-selected=true]{box-shadow:inset 2px 0 0 var(--bstar-ink);font-weight:500}
  [data-bstar-settings=page]>#settings-tabs-container>:not(:first-child){display:none}
- /* Admin, Models: a model's name takes two lines rather than a few letters; Functions: a row keeps
+ /* Admin, Models: a model's name is whole, not a few letters; Functions: a row keeps
     its type and name, and leaves the version and age, which left the name no room, to wider screens */
- .group\/setting-row button .truncate{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+ .group\/setting-row button .truncate{white-space:normal;overflow-wrap:anywhere}
  .overflow-hidden:has(>.min-w-0>button.focus-ring.block.truncate)>:is(.shrink-0.truncate,.flex:last-child){display:none}
  /* Connections: an address followed by its tags (OpenAI-Compatible, Chat Completions) takes the row's
     whole width and the tags go under it; squeezed beside them it broke mid-word ("http://litell / m:4000") */
@@ -801,12 +801,12 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  #model-selector-list>button{height:auto;min-height:52px;padding-block:8px}
  #model-selector-list>button>div:first-child>div:first-child{flex-wrap:wrap;row-gap:2px}
  #model-selector-list>button>div:first-child>div:first-child>.min-w-0{flex:1 1 0}
- #model-selector-list .line-clamp-1{-webkit-line-clamp:2;line-clamp:2;white-space:normal}
+ #model-selector-list .line-clamp-1{display:block;-webkit-line-clamp:unset;line-clamp:none;white-space:normal}
  #model-selector-list>button>div:first-child>div:first-child>.shrink-0:has(>.sr-only){display:contents}
  #model-selector-list>button>div:first-child>div:first-child>.shrink-0:has(>.sr-only)>div{display:none}
  #model-selector-list>button>div:first-child>div:first-child>.shrink-0>.sr-only{position:static;width:auto;height:auto;margin:0;
   overflow:hidden;clip:auto;clip-path:none;white-space:normal;flex-basis:100%;padding-inline-start:32px;font-size:12px;
-  line-height:1.35;color:var(--bstar-mute);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+  line-height:1.35;color:var(--bstar-mute);display:block}
  #model-selector-list [class*="group-hover/item:opacity-100"]{opacity:.7}
  div:has(>.group>#model-selector-list)>.justify-end>button.text-\[0\.65rem\]{font-size:13px;padding-inline:12px}
  /* and its icons at a phone's size, not a pointer's (Open WebUI draws them at 11-18 px): the search
@@ -819,19 +819,39 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  #model-selector-list>button img.size-4{width:24px;height:24px}
  #model-selector-list [aria-label="More Options"] svg{width:22px;height:22px;stroke-width:2.6}
  #model-selector-list>button>.ms-auto svg.size-3{width:18px;height:18px}
- /* On a phone the description takes one line, not two: a row is 60 px instead of 74 to 150, and
-    with the taller sheet every model shows at once (five or six did, the rest a scroll away) */
- #model-selector-list>button>div:first-child>div:first-child>.shrink-0>.sr-only{-webkit-line-clamp:1}
  /* The + menu's Image and Video rows: tapping the name turns the feature on and off, and the only way
     to the list of models was a bare 44 px chevron squeezed against the switch. The chevron is a
     framed button that names the model it changes, "Default >" (touch.js copies the name from the
     row, which then drops it), so the row reads: Image [Default >] [switch]. */
  .app-dropdown-menu [role=menuitemcheckbox]:has(~div>:is([aria-label="Choose image model"],[aria-label="Choose video model"])[data-model]) .truncate>span{display:none}
  .app-dropdown-menu :is([aria-label="Choose image model"],[aria-label="Choose video model"])[data-model]{gap:4px;max-width:168px;
-  min-height:36px!important;padding:0 4px 0 10px;border:1px solid var(--bstar-hair);color:var(--bstar-ink)!important;font-size:14px;white-space:nowrap}
+  min-height:36px!important;padding:0 4px 0 10px;border:1px solid var(--bstar-hair);color:var(--bstar-ink)!important;font-size:14px;line-height:1.2;text-align:start}
  .app-dropdown-menu :is([aria-label="Choose image model"],[aria-label="Choose video model"])[data-model]::before{content:attr(data-model);
-  min-width:0;overflow:hidden;text-overflow:ellipsis}
+  min-width:0;padding-block:4px;overflow-wrap:anywhere}
  .app-dropdown-menu :is([aria-label="Choose image model"],[aria-label="Choose video model"])[data-model] svg{flex:none}
+ /* Nothing is cut short on a phone. Open WebUI ends a line it has no room for with "…" (and our
+    sheets and players did too), which on a desktop the pointer's tooltip or a wider window gives
+    back; on a phone, with nothing to hover, the rest was just gone: Activity's rows, a chat's or a
+    model's name, a model's description, a song's style. Text wraps instead, whole, and the row it
+    sits in grows to hold it. Two places keep their lines, where more would push what's under them:
+    the message box's model bar, and the top bar, whose chat name takes two. The next message Open
+    WebUI suggests in the empty box (laid over its first line, so it could never grow) is set
+    beside the caret, taking no room, so the line grows to hold all of it and the caret stays at
+    its start. Open WebUI's one-line clamp also dropped the space between two words set apart
+    ("Exploredgenerate_music"); as plain text the space is back. */
+ :is(.truncate,[class*="line-clamp-"]):not(#message-input-container *,[data-main-chat-pane]>nav *,.sr-only){white-space:normal;
+  text-overflow:clip;-webkit-line-clamp:unset;line-clamp:none;overflow-wrap:anywhere;height:auto!important}
+ [class*="line-clamp-"]:not(#message-input-container *,[data-main-chat-pane]>nav *,.sr-only){display:block}
+ html :is(.bmp-title,.bmp-style,.bvp-info,#bstar-viewer .bv-made,#bstar-viewer .bv-meta .bv-name,.bvo-card b,#bstar-voices .bvo-pick b,
+  #bstar-pose-tag b,#bstar-ref-tags b,.bo-name){white-space:normal;text-overflow:clip;overflow-wrap:anywhere;height:auto}
+ #sidebar-chat-item div[dir=auto]{padding-block:6px}
+ html .bmp-style{padding-bottom:2px}
+ html #bstar-viewer .bv-meta{flex-wrap:wrap;row-gap:2px}
+ html #bstar-ref-tags b{max-width:none}
+ html :is(#bstar-pose-sheet .bp-grid span,#bstar-ref-sheet .br-grid span){display:block;-webkit-line-clamp:unset}
+ #chat-input p.is-editor-empty:first-child{display:flex;align-items:flex-start}
+ #chat-input p.is-editor-empty:first-child::before{position:static;flex:none;width:100%;margin-inline-end:-100%;height:auto;
+  display:block;overflow:visible;white-space:normal;-webkit-line-clamp:unset;line-clamp:none}
 }
 @keyframes bstar-sheet{from{translate:0 100%}}
 @keyframes bstar-fade{from{opacity:0}}
