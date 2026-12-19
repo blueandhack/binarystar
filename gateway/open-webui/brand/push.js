@@ -199,7 +199,47 @@
       `worker ${reg ? (reg.active ? reg.active.state : 'not active') : 'none'}, subscription ${sub ? (on ? 'known' : 'not on pollux') : old ? 'old key' : 'none'}`);
   }
 
+  // A tap on one of the watcher's notifications opens a new chat with its question (?models=assistant&q=...).
+  // Open WebUI only fills the box from q, so this sends it, but only when sw.js says a notification was
+  // tapped for this very address in the last minute: a link from anywhere else just fills the box.
+  function askWorker(take) {
+    return new Promise(async ok => {
+      try {
+        const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 3000))]);
+        const to = navigator.serviceWorker.controller || (reg && reg.active);
+        if (!to) return ok(null);
+        const ch = new MessageChannel();
+        ch.port1.onmessage = e => ok(e.data);
+        to.postMessage({ type: 'bstar-tap', take }, [ch.port2]);
+        setTimeout(() => ok(null), 3000);
+      } catch (e) { ok(null); }
+    });
+  }
+  async function sendFromTap() {
+    if (!CAN) return;
+    const tap = await askWorker(false);
+    if (!tap) return;
+    const want = new URL(tap, location.origin);
+    if (want.origin !== location.origin) return;
+    const here = location.pathname + location.search;
+    if (want.pathname + want.search !== here) {
+      // iOS may open the app on its start page instead of the tapped address: go there
+      if (here === '/' || here === '') location.replace(want.href);
+      return;
+    }
+    if (await askWorker(true) !== tap) return;
+    const q = (new URLSearchParams(location.search).get('q') || '').trim();
+    for (let i = 0; i < 80 && q; i++) {         // up to 20 s for the chat box to hold the question
+      const box = document.getElementById('chat-input');
+      const btn = document.getElementById('send-message-button');
+      const text = box ? (box.value !== undefined ? box.value : box.innerText) || '' : '';
+      if (btn && !btn.disabled && text.trim() === q) { btn.click(); return; }
+      await new Promise(r => setTimeout(r, 250));
+    }
+  }
+
   const start = () => {
+    sendFromTap();
     let queued = false;
     new MutationObserver(() => {
       if (queued) return;

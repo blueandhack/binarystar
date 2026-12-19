@@ -12,7 +12,10 @@
 
    It also shows the assistant's notifications (web push: gateway/assistant.py sends them, push.js turns
    them on under Settings > Preferences). Tapping one opens this app, on the page the push names, never
-   another site's. */
+   another site's. A push from the watcher names a new chat with a question (?models=assistant&q=...):
+   this worker remembers the tap for a minute, and push.js sends the question only when the page asks
+   and gets the same address back, so a link from anywhere else only fills the box. */
+const TAP = '/__bstar-tap';      // the last tap, in the cache: a stopped worker would forget a variable
 const OFFLINE = '/static/offline.html?v=__OFFLINE_V__';
 const CACHE = 'bstar-offline';
 
@@ -73,13 +76,29 @@ self.addEventListener('notificationclick', e => {
     if (u.origin === self.location.origin) url = u;   // this app's own pages only
   } catch (err) {}
   e.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    await c.put(TAP, new Response(JSON.stringify({ url: url.href, at: Date.now() }), { headers: { 'Content-Type': 'application/json' } }));
     const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const here = open.find(c => new URL(c.url).origin === url.origin);
     if (here) {
       await here.focus();
-      if (url.pathname !== '/' && new URL(here.url).pathname !== url.pathname) await here.navigate(url.href).catch(() => {});
+      if ((url.pathname !== '/' || url.search) && here.url !== url.href) await here.navigate(url.href).catch(() => {});
       return;
     }
     await self.clients.openWindow(url.href);
+  })());
+});
+
+// push.js asks for a tap on a notification in the last minute: {take: false} only looks (to go to its
+// address when iOS opened the app on its start page instead), {take: true} uses it up.
+self.addEventListener('message', e => {
+  if (!e.data || e.data.type !== 'bstar-tap' || !e.ports[0]) return;
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    const r = await c.match(TAP);
+    const tap = r ? await r.json().catch(() => null) : null;
+    const fresh = tap && Date.now() - tap.at < 60000;
+    if (r && (e.data.take || !fresh)) await c.delete(TAP);
+    e.ports[0].postMessage(fresh ? tap.url : null);
   })());
 });
