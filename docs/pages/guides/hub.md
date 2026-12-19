@@ -15,11 +15,13 @@ Start with **Attention** for problems. In **Readouts**, compare **Requests** wit
 
 ## Follow a request
 
-In **How it connects**, follow the moving lines from the browser through Open WebUI to LiteLLM. Apps and coding agents go straight to LiteLLM. From there, a request either stays on pollux or crosses the private link to castor. Check **In memory** on the right to see which model is writing.
+In **How it connects**, follow the moving lines from the browser through Open WebUI to LiteLLM. Apps and coding agents go straight to LiteLLM. From there, a request either stays on pollux or crosses the private link to castor. Pictures, music and video skip LiteLLM: Open WebUI (and, for video, the videos container) asks pollux's llama-swap directly, on its own line. Check **In memory** on the right to see which model is writing.
+
+The chat page's helpers sit under Open WebUI. **Approvals** decides tool calls on Auto. The **Assistant** sorts mail through LiteLLM and reaches Gmail and web push over the home line, on the left.
 
 [![Request paths from the browser and apps through LiteLLM to llama-swap and loaded models on pollux and castor](../assets/screenshots/network.webp)](../assets/screenshots/network.webp)
 
-Use **Full screen** in the hub to expand the diagram. When the [VPN](vpn.md) is enabled, the top of the diagram shows the tunnels for search, page reading and code execution.
+Use **Full screen** in the hub to expand the diagram. Search, page reading and code each run in a network of their own. When the [VPN](vpn.md) is on, each sends out through one of the four Gluetun tunnels in the **Tunnels** box (it lists which tool each tunnel carries, and which is the spare), and each tunnel has its own line up to NordVPN.
 
 ## Live measurements
 
