@@ -13,6 +13,7 @@ These addresses use the Tailscale names of the two machines. On the home network
 | [Grafana](../operations/monitoring.md) | `http://pollux:3001` | Grafana login |
 | Node metrics | `http://<box>:9100/metrics` | Tailscale or private link |
 | Prometheus | `http://pollux:9090` | Tailscale or private link |
+| [Push (ntfy)](../guides/assistant.md#notifications-on-your-phone) | `http://pollux:2586` | Tailscale, with the phone's ntfy login (`make ntfy-phone`) |
 
 For [voice input](../guides/chat.md#voice-and-https), use the HTTPS address printed by Tailscale Serve. Open WebUI uses separate internal connections for [images](../guides/images.md) and [video](../guides/video.md). These models have no routes in `gateway/litellm.yaml`.
 

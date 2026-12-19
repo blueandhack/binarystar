@@ -422,7 +422,7 @@ async def main():
                        "target": {"type": "chat", "new_chat": True}}})
         auto = await Automations.insert(owner.id, form, await schedule_next_run(form.data.model_dump(), tz=owner.timezone))
         settings["binarystar.brief"] = auto.id
-        assistant_notes.append(f"automation {brief['name']!r} made, daily at 07:00 in {owner.name}'s timezone"
+        assistant_notes.append(f"automation {brief['name']!r} made, daily at 07:00 in the owner's timezone"
                                if owner.timezone else f"automation {brief['name']!r} made, daily at 07:00 (no timezone "
                                "set in Settings -> General: the server's)")
     settings["binarystar.assistant_version"] = req["assistant_version"]

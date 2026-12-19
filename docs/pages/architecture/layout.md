@@ -27,6 +27,7 @@
 | `gateway/approvals.py` | [Tool approval decisions](../guides/chat.md#tool-approvals) in Auto mode | pollux |
 | `gateway/comfyui/` and `llm/comfyui/` | [Image workflows](../guides/images.md) and the engine that runs them | pollux |
 | `gateway/videos.py` | [Video jobs](../guides/video.md) and MP4 conversion | pollux |
+| `gateway/assistant.py`, `gateway/ntfy.sh` | The [assistant's](../guides/assistant.md) mail and push tools, and ntfy's logins (`:2586`) | pollux |
 | `cluster/` | [Phase 3](../start/cluster.md): one huge model split across both boxes over llama.cpp RPC, on castor `:8081` | both |
 | `ops/` | node_exporter on both, Prometheus (`:9090`) and Grafana (`:3001`) on pollux | both / pollux |
 | `ops/backup.sh` | [Nightly backups](../operations/backups.md) of Open WebUI and LiteLLM | pollux |
