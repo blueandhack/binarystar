@@ -19,6 +19,10 @@ GET  /api/binarystar/assistant/events?minutes=N   the first admin's calendar eve
                                                   next N minutes (the chat page's Calendar, its
                                                   subscriptions included; repeats expanded; no
                                                   Scheduled Tasks runs)
+GET  /api/binarystar/assistant/memories           how many memories the first admin has saved (the
+                                                  chat page's Settings > Personalization > Memory), and
+                                                  the facts about them ("user" memories of their
+                                                  account, newest first), for sorting their mail
 
 Copied into Open WebUI by patch.py.
 """
@@ -83,12 +87,30 @@ async def push_change(action: str, form: Device, user=Depends(get_admin_user)):
     return await run_in_threadpool(_call, f"/push/{action}", form.model_dump(exclude={"note"}))
 
 
-@router.get("/api/binarystar/assistant/events")
-async def assistant_events(request: Request, minutes: int = 30):
+def _assistant_only(request):
     key = os.environ.get("BINARYSTAR_ASSISTANT_KEY", "")
     got = request.headers.get("authorization") or ""
     if not key or not hmac.compare_digest(got.encode(), f"Bearer {key}".encode()):
         raise HTTPException(403, "the assistant's key only")
+
+
+@router.get("/api/binarystar/assistant/memories")
+async def assistant_memories(request: Request):
+    _assistant_only(request)
+    from open_webui.models.memories import Memories
+    from open_webui.models.users import Users
+
+    owner = await Users.get_super_admin_user()
+    found = (await Memories.get_memories_by_user_id(owner.id) or []) if owner else []
+    mine = sorted((m for m in found if m.type == "user" and not m.folder_id and (m.content or "").strip()),
+                  key=lambda m: -(m.updated_at or 0))
+    return {"count": len(found), "about_you": len(mine), "updated": max((m.updated_at or 0 for m in found), default=0),
+            "user": [m.content.strip()[:300] for m in mine[:40]]}
+
+
+@router.get("/api/binarystar/assistant/events")
+async def assistant_events(request: Request, minutes: int = 30):
+    _assistant_only(request)
     from open_webui.models.users import Users
     from open_webui.routers.calendar import SCHEDULED_TASKS_CALENDAR_ID, get_events
 

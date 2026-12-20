@@ -18,6 +18,7 @@ message or a code default.
 | The assistant's Gmail access (OAuth client and refresh token: reading, and drafts) | `/etc/credstore.encrypted/bstar-gmail-client` and `bstar-gmail` on pollux, encrypted with its TPM (`make gmail-client`, then the hub's Connect); containers get only an hour-long access token in `/run/binarystar/gmail` | nothing; never in `.env`, a file in the repo, a command line or a log |
 | The assistant's key (`ASSISTANT_KEY`) | `.env` on pollux | the `change-me` line in `.env.example` |
 | The assistant's web push key (VAPID) and the devices that turned notifications on | the `assistant` volume on pollux, made by the assistant on first use | nothing |
+| What the Assistant remembers about its owner | Open WebUI's database on pollux (Settings → Personalization → Memory); the hub gets only how many | nothing; no real facts about a person in examples |
 | NordVPN key and country, the tunnels' control key (`NORDVPN_PRIVATE_KEY`, `NORDVPN_COUNTRY`, `VPN_CONTROL_KEY`) | `.env` on pollux | the empty lines in `.env.example`, `<access token>` |
 | Hugging Face token | `~/.cache/huggingface/token` on each box | nothing; read the file |
 | GitHub token for the hub's Approve button | `/etc/credstore.encrypted/bstar-github-token` on each box, encrypted with that box's TPM (`make github-token`) | nothing; never in `.env`, a file in the repo, a command line or a log |

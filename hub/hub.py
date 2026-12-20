@@ -83,6 +83,8 @@ GMAIL_ASK = pathlib.Path("/vpn-state/gmail-ask.json")
 GMAIL_CALLBACK = "/gmail-callback"
 # The assistant's reminders and follow-ups (gateway/assistant.py writes what and when, nothing more)
 REMINDERS_PUBLIC = pathlib.Path("/vpn-state/assistant/reminders.json")
+# What the chat page remembers for its owner: how many memories and when they last changed, never what they say
+MEMORY_PUBLIC = pathlib.Path("/vpn-state/assistant/memory.json")
 # Reading, and drafts the user sends from Gmail (host/gmail.py says why compose; it refuses any other)
 GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose"
 GMAIL_SIGNINS = {}   # state -> (PKCE verifier, where to send the browser back, when): a Connect not yet back
@@ -327,6 +329,7 @@ def local():
     out["vpn"] = vpn()
     out["gmail"] = gmail()
     out["reminders"] = reminders()
+    out["memory"] = memory()
     out["traffic"] = traffic()
     out["inflight"] = open_requests()
     try:
@@ -990,6 +993,16 @@ def reminders():
         return None
     return [{"kind": x.get("kind"), "text": str(x.get("text") or "")[:200], "at": int(x.get("at") or 0),
              "repeat": x.get("repeat") or ""} for x in (r.get("items") or [])[:20]]
+
+
+def memory():
+    """How many memories the chat page keeps for its owner (the assistant counts them); None without it."""
+    try:
+        m = json.loads(MEMORY_PUBLIC.read_text())
+    except (OSError, ValueError):
+        return None
+    return {"count": int(m.get("count") or 0), "about_you": int(m.get("about_you") or 0),
+            "changed": int(m.get("changed") or 0), "updated": int(m.get("updated") or 0)}
 
 
 def gmail_ask(req):
@@ -2410,6 +2423,16 @@ function remindersRow(n){const b=B(n),r=b.reminders,none=t=>`<div class="one m m
  const line=x=>`${whenAt(x.at)}${x.repeat?' ('+x.repeat+')':''} · ${x.kind==='follow'?'follow-up: ':''}${x.text}`;
  return `<div class="one m ell" title="${esc(r.map(line).join('\n'))}"><span class="ink">${esc(line(r[0]))}</span></div>`+
   `<div class="x cap m mute">${r.length} set</div>`}
+// What the chat page remembers for its owner (Settings > Personalization > Memory), counted by the assistant
+// (gateway/assistant.py, pollux): how many, how many are about them, when one last changed. What they say
+// stays on the chat page.
+function memoryRow(n){const b=B(n),m=b.memory,none=t=>`<div class="one m mute">${t}</div><div class="x"></div>`;
+ if(b.down)return none('—');
+ if(!m)return none(n==='pollux'?'none yet · tell the Assistant: "remember that …"':'none · the assistant runs on pollux');
+ const tip='See, edit or delete them on the chat page: Settings, Personalization, Memory. The Assistant saves one only with your Allow.';
+ if(!m.count)return `<div class="one m mute" title="${tip}">none saved · tell the Assistant: "remember that …"</div><div class="x"></div>`;
+ return `<div class="one m ell" title="${tip}"><span class="ink">${m.count} saved</span><span class="mute"> · ${m.about_you} about you</span></div>`+
+  `<div class="x cap m mute">${m.changed?ago(Date.now()/1000-m.changed)+' ago':''}</div>`}
 // DeepSeek cluster mode, on both boxes (host/cluster.py). Turn on asks twice: the second click within 6 s
 // sends it (POST /api/cluster), and the hub passes it on to the other box. Each box's half stops its
 // models, then the two find each other on the link and load (~10 min). Each card shows its own half.
@@ -2459,6 +2482,7 @@ function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),dow
   <div class="kv"><span class="k">VPN</span>${vpnRow(n)}</div>
   <div class="kv"><span class="k">Gmail</span>${gmailRow(n)}</div>
   <div class="kv"><span class="k">Reminders</span>${remindersRow(n)}</div>
+  <div class="kv"><span class="k">Memory</span>${memoryRow(n)}</div>
   <div class="kv"><span class="k">Cluster</span>${clusterRow(n)}</div>
  </section>`}).join(''))}
 

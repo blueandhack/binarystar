@@ -1,4 +1,4 @@
-"""Wire private_chats.py, the approval judge's chat and user ids, chat_files.py, vpn_status.py, webpush.py, poses.py, references.py, progress.py, engine_reset.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
+"""Wire private_chats.py, the approval judge's chat and user ids, no background memory review for the Assistant, chat_files.py, vpn_status.py, webpush.py, poses.py, references.py, progress.py, engine_reset.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
 
 Each change finds its place by an exact piece of Open WebUI's code that must occur once. When a new
 Open WebUI moves one, the build stops here with the file and the text it looked for, and the
@@ -557,4 +557,21 @@ edit("utils/tool_permissions.py",
      "            'execution_context': {'tool_type': tool.get('type'), 'machine_id': metadata.get('machine_id'),\n"
      "                                  'chat_id': metadata.get('chat_id'), 'user_id': metadata.get('user_id')},\n")
 
-print("patch.py: the approval judge's browser lookups, temporary chats (and their machine), the VPN badge's route, the assistant's notifications, the picture size, poses, references, progress and songs patched")
+# The Assistant (webui-models.py) reads mail that strangers write, so its memories change only through
+# update_memory, which waits for the user's Allow (approvals.py): no background review of its chats,
+# which would save what it read there with nobody asked. Recall stays, and other models keep the review.
+edit("utils/memory.py",
+     "    if not model_allows_memory(model):\n"
+     "        return\n"
+     "\n"
+     "    features = metadata.get('features') or {}\n"
+     "    if not features.get('memory'):\n"
+     "        return\n",
+     "    if not model_allows_memory(model) or (model or {}).get('id') == 'assistant':\n"
+     "        return\n"
+     "\n"
+     "    features = metadata.get('features') or {}\n"
+     "    if not features.get('memory'):\n"
+     "        return\n")
+
+print("patch.py: the Assistant's memories only with Allow, the approval judge's browser lookups, temporary chats (and their machine), the VPN badge's route, the assistant's notifications, the picture size, poses, references, progress and songs patched")

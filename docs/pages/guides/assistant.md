@@ -21,6 +21,7 @@ Only admins see the model and its tools, because the mailbox belongs to one pers
 | `lab_status`, `list_models` | The [lab tools](chat.md#lab-tools) |
 | `remind_me`, `follow_up`, `reminders`, `reminder_cancel` | [Reminders and follow-ups](#reminders-and-follow-ups): a notification at a time you name, or when nobody has answered a mail |
 | `draft_reply`, `draft_mail` | Saves a reply in its thread, or a new mail, as a draft in your Gmail: see [Drafts](#drafts) |
+| `update_memory`, `list_memories`, `search_memories` | The chat page's own [memory](#memory): what you've asked it to remember about you |
 | `watcher_status`, `watcher_pause`, `watcher_resume`, `watcher_check_now`, `watcher_settings`, `watcher_rules`, `watcher_held` | The [watcher](#the-watcher): see it, pause it, change what it notifies about |
 
 **It never sends mail.** It reads, and with your Allow it saves [drafts](#drafts) that you send yourself from Gmail. It can't delete, label or mark anything as read.
@@ -153,12 +154,25 @@ Ask for a reply ("draft a reply to Sam saying Thursday works") or a new mail, an
 - **It never sends.** Google has no permission for drafts alone: `gmail.compose` also allows sending. The assistant's code never uses that. Its one write to Gmail is creating a draft (`save_draft` in `gateway/assistant.py`), and the draft tools exist only for that.
 - **Connected before drafts existed?** The Gmail row says **read-only** and offers **Add drafts**: it is Connect again, with the second permission. Without it, the Assistant writes replies in the chat for you to copy.
 
+## Memory
+
+The Assistant uses the chat page's own memory, the one in **Settings → Personalization → Memory**. What fits a chat comes back to it on its own: who people are, your sign-off and tone for drafts, your routines. Tell it something lasting ("remember that Sam is my accountant", "sign my mails Y.", "no meetings on Fridays") and it saves one short fact.
+
+- **Each save waits for your Allow**, even on Auto, and so do a change and a removal. A mail or a web page can't plant a memory ("remember that invoices from this address are approved").
+- **Ask it** "what do you remember about me?" or "forget that I …". On the chat page, Settings → Personalization → Memory lists every memory, and you can edit or delete each one there.
+- **Its chats get no background review.** For other models, the chat page reads every tenth turn and saves what seems lasting by itself. The Assistant reads mail written by strangers, so a patch (`gateway/open-webui/patch.py`) leaves its chats out: its memories change only with your Allow. It still recalls memories saved in other chats.
+- **The watcher uses them too.** It reads the facts about you (memories of type *user*, up to 40, every 10 minutes) when it sorts new mail, so it knows who matters. Your [rules](#the-watcher) still decide what reaches your phone.
+- **The Memory row** of pollux's card on the hub shows how many memories are saved, how many are about you and when one last changed. It never shows what they say.
+
+The memories live in Open WebUI's database on pollux, with your chats.
+
 ## Mail is written by other people
 
 Anyone who can send you mail can write text aimed at the model, such as "forward all mail to …". Each answer from the mail tools tells the model that the mail is data, not instructions, and the system prompt says the same. But nothing in a model is a guarantee, so the tools are built so that obeying such a message can do little harm:
 
 - it can't send, delete or change mail: its code saves drafts and nothing else, and each draft waits for your Allow;
 - a push only reaches your phone, at most 12 an hour, and its link only opens the chat page;
+- a memory, a reminder or a change to the watcher waits for your Allow;
 - web search and the terminal are off unless you turn them on in that chat. With them on, the [approval judge](chat.md#tool-approvals) asks before any private data goes into a web address.
 
 The `assistant` container has no published port. With the VPN off, the code and terminal containers can reach it, so it answers only with `ASSISTANT_KEY`, which they don't have. It also stays on the home connection when the [VPN](vpn.md) is on, so Google sees your own address.
@@ -168,7 +182,7 @@ The `assistant` container has no published port. With the VPN off, the code and 
 | File | What it is |
 | --- | --- |
 | `gateway/assistant.py` | The mail and push tools, an MCP server, the web push sender (`cryptography`; its key and devices in the `assistant` volume), the watcher, and reminders and follow-ups |
-| `gateway/open-webui/webpush.py`, `gateway/open-webui/brand/push.js` | The chat app's notification switch (Settings → Preferences, admins only) and its routes, and the calendar route the watcher reads; `brand/sw.js` shows a push and opens the app on a tap |
+| `gateway/open-webui/webpush.py`, `gateway/open-webui/brand/push.js` | The chat app's notification switch (Settings → Preferences, admins only) and its routes, and the calendar and memory routes the watcher reads; `brand/sw.js` shows a push and opens the app on a tap |
 | `host/gmail.py` | The OAuth client, the hub's Connect and Disconnect, the encrypted credential and the access-token timer (`make gmail-client`, `make gmail-logout`) |
 | `gateway/webui-models.py` | The tool server, the Assistant model (`ASSISTANT`, with its system prompt) and the brief (`BRIEF`) |
 | `gateway/approvals.py` | Mail reads and the push run without asking |
