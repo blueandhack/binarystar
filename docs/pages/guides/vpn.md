@@ -69,7 +69,7 @@ DuckDuckGo stays on for when the VPN is off. `docker logs searxng` shows which e
 
 ## Is the VPN on?
 
-The chat page shows a badge in its bottom-right corner (on a phone, in the message box's top line, or wherever you drag it), updated every 15 s: `■ VPN · 3 EXITS · US` while the tools go out through NordVPN, a red `■ VPN OFF` while the switch is off (they use the home connection), and a red `■ VPN DOWN` while the switch is on but a tool's tunnel isn't up (the tool reaches nothing, and nothing leaves home).
+The chat page shows a badge in its bottom-right corner (on a phone, in the message box's top line, or wherever you drag it), updated every 15 s: `■ VPN · 3 EXITS · US` while the tools go out through NordVPN, a red `■ VPN OFF` while the switch is off (they use the home connection), and a red `■ VPN DOWN` while the switch is on but a tool's tunnel isn't up (the tool reaches nothing, and nothing leaves home). With the [private exit](#the-private-exit) set up it reads `■ VPN · 3 EXITS + PRIVATE · US`, and turns red with `PRIVATE DOWN` while that tunnel is down (its sites can't be reached). Hover over it, or tap it on a phone, for the private exit's city and how many sites it carries; an admin also sees which sites.
 
 Hover over it for what it means and which city each tool goes out from. It comes from `/api/binarystar/vpn`, a route for signed-in users that `gateway/open-webui/vpn_status.py` adds to Open WebUI, and `gateway/open-webui/brand/loader.js`, which Open WebUI loads on every page.
 

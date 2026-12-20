@@ -203,6 +203,8 @@ services:
       # The chat tools' VPN, for the badge on the chat page (open-webui/vpn_status.py): yes when
       # this box has one (never the key itself), and the hub's switch, read-only.
       BINARYSTAR_VPN: ${NORDVPN_PRIVATE_KEY:+yes}
+      # and the private exit (compose.private.yaml): yes when this box has one, never its keys
+      BINARYSTAR_PRIVATE_EXIT: ${PRIVATE_EXIT_PRIVATE_KEY:+yes}
       # The assistant container's key; make webui-models puts it in Open WebUI's Assistant tool server.
       BINARYSTAR_ASSISTANT_KEY: ${ASSISTANT_KEY:-}
     volumes:

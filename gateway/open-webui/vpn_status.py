@@ -9,6 +9,11 @@ through NordVPN (gateway/compose.vpn.yaml) right now.
   down  the switch is on but a tunnel isn't up: its tool is stopped, nothing leaves home; "stopped"
         names those tools, "exits" the ones still up
 
+With the private exit set up (gateway/compose.private.yaml: the owner's own WireGuard server, for
+the sites on its list), "private" says whether it is up, its city and country, and how many sites
+it carries; an admin also gets their names (which sites the owner signs in to or buys from is theirs
+to see). Omitted while the switch is off: then every site uses the home connection.
+
 The answer also says whether this user is an admin, who gets a button on the badge:
 
 POST /api/binarystar/vpn {"want": "on" | "off"}, admins only: turns the VPN on or off. It asks this
@@ -24,6 +29,7 @@ without a key (gateway/gluetun-auth.toml). Copied into Open WebUI by patch.py.
 import json
 import os
 import pathlib
+import re
 import urllib.error
 import urllib.request
 
@@ -38,6 +44,8 @@ STATE = pathlib.Path("/binarystar-state/vpn")
 TUNNELS = [("search", "10.77.10.53"), ("page reading", "10.77.10.54"), ("code", "10.77.10.55")]
 HUB = "http://host.docker.internal"     # this box's hub (hub/hub.py, port 80)
 KEY = pathlib.Path("/binarystar-state/hub-key")
+PRIVATE = "10.77.10.60"                 # tunnel-private's control server (gateway/compose.private.yaml)
+SITES = pathlib.Path("/binarystar-state/private-exit/sites")    # written by the hub: site, time, by, why
 
 
 def _get(addr, path):
@@ -56,7 +64,18 @@ def _exit(addr):
     return None
 
 
-def _status():
+def _private(admin):
+    try:
+        lines = SITES.read_text().splitlines()
+    except OSError:
+        lines = []      # no list yet
+    names = sorted({f[0] for f in (l.split("\t") for l in lines)
+                    if re.fullmatch(r"[a-z0-9]([a-z0-9.-]*[a-z0-9])?", f[0])})
+    e = _exit(PRIVATE)
+    return {"up": bool(e), **(e or {}), "sites": len(names), **({"names": names} if admin else {})}
+
+
+def _status(admin):
     if os.environ.get("BINARYSTAR_VPN") != "yes":
         return {"state": "none"}
     try:
@@ -67,7 +86,10 @@ def _status():
     exits = [(tool, _exit(addr)) for tool, addr in TUNNELS]
     up = [{"tool": tool, **e} for tool, e in exits if e]
     stopped = [tool for tool, e in exits if not e]
-    return {"state": "down", "exits": up, "stopped": stopped} if stopped else {"state": "on", "exits": up}
+    out = {"state": "down", "exits": up, "stopped": stopped} if stopped else {"state": "on", "exits": up}
+    if os.environ.get("BINARYSTAR_PRIVATE_EXIT") == "yes":
+        out["private"] = _private(admin)
+    return out
 
 
 def _switch(want):
@@ -92,7 +114,7 @@ class Switch(BaseModel):
 
 @router.get("/api/binarystar/vpn")
 async def vpn_status(user=Depends(get_verified_user)):
-    return {**await run_in_threadpool(_status), "admin": user.role == "admin"}
+    return {**await run_in_threadpool(_status, user.role == "admin"), "admin": user.role == "admin"}
 
 
 @router.post("/api/binarystar/vpn")

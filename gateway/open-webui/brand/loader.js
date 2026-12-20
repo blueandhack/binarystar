@@ -8,6 +8,11 @@
      ■ VPN DOWN              red: the switch is on but a tunnel isn't up; its tool is stopped
      ■ VPN · SWITCHING ON…   after an admin pressed the button, until the change has taken
 
+   With the private exit (the owner's own WireGuard server, gateway/compose.private.yaml) it adds
+   "+ PRIVATE" (■ VPN · 3 EXITS + PRIVATE · US), or turns red with "PRIVATE DOWN" while that tunnel
+   is down: the sites on its list can't be reached then. The tooltip and the sheet say how many sites
+   it carries, and an admin sees which.
+
    An admin also gets a button on the badge: TURN OFF (pressed twice: the first press asks CONFIRM
    OFF), or TURN ON. Switching restarts the tools (not this page) for 10-30 s; the badge says
    SWITCHING until the new state shows, and for at least 15 s, across a reload too: switching off is
@@ -39,6 +44,12 @@
   const SWITCH_MAX = 5 * 60 * 1000;        // stop saying SWITCHING after this; the state shows as it is
   const PHONE = matchMedia('(max-width: 767px)');
   const TOUCH = matchMedia('(pointer: coarse)');
+  // The private exit, for the tooltip and the sheet: where it leaves, and the sites it carries.
+  const pxWhere = x => x.up ? place(x) || 'connected' : 'down';
+  const pxSites = x => `${x.sites} site${x.sites === 1 ? '' : 's'}` + (x.names && x.names.length ? ': ' + x.names.join(', ') : '');
+  const pxNote = x => x.up
+    ? `Listed sites go out through your own server instead (${pxSites(x)}); the models add one when it walls them off.`
+    : `The private exit is down: its sites (${pxSites(x)}) can't be reached until it is back; they never fall back to NordVPN or the home connection.`;
   let el = null, label = null, btn = null, last = null, arm = 0, timer = null, sheet = null;
 
   function pending() {
@@ -98,7 +109,7 @@
       close();
       return;
     }
-    const b = badge(), p = pending(), on = s.state === 'on', exits = s.exits || [];
+    const b = badge(), p = pending(), on = s.state === 'on', exits = s.exits || [], px = s.private, pxBad = !!px && !px.up;
     const lands = [...new Set(exits.map(e => e.country === 'United States' ? 'US' : e.country).filter(Boolean))];
     const where = exits.map(e => `${TOOL[e.tool] || e.tool}: ${place(e) || 'connected'}`).join('\n');
     if (p) {
@@ -106,15 +117,18 @@
       b.title = `Turning the VPN ${p.want}. Web search, page reading and code are back in 10-30 seconds; the chat keeps working.`;
       b.style.color = 'var(--app-fg,#111110)';
     } else {
-      label.textContent = on ? (PHONE.matches ? 'VPN' : `VPN · ${exits.length} exits` + (lands.length === 1 ? ' · ' + lands[0] : ''))
+      label.textContent = on ? (PHONE.matches ? 'VPN' : `VPN · ${exits.length} exits` + (px ? px.up ? ' + private' : '' : '')
+                                 + (lands.length === 1 ? ' · ' + lands[0] : '') + (pxBad ? ' · private down' : ''))
                              : TEXT[s.state][0];
-      b.title = on ? `Each tool goes out through its own NordVPN server, and moves to a new one every 1-3 hours.\n\n${where}`
+      const pxLines = px ? `\nPrivate exit: ${pxWhere(px)}\n\n${pxNote(px)}` : '';
+      b.title = on ? `Each tool goes out through its own NordVPN server, and moves to a new one every 1-3 hours.\n\n${where}${pxLines}`
               : s.state === 'down' ? `The VPN is on, but ${(s.stopped || []).map(t => (TOOL[t] || t).toLowerCase()).join(', ') || 'a tunnel'} `
                   + `isn't connected: it is stopped until it is, and nothing goes out the home connection.`
-                  + (where ? `\n\n${where}` : '')
+                  + (where ? `\n\n${where}` : '') + pxLines
               : TEXT[s.state][1];
-      b.style.color = on ? 'var(--app-fg,#111110)' : RED;
-      b.toggleAttribute('data-bstar-signal', !on);   // the colour-blind aids underline it (custom.css)
+      const ok = on && !pxBad;
+      b.style.color = ok ? 'var(--app-fg,#111110)' : RED;
+      b.toggleAttribute('data-bstar-signal', !ok);   // the colour-blind aids underline it (custom.css)
     }
     // the button: admins only, and not while a switch is under way
     const want = s.state === 'off' ? 'on' : 'off', armed = want === 'off' && arm > Date.now();
@@ -180,7 +194,7 @@
   function fill() {
     if (sheet && !sheet.isConnected) close();
     if (!sheet) return;
-    const s = last, p = pending(), on = s.state === 'on', exits = s.exits || [];
+    const s = last, p = pending(), on = s.state === 'on', exits = s.exits || [], px = s.private, pxBad = !!px && !px.up;
     const add = (tag, cls, text) => {
       const n = document.createElement(tag);
       if (cls) n.className = cls;
@@ -190,21 +204,25 @@
     };
     sheet.replaceChildren();
     add('h2', '', 'VPN');
-    const state = add('p', 'bv-state' + (on || p ? '' : ' bv-red'));
-    state.append(document.createElement('i'), p ? `Switching ${p.want}…` : on ? `On · ${exits.length} exits` : s.state === 'down' ? 'Down' : 'Off');
+    const state = add('p', 'bv-state' + ((on && !pxBad) || p ? '' : ' bv-red'));
+    state.append(document.createElement('i'), p ? `Switching ${p.want}…`
+      : on ? `On · ${exits.length} exits` + (px ? px.up ? ' + private' : ' · private down' : '') : s.state === 'down' ? 'Down' : 'Off');
     add('p', 'bv-note', p ? 'Web search, page reading and code are back in 10-30 seconds; the chat keeps working.'
       : on ? 'Web search, page reading and code each leave through their own NordVPN server, which changes every 1-3 hours.'
       : s.state === 'down' ? `${(s.stopped || []).map(t => TOOL[t] || t).join(', ') || 'A tunnel'} isn't connected: it is stopped until it is, and nothing goes out the home connection.`
       : TEXT.off[1]);
-    if (exits.length) {
+    const rows = exits.map(e => [TOOL[e.tool] || e.tool, place(e) || 'connected']);
+    if (px && !p) rows.push(['Private exit', pxWhere(px)]);
+    if (rows.length) {
       const dl = add('dl');
-      for (const e of exits) {
+      for (const [k, v] of rows) {
         const d = document.createElement('div');
-        d.append(Object.assign(document.createElement('dt'), { textContent: TOOL[e.tool] || e.tool }),
-                 Object.assign(document.createElement('dd'), { textContent: place(e) || 'connected' }));
+        d.append(Object.assign(document.createElement('dt'), { textContent: k }),
+                 Object.assign(document.createElement('dd'), { textContent: v }));
         dl.append(d);
       }
     }
+    if (px && !p) add('p', 'bv-note', pxNote(px));
     if (s.admin && !p) {
       const want = s.state === 'off' ? 'on' : 'off', armed = want === 'off' && arm > Date.now();
       const row = add('button', 'ba-row' + (armed ? ' bv-red' : ''));
