@@ -135,6 +135,10 @@ async def assistant_owner(request: Request):
     from open_webui.models.users import Users
 
     owner = await Users.get_super_admin_user()
+    try:
+        await _name_owner()      # for host/gmail.py too: the access from before accounts is the owner's
+    except OSError:
+        pass
     return {"user": owner.id if owner else None}
 
 

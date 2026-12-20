@@ -870,10 +870,14 @@ OWNER = {}      # "id": the chat page's first admin, whose reminders the hub may
 
 
 def owner():
+    """The chat page's owner (its first admin), or "" while the chat page can't say (it is starting)."""
     if not OWNER.get("id"):
         req = urllib.request.Request(f"{OPENWEBUI}/api/binarystar/assistant/owner", headers={"Authorization": f"Bearer {KEY}"})
-        with urllib.request.urlopen(req, timeout=30) as r:
-            got = str(json.load(r).get("user") or "")
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                got = str(json.load(r).get("user") or "")
+        except (OSError, ValueError):
+            return ""
         if ACCOUNT_ID.fullmatch(got):
             OWNER["id"] = got
     return OWNER.get("id", "")
@@ -882,10 +886,8 @@ def owner():
 def adopt_single_account():
     """Before accounts, everything was in /data itself, and it was the owner's: move it to their folder."""
     old = [DATA / n for n in ("watcher.json", "reminders.json", "push-devices.json") if (DATA / n).is_file()]
-    if not old:
+    if not old or not owner():      # nothing to move, or the chat page is starting: the next pass tries again
         return
-    while not owner():
-        time.sleep(10)          # the chat page is starting
     dest = USERS / OWNER["id"]
     dest.mkdir(mode=0o700, parents=True, exist_ok=True)
     for f in old:     # one the owner's folder has already wins; the old one is kept aside, not lost
@@ -930,11 +932,11 @@ def publish_public():
 
 
 def watch_loop():
-    try:
-        adopt_single_account()
-    except Exception as e:
-        print(f"accounts: moving the single-account data failed: {e!r}", flush=True)
     while True:
+        try:
+            adopt_single_account()
+        except Exception as e:
+            print(f"accounts: moving the single-account data failed: {e!r}", flush=True)
         for a in accounts():
             tok = ACCOUNT.set(a)
             try:
