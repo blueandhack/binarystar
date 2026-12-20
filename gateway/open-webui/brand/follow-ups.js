@@ -6,7 +6,11 @@
    which never hovers, could not read it at all. Here each question shows whole (custom.css), the
    tooltip that repeated it is gone, and Edit beside it puts the question in the message box to
    change before you send it (after what is already there, so a draft is never lost). A click on
-   the question itself still asks it. */
+   the question itself still asks it.
+
+   The heading folds the list away and opens it again (a press, or Enter or Space). The choice is
+   remembered in this browser (localStorage "bstar-followups") and holds for every reply, in every
+   tab: folded, a reply shows only "Follow up" and how many it suggests. */
 (() => {
   const ASK = 'button[aria-label^="Follow up:"]';
   const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" ' +
@@ -21,18 +25,61 @@
 
   const question = row => (row.querySelector(ASK)?.textContent || '').trim();
 
+  // Folded or open: an attribute on the root, so a reply that arrives later is drawn folded at once
+  // (custom.css), before this script sees it.
+  const KEY = 'bstar-followups';
+  const root = document.documentElement;
+  const folded = () => root.hasAttribute('data-bstar-fu-folded');
+  function apply(value) {
+    root.toggleAttribute('data-bstar-fu-folded', value === 'folded');
+    for (const head of document.querySelectorAll('[data-bstar-fu-head]'))
+      head.setAttribute('aria-expanded', String(!folded()));
+  }
+  const stored = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
+  apply(stored());
+  addEventListener('storage', e => { if (e.key === KEY) apply(e.newValue); });
+  function toggle() {
+    const value = folded() ? 'open' : 'folded';
+    try { localStorage.setItem(KEY, value); } catch (e) {}
+    apply(value);
+  }
+  let lists = 0;
+
+  // Each section's heading becomes the fold's button, apart from the rows, so it never depends on
+  // which of them were marked first.
+  function heading(section) {
+    section.setAttribute('data-bstar-fus', '');
+    const head = section.firstElementChild, list = head?.nextElementSibling;
+    if (!head || !list || head.hasAttribute('data-bstar-fu-head')) return head;
+    list.id ||= 'bstar-fu-list-' + ++lists;
+    head.setAttribute('data-bstar-fu-head', '');
+    head.setAttribute('role', 'button');
+    head.tabIndex = 0;
+    head.setAttribute('aria-controls', list.id);
+    head.setAttribute('aria-expanded', String(!folded()));
+    return head;
+  }
+
   function mark() {
+    const sections = new Set();
     for (const ask of document.querySelectorAll(ASK)) {
       const row = ask.parentElement;
-      if (!row || row.hasAttribute('data-bstar-fu')) continue;
+      if (!row) continue;
+      const section = row.closest('.mt-4');
+      if (section) sections.add(section);
+      if (row.hasAttribute('data-bstar-fu')) continue;
       row.setAttribute('data-bstar-fu', '');
-      row.closest('.mt-4')?.setAttribute('data-bstar-fus', '');
       const edit = document.createElement('button');
       edit.type = 'button';
       edit.className = 'bstar-fu-edit';
       edit.setAttribute('aria-label', 'Edit before asking: ' + question(row));
       edit.innerHTML = PEN + '<span>Edit</span>';
       row.appendChild(edit);
+    }
+    for (const section of sections) {
+      const head = heading(section);
+      const n = String(section.querySelectorAll(ASK).length);
+      if (head && head.dataset.bstarFuCount !== n) head.dataset.bstarFuCount = n;
     }
   }
 
@@ -59,10 +106,18 @@
   }
 
   document.addEventListener('click', e => {
+    if (e.target instanceof Element && e.target.closest('[data-bstar-fu-head]')) { toggle(); return; }
     const edit = e.target instanceof Element && e.target.closest('.bstar-fu-edit');
     if (!edit) return;
     e.preventDefault();
     put(question(edit.parentElement));
+  });
+
+  document.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.matches('[data-bstar-fu-head]')) {
+      e.preventDefault();
+      toggle();
+    }
   });
 
   let queued = false;
