@@ -76,9 +76,10 @@
       gm = r.ok ? await r.json() : { failed: 'HTTP ' + r.status };
     } catch (e) { gm = { failed: e.message }; }
   }
-  async function gmail() {
+  // The card's first button connects (Connect, Add drafts, Add calendar: each is Google's sign-in again);
+  // the second, while connected, disconnects (tap twice).
+  async function gmail(want) {
     if (gmBusy || !gm || gm.failed) return;
-    const want = gm.connected && !gm.error && gm.drafts ? 'disconnect' : 'connect';
     if (want === 'disconnect' && Date.now() - gmSure > 6000) { gmSure = Date.now(); draw(); setTimeout(draw, 6100); return; }
     gmBusy = true; gmSure = 0; draw();
     try {
@@ -97,11 +98,12 @@
     if (gmBusy || gm.busy) return ['Working…', '…', false];
     const who = gm.account || 'your Gmail';
     if (gm.connected && gm.error) return ['Google refused the access to ' + who + ' (' + gm.error + '). Connect again.', 'Connect', true];
-    if (gm.connected && !gm.drafts) return ['Connected: ' + who + ', read-only. Add drafts lets your Assistant save replies in your Drafts for you to send.', 'Add drafts', false];
-    if (gm.connected) return ['Connected: ' + who + ', read and drafts. Only your Assistant uses it, and it never sends anything.',
-      Date.now() - gmSure < 6000 ? 'Tap again to disconnect' : 'Disconnect', false];
+    const has = ['read', gm.drafts ? 'drafts' : '', gm.calendar === 'write' ? 'calendar' : gm.calendar ? 'calendar (view only)' : ''].filter(Boolean).join(', ');
+    if (gm.connected && !gm.calendar) return ['Connected: ' + who + ', ' + has + '. Add calendar lets your Assistant see your Google Calendar and, with your Allow, add or move your events.', 'Add calendar', false];
+    if (gm.connected && !gm.drafts) return ['Connected: ' + who + ', ' + has + '. Add drafts lets your Assistant save replies in your Drafts for you to send.', 'Add drafts', false];
+    if (gm.connected) return ['Connected: ' + who + ': ' + has + '. Only your Assistant uses it; it never sends mail or invites anyone.', '', false];
     if (gm.error) return [gm.error, 'Connect', true];
-    return ['Not connected. Connect lets your Assistant read your mail and save drafts that you send yourself. No other account\'s Assistant can see it.', 'Connect', false];
+    return ['Not connected. Connect lets your Assistant read your mail, save drafts that you send yourself, and see your Google Calendar. No other account\'s Assistant can see it.', 'Connect', false];
   }
 
   async function load() {
@@ -192,10 +194,12 @@
       '<button type="button" role="switch" id="bp-sw" aria-labelledby="bp-l"><span></span></button></div>' +
       '<p class="bp-why"></p><p class="bp-said" role="status"></p>' +
       '<button type="button" class="bp-test">Send a test</button>' +
-      '<div class="bp-gm"><div class="bp-row"><span class="bp-label">Gmail for your Assistant</span></div>' +
-      '<p class="bp-gm-why"></p><button type="button" class="bp-test bp-gm-btn"></button></div>';
+      '<div class="bp-gm"><div class="bp-row"><span class="bp-label">Gmail and Calendar for your Assistant</span></div>' +
+      '<p class="bp-gm-why"></p><div class="bp-row" style="justify-content:flex-start"><button type="button" class="bp-test bp-gm-btn"></button>' +
+      '<button type="button" class="bp-test bp-gm-off"></button></div></div>';
     box.querySelector('#bp-sw').addEventListener('click', () => run(on ? turnOff : turnOn));
-    box.querySelector('.bp-gm-btn').addEventListener('click', () => gmail());
+    box.querySelector('.bp-gm-btn').addEventListener('click', () => gmail('connect'));
+    box.querySelector('.bp-gm-off').addEventListener('click', () => gmail('disconnect'));
     box.querySelector('.bp-test').addEventListener('click', () => run(test));
     return box;
   }
@@ -228,6 +232,9 @@
     gb.textContent = button;
     gb.hidden = !button;
     gb.disabled = gmBusy || button === '…';
+    const off = box.querySelector('.bp-gm-off');
+    off.textContent = Date.now() - gmSure < 6000 ? 'Tap again to disconnect' : 'Disconnect';
+    off.hidden = !(gm && gm.connected && !gm.busy && !gmBusy);
   }
 
   async function check() {

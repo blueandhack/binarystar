@@ -17,7 +17,9 @@ Every account on the chat page has its own Assistant. Each person connects their
 | `mail_search` | Searches all mail with Gmail's syntax: `from:`, `subject:`, `newer_than:7d`, `has:attachment`, `label:` |
 | `mail_read` | One message in full, as text, with the names of its attachments (it doesn't open them) |
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
-| `list_calendars`, `search_calendar_events`, `manage_calendar_event` | Open WebUI's own calendar: see [Calendar](#calendar) |
+| `calendar_events`, `calendar_free` | Your Google Calendar: the events of a day or more (every calendar you show there), a search, and the free time between them: see [Calendar](#calendar) |
+| `calendar_add`, `calendar_change`, `calendar_delete` | Adds, moves or deletes one of your own Google Calendar events, never with guests, each after your Allow |
+| `list_calendars`, `search_calendar_events`, `manage_calendar_event` | Open WebUI's own calendar, for an account without Google Calendar |
 | `lab_status`, `list_models` | The [lab tools](chat.md#lab-tools) |
 | `remind_me`, `follow_up`, `reminders`, `reminder_cancel` | [Reminders and follow-ups](#reminders-and-follow-ups): a notification at a time you name, or when nobody has answered a mail |
 | `draft_reply`, `draft_mail` | Saves a reply in its thread, or a new mail, as a draft in your Gmail: see [Drafts](#drafts) |
@@ -45,7 +47,7 @@ Open WebUI names the signed-in account on every call to the assistant's tools (t
 | Gmail access | `/etc/credstore.encrypted/bstar-gmail-u-<account>` (encrypted), an hour-long token in `/run/binarystar/gmail/<account>/` |
 | Watcher settings and rules, reminders and follow-ups, phones | `/data/users/<account>/` in the `assistant` volume |
 | Memories | Open WebUI's database, like its chats |
-| Calendar | the chat page's Calendar of that account |
+| Calendar | that account's Google Calendar (same Connect as Gmail), and the chat page's Calendar of that account |
 | Morning brief | an automation of that account, made when it first presses Connect; Automations in the sidebar changes or deletes it |
 
 A call that names no account is refused: there is no shared default. The watcher looks after each account in turn, each with its own rules and quiet hours, and sends only to that account's phones. An admin of the chat page can't read another account's mail through the Assistant either: the tools only ever act for the account that is signed in. The hub's **Assistant** page lists each account of the chat page with what its Assistant has: Gmail (connected, read-only or with drafts, refused), how many phones, reminders and memories, whether its watcher is on or paused and its quiet hours, and when its Morning brief runs next. It never shows mail, or what a reminder or memory says. Its **Disconnect** revokes an account's Gmail at Google, as that person's own Disconnect does (click twice); the person can Connect again in their Settings. Pollux's card on the Status page keeps a short Gmail row that links there.
@@ -54,11 +56,20 @@ Before accounts there was one Gmail access and one set of data. They became the 
 
 ## Connect Gmail
 
-The assistant uses Google's Gmail API with two permissions: `gmail.readonly` ("View your email messages and settings") to read, and `gmail.compose` ("Manage drafts and send emails") for [drafts](#drafts). Untick the second at Google's sign-in to stay read-only. After a one-time setup, connecting is a button, and each person presses their own.
+The assistant uses Google's Gmail and Calendar APIs with four permissions, each a box at Google's sign-in:
 
-**Connect:** on the chat page, open **Settings → Preferences** and press **Connect** under **Gmail for your Assistant**. Google's sign-in opens: pick the Gmail account and allow both permissions (or only the first). Google warns that it hasn't verified the app. It's the lab's own app, so choose **Advanced → Go to … (unsafe)**. Google then sends you back to the chat page, which says "Gmail connected". The first Connect also gives the account its own Morning brief. A chat started before that needs a new one to see the mail tools.
+| Permission | What Google calls it | For |
+| --- | --- | --- |
+| `gmail.readonly` | View your email messages and settings | reading mail (needed) |
+| `gmail.compose` | Manage drafts and send emails | [drafts](#drafts) |
+| `calendar.readonly` | See and download any calendar you can access | reading every calendar you show |
+| `calendar.events` | View and edit events on all your calendars | adding, moving and deleting your own events |
 
-**Disconnect** in the same place revokes the access at Google and deletes it from pollux. Connect again to switch to another Gmail. **Add drafts** appears when an older Connect left it read-only.
+Untick any but the first to leave it out. After a one-time setup, connecting is a button, and each person presses their own.
+
+**Connect:** on the chat page, open **Settings → Preferences** and press **Connect** under **Gmail and Calendar for your Assistant**. Google's sign-in opens: pick the Google account and allow the permissions (at least the first). Google warns that it hasn't verified the app. It's the lab's own app, so choose **Advanced → Go to … (unsafe)**. Google then sends you back to the chat page, which says "Gmail connected". The first Connect also gives the account its own Morning brief. A chat started before that needs a new one to see the mail tools.
+
+**Disconnect** in the same place revokes the access at Google and deletes it from pollux. Connect again to switch to another Gmail. **Add calendar** or **Add drafts** appears when an older Connect (or an unticked box) left one out: it is Connect again.
 
 The way back from Google uses pollux's Tailscale HTTPS address, so the browser you connect from must be on your tailnet.
 
@@ -67,7 +78,7 @@ The way back from Google uses pollux's Tailscale HTTPS address, so the browser y
 Google lets an app ask for Gmail access only through an OAuth client registered in a Google Cloud project. Make your own once, in the [Google Cloud console](https://console.cloud.google.com/), signed in with any Google account:
 
 1. Create a project, for example `binarystar`.
-2. **APIs & Services → Library → Gmail API → Enable**.
+2. **APIs & Services → Library**: enable **Gmail API** and **Google Calendar API**.
 3. **Google Auth Platform**. Under **Branding**, give the app a name, your support address, a home page and a privacy policy link (the repo and this guide will do), with `github.com` as an authorized domain. Under **Audience**, choose **External**, then **Publish app** so that its status is **In production**. While it is in **Testing**, Google ends the access after 7 days, and only the Google accounts listed as test users can connect. You don't need Google's verification for a household: an unverified app may have up to 100 people, and each sees the warning once.
 4. **Clients → Create client → Web application**. Under **Authorized redirect URIs**, add `https://<pollux's Tailscale name>/gmail-callback`. `make gmail-client` prints the exact address.
 5. On pollux, run `make gmail-client` and give it the client ID and secret. Or pipe in the JSON file Google offers: `sudo ./host/gmail.py client < client_secret.json`.
@@ -100,7 +111,7 @@ How it works: the browser asks its push service (Apple's for an iPhone, Google's
 The assistant also works on its own. While the watcher is on, it:
 
 - **looks at new mail** every 10 minutes: unread mail in the inbox it hasn't seen. A model (Everyday's Qwen4, through LiteLLM) sorts each message by your rules into **now**, **brief** or **skip**. For **now**, your phone gets a notification with the sender, the subject and why. Tapping it opens a chat in which the Assistant has already been asked to read that message, say what it needs from you and draft a reply;
-- **reminds you before events** in the chat page's [Calendar](#calendar), 15 minutes ahead. It looks every minute. Tapping the reminder opens a chat that prepares you for it;
+- **reminds you before events** in your Google Calendar and the chat page's [Calendar](#calendar), 15 minutes ahead (not the ones you declined). It looks every minute. Tapping the reminder opens a chat that prepares you for it;
 - **holds mail back** during quiet hours (22:00 to 07:00) and after 8 mail notifications in a day. Held mail, and what it sorted as **brief**, goes into the next morning brief.
 
 Control it by asking the Assistant in a chat:
@@ -157,7 +168,15 @@ An automation runs with nobody there to press Allow, so a call that needs approv
 
 ## Calendar
 
-The calendar tools are Open WebUI's own, on every model: **Calendar** in the sidebar (`/calendar`). Subscribe your own calendar there and the brief reads it:
+With the calendar allowed at [Connect](#connect-gmail), the Assistant's calendar is your Google Calendar: every calendar you show there (yours, shared ones, holidays). Ask what your day or week looks like, when you're free on Thursday afternoon, or to add, move or delete one of your events. Times are your local time. The brief and the watcher's meeting reminders read it too.
+
+Changes are limited on purpose:
+
+- **Each waits for your Allow.** An invitation is written by someone else and must not be able to put anything in your calendar or take it away.
+- **Nobody else is ever involved.** The Assistant adds events with no guests, and it won't move or delete an event that has other guests: Google Calendar itself does that and tells them.
+- **A repeating event:** a change or delete applies to that one occurrence.
+
+Without Google Calendar, the calendar tools are Open WebUI's own, on every model: **Calendar** in the sidebar (`/calendar`). Subscribe a calendar there and the brief reads it:
 
 - **Google Calendar:** in Google Calendar's settings for the calendar, copy the **Secret address in iCal format** and add it as a subscription. It is read-only.
 - **iCloud, Fastmail, Nextcloud and other CalDAV servers:** add it as CalDAV with an app password, and the assistant can also add events (each one after your Allow).

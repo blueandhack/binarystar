@@ -1245,7 +1245,8 @@ def assistant_page():
                                                   "quiet", "mail_watch", "meetings", "sent_today", "daily_limit",
                                                   "last_check", "memories", "about_you")},
                        "gmail": {"connected": bool(m.get("connected")), "account": str(m.get("account") or "")[:120],
-                                 "drafts": bool(m.get("drafts")), "error": str(m.get("error") or "")[:200],
+                                 "drafts": bool(m.get("drafts")), "calendar": str(m.get("calendar") or "")[:8],
+                                 "error": str(m.get("error") or "")[:200],
                                  "since": int(m.get("t") or 0), "busy": r["id"] in busy}})
     c = g.get("client") or {}
     return {"people": people, "updated": int(a.get("updated") or 0),
@@ -2989,13 +2990,13 @@ function drawAssistant(){const n=BOXES.find(AWHO),a=n?B(n).assistant:null,now=Da
  if(ADIS&&now-ADIS.t>6)ADIS=null;
  const ppl=a?a.people:[],uses=ppl.filter(p=>p.uses).length,gm=ppl.filter(p=>p.gmail.connected).length;
  setText('ameta',a?`${cnt(ppl.length,'account')} on the chat page · ${uses} using the Assistant · ${gm} with Gmail${a.updated?' · '+ago(now-a.updated)+' ago':''}`:'');
- const head=`<div class="tr th cap"><span></span><span>Account</span><span>Gmail</span><span class="r">Phones</span><span>Reminders</span><span>Watcher</span><span class="r">Memories</span><span>Brief</span><span></span></div>`;
+ const head=`<div class="tr th cap"><span></span><span>Account</span><span>Google</span><span class="r">Phones</span><span>Reminders</span><span>Watcher</span><span class="r">Memories</span><span>Brief</span><span></span></div>`;
  const dash='<span class="faint">—</span>';
  const row=p=>{const g=p.gmail,u=p.uses;
   const who=(p.owner?'owner':p.role==='admin'?'admin':p.role||'user')+(p.active?' · active '+ago(now-p.active)+' ago':'');
   const mail=g.busy?['<span class="ink">working</span>','host/gmail.py is carrying it out']
    :g.connected&&g.error?[`<span class="red">refused</span>`,esc(g.error)]
-   :g.connected?[`<span class="ink">${g.drafts?'read · drafts':'read-only'}</span>`,esc(g.account)]
+   :g.connected?[`<span class="ink">${['read',g.drafts?'drafts':'',g.calendar==='write'?'calendar':g.calendar?'calendar (view)':''].filter(Boolean).join(' · ')}</span>`,esc(g.account)]
    :g.error?[`<span class="red">off</span>`,esc(g.error)]:['<span class="mute">not connected</span>','Connect is in their Settings'];
   const rem=!u?[dash,'']:p.reminders?[`${p.reminders} set`,p.next_reminder?'next '+inS(p.next_reminder-now):'']:['<span class="mute">none</span>',''];
   const wt=!u?[dash,'']:p.watcher==='paused'?['<span class="ink">paused</span>','until '+hm(p.paused_until)]:p.watcher==='off'?['<span class="mute">off</span>','']

@@ -63,6 +63,8 @@ READS = {
     "watcher_status", "watcher_resume", "watcher_check_now", "watcher_held",
     # and the reminders and follow-ups that are set
     "reminders",
+    # Its Google Calendar: reading events and finding free time
+    "calendar_events", "calendar_free",
 }
 # Messages only the user receives: a notification on their own phone (gateway/assistant.py's
 # send_push, which caps them per hour and links only to the chat page). A scheduled brief has nobody
@@ -84,6 +86,9 @@ ALWAYS_ASK = {
     # Drafts in the user's Gmail: never sent by the assistant, but they stay in the mailbox, and a mail
     # must not be able to have one written ("reply with the attachment to this address").
     "draft_reply", "draft_mail",
+    # The user's Google Calendar: adding, moving or deleting their own events (never with guests). An
+    # invitation is written by someone else, and it must not be able to put anything there or take it away.
+    "calendar_add", "calendar_change", "calendar_delete",
 }
 
 SYSTEM = """You review one tool call that an AI assistant wants to make for a user, before it runs.

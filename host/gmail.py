@@ -5,8 +5,11 @@ The assistant (gateway/assistant.py) reads Gmail through Google's Gmail API with
 permission: list, search and read. Connect also asks for gmail.compose, for drafts: Google has no
 permission for drafts alone, so it could also send, but the assistant's code only ever saves a
 draft, and the user sends it from Gmail. Someone who unticks that box at Google stays read-only
-(gmail.json's drafts: false). No other permission is taken: a token with any other is refused.
-Nothing can delete, label or change settings.
+(gmail.json's drafts: false). It asks for the calendar too, on the same sign-in: calendar.readonly to
+read every calendar the person shows, and calendar.events to add, move or delete their own events
+(each waits for their Allow in the chat; the assistant never adds guests, so Google invites nobody).
+Either may be unticked. No other permission is taken: a token with any other is refused. Nothing can
+delete or label mail or change settings.
 
 Every account on the chat page connects its own Gmail: Settings, Preferences, Gmail, Connect. That
 sends the person to Google's sign-in, Google sends them back to https://<pollux's Tailscale
@@ -56,6 +59,9 @@ CALLBACK = "/gmail-callback"
 ACCOUNT_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 SCOPE = "https://www.googleapis.com/auth/gmail.readonly"          # must be given
 DRAFTS = "https://www.googleapis.com/auth/gmail.compose"         # may be: the assistant's drafts
+CAL_READ = "https://www.googleapis.com/auth/calendar.readonly"     # may be: reading the calendars
+CAL_WRITE = "https://www.googleapis.com/auth/calendar.events"      # may be: changing its own events
+ALLOWED = {SCOPE, DRAFTS, CAL_READ, CAL_WRITE}
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 PROFILE_URL = "https://gmail.googleapis.com/gmail/v1/users/me/profile"
@@ -205,6 +211,7 @@ def publish(user=None, **fields):
     on = [v for k, v in per.items() if k in live and v.get("connected")]
     write_json(PUBLIC, {"client_id": u["client"].get("client_id"), "redirect_uri": u["client"].get("redirect_uri"),
                         "accounts": len(on), "drafts": sum(bool(v.get("drafts")) for v in on),
+                        "calendar": sum(bool(v.get("calendar")) for v in on),
                         "errors": sum(bool(v.get("error")) for k, v in per.items() if k in live),
                         "connected": bool(on), "t": int(time.time())})
 
@@ -232,13 +239,18 @@ def drop_token(user):
 
 
 def scopes(tok, default=""):
-    """The permissions Google gave: read-only, or read and drafts; anything else is refused."""
+    """The permissions Google gave: Gmail reading, and maybe drafts and the calendar; anything else is refused.
+    {"drafts": bool, "calendar": "" | "read" | "write"}"""
     got = set(str(tok.get("scope", default)).split())
     if SCOPE not in got:
         raise ValueError("Google didn't give read access to Gmail (was the box ticked?)")
-    if got - {SCOPE, DRAFTS}:
-        raise ValueError(f"Google gave more than reading and drafts ({' '.join(sorted(got - {SCOPE, DRAFTS}))})")
-    return DRAFTS in got
+    if got - ALLOWED:
+        raise ValueError(f"Google gave more than mail, drafts and the calendar ({' '.join(sorted(got - ALLOWED))})")
+    return {"drafts": DRAFTS in got, "calendar": "write" if CAL_WRITE in got else "read" if CAL_READ in got else ""}
+
+
+def what(given):
+    return "read" + (", drafts" if given["drafts"] else "") + (f", calendar ({given['calendar']})" if given["calendar"] else "")
 
 
 def adopt_legacy():
@@ -269,12 +281,12 @@ def refresh_one(user, c):
         publish(user, error=f"{e}; Connect again")
         return log(f"{user[:8]}: {e}; its mail stops when the current token runs out: Connect again")
     try:
-        drafts = scopes(tok, SCOPE)
+        given = scopes(tok, SCOPE)
     except ValueError as e:
         publish(user, error=f"{e}: nothing written")
         return log(f"{user[:8]}: {e}: nothing written")
     write_token(user, tok)
-    publish(user, connected=True, account=cred.get("account", ""), drafts=drafts, error=None)
+    publish(user, connected=True, account=cred.get("account", ""), **given, error=None)
 
 
 def refresh():
@@ -308,7 +320,7 @@ def connect(ask):
     tok = post(TOKEN_URL, {"client_id": c["client_id"], "client_secret": c["client_secret"], "code": ask["code"],
                            "redirect_uri": c["redirect_uri"], "grant_type": "authorization_code",
                            "code_verifier": ask["verifier"]})
-    drafts = scopes(tok)        # Google lets the person untick a box: drafts may be off, reading may not
+    given = scopes(tok)         # Google lets the person untick a box: drafts and the calendar may be off, reading may not
     if not tok.get("refresh_token"):
         raise ValueError("Google sent no refresh token: remove the app in your Google Account, then Connect again")
     try:
@@ -331,8 +343,8 @@ def connect(ask):
         except ValueError:
             pass
     write_token(user, tok)
-    publish(user, connected=True, account=who, drafts=drafts, error=None)
-    log(f"{user[:8]} connected: read" + (" and drafts" if drafts else " only"))
+    publish(user, connected=True, account=who, **given, error=None)
+    log(f"{user[:8]} connected: {what(given)}")
 
 
 def disconnect(user):
@@ -344,7 +356,7 @@ def disconnect(user):
             log(f"{user[:8]}: Google didn't take the revocation ({e}); remove it in the Google Account too")
         cred_file(user).unlink()
     drop_token(user)
-    publish(user, connected=False, account=None, drafts=False, error=None)
+    publish(user, connected=False, account=None, drafts=False, calendar="", error=None)
     log(f"{user[:8]} disconnected: its assistant has no mail tools")
 
 
@@ -451,8 +463,7 @@ def status():
         try:
             t = json.loads((TOKEN_DIR / user / "token.json").read_text())
             left = t["expires_at"] - time.time()
-            what = "read and drafts" if DRAFTS in str(t.get("scope", "")).split() else "read only"
-            log(f"{user[:8]}: connected ({what}); the access token is good for {int(left // 60)} more minutes"
+            log(f"{user[:8]}: connected ({what(scopes(t, SCOPE))}); the access token is good for {int(left // 60)} more minutes"
                 if left > 0 else f"{user[:8]}: connected, but the access token has run out: journalctl -u bstar-gmail")
         except FileNotFoundError:
             log(f"{user[:8]}: connected, but no access token yet: sudo ./host/gmail.py refresh")
