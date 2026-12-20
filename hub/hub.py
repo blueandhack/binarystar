@@ -2176,7 +2176,8 @@ function drawKpis(){const pm=PM();
 // host network holds what runs with the box's own ports. Clients come in from the left, over the
 // home network or Tailscale. The chat tools (search, page reading, code) run inside their own
 // network, which sends out through one of the four Gluetun tunnels (the vpn-link network) and leaves
-// home at the top, through NordVPN. The assistant's Gmail and web push leave on the left, over the
+// home at the top, through NordVPN, or, for the sites on the private exit's list, through the owner's
+// own WireGuard server (tunnel-private, the Tunnels box's last row). The assistant's Gmail and web push leave on the left, over the
 // home line. Pictures, music and video skip LiteLLM: Open WebUI and the videos container ask pollux's
 // llama-swap directly. Every node has a wide place (x, y,
 // w, h) and a narrow one (nx: below 980 px, one 400-wide column), and keeps its id in both, so
@@ -2188,7 +2189,8 @@ const N=[
  {id:'browser',x:16,y:LP+66,w:150,h:56,nx:[22,0,170,56],t:'Browser',s:'chat · hub · grafana',ext:1},
  {id:'apps',x:16,y:LP+146,w:150,h:56,nx:[208,0,170,56],t:'Apps and agents',s:'api · own key each',ext:1},
  {id:'nas',x:16,y:LP+688,w:150,h:52,nx:[208,NC+734,170,52],t:'NAS',s:'models · backups',ext:1},
- {id:'nordvpn',x:896,y:12,w:274,h:52,nx:[22,NC+734,170,52],t:'NordVPN → the web',s:'wireguard · one city per tunnel',nt:'NordVPN',ns:'wireguard → the web',ext:1},
+ {id:'privexit',x:776,y:12,w:224,h:52,nx:[208,NC+794,170,52],t:'Private exit → the web',s:'your own wireguard server',nt:'Private exit',ns:'your server → web',ext:1},
+ {id:'nordvpn',x:1010,y:12,w:160,h:52,nx:[22,NC+734,170,52],t:'NordVPN → the web',s:'a city per tunnel',nt:'NordVPN',ns:'wireguard → the web',ext:1},
  {id:'google',x:16,y:LP+324,w:150,h:52,nx:[22,NC+794,170,52],t:'Gmail · web push',s:'over the home line',ext:1},
  // pollux: the gateway network
  {id:'owui',x:248,y:LP+66,w:170,h:56,nx:[22,NP+66,170,56],t:'Open WebUI',s:':3000 · chat page',box:'pollux',port:3000,ep:0,ct:['open-webui']},
@@ -2203,8 +2205,8 @@ const N=[
  {id:'resolver',x:791,y:LP+256,w:99,h:48,nx:[208,NP+428,170,48],t:'Resolver',s:'dns → tunnel',box:'pollux',ct:['resolver']},
  {id:'assistant',x:248,y:LP+326,w:140,h:48,nx:[208,NP+484,170,48],t:'Assistant',s:'mail · push',box:'pollux',ct:['assistant']},
  {id:'approvals',x:470,y:LP+326,w:130,h:48,nx:[22,NP+484,170,48],t:'Approvals',s:'judges tool use',box:'pollux',ct:['approvals']},
- // pollux: the four Gluetun tunnels, on their own internal network (vpn-link)
- {id:'tunnels',x:920,y:LP+66,w:250,h:150,nx:[22,NP+580,356,142],t:'Tunnels',s:'',box:'pollux',gl:1,ct:['tunnel-1','tunnel-2','tunnel-3','tunnel-4']},
+ // pollux: the four Gluetun tunnels and the private exit's, on their own internal network (vpn-link)
+ {id:'tunnels',x:920,y:LP+66,w:250,h:164,nx:[22,NP+580,356,152],t:'Tunnels',s:'',box:'pollux',gl:1,ct:['tunnel-1','tunnel-2','tunnel-3','tunnel-4']},
  // pollux: the model server
  {id:'swap-pollux',x:248,y:LP+422,w:170,h:150,nx:[22,NP+900,356,150],t:'llama-swap',s:':8080 · loads on demand',box:'pollux',port:8080,ep:4,swap:'pollux',ct:['llm']},
  {id:'ctl-pollux',x:470,y:LP+422,w:170,h:52,nx:[22,NP+1062,170,66],t:'halogen-ctl',s:'has the docker socket',ns:'docker socket',box:'pollux',ct:['halogen-ctl']},
@@ -2227,14 +2229,14 @@ const N=[
 // The networks: [label, wide x y w h, narrow x y w h]
 const NETS=[
  ['docker network · gateway · 10.77.10.0/24',[232,LP+42,672,344],[10,NP+42,380,502]],
- ['vpn-link',[912,LP+42,258,186],[10,NP+556,380,178]],
+ ['vpn-link',[912,LP+42,258,200],[10,NP+556,380,188]],
  ['docker network · llm',[232,LP+398,938,188],[10,NP+876,380,496]],
  ['docker network · ops',[232,LP+600,424,86],[10,NP+1386,380,86]],
  ['host network',[664,LP+600,506,86],[10,NP+1478,380,152]],
  ['docker network · llm',[232,LC+42,938,188],[10,NC+42,380,496]],
  ['host network',[232,LC+248,614,88],[10,NC+552,380,152]]];
 const TUN=['vpn-search','vpn-read','vpn-code'],HELP=['docling','kokoro','videos','resolver'];
-const GLX=[996,1022,1048,1074];   // where each tunnel's line leaves the Tunnels box for NordVPN (wide)
+const GLX=[1040,1066,1092,1118],PXX=990;   // where each tunnel's line leaves the Tunnels box for NordVPN, and the private exit's (wide)
 // A box's version: what host/updates.py learns each hour from the service itself (README, "Versions"),
 // written short: no "v" before a dotted number, SearXNG's date without its commit.
 const VER=s=>String(s||'').replace(/^1\.1\.1-dev /,'').replace(/^v(?=\d+\.)/,'').replace(/^(\d{4}\.\d+\.\d+)-\w+$/,'$1');
@@ -2251,9 +2253,11 @@ const E=[ // [id, wide path, narrow path (none: wide only), kind, what moves it 
  ['owui-tools',`M418 ${LP+94}H452V${LP+244}H840.5`,null,'bus','tools'],
  ...[91,149,207].map((d,i)=>['owui-t'+i,`M452 ${LP+d}H468`,null,'req',TUN[i]]),
  ...[519.5,626.5,733.5,840.5].map((x,i)=>['owui-h'+i,`M${x} ${LP+244}V${LP+254}`,null,'req',HELP[i]]),
- // each tool's network into the tunnels (whichever carries it now), and each tunnel out to NordVPN
+ // each tool's network into the tunnels (whichever carries it now), each tunnel out to NordVPN, and
+ // the private exit's out to the owner's server
  ...[91,149,207].map((d,i)=>['vpn-out'+i,`M890 ${LP+d}H918`,null,'req',TUN[i]]),
  ...GLX.map((x,i)=>['tun-out'+i,`M${x} ${LP+66}V66`,null,'req','tunnel-'+(i+1)]),
+ ['tun-outp',`M${PXX} ${LP+66}V66`,null,'req','tunnel-private'],
  // the assistant: Open WebUI's tool calls in, its mail and pushes out on the left, the watcher's
  // sorting through LiteLLM; approvals: Open WebUI asks it whether a tool call may run
  ['owui-tools2',`M452 ${LP+244}V${LP+358}`,null,'bus','tools2'],
@@ -2278,8 +2282,8 @@ const E=[ // [id, wide path, narrow path (none: wide only), kind, what moves it 
  ['litellm-castor',`M400 ${LP+392}H436V${LC+150}H420`,`M386 ${NP+975}V${NC+141}H380`,'req over','castor'],
  ['litellm-cluster',`M436 ${LC+150}V${LC+298}H420`,`M386 ${NC+141}V${NC+602}H380`,'req over','cluster']];
 // What leaves home, and how (the panel beside the tunnels): wide lines, narrow lines.
-const OUT=[['Each tool leaves by a tunnel of its','own, in a city of its own; every','1–3 h the spare takes one over.','A tunnel down stops its tool: no','fallback. Everything else, mail','and push too, uses the home line.'],
- ['Each tool leaves by a tunnel of its own, in a city','of its own; every 1–3 h the spare takes one over.','A tunnel down stops its tool: no fallback. The','rest, mail and push too, uses the home line.']];
+const OUT=[['Each tool leaves by a tunnel; every','1–3 h the spare takes one over,','and listed sites the private exit.','A tunnel down stops its tool: no','fallback. Mail and push: home line.'],
+ ['Each tool leaves by a tunnel; every 1–3 h the','spare takes one over, and listed sites take the','private exit. A tunnel down stops its tool: no','fallback. Mail and push use the home line.']];
 // The one-column diagram is for narrow screens, but not in full screen, which shows the wide one.
 let FULL=false;const NAR=()=>NARROW.matches&&!FULL;
 const pos=n=>{if(!NAR())return n;const [x,y,w,h]=n.nx;return {...n,x,y,w,h,t:n.nt||n.t,s:n.ns||n.s}};
@@ -2305,7 +2309,7 @@ function drawDiagramOnce(){const nar=NAR();for(const k in FIT)delete FIT[k];   /
   <rect class="box" x="${n.x+.5}" y="${n.y+.5}" width="${n.w}" height="${n.h}"/><rect class="st" x="${R-16}" y="${n.y+12}" width="7" height="7"/>
   <text class="t" x="${n.x+14}" y="${n.y+23}">${esc(n.t)}</text><text class="s" id="s-${n.id}" x="${n.x+14}" y="${n.y+40}">${esc(n.s||'')}</text>${tools}
   ${n.engine?`<text class="lv" id="lv-${n.id}" x="${n.x+14}" y="${n.y+58}"></text>`:''}
-  ${n.gl?[1,2,3,4].map(i=>{const y=n.y+(nar?40:42)+i*(nar?22:24);return `<g class="tun" id="tun-${i}"><rect class="tsq" x="${n.x+14.5}" y="${y-8.5}" width="7" height="7"/><text class="tnm" x="${n.x+30}" y="${y}">tunnel-${i}</text><text class="tus" id="tus-${i}" x="${n.x+104}" y="${y}"></text></g>`}).join(''):''}
+  ${n.gl?[1,2,3,4,'p'].map((i,j)=>{const y=n.y+(nar?40:42)+(j+1)*(nar?20:22);return `<g class="tun" id="tun-${i}"><rect class="tsq" x="${n.x+14.5}" y="${y-8.5}" width="7" height="7"/><text class="tnm" x="${n.x+30}" y="${y}">${i==='p'?'private':'tunnel-'+i}</text><text class="tus" id="tus-${i}" x="${n.x+104}" y="${y}"></text></g>`}).join(''):''}
   ${n.ct&&n.w>=150&&!n.tools?`<text class="ram" id="ram-${n.id}" x="${R-24}" y="${n.y+23}" text-anchor="end"></text>`:''}
   ${n.swap?`<g id="dsw-${n.swap}"></g>`:''}${n.ct||n.swap||n.engine||n.id==='cluster'?`<rect class="verbg" id="ver-${n.id}-bg" width="0" height="0"/><text class="ver" id="ver-${n.id}" x="${R-8}" y="${n.y+3.5}" text-anchor="end"></text>`:''}</g>`;return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${inner}</a>`:inner};
  const mem=box=>{const m=memBox(box);return `<g><rect x="${m.X+.5}" y="${m.Y+.5}" width="${m.W}" height="${m.two?40+m.max*36:150}" fill="var(--paper)" stroke="var(--ink)"/><g id="dmem-${box}"></g></g>`};
@@ -2326,7 +2330,7 @@ function drawDiagramOnce(){const nar=NAR();for(const k in FIT)delete FIT[k];   /
   ['<rect x="0.5" y="-3.5" width="34" height="14" fill="none" stroke="var(--red)" stroke-width="2"/>','down']];
  const link=(x1,x2,y,lx,lw)=>`<line class="wire" x1="${x1}" y1="${y}" x2="${x2}" y2="${y}"/><line class="wire" x1="${x1}" y1="${y+4}" x2="${x2}" y2="${y+4}"/>
   <rect x="${lx-lw/2}" y="${y-7}" width="${lw}" height="18" fill="var(--paper)"/><text class="wirel" x="${lx}" y="${y+6}" text-anchor="middle">10 GbE direct link · 10.77.0.0/30 · jumbo frames</text>`;
- const aria='How Binary Star connects: clients, each box and its Docker networks, the VPN tunnels and the link between the boxes';
+ const aria='How Binary Star connects: clients, each box and its Docker networks, the VPN tunnels, the private exit and the link between the boxes';
  if(nar){
   const nlane=(n,y,h)=>`<rect class="lane" x="0.5" y="${y+.5}" width="399" height="${h}"/><rect class="lanetab ${n}" x="0" y="${y}" width="5" height="${h+1}"/><text class="ln halo" x="18" y="${y+28}">${n}</text>`;
   $('diagram').innerHTML=`<svg class="dg" viewBox="0 0 400 ${NC+958}" role="img" aria-label="${aria}">${defs}
@@ -2334,7 +2338,7 @@ function drawDiagramOnce(){const nar=NAR();for(const k in FIT)delete FIT[k];   /
   ${nlane('pollux',NP,1644)}${nlane('castor',NC,718)}${link(0,400,NP+1658,200,356)}${nets}
   <text class="netl" x="22" y="${NP+150}">open webui reaches</text><text class="netl" x="22" y="${NP+164}">each of these by name</text>
   <text class="netl" x="22" y="${NP+178}">↓</text>
-  ${out(22,NP+746,356,OUT[1],16)}
+  ${out(22,NP+752,356,OUT[1],15)}
   ${edges}${N.map(node).join('')}${mem('pollux')}${mem('castor')}
   <g class="lg" transform="translate(22 ${NC+862})">${legend.map(([g,s],i)=>`<g transform="translate(${i<4?0:186} ${(i%4)*25})">${g}<text x="44" y="8">${s}</text></g>`).join('')}</g>
   </svg>`;return}
@@ -2347,7 +2351,7 @@ function drawDiagramOnce(){const nar=NAR();for(const k in FIT)delete FIT[k];   /
  <text class="netl halo" x="890" y="${LP+55}" text-anchor="end">each tool runs in a network of its own</text>
  ${GLX.map((x,i)=>`<text class="netl" x="${x+4}" y="${LP+37}">${i+1}</text>`).join('')}
  <text class="netl halo" x="460" y="${LP+411}">pictures · music · video skip litellm</text>
- ${out(920,LP+240,250,OUT[0],15)}
+ ${out(920,LP+254,250,OUT[0],15)}
  ${edges}${label('pollux',LP)}${label('castor',LC)}${N.map(node).join('')}${mem('pollux')}${mem('castor')}
  <g class="lg" transform="translate(862 ${LC+262})">${legend.map(([g,s],i)=>`<g transform="translate(${i<4?0:150} ${(i%4)*19})">${g}<text x="44" y="8">${s}</text></g>`).join('')}</g>
  </svg>`}
@@ -2360,7 +2364,7 @@ function busy(n){const p=PB(n);return (p.inflight||0)>0||(p.gen_tps||0)>.5}
 // are busy at once, apps light only when LiteLLM moves clearly more than Open WebUI does. Cluster
 // mode bypasses llama-swap, so its line follows Prometheus. A hub too old to send these falls back
 // to Prometheus' requests and tokens for the model lines.
-const QUIET={'vpn-search':8e3,'vpn-read':8e3,'vpn-code':8e3,'tunnel-1':8e3,'tunnel-2':8e3,'tunnel-3':8e3,'tunnel-4':8e3,resolver:200},HAL=['Halogen','Gufo','ComfyUI'];   // the engines halogen-ctl starts
+const QUIET={'vpn-search':8e3,'vpn-read':8e3,'vpn-code':8e3,'tunnel-1':8e3,'tunnel-2':8e3,'tunnel-3':8e3,'tunnel-4':8e3,'tunnel-private':8e3,resolver:200},HAL=['Halogen','Gufo','ComfyUI'];   // the engines halogen-ctl starts
 // Requests that skip LiteLLM: Open WebUI's pictures (/v1/images/...), its music and the videos
 // container's jobs (/upstream/<model>/...), all to pollux's llama-swap.
 const DIRECT=/\/v1\/images\/|^\/upstream\//;
@@ -2396,7 +2400,7 @@ function flows(){const f={},cl=!!B('castor').cluster,o=TR('pollux','open-webui')
  f.assistant=TR('pollux','assistant');f.approvals=TR('pollux','approvals');const inner=mx([o,f.assistant,f.approvals]);
  f.owui=o;f['owui-llm']=o&&l?Math.min(o,l):0;f.apps=l&&(!inner||l>3*inner)?l:0;f.db=TR('pollux','litellm-db');
  f['asst-llm']=f.assistant&&l?Math.min(f.assistant,l):0;f['owui-asst']=f.assistant&&o?Math.min(f.assistant,o):0;
- f.tools2=mx([f['owui-asst'],f.approvals,f.direct]);for(let i=1;i<=4;i++)f['tunnel-'+i]=TR('pollux','tunnel-'+i);
+ f.tools2=mx([f['owui-asst'],f.approvals,f.direct]);for(let i=1;i<=4;i++)f['tunnel-'+i]=TR('pollux','tunnel-'+i);f['tunnel-private']=TR('pollux','tunnel-private');
  for(const k of TUN.concat(HELP))f[k]=TR('pollux',k);f.kokoro=Math.max(f.kokoro,TR('pollux','stt'));f.tools=mx(TUN.concat(HELP).map(k=>f[k]));
  for(const n of BOXES){const b=B(n),hal=m=>HAL.includes((b.engines||{})[m]);
   f[n+':start']=(b.starting||[]).some(hal)?1:0;f[n+':eng']=(LIVE(n)||[]).some(q=>hal(q.model))?f[n]||1:0}
@@ -2422,7 +2426,13 @@ function drawDiagram(){
    const st=!on?'off':ctUp('pollux',k)?'up':'down',use=!on?'off':t?t.tool:sp?(sp.use==='draining'?'finishing a move':'spare'):st==='up'?'idle':'down';
    if(g&&g.getAttribute('data-st')!==st)g.setAttribute('data-st',st);fitText('tus-'+i,use,'',pos(N.find(n=>n.gl)).w-118);
    const el=$('e-tun-out'+(i-1));if(el)el.classList.toggle('dim',!on||!t)}
-  for(let i=0;i<3;i++){const el=$('e-vpn-out'+i);if(el)el.classList.toggle('dim',!on)}}
+  for(let i=0;i<3;i++){const el=$('e-vpn-out'+i);if(el)el.classList.toggle('dim',!on)}
+  // the private exit's row: whether it is set up and up, and how many sites it carries
+  const px=v&&v.private,pup=!!(on&&px&&px.status==='running'&&px.ip),g=$('tun-p'),k=px?px.sites.length:0;
+  const st=!on||!px?'off':pup?'up':'down';if(g&&g.getAttribute('data-st')!==st)g.setAttribute('data-st',st);
+  fitText('tus-p',!px?'not set up':!on?'off':pup?`${k} site${k===1?'':'s'} · ${px.city||'connected'}`:`down · ${k} site${k===1?'':'s'} unreachable`,'',pos(N.find(n=>n.gl)).w-118);
+  const el=$('e-tun-outp');if(el)el.classList.toggle('dim',!pup);
+  setText('s-privexit',px?(nar?'your server → web':'your own wireguard server'):(nar?'not set up':'not set up · make private-exit'))}
  // the assistant without Gmail still pushes and reminds; say so on its box
  {const gm=B('pollux').gmail;setText('s-assistant',gm&&!gm.accounts?'no gmail · push':'mail · push')}
  // the more bytes, the faster the dashes run

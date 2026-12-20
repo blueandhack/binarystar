@@ -21,7 +21,7 @@ The chat page's helpers sit under Open WebUI. **Approvals** decides tool calls o
 
 [![Request paths from the browser and apps through LiteLLM to llama-swap and loaded models on pollux and castor, with the chat tools' tunnels, the Assistant and Approvals](../assets/screenshots/network.webp)](../assets/screenshots/network.webp)
 
-Use **Full screen** in the hub to expand the diagram. Search, page reading and code each run in a network of their own. When the [VPN](vpn.md) is on, each sends out through one of the four Gluetun tunnels in the **Tunnels** box (it lists which tool each tunnel carries, and which is the spare), and each tunnel has its own line up to NordVPN. The [private exit](vpn.md#the-private-exit), a fifth tunnel to your own server for the sites on its list, isn't drawn yet; the Private exit row on pollux's card shows it.
+Use **Full screen** in the hub to expand the diagram. Search, page reading and code each run in a network of their own. When the [VPN](vpn.md) is on, each sends out through one of the four Gluetun tunnels in the **Tunnels** box (it lists which tool each tunnel carries, and which is the spare), and each tunnel has its own line up to NordVPN. The [private exit](vpn.md#the-private-exit), a fifth tunnel to your own server for the sites on its list, is the Tunnels box's last row (`private`: how many sites it carries and where it leaves, or `not set up`), with its own line up to the **Private exit** box beside NordVPN.
 
 ## Live measurements
 
