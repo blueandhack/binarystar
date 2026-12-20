@@ -1736,19 +1736,20 @@ def tools():
     if mail_on():
         out += [
             {"name": "mail_unread",
-             "description": "The user's unread mail in their Gmail inbox from the last hours, newest first: id, sender, "
+             "description": "The user's new, unread email in their Gmail inbox from the last hours, newest first: id, sender, "
                             "subject, time and a snippet. Read-only: nothing is marked as read.",
              "inputSchema": {"type": "object", "properties": {
                  "hours": {"type": "integer", "description": "How far back, in hours (default 24)"},
                  "limit": {"type": "integer", "description": "At most this many messages (default 20, up to 50)"}}}},
             {"name": "mail_search",
-             "description": "Search all of the user's Gmail, newest first, with Gmail's search syntax: from:name, "
+             "description": "Search all of the user's email (Gmail), newest first: any email they ask about, old or new. "
+                            "Words, or Gmail's search syntax: from:name, "
                             "subject:word, newer_than:7d, has:attachment, is:unread, in:inbox, label:name.",
              "inputSchema": {"type": "object", "required": ["query"], "properties": {
                  "query": {"type": "string"},
                  "limit": {"type": "integer", "description": "At most this many messages (default 10, up to 50)"}}}},
             {"name": "mail_read",
-             "description": "One message in full, as text, with its attachments' names. Give the id that "
+             "description": "One email in full, as text, with its attachments' names. Give the id that "
                             "mail_unread or mail_search listed it with.",
              "inputSchema": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}}},
         ]
