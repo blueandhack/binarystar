@@ -1,5 +1,6 @@
-/* Binary Star on the chat page: the assistant's notifications on this device, under Settings >
-   Preferences (admins only: they carry one person's mail and brief).
+/* Binary Star on the chat page: the assistant's notifications on this device, and this account's Gmail,
+   under Settings > Preferences. Every account has its own assistant: its own Gmail, notifications and
+   brief, which no other account sees.
 
    On an iPhone, a link in another app's notification opens Safari, never the app on the Home
    Screen. A notification the chat page's own app takes opens the app. So this switch subscribes the
@@ -8,6 +9,10 @@
    gateway/assistant.py), and the assistant's pushes go there encrypted for this device; sw.js shows
    them and opens the app on a tap. An iPhone or iPad offers it only in the app added to the Home
    Screen, and asks for permission only after a tap, here.
+
+   Gmail: Connect sends this account to Google's sign-in (gateway/open-webui/webpush.py), which comes back
+   to the chat page's /gmail-callback; Disconnect revokes it at Google. Add drafts is Connect again, when
+   an older Connect (or an unticked box at Google) left it read-only.
 
    Loaded from index.html after the other brand scripts (the image build in gateway/compose.yaml). */
 (() => {
@@ -31,6 +36,8 @@
 #bstar-push .bp-test{justify-self:start;padding:4px 10px;border:1px solid var(--app-fg);background:transparent;color:inherit;cursor:pointer;
  font:600 10.5px/1.4 var(--font-mono,monospace);letter-spacing:.09em;text-transform:uppercase}
 #bstar-push .bp-test:hover:not(:disabled){background:var(--app-fg);color:var(--app-bg)}
+#bstar-push .bp-gm{display:grid;gap:6px;margin-top:10px}
+#bstar-push p.bp-gm-why.bp-bad{color:var(--bstar-red)}
 @media (pointer:coarse){#bstar-push .bp-test{min-height:44px}}`;
   document.head.append(style);
 
@@ -40,6 +47,8 @@
   let reg = null, appKey = null;   // ready before a tap, so the tap goes straight to subscribe()
   let on = false, busy = false, said = '', bad = false, loading = false, switchLook = null;
   let seen = null;      // the Preferences tab this has looked at: asked once each time it opens
+  let gm = null;        // this account's Gmail: {client, connected, account, drafts, error, busy} or {failed}
+  let gmBusy = false, gmSure = 0;   // gmSure: when Disconnect was tapped once (a second tap within 6 s does it)
 
   async function api(path, body) {
     const r = await fetch('/api/binarystar/push' + path, body
@@ -61,7 +70,42 @@
       : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'Linux';
     return kind + (STANDALONE ? ' app' : ' browser');
   }
+  async function loadGmail() {
+    try {
+      const r = await fetch('/api/binarystar/gmail', { credentials: 'same-origin', cache: 'no-store' });
+      gm = r.ok ? await r.json() : { failed: 'HTTP ' + r.status };
+    } catch (e) { gm = { failed: e.message }; }
+  }
+  async function gmail() {
+    if (gmBusy || !gm || gm.failed) return;
+    const want = gm.connected && !gm.error && gm.drafts ? 'disconnect' : 'connect';
+    if (want === 'disconnect' && Date.now() - gmSure > 6000) { gmSure = Date.now(); draw(); setTimeout(draw, 6100); return; }
+    gmBusy = true; gmSure = 0; draw();
+    try {
+      const r = await fetch('/api/binarystar/gmail/' + want, { method: 'POST', credentials: 'same-origin', cache: 'no-store' });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.detail || 'HTTP ' + r.status);
+      if (want === 'connect') { location.assign(j.url); return; }
+      for (let i = 0; i < 20; i++) { await new Promise(ok => setTimeout(ok, 1000)); await loadGmail(); if (!gm.busy) break; }
+    } catch (e) { gm = { ...gm, error: 'Could not: ' + e.message }; }
+    gmBusy = false; draw();
+  }
+  function gmailText() {
+    if (!gm) return ['', '', false];
+    if (gm.failed) return ['Can\'t reach the chat page\'s Gmail settings: ' + gm.failed, '', true];
+    if (!gm.client) return ['Not set up on pollux yet: an admin runs make gmail-client once.', '', false];
+    if (gmBusy || gm.busy) return ['Working…', '…', false];
+    const who = gm.account || 'your Gmail';
+    if (gm.connected && gm.error) return ['Google refused the access to ' + who + ' (' + gm.error + '). Connect again.', 'Connect', true];
+    if (gm.connected && !gm.drafts) return ['Connected: ' + who + ', read-only. Add drafts lets your Assistant save replies in your Drafts for you to send.', 'Add drafts', false];
+    if (gm.connected) return ['Connected: ' + who + ', read and drafts. Only your Assistant uses it, and it never sends anything.',
+      Date.now() - gmSure < 6000 ? 'Tap again to disconnect' : 'Disconnect', false];
+    if (gm.error) return [gm.error, 'Connect', true];
+    return ['Not connected. Connect lets your Assistant read your mail and save drafts that you send yourself. No other account\'s Assistant can see it.', 'Connect', false];
+  }
+
   async function load() {
+    const g = loadGmail();
     try { state = await api(''); } catch (e) { state = { error: e.message }; }
     sub = null; old = null; on = false;
     if (CAN && state.key) {
@@ -78,6 +122,7 @@
         on = (state.devices || []).some(d => d.id === mine);
       } else if (s) old = s;
     }
+    await g;
   }
 
   async function turnOn() {
@@ -146,8 +191,11 @@
     box.innerHTML = '<div class="bp-row"><span class="bp-label" id="bp-l">Assistant\'s notifications</span>' +
       '<button type="button" role="switch" id="bp-sw" aria-labelledby="bp-l"><span></span></button></div>' +
       '<p class="bp-why"></p><p class="bp-said" role="status"></p>' +
-      '<button type="button" class="bp-test">Send a test</button>';
+      '<button type="button" class="bp-test">Send a test</button>' +
+      '<div class="bp-gm"><div class="bp-row"><span class="bp-label">Gmail for your Assistant</span></div>' +
+      '<p class="bp-gm-why"></p><button type="button" class="bp-test bp-gm-btn"></button></div>';
     box.querySelector('#bp-sw').addEventListener('click', () => run(on ? turnOff : turnOn));
+    box.querySelector('.bp-gm-btn').addEventListener('click', () => gmail());
     box.querySelector('.bp-test').addEventListener('click', () => run(test));
     return box;
   }
@@ -172,6 +220,14 @@
     const t = box.querySelector('.bp-test');
     t.hidden = !on;
     t.disabled = busy;
+    const [text, button, isBad] = gmailText();
+    const gw = box.querySelector('.bp-gm-why');
+    gw.textContent = text;
+    gw.classList.toggle('bp-bad', isBad);
+    const gb = box.querySelector('.bp-gm-btn');
+    gb.textContent = button;
+    gb.hidden = !button;
+    gb.disabled = gmBusy || button === '…';
   }
 
   async function check() {

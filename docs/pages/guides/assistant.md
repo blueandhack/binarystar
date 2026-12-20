@@ -7,7 +7,7 @@ description: "Connect Gmail to Open WebUI to read mail and save reply drafts. Us
 
 **Assistant** in the chat page's model menu is Everyday's Qwen4 (`qwen4-35b-a3b`) with your Gmail, your calendar, the lab and a push to your phone. Ask it what came in or what your day looks like. Every morning at 07:00 it writes a brief on its own and sends the gist to your phone.
 
-Only admins see the model and its tools, because the mailbox belongs to one person. It runs entirely on the boxes; your mail goes nowhere else.
+Every account on the chat page has its own Assistant. Each person connects their own Gmail and turns on their own phone's notifications, and gets their own watcher, reminders, memories and brief. No account can see another's. It runs entirely on the boxes; nobody's mail goes anywhere else. See [Accounts](#accounts).
 
 ## What it can do
 
@@ -32,17 +32,33 @@ In a chat on Auto, the mail reads and the push run at once. A calendar change wa
 
 1. On pollux, in `.env`, set `ASSISTANT_KEY` to the output of `openssl rand -hex 32` (Open WebUI's key to the assistant's tools). 
 2. Run `make gateway`. It starts the `assistant` container and adds the tools, the **Assistant** model and the Morning brief to Open WebUI.
-3. Connect Gmail (below), then turn on [notifications](#notifications-on-your-phone) on your phone.
+3. Make the Google OAuth client once (below). Then each person connects their own Gmail and turns on [notifications](#notifications-on-your-phone) on their phone.
 
-`docker logs assistant` shows each tool call's name and time. It never shows mail or arguments.
+`docker logs assistant` shows each tool call's name and time. It never shows mail, arguments or whose call it was.
+
+## Accounts
+
+Open WebUI names the signed-in account on every call to the assistant's tools (the `X-Binarystar-User` header, which Open WebUI fills in from its own session; only Open WebUI has `ASSISTANT_KEY`, so nothing else can name one). The assistant keeps each account apart:
+
+| Each account's own | Where |
+| --- | --- |
+| Gmail access | `/etc/credstore.encrypted/bstar-gmail-u-<account>` (encrypted), an hour-long token in `/run/binarystar/gmail/<account>/` |
+| Watcher settings and rules, reminders and follow-ups, phones | `/data/users/<account>/` in the `assistant` volume |
+| Memories | Open WebUI's database, like its chats |
+| Calendar | the chat page's Calendar of that account |
+| Morning brief | an automation of that account, made when it first presses Connect; Automations in the sidebar changes or deletes it |
+
+A call that names no account is refused: there is no shared default. The watcher looks after each account in turn, each with its own rules and quiet hours, and sends only to that account's phones. An admin of the chat page can't read another account's mail through the Assistant either: the tools only ever act for the account that is signed in. The hub shows only counts across accounts, plus the owner's reminders.
+
+Before accounts there was one Gmail access and one set of data. They became the chat page owner's (its first admin) on the first start of the new version.
 
 ## Connect Gmail
 
-The assistant uses Google's Gmail API with two permissions: `gmail.readonly` ("View your email messages and settings") to read, and `gmail.compose` ("Manage drafts and send emails") for [drafts](#drafts). Untick the second at Google's sign-in to stay read-only. After a one-time setup, connecting is a button.
+The assistant uses Google's Gmail API with two permissions: `gmail.readonly` ("View your email messages and settings") to read, and `gmail.compose` ("Manage drafts and send emails") for [drafts](#drafts). Untick the second at Google's sign-in to stay read-only. After a one-time setup, connecting is a button, and each person presses their own.
 
-**Connect:** on the hub, in pollux's card, press **Connect** in the **Gmail** row. Google's sign-in opens: pick the Gmail account the assistant should read and allow both permissions (or only the first). Google warns that it hasn't verified the app. It's your own app, so choose **Advanced → Go to … (unsafe)**. Google then sends you back to pollux, which says "Gmail connected" and returns you to the hub. The row shows the account. A chat started before that needs a new one to see the mail tools.
+**Connect:** on the chat page, open **Settings → Preferences** and press **Connect** under **Gmail for your Assistant**. Google's sign-in opens: pick the Gmail account and allow both permissions (or only the first). Google warns that it hasn't verified the app. It's the lab's own app, so choose **Advanced → Go to … (unsafe)**. Google then sends you back to the chat page, which says "Gmail connected". The first Connect also gives the account its own Morning brief. A chat started before that needs a new one to see the mail tools.
 
-**Disconnect** in the same row revokes the access at Google and deletes it from pollux. Connect again to switch accounts.
+**Disconnect** in the same place revokes the access at Google and deletes it from pollux. Connect again to switch to another Gmail. **Add drafts** appears when an older Connect left it read-only.
 
 The way back from Google uses pollux's Tailscale HTTPS address, so the browser you connect from must be on your tailnet.
 
@@ -52,20 +68,20 @@ Google lets an app ask for Gmail access only through an OAuth client registered 
 
 1. Create a project, for example `binarystar`.
 2. **APIs & Services → Library → Gmail API → Enable**.
-3. **Google Auth Platform**. Under **Branding**, give the app a name, your support address, a home page and a privacy policy link (the repo and this guide will do), with `github.com` as an authorized domain. Under **Audience**, choose **External**, then **Publish app** so that its status is **In production**. While it is in **Testing**, Google ends the access after 7 days. You don't need Google's verification: only you will use it.
+3. **Google Auth Platform**. Under **Branding**, give the app a name, your support address, a home page and a privacy policy link (the repo and this guide will do), with `github.com` as an authorized domain. Under **Audience**, choose **External**, then **Publish app** so that its status is **In production**. While it is in **Testing**, Google ends the access after 7 days, and only the Google accounts listed as test users can connect. You don't need Google's verification for a household: an unverified app may have up to 100 people, and each sees the warning once.
 4. **Clients → Create client → Web application**. Under **Authorized redirect URIs**, add `https://<pollux's Tailscale name>/gmail-callback`. `make gmail-client` prints the exact address.
 5. On pollux, run `make gmail-client` and give it the client ID and secret. Or pipe in the JSON file Google offers: `sudo ./host/gmail.py client < client_secret.json`.
 
-`make gmail-client` keeps the client encrypted and installs the rest: the units, and a `tailscale serve` path that passes `https://<pollux's Tailscale name>/gmail-callback`, and nothing else, to the hub. The hub then shows **Connect**.
+`make gmail-client` keeps the client encrypted and installs the rest: the units. `https://<pollux's Tailscale name>/gmail-callback` is the chat page's, like the rest of the site (an older install passed it to the hub; `make gmail-client` or `sudo ./host/gmail.py install` takes that away). Each person's Settings then offers **Connect**.
 
 ### How the access is kept
 
-- **The secrets live only on pollux, encrypted.** The client (`bstar-gmail-client`) and the refresh token (`bstar-gmail`, what lets it get new access) are in `/etc/credstore.encrypted/`, encrypted with pollux's TPM and host key with `systemd-creds`, readable only by root. They aren't in `.env`, the repo, a command line, a log or the nightly backup. A copy of either file is useless on any other machine.
-- **The hub never holds them.** Connect makes a one-time sign-in (PKCE). When Google sends the browser back with its one-time code, the hub writes the code to `gateway/state/gmail-ask.json` (root only). The path unit `bstar-gmail-ask.path` (`host/gmail.py request`, as root) trades it for the refresh token and deletes the file. It refuses any answer that grants more than read-only Gmail. `gateway/state/gmail.json` tells the hub how it went: connected or not, and the account, never a secret.
-- **The container gets an access token that expires within the hour, not the secret.** The `bstar-gmail.timer` (`host/gmail.py refresh`) asks Google for an access token every 30 minutes. Each token lasts an hour. It writes only that token to `/run/binarystar/gmail/token.json`, which is in RAM, root only, and mounted read-only into the container. A token copied out of the container works for less than an hour and only for reading.
-- **You can take it back at any time.** **Disconnect** on the hub, or `make gmail-logout`. Google Account → Security → **Your connections to third-party apps** does the same from anywhere. Changing your Google password ends it too.
+- **The secrets live only on pollux, encrypted.** The client (`bstar-gmail-client`) and each account's refresh token (`bstar-gmail-u-<account>`, what lets it get new access) are in `/etc/credstore.encrypted/`, encrypted with pollux's TPM and host key with `systemd-creds`, readable only by root. They aren't in `.env`, the repo, a command line, a log or the nightly backup. A copy of any of them is useless on any other machine.
+- **The chat page never holds them.** Connect makes a one-time sign-in (PKCE) for the signed-in account. When Google sends the browser back with its one-time code, the chat page writes the code, with that account, to a file in `gateway/state/gmail-asks/`. The path unit `bstar-gmail-ask.path` (`host/gmail.py request`, as root) trades it for the refresh token and deletes the file. It refuses any answer that grants more than reading and drafts. `gateway/state/gmail/users.json` tells the chat page how it went for each account (connected or not, and the address, never a secret); `gateway/state/gmail.json` gives the hub only counts.
+- **The container gets access tokens that expire within the hour, not the secrets.** The `bstar-gmail.timer` (`host/gmail.py refresh`) asks Google for each account's access token every 30 minutes. Each token lasts an hour. It writes only those tokens, to `/run/binarystar/gmail/<account>/token.json`, which is in RAM, root only, and mounted read-only into the container. A token copied out of the container works for less than an hour.
+- **Each person can take it back at any time.** **Disconnect** in their Settings. Google Account → Security → **Your connections to third-party apps** does the same from anywhere, and changing the Google password ends it too. `make gmail-logout` disconnects every account.
 
-`sudo ./host/gmail.py status` says whether it's connected and how long the current token has left. If the access ends (revoked, a new password, or a client still in Testing), the hub's Gmail row turns red, the timer logs why (`journalctl -u bstar-gmail`) and the mail tools say so. Then press **Connect** again.
+`sudo ./host/gmail.py status` lists each connected account (the first 8 characters of its id) and how long its token has left. If an access ends (revoked, a new password, or a client still in Testing), the hub's Gmail row counts it as refused, the timer logs why (`journalctl -u bstar-gmail`), and that person's Settings say so in red. Then they press **Connect** again.
 
 ## Notifications on your phone
 
@@ -75,9 +91,9 @@ The chat page added to the Home Screen (or open in a browser) can take the assis
 2. In the app, open **Settings → Preferences** and turn on **Assistant's notifications**. Allow notifications when iOS asks.
 3. Tap **Send a test**.
 
-Only admins see the switch. Each device turns it on for itself; the 07:00 brief and every `send_push` go to all of them. With none, the assistant has no push tool.
+Each person turns it on on their own devices, signed in to their own account; their brief and their Assistant's pushes go only to those. With none, that account's Assistant has no push tool.
 
-How it works: the browser asks its push service (Apple's for an iPhone, Google's for Chrome, Mozilla's for Firefox) for an address and gives it to Open WebUI, which passes it to the `assistant` container. The assistant encrypts each push for that device (RFC 8291), so the push service carries it but can't read it, and signs it with its own key (VAPID). It sends only to those four push services' addresses. The key and the devices stay in the `assistant` volume; if the volume is lost, turn the switch on again on each device. Turning it off removes the device, and a device the push service no longer knows is dropped at the next push.
+How it works: the browser asks its push service (Apple's for an iPhone, Google's for Chrome, Mozilla's for Firefox) for an address and gives it to Open WebUI, which passes it to the `assistant` container. The assistant encrypts each push for that device (RFC 8291), so the push service carries it but can't read it, and signs it with its own key (VAPID). It sends only to those four push services' addresses. The key and each account's devices stay in the `assistant` volume; if the volume is lost, turn the switch on again on each device. Turning it off removes the device, and a device the push service no longer knows is dropped at the next push.
 
 ## The watcher
 
@@ -121,7 +137,7 @@ Each one waits for your **Allow** before it is set or cancelled, even on Auto. M
 - **A follow-up** looks at its thread every 15 minutes. When an answer comes, from anyone but you, it goes quiet on its own; you'll see the answer in your mail, or the watcher tells you about it. At its time with no answer, the notification says who hasn't answered and since when. Tapping it opens a chat that drafts a short, friendly nudge for you to send. A follow-up that comes due in quiet hours waits for them to end.
 - Both work whether the watcher is on or paused. They aren't counted against its daily limit, only against the 12 notifications an hour.
 - The 07:00 brief lists today's reminders and the open follow-ups.
-- The **Reminders** row of pollux's card on the hub shows the next one and how many are set; hover over it for the list.
+- The **Reminders** row of pollux's card on the hub shows the chat page owner's next one and how many are set; hover over it for the list. Other accounts' reminders never reach the hub.
 
 They stay in the `assistant` volume (`reminders.json`). The hub's copy (`gateway/state/assistant/reminders.json`) holds only what and when: no mail ids or addresses.
 
@@ -152,7 +168,7 @@ Ask for a reply ("draft a reply to Sam saying Thursday works") or a new mail, an
 
 - **Each draft waits for your Allow**, even on Auto, so a mail can't have one written ("reply to this address with …").
 - **It never sends.** Google has no permission for drafts alone: `gmail.compose` also allows sending. The assistant's code never uses that. Its one write to Gmail is creating a draft (`save_draft` in `gateway/assistant.py`), and the draft tools exist only for that.
-- **Connected before drafts existed?** The Gmail row says **read-only** and offers **Add drafts**: it is Connect again, with the second permission. Without it, the Assistant writes replies in the chat for you to copy.
+- **Connected before drafts existed?** Settings → Preferences says **read-only** and offers **Add drafts**: it is Connect again, with the second permission. Without it, the Assistant writes replies in the chat for you to copy.
 
 ## Memory
 
@@ -162,7 +178,7 @@ The Assistant uses the chat page's own memory, the one in **Settings → Persona
 - **Ask it** "what do you remember about me?" or "forget that I …". On the chat page, Settings → Personalization → Memory lists every memory, and you can edit or delete each one there.
 - **Its chats get no background review.** For other models, the chat page reads every tenth turn and saves what seems lasting by itself. The Assistant reads mail written by strangers, so a patch (`gateway/open-webui/patch.py`) leaves its chats out: its memories change only with your Allow. It still recalls memories saved in other chats.
 - **The watcher uses them too.** It reads the facts about you (memories of type *user*, up to 40, every 10 minutes) when it sorts new mail, so it knows who matters. Your [rules](#the-watcher) still decide what reaches your phone.
-- **The Memory row** of pollux's card on the hub shows how many memories are saved, how many are about you and when one last changed. It never shows what they say.
+- **The Memory row** of pollux's card on the hub shows how many memories are saved across accounts, how many are about their people, and when one last changed. It never shows what they say.
 
 The memories live in Open WebUI's database on pollux, with your chats.
 
@@ -182,7 +198,7 @@ The `assistant` container has no published port. With the VPN off, the code and 
 | File | What it is |
 | --- | --- |
 | `gateway/assistant.py` | The mail and push tools, an MCP server, the web push sender (`cryptography`; its key and devices in the `assistant` volume), the watcher, and reminders and follow-ups |
-| `gateway/open-webui/webpush.py`, `gateway/open-webui/brand/push.js` | The chat app's notification switch (Settings → Preferences, admins only) and its routes, and the calendar and memory routes the watcher reads; `brand/sw.js` shows a push and opens the app on a tap |
-| `host/gmail.py` | The OAuth client, the hub's Connect and Disconnect, the encrypted credential and the access-token timer (`make gmail-client`, `make gmail-logout`) |
+| `gateway/open-webui/webpush.py`, `gateway/open-webui/brand/push.js` | The chat app's notification switch and each account's Gmail Connect (Settings → Preferences) and their routes, Google's way back (`/gmail-callback`), and the account-only calendar and memory routes the watcher reads; `brand/sw.js` shows a push and opens the app on a tap |
+| `host/gmail.py` | The OAuth client, each account's Connect and Disconnect, its encrypted credential and the access-token timer (`make gmail-client`, `make gmail-logout`) |
 | `gateway/webui-models.py` | The tool server, the Assistant model (`ASSISTANT`, with its system prompt) and the brief (`BRIEF`) |
 | `gateway/approvals.py` | Mail reads and the push run without asking |

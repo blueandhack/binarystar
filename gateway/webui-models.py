@@ -82,20 +82,24 @@ LAB_TOOLS = {"type": "mcp", "url": "http://host.docker.internal/mcp", "path": ""
              "info": {"id": "binarystar", "name": "Binary Star lab",
                       "description": "What each box has loaded, GPU memory, disk, services and every model."}}
 # The personal assistant (docs, "Assistant"). Its tools: the assistant container (gateway/assistant.py)
-# as an MCP tool server with no access grants, so for admins only (the mail is one person's). Added
-# once; its key is set again on every run, from the container's BINARYSTAR_ASSISTANT_KEY.
+# as an MCP tool server for every account. Each call names the signed-in account (X-Binarystar-User,
+# filled in by Open WebUI from its session), and the assistant keeps each account's Gmail, watcher,
+# reminders and phones apart. Added once and kept in step on every run: its key, from the container's
+# BINARYSTAR_ASSISTANT_KEY, its grants and that header.
 ASSISTANT_TOOLS = {"type": "mcp", "url": "http://assistant:8000/mcp", "path": "", "auth_type": "bearer", "key": "",
-                   "config": {"enable": True, "access_grants": []},
+                   "headers": {"X-Binarystar-User": "{{USER_ID}}"},
+                   "config": {"enable": True,
+                              "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]},
                    "info": {"id": "binarystar-assistant", "name": "Assistant",
                             "description": "Your Gmail (read, and drafts you send yourself), and a push notification to your phone."}}
-# The Assistant model: Everyday's Qwen4 with the assistant's tools and the lab tools, for admins only.
+# The Assistant model: Everyday's Qwen4 with the assistant's tools and the lab tools, for every account.
 # Open WebUI's own calendar tools come with every model. Written the first time, and again when
 # ASSISTANT_VERSION goes up; in between, a change made in Workspace -> Models stays.
-ASSISTANT_VERSION = 9
+ASSISTANT_VERSION = 10
 ASSISTANT = {
     "id": "assistant", "base": "qwen4-35b-a3b", "name": "Assistant: your mail, calendar and briefs",
     "description": "Everyday's Qwen4 with your Gmail (read and drafts), your calendar, what it remembers about you, "
-                   "the lab and a push to your phone. Admins only.",
+                   "the lab and a push to your phone. Yours alone: each account connects its own Gmail in Settings.",
     "system": """You are the user's personal assistant, running on Binary Star, their home lab. Now: {{CURRENT_WEEKDAY}}, {{CURRENT_DATETIME}}, the user's local time.
 
 Your tools:
@@ -400,7 +404,8 @@ async def main():
         params = {"system": am["system"]}
         if base.get("compact_at"):
             params["compact_token_threshold"] = base["compact_at"]
-        form = ModelForm(id=am["id"], base_model_id=am["base"], name=am["name"], params=params, access_grants=[],
+        form = ModelForm(id=am["id"], base_model_id=am["base"], name=am["name"], params=params,
+                         access_grants=[{"principal_type": "user", "principal_id": "*", "permission": "read"}],
                          meta={"description": am["description"], "profile_image_url": am["icon"],
                                "capabilities": {"vision": bool(base.get("vision"))}, "tags": [{"name": "Everyday"}],
                                "toolIds": [lab_tool, asst_tool]})
@@ -408,7 +413,7 @@ async def main():
             await Models.update_model_by_id(am["id"], form, user_id=owner.id)
         else:
             await Models.insert_new_model(form, owner.id)
-        assistant_notes.append(f"model {am['id']} written ({am['name']}, on {am['base']}, admins only)")
+        assistant_notes.append(f"model {am['id']} written ({am['name']}, on {am['base']}, every account)")
     servers = [dict(s) for s in settings.get("tool_server.connections") or await Config.get("tool_server.connections") or []]
     ours = next((s for s in servers if (s.get("info") or {}).get("id") == asst["info"]["id"]), None)
     key = os.environ.get("BINARYSTAR_ASSISTANT_KEY", "")
@@ -416,11 +421,17 @@ async def main():
         assistant_notes.append("tools not connected: ASSISTANT_KEY is not set in .env")
     elif ours is None:
         settings["tool_server.connections"] = [*servers, {**asst, "key": key}]
-        assistant_notes.append(f"tools connected ({asst['url']}, admins only)")
-    elif (ours.get("url"), ours.get("key")) != (asst["url"], key):
-        ours.update(url=asst["url"], key=key)
+        assistant_notes.append(f"tools connected ({asst['url']}, every account, each named on each call)")
+    elif (ours.get("url"), ours.get("key"), ours.get("headers"), (ours.get("config") or {}).get("access_grants")) != \
+            (asst["url"], key, asst["headers"], asst["config"]["access_grants"]):
+        ours.update(url=asst["url"], key=key, headers=asst["headers"],
+                    config={**(ours.get("config") or {}), "access_grants": asst["config"]["access_grants"]})
         settings["tool_server.connections"] = servers
-        assistant_notes.append("tools: address and key updated")
+        assistant_notes.append("tools: address, key, account header and grants updated")
+    # Each account that connects Gmail gets a Morning brief like this one (open-webui/webpush.py)
+    brief = req["brief"]
+    settings["binarystar.brief_template"] = {"name": brief["name"], "rrule": brief["rrule"], "prompt": brief["prompt"],
+                                             "model_id": am["id"]}
     if not await Config.get("binarystar.brief"):
         from open_webui.models.automations import Automations, AutomationForm
         from open_webui.utils.automations import schedule_next_run

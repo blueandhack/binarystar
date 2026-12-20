@@ -208,6 +208,8 @@ services:
     volumes:
       - open-webui:/app/backend/data
       - ./state:/binarystar-state:ro
+      # Each account's Gmail Connect and Disconnect, for host/gmail.py's path unit (open-webui/webpush.py)
+      - ./state/gmail-asks:/binarystar/gmail-asks
       # The Pose picker's and References sheet's pictures (models/pull.sh poses, references)
       - ${MODELS_DIR}/binarystar:/binarystar-models:ro
     # Lookups go to the resolver below, which never changes address: turning the VPN on or off then
@@ -279,13 +281,13 @@ services:
       - ./approvals.py:/app/approvals.py:ro
     mem_limit: 64m
 
-  # The personal assistant's tools (gateway/assistant.py; docs, "Assistant"): your Gmail, read-only, and a
-  # push to your phone. An MCP server that Open WebUI uses with ASSISTANT_KEY, for
-  # admins only (webui-models.py). No published port, but with the VPN off the code and terminal
-  # containers can reach it too, so the key is its wall. Gmail: only an hour-long, read-only access
-  # token, which host/gmail.py renews into /run/binarystar/gmail (RAM) every 30 minutes; the refresh
-  # token stays encrypted on the host (the hub's Gmail Connect). The folder, not the file, is mounted, so each
-  # renewal shows. It stays on the home connection with the VPN on. The box's timezone, so mail times
+  # The personal assistant's tools (gateway/assistant.py; docs, "Assistant"): each account's Gmail (read,
+  # and drafts) and a push to its phone. An MCP server that Open WebUI uses with ASSISTANT_KEY, for every
+  # account, which Open WebUI names on each call (webui-models.py); each account's data stays apart. No
+  # published port, but with the VPN off the code and terminal containers can reach it too, so the key is
+  # its wall. Gmail: only hour-long access tokens, which host/gmail.py renews into
+  # /run/binarystar/gmail/<account> (RAM) every 30 minutes; the refresh tokens stay encrypted on the host
+  # (Connect in the chat page's Settings). The folder, not the file, is mounted, so each renewal shows. It stays on the home connection with the VPN on. The box's timezone, so mail times
   # are local. make gateway puts the script's hash here, so a changed script recreates it.
   # Web push, the chat page's own notifications (brand/push.js turns them on, open-webui/webpush.py
   # passes a device here): cryptography encrypts each for its device and signs it with the key this
@@ -318,7 +320,8 @@ services:
       - assistant:/data
       - /run/binarystar/gmail:/gmail:ro
       - /etc/localtime:/etc/localtime:ro
-      # Its reminders as the hub shows them (what and when only): the hub reads state/ as /vpn-state
+      # What the hub shows: counts across accounts, and the owner's reminders (what and when only); the
+      # hub reads state/ as /vpn-state
       - ./state/assistant:/public
     mem_limit: 128m
 
