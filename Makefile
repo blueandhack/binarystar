@@ -70,10 +70,10 @@ gateway:       ## Phase 2, on pollux: LiteLLM + Open WebUI in front of both boxe
 	-@./gateway/desktop-terminal.sh
 	-@$(MAKE) --no-print-directory terminal-tools
 
-gmail-client:  ## on pollux, once: your Google OAuth client for the hub's Gmail Connect button (kept encrypted with the TPM)
+gmail-client:  ## on pollux, once: your Google OAuth client for each account's Connect (chat page Settings; kept encrypted with the TPM)
 	sudo ./host/gmail.py client
 
-gmail-logout:  ## on pollux: revoke the assistant's Gmail access at Google and delete it (the hub's Disconnect does the same)
+gmail-logout:  ## on pollux: revoke every account's Gmail and Calendar access at Google and delete it
 	sudo ./host/gmail.py logout
 
 pi-terminal:   ## on pollux: Pi's models in the models' terminal (gateway/pi-models.json) and a LiteLLM key for them only
