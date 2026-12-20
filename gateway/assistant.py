@@ -293,10 +293,13 @@ def save_draft(msg, thread=None):
 
 
 def addresses(value, name):
-    """'Sam <sam@example.com>, b@example.com' as a clean list; refuses anything that isn't an address."""
+    """'Sam <sam@example.com>, b@example.com' as a clean list; refuses anything that isn't an address.
+    "me" is the user's own address, which the model doesn't know."""
     import email.utils
     out = []
     for nm, addr in email.utils.getaddresses([str(value or "")]):
+        if addr.strip().lower() in ("me", "myself"):
+            addr = my_address()
         if not re.fullmatch(r"[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+", addr):
             raise ValueError(f"{name}: {addr or value!r} is not an email address")
         out.append(email.utils.formataddr((nm, addr)) if nm else addr)
@@ -385,7 +388,7 @@ DRAFT_TOOLS = [
      "description": "Save a new mail as a draft in the user's Gmail. It is never sent: the user checks it in Gmail "
                     "and presses Send. Only when the user asks.",
      "inputSchema": {"type": "object", "required": ["to", "subject", "body"], "properties": {
-         "to": {"type": "string", "description": "Email addresses, comma-separated"},
+         "to": {"type": "string", "description": "Email addresses, comma-separated; me is the user's own"},
          "subject": {"type": "string"}, "body": {"type": "string"},
          "cc": {"type": "string"}}}},
 ]
