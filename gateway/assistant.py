@@ -803,7 +803,8 @@ def memory_state():
     try:
         got = from_chat_page("memories")
     except (OSError, ValueError) as e:
-        print(f"memory: the chat page didn't answer ({e}); keeping what I had", flush=True)
+        print(f"memory: the chat page didn't answer ({e}); keeping what I had, asking again in a minute", flush=True)
+        m["t"] = now - 540
         return m
     m.update(facts=[str(f)[:300] for f in got.get("user") or []][:40], count=int(got.get("count") or 0),
              about_you=int(got.get("about_you") or 0), changed=int(got.get("updated") or 0))
