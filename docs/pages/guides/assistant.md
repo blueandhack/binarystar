@@ -48,7 +48,7 @@ Open WebUI names the signed-in account on every call to the assistant's tools (t
 | Calendar | the chat page's Calendar of that account |
 | Morning brief | an automation of that account, made when it first presses Connect; Automations in the sidebar changes or deletes it |
 
-A call that names no account is refused: there is no shared default. The watcher looks after each account in turn, each with its own rules and quiet hours, and sends only to that account's phones. An admin of the chat page can't read another account's mail through the Assistant either: the tools only ever act for the account that is signed in. The hub shows only counts across accounts, plus the owner's reminders.
+A call that names no account is refused: there is no shared default. The watcher looks after each account in turn, each with its own rules and quiet hours, and sends only to that account's phones. An admin of the chat page can't read another account's mail through the Assistant either: the tools only ever act for the account that is signed in. The hub's **Assistant** page lists each account of the chat page with what its Assistant has: Gmail (connected, read-only or with drafts, refused), how many phones, reminders and memories, whether its watcher is on or paused and its quiet hours, and when its Morning brief runs next. It never shows mail, or what a reminder or memory says. Its **Disconnect** revokes an account's Gmail at Google, as that person's own Disconnect does (click twice); the person can Connect again in their Settings. Pollux's card on the Status page keeps a short Gmail row that links there.
 
 Before accounts there was one Gmail access and one set of data. They became the chat page owner's (its first admin) on the first start of the new version.
 
@@ -81,7 +81,7 @@ Google lets an app ask for Gmail access only through an OAuth client registered 
 - **The container gets access tokens that expire within the hour, not the secrets.** The `bstar-gmail.timer` (`host/gmail.py refresh`) asks Google for each account's access token every 30 minutes. Each token lasts an hour. It writes only those tokens, to `/run/binarystar/gmail/<account>/token.json`, which is in RAM, root only, and mounted read-only into the container. A token copied out of the container works for less than an hour.
 - **Each person can take it back at any time.** **Disconnect** in their Settings. Google Account → Security → **Your connections to third-party apps** does the same from anywhere, and changing the Google password ends it too. `make gmail-logout` disconnects every account.
 
-`sudo ./host/gmail.py status` lists each connected account (the first 8 characters of its id) and how long its token has left. If an access ends (revoked, a new password, or a client still in Testing), the hub's Gmail row counts it as refused, the timer logs why (`journalctl -u bstar-gmail`), and that person's Settings say so in red. Then they press **Connect** again.
+`sudo ./host/gmail.py status` lists each connected account (the first 8 characters of its id) and how long its token has left. If an access ends (revoked, a new password, or a client still in Testing), the hub lists it under Attention and on its Assistant page, the timer logs why (`journalctl -u bstar-gmail`), and that person's Settings say so in red. Then they press **Connect** again.
 
 ## Notifications on your phone
 

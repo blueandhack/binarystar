@@ -142,6 +142,27 @@ async def assistant_owner(request: Request):
     return {"user": owner.id if owner else None}
 
 
+@router.get("/api/binarystar/assistant/accounts")
+async def assistant_accounts(request: Request):
+    """The chat page's accounts for the hub's Assistant page (through the assistant): name, role, when last
+    active, and whether their Morning brief is on and when it runs next. Nothing they wrote."""
+    _assistant_only(request)
+    from open_webui.models.automations import Automations
+    from open_webui.models.users import Users
+
+    owner = await Users.get_super_admin_user()
+    found = await Users.get_users(filter={"archived": False}, limit=200)
+    people = []
+    for u in (found.get("users") if isinstance(found, dict) else found) or []:
+        briefs = [a for a in await Automations.get_active_by_user(u.id) or []
+                  if (a.meta or {}).get("binarystar") == "morning-brief"]
+        nxt = min((a.next_run_at for a in briefs if a.next_run_at), default=None)
+        people.append({"id": u.id, "name": (u.name or "").strip()[:60], "role": u.role,
+                       "owner": bool(owner and owner.id == u.id), "active": int(u.last_active_at or 0),
+                       "brief": bool(briefs), "brief_next": int(nxt // 1_000_000_000) if nxt else 0})
+    return {"people": people}
+
+
 @router.get("/api/binarystar/assistant/memories")
 async def assistant_memories(request: Request, user: str = ""):
     _assistant_only(request)

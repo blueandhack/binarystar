@@ -780,8 +780,14 @@ MEMORY = {}     # account -> {"t", "facts", "count", "about_you", "changed"}
 
 def from_chat_page(path, **params):
     """A key-only route of open-webui/webpush.py, for this account."""
-    q = urllib.parse.urlencode({**params, "user": account()})
-    req = urllib.request.Request(f"{OPENWEBUI}/api/binarystar/assistant/{path}?{q}", headers={"Authorization": f"Bearer {KEY}"})
+    return from_chat_page_plain(path, **params, user=account())
+
+
+def from_chat_page_plain(path, **params):
+    """A key-only route of open-webui/webpush.py that is about no one account (the owner, the account list)."""
+    q = urllib.parse.urlencode(params)
+    req = urllib.request.Request(f"{OPENWEBUI}/api/binarystar/assistant/{path}" + (f"?{q}" if q else ""),
+                                 headers={"Authorization": f"Bearer {KEY}"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.load(r)
 
@@ -895,14 +901,52 @@ def adopt_single_account():
     print(f"accounts: moved the single-account watcher, reminders and devices to the owner's folder", flush=True)
 
 
+PEOPLE = {"t": 0, "list": []}    # the chat page's accounts (names, briefs), asked for every 5 minutes
+
+
+def people():
+    if time.time() - PEOPLE["t"] > 300:
+        try:
+            PEOPLE["list"] = from_chat_page_plain("accounts").get("people") or []
+            PEOPLE["t"] = time.time()
+        except Exception as e:
+            print(f"accounts: the chat page's list failed: {e!r}", flush=True)
+            PEOPLE["t"] = time.time() - 240      # try again in a minute
+    return PEOPLE["list"]
+
+
 def publish_public():
-    """What the hub shows (it reads state/ as /vpn-state): counts across accounts, and the owner's reminders
-    (what and when, no mail ids or addresses). Never another account's reminders or anything from mail."""
+    """What the hub shows (it reads state/ as /vpn-state): counts across accounts, one line per account for
+    its Assistant page (what each has set up, never what it holds: no mail, reminder texts or memories),
+    and the owner's reminders (what and when, no mail ids or addresses)."""
     if not PUBLIC.is_dir():
         return
     total = {"accounts": 0, "gmail": 0, "drafts": 0, "devices": 0, "reminders": 0, "memories": 0, "about_you": 0,
              "memory_changed": 0}
-    mine = []
+    mine, rows = [], {}
+    now = time.time()
+    for p in people():
+        if ACCOUNT_ID.fullmatch(str(p.get("id") or "")):
+            rows[p["id"]] = {"id": p["id"], "name": str(p.get("name") or "")[:60], "role": p.get("role") or "",
+                             "owner": bool(p.get("owner")), "active": int(p.get("active") or 0),
+                             "brief": bool(p.get("brief")), "brief_next": int(p.get("brief_next") or 0), "uses": False}
+    for a in accounts():
+        tok = ACCOUNT.set(a)
+        try:
+            w = watch_load()
+            items = rem_load()["items"]
+            m = MEMORY.get(a) or {}
+            rows.setdefault(a, {"id": a, "name": "", "role": "", "owner": False, "active": 0, "brief": False,
+                                "brief_next": 0}).update(
+                uses=True, devices=len(devices()), reminders=len(items),
+                next_reminder=min((x["at"] for x in items), default=0),
+                watcher="off" if not w["on"] else "paused" if w["paused_until"] > now else "on",
+                paused_until=int(w["paused_until"]), quiet=w["quiet"], mail_watch=bool(w["mail"]),
+                meetings=bool(w["meetings"]), sent_today=int(w["sent_today"]) if w["day"] == time.strftime("%Y-%m-%d") else 0,
+                daily_limit=int(w["daily_limit"]), last_check=int(w["last_check"]),
+                memories=m.get("count", 0), about_you=m.get("about_you", 0))
+        finally:
+            ACCOUNT.reset(tok)
     for a in accounts():
         tok = ACCOUNT.set(a)
         try:
@@ -922,7 +966,8 @@ def publish_public():
         finally:
             ACCOUNT.reset(tok)
     now = int(time.time())
-    for name, data in (("accounts.json", {**total, "updated": now}), ("reminders.json", {"items": mine, "updated": now}),
+    order = sorted(rows.values(), key=lambda r: (not r["owner"], not r["uses"], r["name"].lower(), r["id"]))
+    for name, data in (("accounts.json", {**total, "people": order, "updated": now}), ("reminders.json", {"items": mine, "updated": now}),
                        ("memory.json", {"count": total["memories"], "about_you": total["about_you"],
                                         "changed": total["memory_changed"], "updated": now})):
         tmp = PUBLIC / (name + ".tmp")

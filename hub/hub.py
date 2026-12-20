@@ -95,8 +95,14 @@ PENDING = {}    # model -> when its Load was pressed: "loading" before llama-swa
 # The assistant's Gmail (host/gmail.py, pollux): each account on the chat page connects its own, in its
 # Settings (open-webui/webpush.py); the hub shows only how many have, from gmail.json.
 GMAIL_PUBLIC = pathlib.Path("/vpn-state/gmail.json")
-# Counts across the assistant's accounts (gateway/assistant.py): never what any of them holds
+# Counts across the assistant's accounts, and one line per account for the Assistant page
+# (gateway/assistant.py): what each has set up, never what it holds
 ACCOUNTS_PUBLIC = pathlib.Path("/vpn-state/assistant/accounts.json")
+# Each account's Gmail as host/gmail.py keeps it (connected, the address, drafts, a refusal), and where the
+# Assistant page's Disconnect goes: the same folder of asks as the chat page's (host/gmail.py request)
+GMAIL_USERS = pathlib.Path("/vpn-state/gmail/users.json")
+GMAIL_ASKS = pathlib.Path("/vpn-state/gmail-asks")
+ACCOUNT_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 # The chat page owner's reminders and follow-ups (gateway/assistant.py writes what and when, nothing more)
 REMINDERS_PUBLIC = pathlib.Path("/vpn-state/assistant/reminders.json")
 # What the chat page remembers for its accounts: how many memories and when one last changed, never what they say
@@ -342,6 +348,7 @@ def local():
     out["gmail"] = gmail()
     out["reminders"] = reminders()
     out["memory"] = memory()
+    out["assistant"] = assistant_page()
     out["traffic"] = traffic()
     out["inflight"] = open_requests()
     try:
@@ -1200,6 +1207,79 @@ def reminders():
              "repeat": x.get("repeat") or ""} for x in (r.get("items") or [])[:20]]
 
 
+def gmail_pending():
+    """Accounts with a Connect or Disconnect that host/gmail.py hasn't carried out yet."""
+    busy = set()
+    for f in GMAIL_ASKS.glob("*.ask"):
+        try:
+            busy.add(json.loads(f.read_text()).get("user"))
+        except (OSError, ValueError):
+            pass
+    return busy
+
+
+def assistant_page():
+    """The Assistant page: each chat page account, what its Assistant has (Gmail, phones, reminders, watcher,
+    memories, brief: states and counts, never mail or what a reminder or memory says), and the setup. None
+    on a box without the assistant."""
+    try:
+        a = json.loads(ACCOUNTS_PUBLIC.read_text())
+    except (OSError, ValueError):
+        return None
+    try:
+        g = json.loads(GMAIL_USERS.read_text())
+    except (OSError, ValueError):
+        g = {}
+    try:
+        pub = json.loads(GMAIL_PUBLIC.read_text())
+    except (OSError, ValueError):
+        pub = {}
+    mail, busy = g.get("users") or {}, gmail_pending()
+    people = []
+    for r in a.get("people") or []:
+        if not ACCOUNT_ID.fullmatch(str(r.get("id") or "")):
+            continue
+        m = mail.get(r["id"]) or {}
+        people.append({**{k: r.get(k) for k in ("id", "name", "role", "owner", "active", "brief", "brief_next", "uses",
+                                                  "devices", "reminders", "next_reminder", "watcher", "paused_until",
+                                                  "quiet", "mail_watch", "meetings", "sent_today", "daily_limit",
+                                                  "last_check", "memories", "about_you")},
+                       "gmail": {"connected": bool(m.get("connected")), "account": str(m.get("account") or "")[:120],
+                                 "drafts": bool(m.get("drafts")), "error": str(m.get("error") or "")[:200],
+                                 "since": int(m.get("t") or 0), "busy": r["id"] in busy}})
+    c = g.get("client") or {}
+    return {"people": people, "updated": int(a.get("updated") or 0),
+            "client": bool(c.get("client_id") or pub.get("client_id")),
+            "redirect_uri": str(c.get("redirect_uri") or pub.get("redirect_uri") or "")[:200],
+            "gmail_t": int(pub.get("t") or 0)}
+
+
+def assistant_change(want, user, passed_on=False):
+    """The Assistant page's Disconnect: revoke one account's Gmail at Google and delete it from pollux
+    (host/gmail.py, as the chat page's own Disconnect does). On castor, pass it on to pollux's hub."""
+    if want != "disconnect" or not ACCOUNT_ID.fullmatch(str(user or "")):
+        return 400, {"error": "want disconnect and an account"}
+    if assistant_page() is None:
+        if passed_on or "=" not in PEER:
+            return 404, {"error": "the assistant isn't on this box"}
+        base = PEER.split("=", 1)[1].rstrip("/")
+        req = urllib.request.Request(base + "/api/assistant", method="POST",
+                                     data=json.dumps({"want": want, "user": user}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return r.status, json.load(r)
+        except urllib.error.HTTPError as e:
+            return e.code, json.load(e)
+    nonce = secrets.token_hex(8)
+    tmp = GMAIL_ASKS / f".{nonce}.tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump({"action": "disconnect", "user": user, "nonce": nonce}, f)
+    os.replace(tmp, GMAIL_ASKS / f"{nonce}.ask")
+    return 200, {"ok": True}
+
+
 def memory():
     """How many memories the chat page keeps for the assistant's accounts (it counts them); None without it."""
     try:
@@ -1548,7 +1628,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.source() == "person":
                 return self.send(403, json.dumps({"error": "the lab tools answer this box's containers only"}), "application/json")
             return self.mcp_call()
-        if path in ("/api/model", "/api/vpn", "/api/upgrade", "/api/cluster", "/api/private-exit"):
+        if path in ("/api/model", "/api/vpn", "/api/upgrade", "/api/cluster", "/api/private-exit", "/api/assistant"):
             src = self.source()
             key = self.headers.get("X-Hub-Key") or ""
             if not (self.signed_in() or src == "peer"
@@ -1568,6 +1648,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     code, out = px_api(req.get("action"), req.get("site"), passed_on=src == "peer")
                 elif path == "/api/upgrade":
                     code, out = upgrade(req.get("box"), req.get("id"))
+                elif path == "/api/assistant":
+                    code, out = assistant_change(req.get("want"), req.get("user"), passed_on=src == "peer")
                 else:
                     code, out = control(req.get("action"), req.get("model"))
             except Exception as e:
@@ -1622,7 +1704,8 @@ html{-webkit-font-smoothing:antialiased;scrollbar-gutter:stable;background:var(-
 html:not(.drawn) main{visibility:hidden}
 /* The page's views (Pages, in the script): only the current one's sections show. */
 html[data-page=status] [data-pg]:not([data-pg=status]),html[data-page=connect] [data-pg]:not([data-pg=connect]),
-html[data-page=containers] [data-pg]:not([data-pg=containers]),html[data-page=upkeep] [data-pg]:not([data-pg=upkeep]){display:none}
+html[data-page=containers] [data-pg]:not([data-pg=containers]),html[data-page=upkeep] [data-pg]:not([data-pg=upkeep]),
+html[data-page=assistant] [data-pg]:not([data-pg=assistant]){display:none}
 body{margin:0;background:var(--paper);color:var(--ink2);font:14px/1.45 var(--grot);font-variant-numeric:tabular-nums}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.55;
  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .07 0 0 0 0 .07 0 0 0 0 .06 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
@@ -1797,7 +1880,7 @@ a{color:inherit}
 .kv .flags{display:flex;gap:16px;white-space:nowrap;overflow:hidden}
 .kv .x.cap{text-align:right}
 .kv .x.b{display:flex;justify-content:flex-end}
-.kv .x.b button.act{width:96px}
+.kv .x.b button.act,.kv .x.b a.act{width:96px}
 .kv .nps{display:flex;gap:18px;overflow:hidden;white-space:nowrap}
 .kv .np{flex:none}.kv .np .h{display:block;margin-bottom:3px}.kv .np .sp{text-transform:none;letter-spacing:0}.kv .np .m{color:var(--ink)}
 .mk{flex:none}.mk.pollux{color:var(--pollux)}.mk.castor{color:var(--castor)}.mk.idle{opacity:.4}.mk.down{color:var(--faint)}
@@ -1829,8 +1912,8 @@ a{color:inherit}
 .state.on{color:var(--ink);font-weight:700}.state.bad{color:var(--red)}
 button.lnk{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);background:none;border:0;padding:2px 0;cursor:pointer;white-space:nowrap;border-bottom:1px solid transparent;transition:color .15s,border-color .15s}
 button.lnk:hover{color:var(--ink);border-bottom-color:var(--ink)}
-button.act{font:600 10.5px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink);background:transparent;border:1px solid var(--ink);height:26px;width:74px;cursor:pointer;transition:background .15s,color .15s}
-button.act:hover{background:var(--ink);color:var(--paper)}button.act:active{transform:translateY(1px)}
+button.act,a.act{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box;font:600 10.5px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink);background:transparent;border:1px solid var(--ink);height:26px;width:74px;cursor:pointer;transition:background .15s,color .15s}
+button.act:hover,a.act:hover{background:var(--ink);color:var(--paper)}button.act:active{transform:translateY(1px)}
 button.act:disabled{color:var(--faint);border-color:var(--faint);background:transparent;cursor:default;transform:none}
 /* The private exit's sites: a dialog over the page (pxDraw) */
 dialog.pxd{width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:1px solid var(--ink);background:var(--paper);color:var(--ink);overflow:hidden;flex-direction:column}
@@ -1890,6 +1973,16 @@ pre.code{margin:0 0 0 22px;height:180px;overflow:auto;padding:12px 0 14px;font:1
 .hy .tr>div:first-child,.vs .tr>div:first-child{color:var(--mute)}
 .hy .bad{color:var(--red);font-weight:600}.hy .hm{color:var(--ink);font-weight:700}.hy .good{color:var(--mute)}
 .vs .diff{color:var(--red)}
+/* The Assistant page: one line per chat page account, then the setup and its commands */
+.accts .tr{grid-template-columns:10px minmax(0,1.3fr) minmax(0,1.8fr) 56px minmax(0,1fr) minmax(0,1.2fr) 74px minmax(0,1fr) 118px}
+.accts .tr:not(.th){height:50px}.accts .tr>div{min-width:0}
+.accts .l{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:18px}
+.accts .l2{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:16px;color:var(--mute)}
+.accts .l2.cap{font-size:10.5px}.accts .red{color:var(--red)}.accts div.act{justify-self:end}.accts button.act{width:108px}
+.aset .tr{min-width:0;grid-template-columns:minmax(0,.8fr) minmax(0,2fr);height:38px}
+.aset .tr>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aset .tr>div:first-child{color:var(--mute)}
+.aset .bad{color:var(--red);font-weight:600}.aset .good{color:var(--mute)}
+.acmds .tr{grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr)}
 .cmds .tr{min-width:0;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) 96px;min-height:44px;padding:7px 0}
 @media(min-width:1800px){.cmds{display:grid;grid-template-columns:1fr 1fr;column-gap:56px}}
 .cmds kbd{font:12.5px var(--mono);color:var(--ink);cursor:pointer;border-bottom:1px solid var(--hair);padding-bottom:1px;transition:border-color .15s}
@@ -1983,7 +2076,7 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
  .cmds .tr{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:11px 0}.cmds .tr>div:nth-child(2){grid-row:2;grid-column:1/-1}
  .cmds kbd{overflow-wrap:anywhere}}
 </style></head><body>
-<nav class="bar cap" aria-label="Binary Star pages"><div><div class="pgs"><a href="/" data-nav="status">Status</a><a href="/connect" data-nav="connect">Connect</a><a href="/containers" data-nav="containers">Containers</a><a href="/upkeep" data-nav="upkeep">Upkeep</a><a href="/models/">Models</a></div><span class="who"><span class="cur" title="This page is served by %BOX%">%BOX%</span><a data-peer="%PEER%" href="/" title="The same page on %PEER%">%PEER%</a></span><a href="/logout">Sign out</a></div></nav>
+<nav class="bar cap" aria-label="Binary Star pages"><div><div class="pgs"><a href="/" data-nav="status">Status</a><a href="/connect" data-nav="connect">Connect</a><a href="/containers" data-nav="containers">Containers</a><a href="/upkeep" data-nav="upkeep">Upkeep</a><a href="/assistant" data-nav="assistant">Assistant</a><a href="/models/">Models</a></div><span class="who"><span class="cur" title="This page is served by %BOX%">%BOX%</span><a data-peer="%PEER%" href="/" title="The same page on %PEER%">%PEER%</a></span><a href="/logout">Sign out</a></div></nav>
 <script>document.querySelectorAll('[data-peer]').forEach(a=>{const set=()=>{const m=location.hostname.match(/^(castor|pollux)(.*)$/);
  a.href=location.protocol+'//'+a.dataset.peer+(m?m[2]:'.local')+(location.port?':'+location.port:'')+location.pathname+location.search};
  set();a.addEventListener('pointerdown',set);a.addEventListener('focus',set)})</script>
@@ -2030,6 +2123,14 @@ footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:
  <div class="tbl ups" id="upgs"></div></section>
 
 <section class="sec" data-pg="upkeep"><div class="sh"><span class="no">04</span><h2>Runbook</h2><span class="note cap">click a command to copy it</span></div><div class="tbl cmds" id="cmds"></div></section>
+
+<section class="sec" data-pg="assistant"><div class="sh"><span class="no">01</span><h2>Accounts</h2><span class="note cap" id="ameta"></span></div>
+ <div class="tbl accts" id="accts"></div></section>
+
+<section class="sec cols" data-pg="assistant">
+ <div><div class="sh"><span class="no">02</span><h2>Setup</h2><span class="note cap">pollux</span></div><div class="tbl aset" id="asetup"></div></div>
+ <div><div class="sh"><span class="no">03</span><h2>Commands</h2><span class="note cap">on pollux · click one to copy it</span></div><div class="tbl cmds acmds" id="acmds"></div></div>
+</section>
 
 <footer class="cap"><span>Never forward these ports to the internet. From outside, use Tailscale.</span><span id="foot"></span></footer>
 </main>
@@ -2113,6 +2214,7 @@ const epReach=e=>e[2]==='ext'?'internet':(e[6]||{}).hub?'the box\'s containers':
 function issues(){const out=[],add=(sev,text,pg='status')=>out.push({sev,text,pg}),pm=PM();
  for(const n of BOXES){const b=B(n);
   if(b.down){add('crit',`${n} is not answering`);continue}
+  for(const p of (b.assistant||{}).people||[])if(p.gmail.connected&&p.gmail.error)add('warn',`${p.name||'an account'}: Google refused its Gmail · Connect again in their Settings`,'assistant');
   if(!b.llm&&!b.cluster)add('crit',`${n}: model server down`);
   const g=gpu(n);if(g.total&&g.used/g.total>.97)add('warn',`${n}: GPU memory ${Math.round(100*g.used/g.total)}% full`);
   if(b.disk_size&&b.disk_free/b.disk_size<.08)add('warn',`${n}: drive ${Math.round(100*(1-b.disk_free/b.disk_size))}% full`);
@@ -2557,7 +2659,7 @@ function gmailRow(n){const b=B(n),g=b.gmail,none=t=>`<div class="one m mute">${t
  const txt=!g.accounts?`<span class="ink">none connected</span><span class="mute"> · each account connects in the chat page's Settings</span>`
   :`<span class="ink">${pl(g.accounts,'account')}</span><span class="mute"> · ${g.drafts===g.accounts?'read · drafts':g.drafts?g.drafts+' with drafts':'read-only'}</span>`+
    (g.errors?`<span class="red"> · ${g.errors} refused</span>`:'');
- return `<div class="one m ell" title="${tip}">${txt}</div><div class="x cap m mute">${g.users?pl(g.users,'user'):''}</div>`}
+ return `<div class="one m ell" title="${tip}">${txt}</div><div class="x b"><a class="act" href="/assistant" data-nav="assistant" title="Each account's Assistant: Gmail, phones, reminders, watcher, brief">Accounts</a></div>`}
 // The chat page owner's reminders and follow-ups (gateway/assistant.py, pollux), set and cancelled by asking the
 // Assistant in a chat: how many, and the next one; the rest in the tooltip. Other accounts' stay theirs.
 function whenAt(t){const d=new Date(t*1000),n=new Date(),day=(new Date(d).setHours(0,0,0,0)-new Date(n).setHours(0,0,0,0))/864e5;
@@ -2874,6 +2976,61 @@ const CMDS=[["./host/status.py","Everything at a glance: boxes, downloads, NAS c
  ["./models/nas.sh list","What is on this box and on the NAS; push and pull copy models.","either box"],
  ["./host/updates.py status","What the last update check and vulnerability scan found.","either box"],
  ["sudo ./host/firewall.sh status","Firewall on or off, and how much it dropped.","either box"]];
+// ---- The Assistant page (pollux's assistant, gateway/assistant.py) ----------------------------------
+// One line per chat page account: its Gmail (host/gmail.py), the phones that take its notifications, its
+// reminders, its watcher, its memories and its Morning brief. States and counts only: no mail, and never
+// what a reminder or memory says. Each person changes their own on the chat page; Disconnect here revokes
+// an account's Gmail at Google (asks twice: a second click within 6 s sends it).
+let ADIS=null;   // {id,t}: the first click of a Disconnect
+const AWHO=n=>B(n).assistant?n:null;
+function inS(s){return s<=0?'now':'in '+ago(s)}
+function hm(t){return new Date(t*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
+function drawAssistant(){const n=BOXES.find(AWHO),a=n?B(n).assistant:null,now=Date.now()/1000-SKEW;
+ if(ADIS&&now-ADIS.t>6)ADIS=null;
+ const ppl=a?a.people:[],uses=ppl.filter(p=>p.uses).length,gm=ppl.filter(p=>p.gmail.connected).length;
+ setText('ameta',a?`${cnt(ppl.length,'account')} on the chat page · ${uses} using the Assistant · ${gm} with Gmail${a.updated?' · '+ago(now-a.updated)+' ago':''}`:'');
+ const head=`<div class="tr th cap"><span></span><span>Account</span><span>Gmail</span><span class="r">Phones</span><span>Reminders</span><span>Watcher</span><span class="r">Memories</span><span>Brief</span><span></span></div>`;
+ const dash='<span class="faint">—</span>';
+ const row=p=>{const g=p.gmail,u=p.uses;
+  const who=(p.owner?'owner':p.role==='admin'?'admin':p.role||'user')+(p.active?' · active '+ago(now-p.active)+' ago':'');
+  const mail=g.busy?['<span class="ink">working</span>','host/gmail.py is carrying it out']
+   :g.connected&&g.error?[`<span class="red">refused</span>`,esc(g.error)]
+   :g.connected?[`<span class="ink">${g.drafts?'read · drafts':'read-only'}</span>`,esc(g.account)]
+   :g.error?[`<span class="red">off</span>`,esc(g.error)]:['<span class="mute">not connected</span>','Connect is in their Settings'];
+  const rem=!u?[dash,'']:p.reminders?[`${p.reminders} set`,p.next_reminder?'next '+inS(p.next_reminder-now):'']:['<span class="mute">none</span>',''];
+  const wt=!u?[dash,'']:p.watcher==='paused'?['<span class="ink">paused</span>','until '+hm(p.paused_until)]:p.watcher==='off'?['<span class="mute">off</span>','']
+   :[`<span class="ink">on</span><span class="mute"> · quiet ${esc(p.quiet)}</span>`,[p.mail_watch&&g.connected?'mail':'',p.meetings?'meetings':''].filter(Boolean).join(' · ')+` · ${p.sent_today}/${p.daily_limit} today`];
+  const br=p.brief?[p.brief_next?hm(p.brief_next):'on',p.brief_next?inS(p.brief_next-now):'']:['<span class="mute">off</span>',g.connected?'':'made at Connect'];
+  const sure=ADIS&&ADIS.id===p.id;
+  const btn=g.busy?'<button class="act" disabled>Working</button>':g.connected?`<button class="act" data-adis="${esc(p.id)}" title="Revokes ${esc(p.name||'this account')}'s Gmail at Google and deletes it from pollux. They can Connect again in their Settings.">${sure?'Sure?':'Disconnect'}</button>`:'';
+  const two=(x,y,cls='')=>`<div class="${cls}"><span class="l">${x}</span><span class="l2">${y||'&nbsp;'}</span></div>`;
+  return `<div class="tr"><span class="sq ${g.connected&&g.error?'down':g.connected?'on':''}"></span>`+
+   two(`<span class="ink">${esc(p.name||p.id.slice(0,8))}</span>`,`<span class="cap">${esc(who)}</span>`)+two(mail[0],mail[1])+
+   `<div class="r m">${u?p.devices:dash}</div>`+two(rem[0],rem[1],'m')+two(wt[0],wt[1],'m')+
+   `<div class="r m" title="${u?`${p.about_you} about them`:''}">${u?p.memories:dash}</div>`+two(br[0],br[1],'m')+`<div class="act">${btn}</div></div>`};
+ put('accts',head+(a?(ppl.length?ppl.map(row).join(''):`<div class="tr"><span></span><div class="mute" style="grid-column:2/-1">No accounts yet: the assistant lists the chat page's accounts every 5 minutes.</div></div>`)
+  :`<div class="tr"><span></span><div class="mute" style="grid-column:2/-1">${BOXES.every(x=>B(x).down)?'—':'The assistant runs on pollux: make gateway there (docs: Assistant).'}</div></div>`));
+ const ok=(t)=>`<span class="good">${t}</span>`,bad=t=>`<span class="bad">${t}</span>`;
+ const rows=!a?[]:[
+  ['Google OAuth client',a.client?ok('set · kept encrypted on pollux'):bad('none · make gmail-client')],
+  ['Redirect URI',a.redirect_uri?`<code>${esc(a.redirect_uri)}</code>`:'—'],
+  ['Who can connect','any Google account · the app must be In production'],
+  ['User cap','each new Google account uses one of 100, for good'],
+  ['Tokens renewed',a.gmail_t?ago(now-a.gmail_t)+' ago · every 30 min':'—'],
+  ['Refused now',(()=>{const r=ppl.filter(p=>p.gmail.connected&&p.gmail.error).length;return r?bad(cnt(r,'account')):ok('none')})()],
+  ['Where people change theirs','chat page Settings: Preferences (Gmail, notifications) · Personalization (Memory)']];
+ put('asetup',rows.map(([k,v])=>`<div class="tr"><div>${k}</div><div class="m ink">${v}</div></div>`).join(''));
+ put('acmds',ACMDS.map(c=>`<div class="tr"><div><kbd data-copy="${esc(c[0])}" title="Copy">${esc(c[0])}</kbd></div><div class="mute">${esc(c[1])}</div></div>`).join(''))}
+const ACMDS=[["sudo ./host/gmail.py status","Each account's Gmail, and how long its token has left"],
+ ["make gmail-client","Set or replace the Google OAuth client (prints the redirect URI)"],
+ ["make gmail-logout","Disconnect every account's Gmail"],
+ ["docker logs assistant","Tool calls by name and time, never mail or whose"]];
+async function assistantDisconnect(id,el){const now=Date.now()/1000-SKEW;
+ if(!ADIS||ADIS.id!==id||now-ADIS.t>6){ADIS={id,t:now};drawAssistant();setTimeout(()=>{if(PAGE==='assistant')drawAssistant()},6100);return}
+ ADIS=null;el.disabled=true;el.textContent='Working';
+ try{const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({want:'disconnect',user:id})});if(signin(r))return;
+  if(!r.ok){el.textContent=((await r.json()).error||'failed').slice(0,10);return setTimeout(drawAssistant,4000)}}catch(e){el.textContent='failed'}setTimeout(refresh,1500)}
+
 function drawCmds(){put('cmds',CMDS.map(c=>`<div class="tr"><div><kbd data-copy="${esc(c[0])}" title="Copy">${esc(c[0])}</kbd></div><div class="mute">${esc(c[1])}</div><div class="cap mute r">${esc(c[2])}</div></div>`).join(''))}
 
 // ---- Clock and freshness -------------------------------------------------------------------
@@ -2887,11 +3044,12 @@ function copy(t,el){const was=el.textContent,done=()=>{el.textContent='Copied';s
  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).then(done);
  const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();   // plain HTTP: no clipboard API
  try{document.execCommand('copy');done()}finally{ta.remove()}}
-document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-gm],[data-cl],[data-up],[data-tab],[data-copycode],[data-sel],[data-svc],[data-kind],[data-upall],[data-full],[data-px],[data-pxr],[data-pxc]');if(!t)return;
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-adis],[data-cl],[data-up],[data-tab],[data-copycode],[data-sel],[data-svc],[data-kind],[data-upall],[data-full],[data-px],[data-pxr],[data-pxc]');if(!t)return;
  if(t.dataset.px){ev.stopPropagation();setText('pxe','');$('pxd').showModal();return pxDraw()}
  if(t.dataset.pxc)return $('pxd').close();
  if(t.dataset.pxr)return pxSet('remove',t.dataset.pxr,t);
  if(t.dataset.full)return fullDiagram(!FULL);
+ if(t.dataset.adis){ev.stopPropagation();return assistantDisconnect(t.dataset.adis,t)}
  if(t.dataset.upall){UPALL=!UPALL;try{localStorage.setItem('bstar-upg-all',UPALL?'1':'0')}catch(e){}return drawUpgrades()}
  if(t.dataset.kind){KIND=t.dataset.kind;try{localStorage.setItem('bstar-kind',KIND)}catch(e){}return drawModels()}
  if(t.dataset.copy!=null){ev.stopPropagation();return copy(t.dataset.copy,t)}
@@ -2905,15 +3063,15 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[d
   const r=$('models').querySelector(`:scope>.tr[data-sel="${CSS.escape(SEL)}"]`);if(r)scrollBy(0,r.getBoundingClientRect().top-y)}
  if(t.dataset.svc){SVC[t.dataset.svc]=!SVC[t.dataset.svc];drawBoxes()}});
 
-// ---- Pages: four views of this one page (VIEWS in hub.py), one status feed ----------------
+// ---- Pages: five views of this one page (VIEWS in hub.py), one status feed ----------------
 // Only the current view is drawn: the others are hidden, and some parts measure their text to fit
 // it (the diagram, the upgrades' height), which a hidden part would measure as nothing. A switch
 // draws the new view at once from the status already here, with no reload; the address, the tab,
 // the title and Back follow.
-const PATH={status:'/',connect:'/connect',containers:'/containers',upkeep:'/upkeep'};
-const NAME={status:'Status',connect:'Connect',containers:'Containers',upkeep:'Upkeep'};
+const PATH={status:'/',connect:'/connect',containers:'/containers',upkeep:'/upkeep',assistant:'/assistant'};
+const NAME={status:'Status',connect:'Connect',containers:'Containers',upkeep:'Upkeep',assistant:'Assistant'};
 const VIEW={status:()=>{drawKpis();drawDiagram();drawBoxes()},connect:()=>{drawModels();drawEndpoints()},
-            containers:()=>drawContainers(),upkeep:()=>{drawUpkeep();drawUpgrades()}};
+            containers:()=>drawContainers(),upkeep:()=>{drawUpkeep();drawUpgrades()},assistant:()=>drawAssistant()};
 let PAGE=VIEW[document.documentElement.dataset.page]?document.documentElement.dataset.page:'status';
 function draw(){drawAttention();VIEW[PAGE]();pxDraw();tick()}
 function go(pg,push){if(!VIEW[pg])pg='status';if(FULL&&pg!=='status')fullDiagram(false);
@@ -2925,7 +3083,7 @@ function go(pg,push){if(!VIEW[pg])pg='status';if(FULL&&pg!=='status')fullDiagram
  if(push){history.pushState(null,'',PATH[pg]);scrollTo(0,0)}}
 document.addEventListener('click',ev=>{const a=ev.target.closest('a[data-nav]');
  if(!a||ev.button||ev.metaKey||ev.ctrlKey||ev.shiftKey||ev.altKey)return;ev.preventDefault();go(a.dataset.nav,true)});
-addEventListener('popstate',()=>go({'/':'status','/index.html':'status','/connect':'connect','/containers':'containers','/upkeep':'upkeep'}[location.pathname]||'status',false));
+addEventListener('popstate',()=>go({'/':'status','/index.html':'status','/connect':'connect','/containers':'containers','/upkeep':'upkeep','/assistant':'assistant'}[location.pathname]||'status',false));
 // Signed out (the 30 days ran out, or a new password): back through the sign-in page to here.
 function signin(r){if(r.status!==401)return false;location.href='/login?next='+encodeURIComponent(location.pathname+location.search);return true}
 async function refresh(){try{const r=await fetch('/api/status',{cache:'no-store'});if(signin(r))return;ST=await r.json();SKEW=Date.now()/1000-ST.time}catch(e){}draw()}
@@ -2955,11 +3113,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()}
 
 
 PAGE = PAGE.replace("%BOX%", BOX).replace("%PEER%", OTHER)
-# The page's four views (Pages, in its script): one page and one status feed, so switching is instant
+# The page's five views (Pages, in its script): one page and one status feed, so switching is instant
 # and the live numbers keep running. Each path serves it with its view marked.
-VIEWS = {"status": "Status", "connect": "Connect", "containers": "Containers", "upkeep": "Upkeep"}
+VIEWS = {"status": "Status", "connect": "Connect", "containers": "Containers", "upkeep": "Upkeep",
+         "assistant": "Assistant"}
 VIEW_PATHS = {"/": "status", "/index.html": "status", "/connect": "connect", "/containers": "containers",
-              "/upkeep": "upkeep"}
+              "/upkeep": "upkeep", "/assistant": "assistant"}
 
 # The sign-in page: the hub's masthead, the form, and what the password covers. %BOX%, %NEXT%, %MSG%
 # and %OFF% are filled in per request (login_page).

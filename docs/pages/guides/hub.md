@@ -33,11 +33,11 @@ Image and video models have no such count, nor does cluster mode, so theirs stil
 
 So the chat page's line moves while a browser uses it, a tunnel's while its tool fetches and a box's while it answers, faster the more bytes it carries, and each stops within seconds. Open WebUI and apps both reach LiteLLM; while both are busy at once, the apps line moves only when LiteLLM carries clearly more than Open WebUI does.
 
-## Status, Connect, Containers and Upkeep
+## Status, Connect, Containers, Upkeep and Assistant
 
-All four views use the same live data. The top bar switches between **Status** (what needs attention, the readouts, the diagram and each box's GPU memory, power, drive, downloads and updates), **Connect**, **Containers** and **Upkeep**.
+All five views use the same live data. The top bar switches between **Status** (what needs attention, the readouts, the diagram and each box's GPU memory, power, drive, downloads and updates), **Connect**, **Containers**, **Upkeep** and **Assistant**.
 
-Containers lists every container on both boxes, running or stopped, with its image and version, state and health, uptime, restarts, CPU and RAM, and whether a newer image or a vulnerability fix waits (a crashed, restarting or unhealthy container is also listed under Attention); Connect has every model with its id, context, speed and a copyable curl, Python or agent setting, and every endpoint with who can reach it and its login; Upkeep has updates, vulnerabilities and versions side by side, the upgrades waiting, and the commands worth remembering.
+Containers lists every container on both boxes, running or stopped, with its image and version, state and health, uptime, restarts, CPU and RAM, and whether a newer image or a vulnerability fix waits (a crashed, restarting or unhealthy container is also listed under Attention); Connect has every model with its id, context, speed and a copyable curl, Python or agent setting, and every endpoint with who can reach it and its login; Upkeep has updates, vulnerabilities and versions side by side, the upgrades waiting, and the commands worth remembering; Assistant has one line per chat page account (its Gmail, phones, reminders, watcher, memories and Morning brief, as states and counts), the Google setup, and a **Disconnect** that revokes an account's Gmail (see [the assistant](assistant.md#accounts)).
 
 Attention shows on every page, and an item whose detail is on another page links to it.
 
