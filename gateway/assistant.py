@@ -582,8 +582,11 @@ def summaries(ids):
     """Each message's sender, subject, time and Gmail's own snippet, newest first."""
     def one(i):
         return gmail(f"/messages/{i}", format="metadata", metadataHeaders=["From", "Subject"])
+    # Each worker runs in a copy of this thread's context: a new thread starts without ACCOUNT, so
+    # without it every fetch fails with "no account named".
+    contexts = [contextvars.copy_context() for _ in ids]
     with ThreadPoolExecutor(8) as pool:
-        msgs = list(pool.map(one, ids))
+        msgs = list(pool.map(lambda c, i: c.run(one, i), contexts, ids))
     out = []
     for m in sorted(msgs, key=lambda m: int(m.get("internalDate") or 0), reverse=True):
         h = headers(m.get("payload") or {})
