@@ -379,7 +379,8 @@ DRAFT_TOOLS = [
                     "text, without a subject or quote: those are added. Only when the user asks for a draft or a reply.",
      "inputSchema": {"type": "object", "required": ["message_id", "body"], "properties": {
          "message_id": {"type": "string", "description": "From mail_unread, mail_search or mail_read"},
-         "body": {"type": "string"}, "reply_all": {"type": "boolean"}}}},
+         "body": {"type": "string"},
+         "reply_all": {"type": "boolean", "description": "Only when the user asks to reply to everyone"}}}},
     {"name": "draft_mail",
      "description": "Save a new mail as a draft in the user's Gmail. It is never sent: the user checks it in Gmail "
                     "and presses Send. Only when the user asks.",
