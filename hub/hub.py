@@ -2309,7 +2309,7 @@ function drawDiagramOnce(){const nar=NAR();for(const k in FIT)delete FIT[k];   /
   <rect class="box" x="${n.x+.5}" y="${n.y+.5}" width="${n.w}" height="${n.h}"/><rect class="st" x="${R-16}" y="${n.y+12}" width="7" height="7"/>
   <text class="t" x="${n.x+14}" y="${n.y+23}">${esc(n.t)}</text><text class="s" id="s-${n.id}" x="${n.x+14}" y="${n.y+40}">${esc(n.s||'')}</text>${tools}
   ${n.engine?`<text class="lv" id="lv-${n.id}" x="${n.x+14}" y="${n.y+58}"></text>`:''}
-  ${n.gl?[1,2,3,4,'p'].map((i,j)=>{const y=n.y+(nar?40:42)+(j+1)*(nar?20:22);return `<g class="tun" id="tun-${i}"><rect class="tsq" x="${n.x+14.5}" y="${y-8.5}" width="7" height="7"/><text class="tnm" x="${n.x+30}" y="${y}">${i==='p'?'private':'tunnel-'+i}</text><text class="tus" id="tus-${i}" x="${n.x+104}" y="${y}"></text></g>`}).join(''):''}
+  ${n.gl?[1,2,3,4,'p'].map((i,j)=>{const y=n.y+(nar?40:42)+(j+1)*(nar?20:22);return `<g class="tun" id="tun-${i}"><rect class="tsq" x="${n.x+14.5}" y="${y-8.5}" width="7" height="7"/><text class="tnm" x="${n.x+30}" y="${y}">${i==='p'?'private':'tunnel-'+i}</text><text class="tus" id="tus-${i}" x="${n.x+96}" y="${y}"></text></g>`}).join(''):''}
   ${n.ct&&n.w>=150&&!n.tools?`<text class="ram" id="ram-${n.id}" x="${R-24}" y="${n.y+23}" text-anchor="end"></text>`:''}
   ${n.swap?`<g id="dsw-${n.swap}"></g>`:''}${n.ct||n.swap||n.engine||n.id==='cluster'?`<rect class="verbg" id="ver-${n.id}-bg" width="0" height="0"/><text class="ver" id="ver-${n.id}" x="${R-8}" y="${n.y+3.5}" text-anchor="end"></text>`:''}</g>`;return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${inner}</a>`:inner};
  const mem=box=>{const m=memBox(box);return `<g><rect x="${m.X+.5}" y="${m.Y+.5}" width="${m.W}" height="${m.two?40+m.max*36:150}" fill="var(--paper)" stroke="var(--ink)"/><g id="dmem-${box}"></g></g>`};
@@ -2349,7 +2349,7 @@ function drawDiagramOnce(){const nar=NAR();for(const k in FIT)delete FIT[k];   /
  <text transform="translate(190 ${LP+476}) rotate(-90)" text-anchor="middle" class="lr">home network · tailscale · firewall</text>
  ${lane('pollux',LP,698)}${lane('castor',LC,348)}${link(218,1184,LP+711,875,370)}${nets}
  <text class="netl halo" x="890" y="${LP+55}" text-anchor="end">each tool runs in a network of its own</text>
- ${GLX.map((x,i)=>`<text class="netl" x="${x+4}" y="${LP+37}">${i+1}</text>`).join('')}
+ ${GLX.map((x,i)=>`<text class="netl" x="${x+4}" y="${LP+37}">${i+1}</text>`).join('')}<text class="netl" x="${PXX+4}" y="${LP+37}">p</text>
  <text class="netl halo" x="460" y="${LP+411}">pictures · music · video skip litellm</text>
  ${out(920,LP+254,250,OUT[0],15)}
  ${edges}${label('pollux',LP)}${label('castor',LC)}${N.map(node).join('')}${mem('pollux')}${mem('castor')}
@@ -2424,13 +2424,13 @@ function drawDiagram(){
   setText('s-tunnels',!v?'no vpn: NORDVPN_PRIVATE_KEY not set':!on?'vpn off: tools use the home line':`vpn on · ${v.up} of ${v.tunnels.length} tools connected`);
   for(let i=1;i<=4;i++){const k='tunnel-'+i,t=on&&v.tunnels.find(t=>t.via===k),sp=on&&spare.find(t=>t.name===k),g=$('tun-'+i);
    const st=!on?'off':ctUp('pollux',k)?'up':'down',use=!on?'off':t?t.tool:sp?(sp.use==='draining'?'finishing a move':'spare'):st==='up'?'idle':'down';
-   if(g&&g.getAttribute('data-st')!==st)g.setAttribute('data-st',st);fitText('tus-'+i,use,'',pos(N.find(n=>n.gl)).w-118);
+   if(g&&g.getAttribute('data-st')!==st)g.setAttribute('data-st',st);fitText('tus-'+i,use,'',pos(N.find(n=>n.gl)).w-108);
    const el=$('e-tun-out'+(i-1));if(el)el.classList.toggle('dim',!on||!t)}
   for(let i=0;i<3;i++){const el=$('e-vpn-out'+i);if(el)el.classList.toggle('dim',!on)}
   // the private exit's row: whether it is set up and up, and how many sites it carries
   const px=v&&v.private,pup=!!(on&&px&&px.status==='running'&&px.ip),g=$('tun-p'),k=px?px.sites.length:0;
   const st=!on||!px?'off':pup?'up':'down';if(g&&g.getAttribute('data-st')!==st)g.setAttribute('data-st',st);
-  fitText('tus-p',!px?'not set up':!on?'off':pup?`${k} site${k===1?'':'s'} · ${px.city||'connected'}`:`down · ${k} site${k===1?'':'s'} unreachable`,'',pos(N.find(n=>n.gl)).w-118);
+  fitText('tus-p',!px?'not set up':!on?'off':pup?`${k} site${k===1?'':'s'} · ${px.city||'connected'}`:`down · ${k} site${k===1?'':'s'} unreachable`,'',pos(N.find(n=>n.gl)).w-108);
   const el=$('e-tun-outp');if(el)el.classList.toggle('dim',!pup);
   setText('s-privexit',px?(nar?'your server → web':'your own wireguard server'):(nar?'not set up':'not set up · make private-exit'))}
  // the assistant without Gmail still pushes and reminds; say so on its box
