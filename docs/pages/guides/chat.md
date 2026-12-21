@@ -23,7 +23,7 @@ When pollux doesn't answer (the phone is off Tailscale, or Open WebUI is restart
 - **Navigate.** Swipe right for the sidebar or left for the split panel. Tap outside a menu or drag it down to dismiss it. Back closes the topmost panel, dialog, picture or menu first. Pull down at the top of a list or chat to refresh. Refreshing ends a temporary chat.
 - **Ask a follow-up.** The questions under the newest reply show in full, on every screen. Tap one to ask it, or tap **Edit** beside it to put it in the message box and change it first (`gateway/open-webui/brand/follow-ups.js`). Edit adds to any text already in the box and doesn't replace it. Tap the **Follow up** heading to fold the list away when it's in the way, and tap it again to open it. This browser remembers your choice for every reply until you change it; folded, the heading shows how many questions are waiting. To stop the suggestions altogether, turn off Follow-Up Auto-Generation in Settings → Interface.
 - **Inspect a reply.** Tap **More** beneath it for speed, tokens, elapsed time and **All figures**. The same sheet offers exports, **Fork chat**, ratings, **Continue Response** and **Clear temporary files**.
-- **Check the VPN.** Tap the [VPN badge](vpn.md#turning-the-vpn-off-and-on) beside the model name to see the tool exits. Drag it to either edge to move it, or back to the highlighted top line to dock it. The device remembers its position.
+- **Check the VPN.** Tap the [VPN badge](vpn.md#turning-the-vpn-off-and-on) after the model name to see the tool exits. Drag it to either edge to move it, or back to the highlighted top line to dock it. The device remembers its position.
 - **End a call.** Hiding the Voice panel leaves the microphone open. The blinking red Voice mode button returns to the call. Tap **Mute** or **End call** there.
 - **Change settings.** Open a section from the grouped list, then tap Back to return. In Admin, swipe wide Users and Analytics tables sideways. The name stays visible and a shaded edge indicates more columns.
 
@@ -63,6 +63,8 @@ Its settings are in `gateway/searxng/settings.yml`, and `SEARXNG_SECRET` goes in
 Files, knowledge and web pages are then searched with the always-on `qwen3-embedding-0.6b` on pollux, through LiteLLM, combining keyword and meaning matches (hybrid search). The always-on `qwen3-reranker-0.6b` then scores the top 20 matches against the question, and the model gets the best 8.
 
 Qwen4 models can inspect attached pictures. If you switch to a text-only model, it gets a note and the picture’s address. It can still ask the [image tool](images.md#sizes-and-uploads) to edit that picture. Open WebUI summarises earlier messages when a chat reaches three quarters of its model’s context.
+
+The chat page also works in Chinese (Settings → General → Language: 简体中文 or 繁體中文). Binary Star's look finds Open WebUI's buttons by their names, which Open WebUI translates, so the image build adds each name's Chinese wording from that Open WebUI's own translations (`gateway/open-webui/locale_labels.py`); a rule written for "Follow up" also matches 追问 and 追問. The VPN badge speaks Chinese. Binary Star's other additions (Edit on a follow-up, the picture viewer, the video and music players, the voice picker, Pose and References) are still in English.
 
 ## Background jobs and memory
 

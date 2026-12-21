@@ -441,6 +441,8 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  #bstar-actions.bstar-vpn-sheet .bv-state{display:flex;align-items:center;gap:10px;margin:0;padding:16px 16px 4px;
   font:500 20px/1.2 var(--font-mono);letter-spacing:.02em;text-transform:uppercase}
  #bstar-actions.bstar-vpn-sheet .bv-state i{width:10px;height:10px;flex:none;background:currentColor}
+ /* in Chinese the state is set in the page's own type: the mono's wide spaces pulled "3 个出口" apart */
+ #bstar-actions.bstar-vpn-sheet .bv-state:lang(zh){font-family:inherit;font-weight:600;letter-spacing:0}
  #bstar-actions.bstar-vpn-sheet .bv-red{color:var(--bstar-red)}
  #bstar-actions.bstar-vpn-sheet .bv-note{margin:0;padding:4px 16px 14px;font-size:14px;line-height:1.45;color:var(--bstar-mute)}
  #bstar-actions.bstar-vpn-sheet dl{grid-template-columns:1fr;border-top:1px solid var(--bstar-hair)}
@@ -636,13 +638,13 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  [data-main-chat-pane]>nav{background:var(--app-bg);border-bottom:1px solid var(--bstar-ink);padding-top:max(6px,env(safe-area-inset-top))}
  /* The drawer covers the page, so the VPN badge (loader.js) steps aside while it is open. */
  body:has([aria-label="Chat history"][data-state=true]) #bstar-vpn{display:none!important}
- /* Its place (loader.js): in the message box's top line, before the model's chevron, set off by a
-    hairline, with the model's name ending short of it; or, dragged, anywhere at a side of the
+ /* Its place (loader.js): part of the message box's top line, after the model's chevron, set off
+    by a hairline, the model's name giving way to it; or, dragged, anywhere at a side of the
     screen as a tag. A finger drags it (no scrolling under it), it lifts while it moves, and the
     box's top line is marked while letting go there would dock it again. */
  #bstar-vpn{touch-action:none}
- #bstar-vpn.docked{border:0!important;border-inline-start:1px solid var(--bstar-hair)!important;background:var(--app-bg)!important}
- html.bstar-vpn-docked #message-input-container #model-selector-model-button span.truncate{margin-inline-end:var(--bstar-vpn-w,0px)}
+ #bstar-vpn.docked{border:0!important;border-inline-start:1px solid var(--bstar-hair)!important;background:var(--app-bg)!important;
+  margin-inline-end:-6px}
  #bstar-vpn.dragging{box-shadow:0 8px 24px rgba(17,17,16,.28)}
  html.bstar-vpn-drop #message-input-container .max-w-\[10rem\]:has(#model-selector-model-button){outline:2px dashed var(--bstar-ink);outline-offset:-4px}
  /* and while dictating: Open WebUI hides the message box's form (the badge's anchor) and shows the

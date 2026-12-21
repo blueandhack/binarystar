@@ -30,26 +30,144 @@
 
    On a touch screen, where nothing hovers, the badge is one tag that opens a sheet (styled with
    More's, in custom.css): the state, the city each tool leaves from, what it means and, for an
-   admin, the switch, so TURN OFF no longer sits on every chat screen beside the message box. */
+   admin, the switch, so TURN OFF no longer sits on every chat screen beside the message box.
+
+   It holds still. It shows the last state this browser saw (localStorage, up to 30 minutes old)
+   as the page opens, and the status route then confirms it, so it doesn't pop in seconds later
+   and push the model's name aside. On a phone it is part of the message box's top line, after the
+   model's chevron, so it moves with the box instead of chasing it. TURN OFF and CONFIRM OFF take
+   the same width.
+
+   It speaks the page's language: Simplified Chinese when Open WebUI is set to zh-CN, Traditional
+   for zh-TW or zh-HK (Open WebUI's language: <html lang>), English otherwise; country names come
+   from the browser's own (Intl.DisplayNames). */
 (() => {
   const RED = 'var(--bstar-red,#BC2408)';   // custom.css: the fault colour of the palette in use
-  const TEXT = {
-    off: ['VPN OFF', 'The VPN is off: web search, page reading and code use the home connection.'],
-    down: ['VPN DOWN', 'The VPN is on but not connected'],
-  };
-  const TOOL = { search: 'Web search', 'page reading': 'Page reading', code: 'Code' };
-  const place = e => [e.city, e.country === 'United States' ? 'US' : e.country].filter(Boolean).join(', ');
   const KEY = 'bstar-vpn-switching';       // sessionStorage: {want, at, until}, so a reload keeps it
+  const LAST = 'bstar-vpn-last';           // localStorage: {s, at}, the last state, shown as the page opens
+  const LAST_MAX = 30 * 60 * 1000;
   const SWITCH_MIN = 15 * 1000;            // say SWITCHING at least this long, so a quick second press can't switch back
   const SWITCH_MAX = 5 * 60 * 1000;        // stop saying SWITCHING after this; the state shows as it is
   const PHONE = matchMedia('(max-width: 767px)');
   const TOUCH = matchMedia('(pointer: coarse)');
+
+  // The words, in the page's language. Each tool, state and sentence once per language; the
+  // Traditional text uses the words Taiwan uses (網路, 伺服器, 連線).
+  // Until Open WebUI has loaded its language the page says lang="en" (index.html), so the badge
+  // reads the choice where Open WebUI keeps it (localStorage "locale", else the browser's), and
+  // its first frame is already in the right language.
+  const lang = () => {
+    const set = document.documentElement.lang;
+    let l = set && set !== 'en' ? set : null;
+    try { l ||= localStorage.getItem('locale'); } catch (e) {}
+    l = (l || navigator.language || '').toLowerCase();
+    return l.startsWith('zh') ? (/(tw|hk|mo|hant)/.test(l) ? 'hant' : 'hans') : 'en';
+  };
+  const WORDS = {
+    en: {
+      tool: { search: 'Web search', 'page reading': 'Page reading', code: 'Code' },
+      tools: 'web search, page reading and code', Tools: 'Web search, page reading and code',
+      connected: 'connected', down: 'down', us: 'US',
+      exits: n => `${n} exits`, plusPrivate: ' + private', privateDown: 'private down', privateExit: 'Private exit',
+      off: 'VPN off', downLabel: 'VPN down', switching: w => `switching ${w}…`,
+      sites: (n, names) => `${n} site${n === 1 ? '' : 's'}` + (names.length ? ': ' + names.join(', ') : ''),
+      pxUp: x => `Listed sites go out through your own server instead (${x}); the models add one when it walls them off.`,
+      pxDown: x => `The private exit is down: its sites (${x}) can't be reached until it is back; they never fall back to NordVPN or the home connection.`,
+      offNote: 'The VPN is off: web search, page reading and code use the home connection.',
+      onNote: 'Each tool goes out through its own NordVPN server, and moves to a new one every 1-3 hours.',
+      onSheet: 'Web search, page reading and code each leave through their own NordVPN server, which changes every 1-3 hours.',
+      downNote: list => `The VPN is on, but ${list || 'a tunnel'} isn't connected: it is stopped until it is, and nothing goes out the home connection.`,
+      downSheet: list => `${list || 'A tunnel'} isn't connected: it is stopped until it is, and nothing goes out the home connection.`,
+      listCase: t => t.toLowerCase(), join: a => a.join(', '),
+      turning: w => `Turning the VPN ${w}. Web search, page reading and code are back in 10-30 seconds; the chat keeps working.`,
+      back: 'Web search, page reading and code are back in 10-30 seconds; the chat keeps working.',
+      turnOn: 'Turn on', turnOff: 'Turn off', confirmOff: 'Confirm off',
+      onTip: 'Send web search, page reading and code through NordVPN again. They pause for 10-30 seconds; the chat keeps working.',
+      offTip: 'Let web search, page reading and code use the home connection. They pause for a few seconds; the chat keeps working.',
+      failed: m => 'Could not switch: ' + m, details: l => l + ': details',
+      state: { on: 'On', down: 'Down', off: 'Off', switching: w => `Switching ${w}…` },
+      sheetOn: 'Turn the VPN on', sheetOff: 'Turn the VPN off', sheetArmed: 'Tap again to turn it off', close: 'Close',
+      want: w => w, sep: ' · ', place: (city, land) => [city, land].filter(Boolean).join(', '),
+    },
+    hans: {
+      tool: { search: '网页搜索', 'page reading': '网页读取', code: '代码执行' },
+      tools: '网页搜索、网页读取和代码执行', Tools: '网页搜索、网页读取和代码执行',
+      connected: '已连接', down: '已断开', us: null,
+      exits: n => `${n} 个出口`, plusPrivate: ' + 专属出口', privateDown: '专属出口已断开', privateExit: '专属出口',
+      off: 'VPN 已关闭', downLabel: 'VPN 未连接', switching: w => `正在${w}…`,
+      sites: (n, names) => `${n} 个网站` + (names.length ? '：' + names.join('、') : ''),
+      pxUp: x => `列表中的网站改走你自己的服务器（${x}）；某个网站拦截 NordVPN 时，模型会把它加进列表。`,
+      pxDown: x => `专属出口已断开：恢复之前无法访问它的网站（${x}）；这些网站不会改走 NordVPN 或家庭网络。`,
+      offNote: 'VPN 已关闭：网页搜索、网页读取和代码执行使用家庭网络。',
+      onNote: '每个工具各走一台 NordVPN 服务器，每 1–3 小时更换一次。',
+      onSheet: '网页搜索、网页读取和代码执行各走一台 NordVPN 服务器，每 1–3 小时更换一次。',
+      downNote: list => `VPN 已开启，但${list || '一条隧道'}未连接：连上之前会暂停，不会改走家庭网络。`,
+      downSheet: list => `${list || '一条隧道'}未连接：连上之前会暂停，不会改走家庭网络。`,
+      listCase: t => t, join: a => a.join('、'),
+      turning: w => `正在${w} VPN。网页搜索、网页读取和代码执行将在 10–30 秒后恢复，聊天不受影响。`,
+      back: '网页搜索、网页读取和代码执行将在 10–30 秒后恢复，聊天不受影响。',
+      turnOn: '开启', turnOff: '关闭', confirmOff: '确认关闭',
+      onTip: '让网页搜索、网页读取和代码执行重新走 NordVPN。它们会暂停 10–30 秒，聊天不受影响。',
+      offTip: '让网页搜索、网页读取和代码执行改用家庭网络。它们会暂停几秒，聊天不受影响。',
+      failed: m => '切换失败：' + m, details: l => l + '：详情',
+      state: { on: '已开启', down: '未连接', off: '已关闭', switching: w => `正在${w}…` },
+      sheetOn: '开启 VPN', sheetOff: '关闭 VPN', sheetArmed: '再点一次即关闭', close: '完成',
+      want: w => w === 'on' ? '开启' : '关闭', sep: ' · ', place: (city, land) => [land, city].filter(Boolean).join(' '),
+    },
+    hant: {
+      tool: { search: '網頁搜尋', 'page reading': '網頁讀取', code: '程式碼執行' },
+      tools: '網頁搜尋、網頁讀取和程式碼執行', Tools: '網頁搜尋、網頁讀取和程式碼執行',
+      connected: '已連線', down: '已中斷', us: null,
+      exits: n => `${n} 個出口`, plusPrivate: ' + 專屬出口', privateDown: '專屬出口已中斷', privateExit: '專屬出口',
+      off: 'VPN 已關閉', downLabel: 'VPN 未連線', switching: w => `正在${w}…`,
+      sites: (n, names) => `${n} 個網站` + (names.length ? '：' + names.join('、') : ''),
+      pxUp: x => `清單中的網站改走你自己的伺服器（${x}）；某個網站封鎖 NordVPN 時，模型會把它加進清單。`,
+      pxDown: x => `專屬出口已中斷：恢復之前無法連上它的網站（${x}）；這些網站不會改走 NordVPN 或家用網路。`,
+      offNote: 'VPN 已關閉：網頁搜尋、網頁讀取和程式碼執行使用家用網路。',
+      onNote: '每個工具各走一台 NordVPN 伺服器，每 1–3 小時更換一次。',
+      onSheet: '網頁搜尋、網頁讀取和程式碼執行各走一台 NordVPN 伺服器，每 1–3 小時更換一次。',
+      downNote: list => `VPN 已開啟，但${list || '一條通道'}未連線：連上之前會暫停，不會改走家用網路。`,
+      downSheet: list => `${list || '一條通道'}未連線：連上之前會暫停，不會改走家用網路。`,
+      listCase: t => t, join: a => a.join('、'),
+      turning: w => `正在${w} VPN。網頁搜尋、網頁讀取和程式碼執行將在 10–30 秒後恢復，聊天不受影響。`,
+      back: '網頁搜尋、網頁讀取和程式碼執行將在 10–30 秒後恢復，聊天不受影響。',
+      turnOn: '開啟', turnOff: '關閉', confirmOff: '確認關閉',
+      onTip: '讓網頁搜尋、網頁讀取和程式碼執行重新走 NordVPN。它們會暫停 10–30 秒，聊天不受影響。',
+      offTip: '讓網頁搜尋、網頁讀取和程式碼執行改用家用網路。它們會暫停幾秒，聊天不受影響。',
+      failed: m => '切換失敗：' + m, details: l => l + '：詳情',
+      state: { on: '已開啟', down: '未連線', off: '已關閉', switching: w => `正在${w}…` },
+      sheetOn: '開啟 VPN', sheetOff: '關閉 VPN', sheetArmed: '再點一次即關閉', close: '完成',
+      want: w => w === 'on' ? '開啟' : '關閉', sep: ' · ', place: (city, land) => [land, city].filter(Boolean).join(' '),
+    },
+  };
+  const W = () => WORDS[lang()];
+
+  // A country's name in the page's language: the status route gives English names, which the
+  // browser's region names turn back into codes (once), and then into Chinese.
+  let codes = null;
+  function land(name) {
+    if (!name) return '';
+    const w = W(), l = lang();
+    if (l === 'en') return name === 'United States' ? w.us : name;
+    try {
+      if (!codes) {
+        codes = { 'Czech Republic': 'CZ', 'Bosnia and Herzegovina': 'BA', 'Hong Kong': 'HK', 'Taiwan': 'TW' };
+        const en = new Intl.DisplayNames(['en'], { type: 'region' }), A = 65;
+        for (let i = 0; i < 26; i++) for (let j = 0; j < 26; j++) {
+          const c = String.fromCharCode(A + i, A + j);
+          try { const n = en.of(c); if (n && n !== c) codes[n] ??= c; } catch (e) {}
+        }
+      }
+      const code = codes[name];
+      return code ? new Intl.DisplayNames([l === 'hant' ? 'zh-TW' : 'zh-CN'], { type: 'region' }).of(code) : name;
+    } catch (e) { return name; }
+  }
+  const place = e => W().place(e.city, land(e.country));
+  const tool = t => W().tool[t] || t;
   // The private exit, for the tooltip and the sheet: where it leaves, and the sites it carries.
-  const pxWhere = x => x.up ? place(x) || 'connected' : 'down';
-  const pxSites = x => `${x.sites} site${x.sites === 1 ? '' : 's'}` + (x.names && x.names.length ? ': ' + x.names.join(', ') : '');
-  const pxNote = x => x.up
-    ? `Listed sites go out through your own server instead (${pxSites(x)}); the models add one when it walls them off.`
-    : `The private exit is down: its sites (${pxSites(x)}) can't be reached until it is back; they never fall back to NordVPN or the home connection.`;
+  const pxWhere = x => x.up ? place(x) || W().connected : W().down;
+  const pxSites = x => W().sites(x.sites, x.names || []);
+  const pxNote = x => x.up ? W().pxUp(pxSites(x)) : W().pxDown(pxSites(x));
   let el = null, label = null, btn = null, last = null, arm = 0, timer = null, sheet = null;
 
   function pending() {
@@ -76,6 +194,8 @@
     ].join(';');
     el.innerHTML = '<span style="width:7px;height:7px;background:currentColor;flex:none"></span><span></span>';
     label = el.lastChild;
+    // The button holds both of its words in one cell, the one not in use hidden, so it keeps the
+    // wider one's width: TURN OFF becoming CONFIRM OFF doesn't move the badge's left edge.
     btn = document.createElement('button');
     btn.type = 'button';
     btn.style.cssText = [
@@ -83,9 +203,11 @@
       'border-left:1px solid currentColor', 'background:transparent', 'font:inherit',
       'letter-spacing:inherit', 'text-transform:inherit', 'cursor:pointer',
     ].join(';');
+    btn.innerHTML = '<span style="grid-area:1/1"></span><span style="grid-area:1/1"></span>';
     btn.addEventListener('click', press);
     el.appendChild(btn);
     el.addEventListener('click', e => {
+      e.stopPropagation();                        // in the message box, a tap would also focus it (the keyboard)
       if (Date.now() - dropped < 400) return;     // the end of a drag, not a tap
       if (TOUCH.matches && !btn.contains(e.target)) open();
     });
@@ -103,48 +225,52 @@
   function show(s) {
     if (s !== undefined) last = s;
     s = last;
-    if (!s || s.state === 'none' || !TEXT[s.state] && s.state !== 'on') {
+    if (!s || s.state === 'none' || !['on', 'off', 'down'].includes(s.state)) {
       if (el) el.style.display = 'none';
-      document.documentElement.classList.remove('bstar-vpn-docked');
       close();
       return;
     }
+    const w = W(), zh = lang() !== 'en';
     const b = badge(), p = pending(), on = s.state === 'on', exits = s.exits || [], px = s.private, pxBad = !!px && !px.up;
-    const lands = [...new Set(exits.map(e => e.country === 'United States' ? 'US' : e.country).filter(Boolean))];
-    const where = exits.map(e => `${TOOL[e.tool] || e.tool}: ${place(e) || 'connected'}`).join('\n');
+    // Chinese reads at 12 px without the Latin capitals' wide tracking
+    b.style.fontSize = zh ? '12px' : '10.5px';
+    b.style.letterSpacing = zh ? '.02em' : '.09em';
+    const lands = [...new Set(exits.map(e => land(e.country)).filter(Boolean))];
+    const where = exits.map(e => `${tool(e.tool)}: ${place(e) || w.connected}`).join('\n').replace(/: /g, zh ? '：' : ': ');
     if (p) {
-      label.textContent = PHONE.matches ? 'VPN …' : 'VPN · switching ' + p.want + '…';
-      b.title = `Turning the VPN ${p.want}. Web search, page reading and code are back in 10-30 seconds; the chat keeps working.`;
+      label.textContent = PHONE.matches ? 'VPN …' : 'VPN · ' + w.switching(w.want(p.want));
+      b.title = w.turning(w.want(p.want));
       b.style.color = 'var(--app-fg,#111110)';
     } else {
-      label.textContent = on ? (PHONE.matches ? 'VPN' : `VPN · ${exits.length} exits` + (px ? px.up ? ' + private' : '' : '')
-                                 + (lands.length === 1 ? ' · ' + lands[0] : '') + (pxBad ? ' · private down' : ''))
-                             : TEXT[s.state][0];
-      const pxLines = px ? `\nPrivate exit: ${pxWhere(px)}\n\n${pxNote(px)}` : '';
-      b.title = on ? `Each tool goes out through its own NordVPN server, and moves to a new one every 1-3 hours.\n\n${where}${pxLines}`
-              : s.state === 'down' ? `The VPN is on, but ${(s.stopped || []).map(t => (TOOL[t] || t).toLowerCase()).join(', ') || 'a tunnel'} `
-                  + `isn't connected: it is stopped until it is, and nothing goes out the home connection.`
-                  + (where ? `\n\n${where}` : '') + pxLines
-              : TEXT[s.state][1];
+      label.textContent = on ? (PHONE.matches ? 'VPN' : 'VPN · ' + w.exits(exits.length) + (px && px.up ? w.plusPrivate : '')
+                                 + (lands.length === 1 ? ' · ' + lands[0] : '') + (pxBad ? ' · ' + w.privateDown : ''))
+                             : s.state === 'off' ? w.off : w.downLabel;
+      const pxLines = px ? `\n${w.privateExit}${zh ? '：' : ': '}${pxWhere(px)}\n\n${pxNote(px)}` : '';
+      const stopped = w.join((s.stopped || []).map(t => w.listCase(tool(t))));
+      b.title = on ? `${w.onNote}\n\n${where}${pxLines}`
+              : s.state === 'down' ? w.downNote(stopped) + (where ? `\n\n${where}` : '') + pxLines
+              : w.offNote;
       const ok = on && !pxBad;
       b.style.color = ok ? 'var(--app-fg,#111110)' : RED;
       b.toggleAttribute('data-bstar-signal', !ok);   // the colour-blind aids underline it (custom.css)
     }
     // the button: admins only, and not while a switch is under way
     const want = s.state === 'off' ? 'on' : 'off', armed = want === 'off' && arm > Date.now();
-    btn.style.display = s.admin && !p && !TOUCH.matches ? 'flex' : 'none';
+    btn.style.display = s.admin && !p && !TOUCH.matches ? 'grid' : 'none';
     btn.style.alignItems = 'center';
     btn.dataset.want = want;
-    btn.textContent = want === 'on' ? 'Turn on' : armed ? 'Confirm off' : 'Turn off';
+    const [first, second] = btn.children;
+    first.textContent = want === 'on' ? w.turnOn : w.turnOff;
+    second.textContent = want === 'on' ? '' : w.confirmOff;
+    first.style.visibility = armed ? 'hidden' : '';
+    second.style.visibility = armed ? '' : 'hidden';
     btn.style.color = armed ? RED : 'inherit';
-    btn.title = want === 'on'
-      ? 'Send web search, page reading and code through NordVPN again. They pause for 10-30 seconds; the chat keeps working.'
-      : 'Let web search, page reading and code use the home connection. They pause for a few seconds; the chat keeps working.';
+    btn.title = want === 'on' ? w.onTip : w.offTip;
     b.style.display = 'flex';
     // on a touch screen the tag is a button that opens the sheet
     b.setAttribute('role', TOUCH.matches ? 'button' : 'status');
     b.style.cursor = TOUCH.matches ? 'pointer' : 'default';
-    if (TOUCH.matches) { b.tabIndex = 0; b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-label', label.textContent + ': details'); }
+    if (TOUCH.matches) { b.tabIndex = 0; b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-label', w.details(label.textContent)); }
     else { b.removeAttribute('tabindex'); b.removeAttribute('aria-haspopup'); b.removeAttribute('aria-label'); }
     dock();
     fill();
@@ -195,6 +321,7 @@
     if (sheet && !sheet.isConnected) close();
     if (!sheet) return;
     const s = last, p = pending(), on = s.state === 'on', exits = s.exits || [], px = s.private, pxBad = !!px && !px.up;
+    const w = W();
     const add = (tag, cls, text) => {
       const n = document.createElement(tag);
       if (cls) n.className = cls;
@@ -205,14 +332,15 @@
     sheet.replaceChildren();
     add('h2', '', 'VPN');
     const state = add('p', 'bv-state' + ((on && !pxBad) || p ? '' : ' bv-red'));
-    state.append(document.createElement('i'), p ? `Switching ${p.want}…`
-      : on ? `On · ${exits.length} exits` + (px ? px.up ? ' + private' : ' · private down' : '') : s.state === 'down' ? 'Down' : 'Off');
-    add('p', 'bv-note', p ? 'Web search, page reading and code are back in 10-30 seconds; the chat keeps working.'
-      : on ? 'Web search, page reading and code each leave through their own NordVPN server, which changes every 1-3 hours.'
-      : s.state === 'down' ? `${(s.stopped || []).map(t => TOOL[t] || t).join(', ') || 'A tunnel'} isn't connected: it is stopped until it is, and nothing goes out the home connection.`
-      : TEXT.off[1]);
-    const rows = exits.map(e => [TOOL[e.tool] || e.tool, place(e) || 'connected']);
-    if (px && !p) rows.push(['Private exit', pxWhere(px)]);
+    state.append(document.createElement('i'), p ? w.state.switching(w.want(p.want))
+      : on ? `${w.state.on} · ${w.exits(exits.length)}` + (px ? px.up ? w.plusPrivate : ' · ' + w.privateDown : '')
+      : s.state === 'down' ? w.state.down : w.state.off);
+    add('p', 'bv-note', p ? w.back
+      : on ? w.onSheet
+      : s.state === 'down' ? w.downSheet(w.join((s.stopped || []).map(tool)))
+      : w.offNote);
+    const rows = exits.map(e => [tool(e.tool), place(e) || w.connected]);
+    if (px && !p) rows.push([w.privateExit, pxWhere(px)]);
     if (rows.length) {
       const dl = add('dl');
       for (const [k, v] of rows) {
@@ -228,54 +356,61 @@
       const row = add('button', 'ba-row' + (armed ? ' bv-red' : ''));
       row.type = 'button';
       row.append(Object.assign(document.createElement('span'), {
-        textContent: want === 'on' ? 'Turn the VPN on' : armed ? 'Tap again to turn it off' : 'Turn the VPN off' }));
+        textContent: want === 'on' ? w.sheetOn : armed ? w.sheetArmed : w.sheetOff }));
       row.addEventListener('click', press);
       add('p', 'bv-note', btn.title);
     }
-    const done = add('button', 'ba-cancel', 'Close');
+    const done = add('button', 'ba-cancel', w.close);
     done.type = 'button';
     done.addEventListener('click', close);
   }
 
   // Where the badge sits. On a desktop: the bottom right corner. On a phone: in the message box's
-  // top line, just before the model's chevron (html.bstar-vpn-docked and --bstar-vpn-w make the
-  // model's name end before it), or where a finger last left it (SPOT: the side of the screen, and
-  // the height as a share of the screen's), kept between the top bar and the message box. With no
-  // message box on screen (Dictate hides it for its recording bar, whose OK button is in the bottom
-  // corner; a page without one) the badge hides instead of covering whatever is there.
+  // top line, after the model's chevron, as part of that line (the model's name gives way to it),
+  // so it moves with the box as the keyboard opens and the text grows; or where a finger last left
+  // it (SPOT: the side of the screen, and the height as a share of the screen's), kept between the
+  // top bar and the message box. With no message box on screen (Dictate hides it for its recording
+  // bar, whose OK button is in the bottom corner; a page without one) the badge hides instead of
+  // covering whatever is there.
   const SPOT = 'bstar-vpn-spot';
   let held = null, dropped = 0;           // the finger dragging the badge; when the last drag ended
   const spot = () => { try { return JSON.parse(localStorage.getItem(SPOT)); } catch (e) { return null; } };
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const boxOf = () => document.getElementById('message-input-container');
   const lineOf = box => box && box.querySelector('#model-selector-model-button');
-  function docked(on, w) {
-    el.classList.toggle('docked', on);
-    document.documentElement.classList.toggle('bstar-vpn-docked', on);
-    if (on) document.documentElement.style.setProperty('--bstar-vpn-w', w + 'px');
+  // the line's own box (custom.css makes it the box's 44 px top line); the badge goes at its end
+  const holderOf = box => box && box.querySelector('.max-w-\\[10rem\\]:has(#model-selector-model-button)');
+  function float(on) {
+    // out of the line, a tag over the page: in <body>, so no parent's layout holds it
+    if (on && el.parentElement !== document.body) document.body.appendChild(el);
+    el.classList.toggle('docked', !on);
+    el.style.position = on ? 'fixed' : 'relative';
+    el.style.flex = on ? '' : 'none';
+    if (!on) Object.assign(el.style, { top: 'auto', left: 'auto', bottom: 'auto', right: 'auto' });
   }
   function dock() {
     if (!el || el.style.display === 'none' || held) return;
-    const root = document.documentElement;
     if (!PHONE.matches) {
-      docked(false);
+      float(true);
       el.style.visibility = '';
       Object.assign(el.style, { top: 'auto', left: 'auto', bottom: '10px', right: '12px' });
       return;
     }
     const box = boxOf(), shown = !!(box && box.offsetHeight);
-    el.style.visibility = shown ? '' : 'hidden';
-    if (!shown) return;
-    const s = spot(), line = !s && lineOf(box), b = box.getBoundingClientRect();
-    if (line) {
-      const r = line.getBoundingClientRect(), chev = line.querySelector('svg');
-      const end = chev && chev.getBoundingClientRect().width ? chev.getBoundingClientRect().left - 6 : r.right - 28;
-      docked(true, el.offsetWidth + 8);
-      Object.assign(el.style, { bottom: 'auto', right: 'auto', top: Math.round(r.top) + 'px', left: Math.round(end - el.offsetWidth) + 'px' });
+    if (!shown) {
+      if (el.parentElement !== document.body) float(true);
+      el.style.visibility = 'hidden';
       return;
     }
-    docked(false);
+    el.style.visibility = '';
+    const s = spot(), holder = !s && holderOf(box);
+    if (holder) {
+      if (el.parentElement !== holder) { holder.appendChild(el); float(false); }
+      return;
+    }
+    float(true);
     const bar = document.querySelector('[data-main-chat-pane]>nav'), w = el.offsetWidth, h = el.offsetHeight;
+    const b = box.getBoundingClientRect();
     const lo = (bar ? bar.getBoundingClientRect().bottom : 0) + 8, hi = Math.max(lo, b.top - h - 8);
     const top = clamp(Math.round((s ? s.y : 1) * innerHeight), lo, hi);
     const left = s && s.side === 'left' ? 8 : innerWidth - w - 8;
@@ -303,7 +438,9 @@
     if (!held.on) {
       if (Math.hypot(t.clientX - held.x0, t.clientY - held.y0) < 8) return;
       held.on = true;
-      docked(false);
+      const r = el.getBoundingClientRect();
+      float(true);
+      Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px' });
       el.classList.add('dragging');
       el.style.transition = 'none';
     }
@@ -329,7 +466,12 @@
     dock();
     setTimeout(() => { if (!held) el.style.transition = ''; }, 220);
   }
-  setInterval(dock, 400);
+  // Docked, the line carries it; the page is watched only to put it back if Open WebUI redraws
+  // the line, and to follow the box while it floats.
+  let queued = false;
+  const soon = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; dock(); }); } };
+  new MutationObserver(soon).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(() => show()).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   addEventListener('resize', dock);
   if (window.visualViewport) visualViewport.addEventListener('resize', dock);   // the keyboard
   PHONE.addEventListener('change', () => show());
@@ -355,7 +497,7 @@
       schedule();
     } catch (e) {
       show();
-      btn.title = 'Could not switch: ' + e.message;
+      btn.title = W().failed(e.message);
     } finally {
       btn.disabled = false;
     }
@@ -363,15 +505,17 @@
 
   async function poll() {
     // Signed in by the page's cookie (Open WebUI keeps no token in localStorage); a 401 hides the badge.
-    if (location.pathname.startsWith('/auth')) show(null);
+    if (location.pathname.startsWith('/auth')) { localStorage.removeItem(LAST); show(null); }
     if (location.pathname.startsWith('/auth') || document.hidden) return schedule();
     try {
       const r = await fetch('/api/binarystar/vpn', { credentials: 'same-origin', cache: 'no-store' });
       if (r.ok) {
         const s = await r.json(), p = pending();
         if (p && s.state === p.want && Date.now() - (p.at || 0) > SWITCH_MIN) sessionStorage.removeItem(KEY);    // the switch has taken
+        try { localStorage.setItem(LAST, JSON.stringify({ s, at: Date.now() })); } catch (e) {}
         show(s);
       } else if (r.status === 401 || r.status === 403) {
+        localStorage.removeItem(LAST);
         show(null);
       }
       // any other answer (a 502 while the page's server restarts): keep what the badge last said
@@ -387,6 +531,12 @@
   }
 
   document.addEventListener('visibilitychange', () => document.hidden || poll());
+  // As the page opens: the state this browser last saw, until the route answers (a server checks
+  // any switch an admin presses, so a stale admin flag can't do anything).
+  try {
+    const c = JSON.parse(localStorage.getItem(LAST));
+    if (c && c.s && Date.now() - c.at < LAST_MAX && !location.pathname.startsWith('/auth')) show(c.s);
+  } catch (e) {}
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', poll);
   else poll();
 })();

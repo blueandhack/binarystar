@@ -321,7 +321,7 @@
     document.getElementById('bstar-actions')?.remove();
     const items = [...bar.querySelectorAll(':scope > [data-bstar-more]')]
       .map(w => w.matches('button') ? w : w.querySelector('button')).filter(Boolean);
-    const usage = items.find(b => label(b) === 'Info');
+    const usage = items.find(b => b.matches('[aria-label="Info"]'));   // a selector, so the build adds its Chinese name (locale_labels.py)
     const usageText = usage && document.getElementById(usage.getAttribute('aria-describedby') || '')?.textContent.trim();
     const root = document.createElement('div');
     root.id = 'bstar-actions';
@@ -637,7 +637,7 @@
     const size = pic ? pic.className : '';
     const lvl = /\bsize-52\b/.test(size) ? '3' : /\bsize-48\b/.test(size) ? '2' : /\bsize-44\b/.test(size) ? '1' : '0';
     const state = view.querySelector('button[aria-label=Unmute]') ? 'muted'
-      : stage.getAttribute('aria-label') === 'Stop speaking' ? 'speaking'
+      : stage.matches('[aria-label="Stop speaking"]') ? 'speaking'
       : stage.querySelector(':scope>svg') ? 'thinking' : 'listening';
     if (o.dataset.state !== state) o.dataset.state = state;
     if (o.dataset.lvl !== lvl) o.dataset.lvl = lvl;

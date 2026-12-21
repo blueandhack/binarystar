@@ -290,7 +290,8 @@
   function pickPalette(n) {
     // Colours of one's own (Colors, above) sit in front of a palette: choosing a palette clears them.
     if (localStorage.getItem('themeColors')) {
-      const reset = [...document.querySelectorAll('#tab-general button[type=button]')].find(b => b.textContent.trim() === 'Reset'
+      // Open WebUI's Reset, by its word in English, zh-CN and zh-TW
+      const reset = [...document.querySelectorAll('#tab-general button[type=button]')].find(b => ['Reset', '重置', '重設'].includes(b.textContent.trim())
         && b.closest('[role=group]')?.querySelector('input[type=color]'));
       reset?.click();
       localStorage.removeItem('themeColors');
