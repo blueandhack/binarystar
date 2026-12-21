@@ -340,5 +340,9 @@
     }).observe(document.body, { childList: true, subtree: true });
     check();
   };
+  // The service worker (sw.js) shows the notifications but can't read the page's language: it finds it
+  // in its cache, written again at each load (the assistant's test notification then reads in Chinese).
+  if (window.caches) caches.open('bstar-offline').then(c => c.put('/__bstar-lang',
+    new Response(window.bstarLang ? window.bstarLang() : 'en'))).catch(() => {});
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();

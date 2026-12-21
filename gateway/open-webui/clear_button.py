@@ -20,6 +20,7 @@ class Action:
 
         files, audio = clear((__user__ or {}).get("id"))
         if __event_emitter__:
+            # brand/temporary-chat.js (CLEARED) shows these words in Chinese: change both together
             await __event_emitter__({"type": "notification", "data": {
                 "type": "success",
                 "content": f"Cleared {files} temporary chat file{'s' * (files != 1)} and "

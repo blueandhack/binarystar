@@ -81,18 +81,41 @@ button:disabled{opacity:.5;cursor:default}
 (() => {
   const $ = id => document.getElementById(id);
   const why = document.documentElement.dataset.why;
+  // In Chinese when the chat page is (Open WebUI's "locale", else the browser's). lang.js can't load
+  // here, as pollux may be the one not answering, so the same choice is made here.
+  const L = (() => {
+    let l = '';
+    try { l = localStorage.getItem('locale') || ''; } catch (e) {}
+    l = (l || navigator.language || '').toLowerCase();
+    return l.startsWith('zh') ? (/(tw|hk|mo|hant)/.test(l) ? 'hant' : 'hans') : 'en';
+  })();
+  const T = (en, hans, hant) => (L === 'en' ? en : L === 'hant' ? hant : hans);
+  if (L !== 'en') {
+    document.documentElement.lang = L === 'hant' ? 'zh-TW' : 'zh-CN';
+    document.querySelector('header span:last-of-type').textContent = T('Chat', '聊天', '聊天');
+    const dt = document.querySelectorAll('dt');
+    [['状态', '狀態'], ['地址', '位址'], ['下次尝试', '下次嘗試']].forEach(([hans, hant], i) => { dt[i].textContent = T('', hans, hant); });
+    $('next').textContent = T('Now', '现在', '現在');
+    $('retry').textContent = T('Try again', '重试', '重試');
+    document.querySelector('footer span').textContent = T('Opens by itself once pollux answers', 'pollux 一有回应就会自动打开', 'pollux 一有回應就會自動開啟');
+  }
   const EVERY = 5;
   let left = 0, timer = 0, busy = false;
 
   function explain() {
     const off = why === 'network' && !navigator.onLine;
-    $('head').textContent = off ? 'No connection' : why === 'network' ? "Can't reach pollux" : 'Pollux is restarting';
+    $('head').textContent = off ? T('No connection', '没有网络', '沒有網路')
+      : why === 'network' ? T("Can't reach pollux", '连不上 pollux', '連不上 pollux') : T('Pollux is restarting', 'pollux 正在重启', 'pollux 正在重新啟動');
     $('why').textContent = off
-      ? 'This device is offline. The chat page comes back when it reconnects.'
+      ? T('This device is offline. The chat page comes back when it reconnects.',
+        '这台设备离线了。重新联网后聊天页会回来。', '這台裝置離線了。重新連上網路後聊天頁會回來。')
       : why === 'network'
-        ? "The box that serves the chat page didn't answer. This device may be off Tailscale, or pollux is down."
-        : "Pollux answered, but the chat page isn't up yet. A rebuild or restart takes a minute or two.";
-    $('status').textContent = off ? 'Offline' : why === 'network' ? 'No answer' : `HTTP ${why}`;
+        ? T("The box that serves the chat page didn't answer. This device may be off Tailscale, or pollux is down.",
+          '提供聊天页的机器没有回应。这台设备可能没连上 Tailscale，或者 pollux 停机了。',
+          '提供聊天頁的機器沒有回應。這台裝置可能沒連上 Tailscale，或者 pollux 停機了。')
+        : T("Pollux answered, but the chat page isn't up yet. A rebuild or restart takes a minute or two.",
+          'pollux 有回应，但聊天页还没起来。重建或重启要一两分钟。', 'pollux 有回應，但聊天頁還沒起來。重建或重新啟動要一兩分鐘。');
+    $('status').textContent = off ? T('Offline', '离线', '離線') : why === 'network' ? T('No answer', '无回应', '無回應') : `HTTP ${why}`;
   }
   $('addr').textContent = location.host;
 
@@ -102,14 +125,14 @@ button:disabled{opacity:.5;cursor:default}
     clearInterval(timer);
     document.body.classList.add('trying');
     $('retry').disabled = true;
-    $('next').textContent = 'Trying';
+    $('next').textContent = T('Trying', '尝试中', '嘗試中');
     let up = false;
     try {
       const r = await fetch('/health', { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined });
       up = r.ok;
     } catch (e) {}
     // Served by sw.js in place of a page: load that page again. Opened at its own address: the chat.
-    if (up) { $('next').textContent = 'Answered, opening'; if (why) location.reload(); else location.replace('/'); return; }
+    if (up) { $('next').textContent = T('Answered, opening', '已回应，正在打开', '已回應，正在開啟'); if (why) location.reload(); else location.replace('/'); return; }
     busy = false;
     document.body.classList.remove('trying');
     $('retry').disabled = false;
@@ -120,7 +143,7 @@ button:disabled{opacity:.5;cursor:default}
   }
   function tick() {
     if (left <= 0) { probe(); return; }
-    $('next').textContent = `In ${left} s`;
+    $('next').textContent = T(`In ${left} s`, `${left} 秒后`, `${left} 秒後`);
     left--;
   }
 

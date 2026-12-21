@@ -21,7 +21,10 @@
    chat too.
 
    While the chat is open the page carries html.bstar-temporary, which custom.css's hatched look
-   keys on, so the look stays while a reply runs. */
+   keys on, so the look stays while a reply runs.
+
+   Clear temporary files (clear_button.py) says what it deleted in a toast the server writes in
+   English; with the page in Chinese (lang.js) this puts that toast in Chinese. */
 (() => {
   const ROUTE = '/api/binarystar/temporary-chats';
   const BEAT = 2 * 60 * 1000;       // alive this often
@@ -107,4 +110,26 @@
   addEventListener('pageshow', e => { if (e.persisted && current) beat(); });
   // A tab that slept (a phone, a laptop) says alive as soon as it wakes.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && current) beat(); });
+
+  // Clear temporary files' toast (Open WebUI's svelte-sonner toasts, [data-sonner-toast]), in Chinese.
+  // The words are clear_button.py's: change both together. The text node is Svelte's: only its data.
+  const CLEARED = /^Cleared (\d+) temporary chat files? and (\d+) read-aloud or voice files?\. Pictures already shown in an open temporary chat no longer load\.$/;
+  const T = (en, hans, hant) => (window.bstarT ? window.bstarT(en, hans, hant) : en);
+  let toastQueued = false;
+  function toasts() {
+    toastQueued = false;
+    for (const t of document.querySelectorAll('[data-sonner-toast]')) {
+      const walk = document.createTreeWalker(t, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const m = CLEARED.exec(n.data.trim());
+        if (!m) continue;
+        const [, f, a] = m;
+        const out = T(n.data, `已清除 ${f} 个临时对话文件和 ${a} 个朗读或语音文件。已在打开的临时对话里显示的图片将不再加载。`,
+          `已清除 ${f} 個臨時對話檔案和 ${a} 個朗讀或語音檔案。已在開啟的臨時對話裡顯示的圖片將不再載入。`);
+        if (out !== n.data) n.data = out;
+      }
+    }
+  }
+  new MutationObserver(() => { if (!toastQueued && document.querySelector('[data-sonner-toast]')) { toastQueued = true; requestAnimationFrame(toasts); } })
+    .observe(document.body || root, { childList: true, subtree: true, characterData: true });
 })();

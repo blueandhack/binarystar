@@ -16,6 +16,7 @@
    this worker remembers the tap for a minute, and push.js sends the question only when the page asks
    and gets the same address back, so a link from anywhere else only fills the box. */
 const TAP = '/__bstar-tap';      // the last tap, in the cache: a stopped worker would forget a variable
+const LANG = '/__bstar-lang';    // the page's language (lang.js), put in the cache by push.js at each load
 const OFFLINE = '/static/offline.html?v=__OFFLINE_V__';
 const CACHE = 'bstar-offline';
 
@@ -23,7 +24,7 @@ self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
     await c.add(new Request(OFFLINE, { cache: 'reload' }));
-    for (const r of await c.keys()) if (!r.url.endsWith(OFFLINE)) await c.delete(r);
+    for (const r of await c.keys()) if (!r.url.endsWith(OFFLINE) && !r.url.endsWith(LANG)) await c.delete(r);
     await self.skipWaiting();
   })());
 });
@@ -59,13 +60,27 @@ self.addEventListener('fetch', e => {
 
 
 // The assistant's notifications: {title, body, url}, encrypted for this device by gateway/assistant.py.
+// The assistant's own fixed words (the test from Settings > Preferences) come in English: with the page
+// in Chinese they show in Chinese. A model's words are shown as written. Change both with assistant.py.
+const SAID = {
+  'Notifications from the assistant arrive here. Tap one to open the chat.':
+    ['助理的通知会发到这里。点一下就会打开聊天页。', '助理的通知會傳到這裡。點一下就會開啟聊天頁。'],
+};
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Binary Star', {
-    body: d.body || '', icon: '/static/icon-192.png', badge: '/static/icon-192.png',
-    data: { url: d.url || '/' },
-  }));
+  e.waitUntil((async () => {
+    let body = d.body || '';
+    if (SAID[body]) {
+      const r = await caches.open(CACHE).then(c => c.match(LANG)).catch(() => null);
+      const lang = r ? await r.text() : 'en';
+      if (lang === 'hans' || lang === 'hant') body = SAID[body][lang === 'hant' ? 1 : 0];
+    }
+    await self.registration.showNotification(d.title || 'Binary Star', {
+      body, icon: '/static/icon-192.png', badge: '/static/icon-192.png',
+      data: { url: d.url || '/' },
+    });
+  })());
 });
 
 self.addEventListener('notificationclick', e => {

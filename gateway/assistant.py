@@ -2173,6 +2173,7 @@ def mcp(msg):
 PUSH_ROUTES = {
     "/push/add": lambda r: {"id": device_add(r.get("subscription"), r.get("device")), **push_state()},
     "/push/remove": lambda r: {"removed": device_remove((r.get("subscription") or {}).get("endpoint")), **push_state()},
+    # its words show in Chinese on a page in Chinese (open-webui/brand/sw.js, SAID): change both together
     "/push/test": lambda r: {"result": send_push(
         "Notifications from the assistant arrive here. Tap one to open the chat.", "Binary Star",
         only=device_id(str((r.get("subscription") or {}).get("endpoint") or "")))},
