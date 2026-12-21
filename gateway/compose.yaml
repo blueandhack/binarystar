@@ -386,7 +386,7 @@ services:
 
   # Web search for Open WebUI. No published port: only Open WebUI reaches it, by its compose name.
   searxng:
-    image: searxng/searxng:latest@sha256:bade17a7edf206091d44fa6230705e3710a99c72c8a050bfa6d9e9c3abbb14a5
+    image: searxng/searxng:latest@sha256:2b47da01dfc34514f5ccd2f1e20e0577393ab357647e1aeeef3154b8b34275e7
     container_name: searxng
     restart: unless-stopped
     environment:
@@ -412,7 +412,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM quay.io/jupyter/scipy-notebook:latest@sha256:d443003a44969426baa8f7cd04e5fd3d653889dd594fbb4fdb7b45d5d13871f2
+        FROM quay.io/jupyter/scipy-notebook:latest@sha256:b649f078dd084fde10cc8b8f10a38175373c986816c733fa3159a959f085bd94
         # Every update Ubuntu has for the image's packages (Trivy, host/updates.py scan): glibc, dbus
         # and the rest the image was built before.
         USER root
