@@ -27,6 +27,7 @@ Every account on the chat page has its own Assistant. Each person connects their
 | `subscriptions`, `money_ahead`, `money_dismiss` | Your subscriptions and bills, found in your mail: what each costs, what comes up, and leaving one out. See [Bills and subscriptions](#bills-and-subscriptions) |
 | `person`, `waiting_on_others` | What your mail and calendar say about someone, and the mail you sent that got no answer. See [People](#people) |
 | `packages`, `package_dismiss` | Your packages, found in your shipping mail: what is on the way, when it should come, and leaving one out. See [Packages](#packages) |
+| `returns`, `warranties`, `purchase_dismiss` | What you can still return and until when, and warranties ending, from your order mail. See [Returns and warranties](#returns-and-warranties) |
 | `cases`, `case_read`, `case_suggest`, `case_track`, `case_note`, `case_close` | Long-running matters you follow, each from its mail: where it stands and who acts next. See [Cases](#cases) |
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
 | `calendar_events`, `calendar_free` | Your Google Calendar: the events of a day or more (every calendar you show there), a search, and the free time between them: see [Calendar](#calendar) |
@@ -310,6 +311,16 @@ Each is announced once. Monthly renewals aren't announced. `watcher_settings` wi
 - **Watcher:** whether it is on, its quiet hours, when it last checked mail, and what it did today.
 
 Each part has **Ask the Assistant**, which opens a chat about it. The page asks no model: it reads what the Assistant keeps, plus Google and the weather. The calendar is kept 2 minutes, mail 10 and the weather 30, so opening it again is instant. **Refresh** asks again. Each person who signs in sees their own.
+
+## Returns and warranties
+
+The watcher reads your order, receipt, return and warranty mail with its model: the last 120 days once, then each new email within about 15 minutes. It keeps one record per purchase of a physical thing (`purchases.json`): the shop, the item, the price, and a return date or a warranty when an email states one. Food, digital goods and subscriptions are left out.
+
+A return window counts from the delivery when [Packages](#packages) saw it, else from the order. When no email states the window, the shop's usual policy gives an estimate for a few big shops (Amazon, Apple, Best Buy, Target, Walmart, Costco and some others), always marked as an estimate to check on the order page. Amazon's longer window for November and December orders counts too. A return or refund email takes the item off.
+
+Ask "what can I still return?" (`returns`) or "which warranties end this year?" (`warranties`). An extended plan such as AppleCare joins its product. Electronics and appliances with no stated warranty show the usual one year, marked as an estimate.
+
+You get a reminder 5 days and 1 day before a window closes on an item of $50 or more, and 30 days before a stated warranty ends: at most one notification a day, after 10:00, each once. Ask the Assistant to change the price (`returns_min`) or turn them off (`returns`). To leave out something you keep, say so (`purchase_dismiss`, with your Allow). The Overview's Packages part lists windows closing within two weeks, the brief those closing within three days, and the weekly review those within two weeks.
 
 ## Cases
 

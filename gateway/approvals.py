@@ -81,6 +81,8 @@ READS = {
     "person", "waiting_on_others",
     # Its packages, from the shipping mail
     "packages",
+    # Return windows and warranties, from the order mail
+    "returns", "warranties",
     # The cases it follows, and finding matters to offer (a model reads only the subjects)
     "cases", "case_read", "case_suggest",
     # Its Google Calendar: reading events, finding free time, listing unanswered invitations
@@ -111,6 +113,8 @@ ALWAYS_ASK = {
     "money_dismiss",
     # Leaving a package out: a mail must not be able to hide its own parcel ("delivered", a scam's "held")
     "package_dismiss",
+    # Leaving a purchase out of returns: a mail must not be able to hide its own deadline
+    "purchase_dismiss",
     # Following, noting and closing cases: a mail must not be able to start one or hide its own
     "case_track", "case_note", "case_close",
     # Drafts in the user's Gmail: never sent by the assistant, but they stay in the mailbox, and a mail

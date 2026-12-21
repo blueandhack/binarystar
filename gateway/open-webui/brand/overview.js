@@ -168,10 +168,15 @@
     };
     let h = p.reading ? `<p class="bov-empty">${esc(T(`Still reading your shipping mail (${p.reading} left).`, `仍在读取物流邮件（剩 ${p.reading} 封）。`, `仍在讀取物流郵件（剩 ${p.reading} 封）。`))}</p>` : '';
     h += p.coming.length ? '<ul>' + p.coming.map(one).join('') + '</ul>' : `<p class="bov-empty">${esc(T('Nothing on the way.', '没有在途包裹。', '沒有在途包裹。'))}</p>`;
+    const rets = p.returns || [];
+    if (rets.length) h += `<h3>${esc(T('Return by', '退货截止', '退貨截止'))}</h3><ul>` + rets.map(r =>
+      row(esc(dayName(ymd(r.until))), `<b>${esc(r.what)}</b> · ${esc(r.shop)}${r.price ? ' · ' + esc(money(r.price, r.currency)) : ''}` +
+        (r.usual ? `<span class="bov-sub">${esc(T("the shop's usual policy: check", '按商家通常政策估算，请核对', '按商家通常政策估算，請核對'))}</span>` : ''),
+        r.left <= 2 ? 'bov-red' : '')).join('') + '</ul>';
     if (p.delivered.length) h += `<h3>${esc(T('Delivered lately', '最近已送达', '最近已送達'))}</h3><ul>` + p.delivered.map(k =>
       row(esc(ago(k.last * 1000)), `<b>${esc(k.what || k.shop)}</b>${k.what ? ` · ${esc(k.shop)}` : ''}`)).join('') + '</ul>';
     h += err('packages');
-    return part(T('Packages', '包裹', '包裹'), String(p.coming.length), h, T('Where are my packages?', '我的包裹到哪了？', '我的包裹到哪了？'));
+    return part(T('Packages', '包裹', '包裹'), String(p.coming.length), h, T('Where are my packages, and what can I still return?', '我的包裹到哪了？还有哪些能退货？', '我的包裹到哪了？還有哪些能退貨？'));
   }
 
   function moneyPart() {
