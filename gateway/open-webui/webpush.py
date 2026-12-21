@@ -115,6 +115,7 @@ async def push_change(action: str, form: Device, user=Depends(get_verified_user)
 
 class Home(BaseModel):
     place: str = ""
+    pick: dict | None = None      # a suggestion from /api/binarystar/home/suggest, as it came
 
 
 @router.get("/api/binarystar/home")
@@ -125,8 +126,16 @@ async def home_state(user=Depends(get_verified_user)):
 
 @router.post("/api/binarystar/home")
 async def home_set(form: Home, user=Depends(get_verified_user)):
+    if form.pick:
+        return await run_in_threadpool(_call, "/home", user.id, {"pick": form.pick})
     place = form.place.strip()[:200] or "none"
     return await run_in_threadpool(_call, "/home", user.id, {"place": place})
+
+
+@router.get("/api/binarystar/home/suggest")
+async def home_suggest(q: str = "", user=Depends(get_verified_user)):
+    """Addresses for what is typed so far (the assistant asks OpenStreetMap's Photon, from pollux)."""
+    return await run_in_threadpool(_call, "/places", user.id, {"q": q[:120]})
 
 
 def _assistant_only(request):

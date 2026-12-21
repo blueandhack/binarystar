@@ -241,7 +241,7 @@ Each account with a Morning brief gets one, once (`WEEKLY` in `gateway/webui-mod
 
 ## Weather and trips
 
-**Home.** Set it once in **Settings → Preferences → Home**: type your town, ZIP code or address and press **Save**, and the card shows the place it found. **Forget** removes it. Or tell your Assistant "my home is Springfield, Illinois": it saves it with `weather_home` after your **Allow**. It's kept for your account only (`places.json` in the `assistant` volume). It's used for your forecasts and the drive times to trips. Say a new one to move it, or "forget my home".
+**Home.** Set it once in **Settings → Preferences → Home**: type your town, ZIP code or address: from the third letter, addresses to choose from appear under the field (from [Photon](https://photon.komoot.io/), OpenStreetMap's search made for typing, asked by pollux, not your browser). Choose one, or press **Save** for what you typed, and the card shows the place it found. **Forget** removes it. Or tell your Assistant "my home is Springfield, Illinois": it saves it with `weather_home` after your **Allow**. It's kept for your account only (`places.json` in the `assistant` volume). It's used for your forecasts and the drive times to trips. Say a new one to move it, or "forget my home".
 
 **Weather.** "Will it rain tomorrow?", "what's the weather in Tahoe this weekend?": `weather` gives [Open-Meteo](https://open-meteo.com/)'s forecast for home or any place (a town, a ZIP code or an address), up to 16 days ahead. Temperatures are in °F when home is in the US, °C elsewhere. The Morning brief has today's and tomorrow's in one line, and the weekly review the week's.
 

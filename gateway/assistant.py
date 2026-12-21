@@ -1757,14 +1757,65 @@ MAP_TOOLS = [
 ]
 
 
+PHOTON = "https://photon.komoot.io/api/"     # OpenStreetMap search made for typing (Nominatim's rules forbid it)
+
+
+def suggest_places(q):
+    """Up to 5 addresses or places for what is typed so far (Photon), near home first when it is set."""
+    q = re.sub(r"\s+", " ", str(q or "")).strip()[:120]
+    if len(q) < 3:
+        return []
+    params = {"q": q, "limit": 8, "lang": "en"}
+    h = places_load().get("home")
+    if h:
+        params |= {"lat": round(h["lat"], 1), "lon": round(h["lon"], 1)}
+    got = web_json(PHOTON + "?" + urllib.parse.urlencode(params), timeout=8)
+    out, seen = [], set()
+    for f in got.get("features") or []:
+        p, xy = f.get("properties") or {}, (f.get("geometry") or {}).get("coordinates") or []
+        if len(xy) < 2:
+            continue
+        street = " ".join(str(x) for x in (p.get("housenumber"), p.get("street")) if x)
+        town = p.get("city") or p.get("town") or p.get("village") or p.get("county") or ""
+        name = p.get("name") or ""
+        label = ", ".join(x for x in (name if name and name != street else "", street, town,
+                                      " ".join(str(x) for x in (p.get("state"), p.get("postcode")) if x),
+                                      str(p.get("countrycode") or "").upper()) if x)
+        if not label or label in seen:
+            continue
+        seen.add(label)
+        out.append({"label": label[:160], "name": str(town or name or label)[:80], "region": str(p.get("state") or "")[:60],
+                    "country": str(p.get("countrycode") or "").upper()[:2], "lat": round(float(xy[1]), 6), "lon": round(float(xy[0]), 6)})
+        if len(out) >= 5:
+            break
+    return out
+
+
+def home_pick(pick):
+    """A suggestion the person chose: kept as it is, with no second lookup that could land elsewhere."""
+    lat, lon = float(pick.get("lat")), float(pick.get("lon"))
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise ValueError("that place has no position")
+    got = {"name": str(pick.get("name") or "")[:80], "region": str(pick.get("region") or "")[:60],
+           "country": str(pick.get("country") or "").upper()[:2], "lat": lat, "lon": lon,
+           "label": re.sub(r"\s+", " ", str(pick.get("label") or ""))[:160]}
+    with PLACES_LOCK:
+        p = places_load()
+        p["home"] = {**got, "units": "imperial" if got["country"] in IMPERIAL else "metric", "t": int(time.time())}
+        places_save(p)
+    return f"Home is now {got['label'] or place_name(got)}."
+
+
 def home_route(r):
     """The chat page's Settings: where home is, and setting it (the user typing it is their own word)."""
-    if r.get("place") is not None:
+    if isinstance(r.get("pick"), dict):
+        said = home_pick(r["pick"])
+    elif r.get("place") is not None:
         said = weather_home(str(r["place"])[:200])
     else:
         said = ""
     h = places_load().get("home")
-    return {"home": place_name(h) if h else "", "units": (h or {}).get("units", ""), "said": said}
+    return {"home": (h.get("label") or place_name(h)) if h else "", "units": (h or {}).get("units", ""), "said": said}
 
 
 # ---- Bills and subscriptions -----------------------------------------------------------------------
@@ -3833,6 +3884,7 @@ def mcp(msg):
 # The chat page's notifications switch (open-webui/webpush.py passes these on, each for its own account).
 PUSH_ROUTES = {
     "/home": home_route,
+    "/places": lambda r: {"places": suggest_places(r.get("q"))},
     "/push/add": lambda r: {"id": device_add(r.get("subscription"), r.get("device")), **push_state()},
     "/push/remove": lambda r: {"removed": device_remove((r.get("subscription") or {}).get("endpoint")), **push_state()},
     # its words show in Chinese on a page in Chinese (open-webui/brand/sw.js, SAID): change both together

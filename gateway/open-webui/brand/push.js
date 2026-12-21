@@ -43,7 +43,13 @@
 #bstar-push .bp-gm{display:grid;gap:6px;margin-top:10px}
 #bstar-push p.bp-gm-why.bp-bad,#bstar-push p.bp-home-why.bp-bad{color:var(--bstar-red)}
 #bstar-push .bp-home-in{flex:1;min-width:0;padding:4px 8px;border:1px solid var(--app-fg);background:transparent;color:inherit;font:12px/1.4 inherit}
-@media (pointer:coarse){#bstar-push .bp-home-in{font-size:16px;min-height:44px}}
+#bstar-push .bp-home-list{display:grid;border:1px solid var(--app-fg);margin-top:-2px}
+#bstar-push .bp-home-list[hidden]{display:none}
+#bstar-push .bp-home-list button{text-align:left;padding:6px 8px;border:0;border-top:1px solid color-mix(in srgb,var(--app-fg) 25%,transparent);
+ background:transparent;color:inherit;font:12px/1.4 inherit;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+#bstar-push .bp-home-list button:first-child{border-top:0}
+#bstar-push .bp-home-list button[aria-selected=true],#bstar-push .bp-home-list button:hover{background:var(--app-fg);color:var(--app-bg)}
+@media (pointer:coarse){#bstar-push .bp-home-in{font-size:16px;min-height:44px}#bstar-push .bp-home-list button{min-height:44px}}
 @media (pointer:coarse){#bstar-push .bp-test{min-height:44px}}`;
   document.head.append(style);
 
@@ -56,6 +62,7 @@
   let gm = null;        // this account's Gmail: {client, connected, account, drafts, error, busy} or {failed}
   let home = null;      // this account's home: {home, units, said} or {failed}
   let homeBusy = false, homeSaid = '', homeBad = false;
+  let picks = [], pickAt = -1, pickTimer = 0, pickAsked = '';   // address suggestions under the Home field
   let gmBusy = false, gmSure = 0;   // gmSure: when Disconnect was tapped once (a second tap within 6 s does it)
 
   async function api(path, body) {
@@ -142,15 +149,55 @@
     } catch (e) { home = { failed: e.message }; }
   }
   // Saving what the person typed (a town, a ZIP code or an address); Forget sends nothing, which forgets it.
-  async function saveHome(forget) {
+  // Suggestions: asked 350 ms after the typing stops, from 3 letters on (the assistant asks Photon from pollux).
+  function suggestSoon() {
+    clearTimeout(pickTimer);
+    pickTimer = setTimeout(async () => {
+      const input = document.querySelector('#bstar-push .bp-home-in');
+      const q = input ? input.value.trim() : '';
+      if (q.length < 3) { picks = []; pickAt = -1; drawPicks(); return; }
+      pickAsked = q;
+      try {
+        const r = await fetch('/api/binarystar/home/suggest?q=' + encodeURIComponent(q), { credentials: 'same-origin', cache: 'no-store' });
+        const j = r.ok ? await r.json() : {};
+        if (pickAsked !== q) return;       // an older answer, after newer typing
+        picks = j.places || []; pickAt = -1;
+      } catch (e) { picks = []; }
+      drawPicks();
+    }, 350);
+  }
+  function drawPicks() {
+    const list = document.querySelector('#bstar-push .bp-home-list');
+    if (!list) return;
+    list.replaceChildren(...picks.map((p, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(i === pickAt));
+      b.textContent = p.label;
+      b.addEventListener('mousedown', e => e.preventDefault());       // the field keeps the focus
+      b.addEventListener('click', () => saveHome(false, p));
+      return b;
+    }));
+    list.hidden = !picks.length;
+  }
+  function pickKey(e) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!picks.length) return;
+      e.preventDefault();
+      pickAt = (pickAt + (e.key === 'ArrowDown' ? 1 : picks.length - 1 + (pickAt < 0 ? 1 : 0))) % picks.length;
+      drawPicks();
+    } else if (e.key === 'Escape') { picks = []; pickAt = -1; drawPicks(); }
+    else if (e.key === 'Enter') { e.preventDefault(); saveHome(false, pickAt >= 0 ? picks[pickAt] : null); }
+  }
+  async function saveHome(forget, pick) {
     const box = document.getElementById('bstar-push');
     const input = box && box.querySelector('.bp-home-in');
     const place = forget ? '' : (input ? input.value.trim() : '');
-    if (homeBusy || (!forget && !place)) return;
+    if (homeBusy || (!forget && !place && !pick)) return;
+    clearTimeout(pickTimer); pickAsked = ''; picks = []; pickAt = -1; drawPicks();
     homeBusy = true; homeSaid = ''; homeBad = false; draw();
     try {
       const r = await fetch('/api/binarystar/home', { method: 'POST', credentials: 'same-origin', cache: 'no-store',
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ place }) });
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pick ? { pick } : { place }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.detail || 'HTTP ' + r.status);
       home = j;
@@ -276,16 +323,19 @@
       '<button type="button" class="bp-test bp-gm-off"></button></div></div>' +
       `<div class="bp-gm"><div class="bp-row"><span class="bp-label" id="bp-home-l">${T('Home, for weather, trips and time to leave', '住址（天气、旅行和出发提醒用）', '住址（天氣、旅行和出發提醒用）')}</span></div>` +
       '<p class="bp-home-why"></p><div class="bp-row" style="justify-content:flex-start">' +
-      `<input class="bp-home-in" type="text" autocomplete="street-address" aria-labelledby="bp-home-l" maxlength="200" placeholder="${T('Town, ZIP code or address', '城市、邮编或地址', '城市、郵遞區號或地址')}">` +
+      `<input class="bp-home-in" type="text" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="bp-home-list" aria-labelledby="bp-home-l" maxlength="200" placeholder="${T('Town, ZIP code or address', '城市、邮编或地址', '城市、郵遞區號或地址')}">` +
       `<button type="button" class="bp-test bp-home-save">${T('Save', '保存', '儲存')}</button>` +
-      `<button type="button" class="bp-test bp-home-off">${T('Forget', '忘记', '忘記')}</button></div><p class="bp-home-said" role="status"></p></div>`;
+      `<button type="button" class="bp-test bp-home-off">${T('Forget', '忘记', '忘記')}</button></div>` +
+      '<div class="bp-home-list" id="bp-home-list" role="listbox" hidden></div><p class="bp-home-said" role="status"></p></div>';
     box.querySelector('#bp-sw').addEventListener('click', () => run(on ? turnOff : turnOn));
     box.querySelector('.bp-gm-btn').addEventListener('click', () => gmail('connect'));
     box.querySelector('.bp-gm-off').addEventListener('click', () => gmail('disconnect'));
     box.querySelector('.bp-test').addEventListener('click', () => run(test));
     box.querySelector('.bp-home-save').addEventListener('click', () => saveHome(false));
     box.querySelector('.bp-home-off').addEventListener('click', () => saveHome(true));
-    box.querySelector('.bp-home-in').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveHome(false); } });
+    box.querySelector('.bp-home-in').addEventListener('keydown', pickKey);
+    box.querySelector('.bp-home-in').addEventListener('input', suggestSoon);
+    box.querySelector('.bp-home-in').addEventListener('blur', () => setTimeout(() => { picks = []; drawPicks(); }, 200));
     return box;
   }
 
