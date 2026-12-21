@@ -22,6 +22,7 @@ Every account on the chat page has its own Assistant. Each person connects their
 | `drive_search`, `drive_read` | Your Google Drive, read-only: finds files by words in their name or text (or the latest), and reads one, scanned for viruses first. See [Your Google Drive](#your-google-drive) |
 | `weather`, `weather_home` | The forecast for home or any place, up to 16 days; and setting where home is. See [Weather and trips](#weather-and-trips) |
 | `drive_time` | The drive to a place from home (or elsewhere), and when to leave to arrive by a time. See [Time to leave](#time-to-leave) |
+| `show_map` | A map in the chat (OpenStreetMap) of a place, or of the drive to it, with a link to open it in OpenStreetMap. See [Maps](#maps) |
 | `trips` | The trips ahead from your calendar and mail: the days, the drive, the weather there and the booking mail. See [Weather and trips](#weather-and-trips) |
 | `subscriptions`, `money_ahead`, `money_dismiss` | Your subscriptions and bills, found in your mail: what each costs, what comes up, and leaving one out. See [Bills and subscriptions](#bills-and-subscriptions) |
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
@@ -240,7 +241,7 @@ Each account with a Morning brief gets one, once (`WEEKLY` in `gateway/webui-mod
 
 ## Weather and trips
 
-**Home.** Tell your Assistant where home is, once: "my home is Springfield, Illinois" or a ZIP code. It saves it with `weather_home` after your **Allow**, for your account only (`places.json` in the `assistant` volume). It's used for your forecasts and the drive times to trips. Say a new one to move it, or "forget my home".
+**Home.** Set it once in **Settings → Preferences → Home**: type your town, ZIP code or address and press **Save**, and the card shows the place it found. **Forget** removes it. Or tell your Assistant "my home is Springfield, Illinois": it saves it with `weather_home` after your **Allow**. It's kept for your account only (`places.json` in the `assistant` volume). It's used for your forecasts and the drive times to trips. Say a new one to move it, or "forget my home".
 
 **Weather.** "Will it rain tomorrow?", "what's the weather in Tahoe this weekend?": `weather` gives [Open-Meteo](https://open-meteo.com/)'s forecast for home or any place (a town, a ZIP code or an address), up to 16 days ahead. Temperatures are in °F when home is in the US, °C elsewhere. The Morning brief has today's and tomorrow's in one line, and the weekly review the week's.
 
@@ -253,6 +254,12 @@ Each account with a Morning brief gets one, once (`WEEKLY` in `gateway/webui-mod
 For each it gives the days, the drive from home (by road, without traffic, from [OSRM](https://project-osrm.org/)), the weather there, and the mail that may hold the booking. Ask "help me get ready for my trip" and the Assistant reads that mail for the check-in time, address and confirmation number, and suggests what to pack for the weather.
 
 **The evening before.** At 17:00 the day before a trip, or the morning of one found late, the [watcher](#the-watcher) sends one notification. It reads the booking mail with the watcher's model and gives the check-in time and confirmation number, the address, the drive and the weather. A tap opens a chat that gets you ready. It keeps quiet hours, and `watcher_settings` with `trips` off stops it.
+
+### Maps
+
+"Show me where the Ferry Building is", "show me the route to my trip": `show_map` draws the place, or the drive from home (or another start) as a red route from A to B, and the picture appears in the chat. The answer also has a link that opens the same place or directions on [openstreetmap.org](https://www.openstreetmap.org/), to move around and zoom.
+
+The map is made on pollux from [OpenStreetMap](https://www.openstreetmap.org/copyright)'s tiles, with its credit in the corner. Following its tile policy, tiles are fetched one at a time with the app's name and kept 7 days in the `assistant` volume (about 4,000 at most), so a place you look at again needs no new ones. The tiles tell OpenStreetMap which area was drawn, nothing else.
 
 ### Time to leave
 

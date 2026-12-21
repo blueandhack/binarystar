@@ -113,6 +113,22 @@ async def push_change(action: str, form: Device, user=Depends(get_verified_user)
     return await run_in_threadpool(_call, f"/push/{action}", user.id, form.model_dump(exclude={"note"}))
 
 
+class Home(BaseModel):
+    place: str = ""
+
+
+@router.get("/api/binarystar/home")
+async def home_state(user=Depends(get_verified_user)):
+    """Where this account's home is (weather, trips, time to leave): the assistant keeps it."""
+    return await run_in_threadpool(_call, "/home", user.id, {})
+
+
+@router.post("/api/binarystar/home")
+async def home_set(form: Home, user=Depends(get_verified_user)):
+    place = form.place.strip()[:200] or "none"
+    return await run_in_threadpool(_call, "/home", user.id, {"place": place})
+
+
 def _assistant_only(request):
     key = os.environ.get("BINARYSTAR_ASSISTANT_KEY", "")
     got = request.headers.get("authorization") or ""

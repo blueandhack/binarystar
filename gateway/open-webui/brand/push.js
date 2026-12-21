@@ -41,7 +41,9 @@
  font:600 10.5px/1.4 var(--font-mono,monospace);letter-spacing:.09em;text-transform:uppercase}
 #bstar-push .bp-test:hover:not(:disabled){background:var(--app-fg);color:var(--app-bg)}
 #bstar-push .bp-gm{display:grid;gap:6px;margin-top:10px}
-#bstar-push p.bp-gm-why.bp-bad{color:var(--bstar-red)}
+#bstar-push p.bp-gm-why.bp-bad,#bstar-push p.bp-home-why.bp-bad{color:var(--bstar-red)}
+#bstar-push .bp-home-in{flex:1;min-width:0;padding:4px 8px;border:1px solid var(--app-fg);background:transparent;color:inherit;font:12px/1.4 inherit}
+@media (pointer:coarse){#bstar-push .bp-home-in{font-size:16px;min-height:44px}}
 @media (pointer:coarse){#bstar-push .bp-test{min-height:44px}}`;
   document.head.append(style);
 
@@ -52,6 +54,8 @@
   let on = false, busy = false, said = '', bad = false, loading = false, switchLook = null;
   let seen = null;      // the Preferences tab this has looked at: asked once each time it opens
   let gm = null;        // this account's Gmail: {client, connected, account, drafts, error, busy} or {failed}
+  let home = null;      // this account's home: {home, units, said} or {failed}
+  let homeBusy = false, homeSaid = '', homeBad = false;
   let gmBusy = false, gmSure = 0;   // gmSure: when Disconnect was tapped once (a second tap within 6 s does it)
 
   async function api(path, body) {
@@ -130,7 +134,45 @@
       '未連結。連結後，你的助理能讀你的郵件、存好由你自己傳送的草稿、查看你的 Google 日曆，並閱讀你的雲端硬碟檔案。其他帳號的助理看不到。'), CONNECT, false];
   }
 
+  async function loadHome() {
+    try {
+      const r = await fetch('/api/binarystar/home', { credentials: 'same-origin', cache: 'no-store' });
+      const j = await r.json().catch(() => ({}));
+      home = r.ok ? j : { failed: j.detail || 'HTTP ' + r.status };
+    } catch (e) { home = { failed: e.message }; }
+  }
+  // Saving what the person typed (a town, a ZIP code or an address); Forget sends nothing, which forgets it.
+  async function saveHome(forget) {
+    const box = document.getElementById('bstar-push');
+    const input = box && box.querySelector('.bp-home-in');
+    const place = forget ? '' : (input ? input.value.trim() : '');
+    if (homeBusy || (!forget && !place)) return;
+    homeBusy = true; homeSaid = ''; homeBad = false; draw();
+    try {
+      const r = await fetch('/api/binarystar/home', { method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ place }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.detail || 'HTTP ' + r.status);
+      home = j;
+      homeSaid = forget ? T('Forgotten.', '已忘记。', '已忘記。') : T(`Saved: ${j.home}.`, `已保存：${j.home}。`, `已儲存：${j.home}。`);
+      if (input) input.value = '';
+    } catch (e) { homeSaid = COULD_NOT() + e.message; homeBad = true; }
+    homeBusy = false; draw();
+  }
+  function homeText() {
+    if (!home) return '';
+    if (home.failed) return T('Can\'t reach the assistant: ', '连不上助理：', '連不上助理：') + home.failed;
+    return home.home
+      ? T(`Home: ${home.home}. Your Assistant uses it for the weather, the drive to trips and when to leave for events. Type a new one to move it.`,
+        `住址：${home.home}。助理用它查天气、算去旅行地点的车程和出发时间。输入新的即可更改。`,
+        `住址：${home.home}。助理用它查天氣、算去旅行地點的車程和出發時間。輸入新的即可更改。`)
+      : T('Not set. Type your town, ZIP code or address: your Assistant uses it for the weather, the drive to trips and when to leave for events. Only your Assistant sees it.',
+        '未设置。输入你的城市、邮编或地址：助理会用它查天气、算去旅行地点的车程和出发时间。只有你的助理看得到。',
+        '未設定。輸入你的城市、郵遞區號或地址：助理會用它查天氣、算去旅行地點的車程和出發時間。只有你的助理看得到。');
+  }
+
   async function load() {
+    const hm = loadHome();
     const g = loadGmail();
     try { state = await api(''); } catch (e) { state = { error: e.message }; }
     sub = null; old = null; on = false;
@@ -149,6 +191,7 @@
       } else if (s) old = s;
     }
     await g;
+    await hm;
   }
 
   async function turnOn() {
@@ -230,11 +273,19 @@
       `<button type="button" class="bp-test">${T('Send a test', '发送测试', '傳送測試')}</button>` +
       `<div class="bp-gm"><div class="bp-row"><span class="bp-label">${T('Gmail, Calendar and Drive for your Assistant', '给助理用的 Gmail、日历和云端硬盘', '給助理用的 Gmail、日曆和雲端硬碟')}</span></div>` +
       '<p class="bp-gm-why"></p><div class="bp-row" style="justify-content:flex-start"><button type="button" class="bp-test bp-gm-btn"></button>' +
-      '<button type="button" class="bp-test bp-gm-off"></button></div></div>';
+      '<button type="button" class="bp-test bp-gm-off"></button></div></div>' +
+      `<div class="bp-gm"><div class="bp-row"><span class="bp-label" id="bp-home-l">${T('Home, for weather, trips and time to leave', '住址（天气、旅行和出发提醒用）', '住址（天氣、旅行和出發提醒用）')}</span></div>` +
+      '<p class="bp-home-why"></p><div class="bp-row" style="justify-content:flex-start">' +
+      `<input class="bp-home-in" type="text" autocomplete="street-address" aria-labelledby="bp-home-l" maxlength="200" placeholder="${T('Town, ZIP code or address', '城市、邮编或地址', '城市、郵遞區號或地址')}">` +
+      `<button type="button" class="bp-test bp-home-save">${T('Save', '保存', '儲存')}</button>` +
+      `<button type="button" class="bp-test bp-home-off">${T('Forget', '忘记', '忘記')}</button></div><p class="bp-home-said" role="status"></p></div>`;
     box.querySelector('#bp-sw').addEventListener('click', () => run(on ? turnOff : turnOn));
     box.querySelector('.bp-gm-btn').addEventListener('click', () => gmail('connect'));
     box.querySelector('.bp-gm-off').addEventListener('click', () => gmail('disconnect'));
     box.querySelector('.bp-test').addEventListener('click', () => run(test));
+    box.querySelector('.bp-home-save').addEventListener('click', () => saveHome(false));
+    box.querySelector('.bp-home-off').addEventListener('click', () => saveHome(true));
+    box.querySelector('.bp-home-in').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveHome(false); } });
     return box;
   }
 
@@ -269,6 +320,15 @@
     const off = box.querySelector('.bp-gm-off');
     off.textContent = Date.now() - gmSure < 6000 ? T('Tap again to disconnect', '再点一次断开', '再點一次中斷連結') : T('Disconnect', '断开', '中斷連結');
     off.hidden = !(gm && gm.connected && !gm.busy && !gmBusy);
+    const hw = box.querySelector('.bp-home-why');
+    hw.textContent = homeText();
+    hw.classList.toggle('bp-bad', !!(home && home.failed));
+    const hs = box.querySelector('.bp-home-said');
+    hs.textContent = homeBusy ? T('Looking it up…', '查找中…', '查找中…') : homeSaid;
+    hs.hidden = !homeBusy && !homeSaid;
+    hs.classList.toggle('bp-bad', homeBad && !homeBusy);
+    box.querySelector('.bp-home-save').disabled = homeBusy || !!(home && home.failed);
+    box.querySelector('.bp-home-off').hidden = !(home && home.home) || homeBusy;
   }
 
   async function check() {
