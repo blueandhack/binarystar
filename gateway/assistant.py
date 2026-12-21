@@ -2767,7 +2767,7 @@ def meeting_save(which, summary, decisions=None, actions=None):
             + " For someone else's item, follow_up can wait on their mail; a draft can send the recap, when the user asks.")
 
 
-def meetings(days=30, open_only=False):
+def meeting_recaps(days=30, open_only=False):
     days = max(1, min(int(days or 30), 400))
     since = time.time() - days * 86400
     with MEET_LOCK:
@@ -2790,7 +2790,7 @@ def meeting_action_done(id):
                     a["done"] = True
                     meetings_save(x)
                     return f"Done: {a['what']} (from {r['title']})."
-    raise ValueError(f"no action item {id}: meetings lists them")
+    raise ValueError(f"no action item {id}: meeting_recaps lists them")
 
 
 def recap_once():
@@ -2861,7 +2861,7 @@ MEET_TOOLS = [
          "actions": {"type": "array", "items": {"type": "object", "required": ["who", "what"], "properties": {
              "who": {"type": "string", "description": "\"me\" for the user, or the person's name"},
              "what": {"type": "string"}, "due": {"type": "string", "description": "YYYY-MM-DD, when one was said"}}}}}}},
-    {"name": "meetings",
+    {"name": "meeting_recaps",
      "description": "The meeting recaps kept, newest first, with their action items (open_only: only open ones). Read-only.",
      "inputSchema": {"type": "object", "properties": {"days": {"type": "integer", "description": "How far back (default 30)"},
                                                       "open_only": {"type": "boolean"}}}},
@@ -5165,7 +5165,7 @@ def self_check():
     want = set()
     if mail_on():
         want |= {"mail_unread", "mail_search", "mail_read", "mail_attachment", "mail_dates", "mail_waiting",
-                 "money_ahead", "subscriptions", "person", "waiting_on_others", "packages", "cases", "returns", "warranties", "letters", "price_watches", "meeting_prep", "meetings"}
+                 "money_ahead", "subscriptions", "person", "waiting_on_others", "packages", "cases", "returns", "warranties", "letters", "price_watches", "meeting_prep", "meeting_recaps"}
     if mail_on() and calendar_on():
         want |= {"calendar_events", "calendar_free", "calendar_invitations"}
     if mail_on() and drive_on():
@@ -5221,8 +5221,8 @@ def self_check():
             pass        # nothing coming: nothing to prepare
         else:
             run("meeting_prep", {"which": "next"})
-    if "meetings" in names:
-        run("meetings", {"days": 90})
+    if "meeting_recaps" in names:
+        run("meeting_recaps", {"days": 90})
         run("money_ahead", {"days": 14})
     if "calendar_free" in names:
         run("calendar_free", {"start": "tomorrow", "days": 1})
@@ -6093,7 +6093,7 @@ FUNCTIONS = {"mail_unread": mail_unread, "mail_search": mail_search, "mail_read"
              "letter_file": letter_file, "letters": letters,
              "price_check": price_check, "price_watch": price_watch, "price_watches": price_watches,
              "price_unwatch": price_unwatch, "meeting_prep": meeting_prep, "meeting_recap": meeting_recap,
-             "meeting_save": meeting_save, "meetings": meetings, "meeting_action_done": meeting_action_done}
+             "meeting_save": meeting_save, "meeting_recaps": meeting_recaps, "meeting_action_done": meeting_action_done}
 
 
 def mcp(msg):

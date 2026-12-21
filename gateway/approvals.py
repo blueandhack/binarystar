@@ -88,7 +88,7 @@ READS = {
     # Prices: one look at a shop's page (through the chat page's browser), and the watch list
     "price_check", "price_watches",
     # Meetings: gathering for a prep or a recap, and the recaps kept
-    "meeting_prep", "meeting_recap", "meetings",
+    "meeting_prep", "meeting_recap", "meeting_recaps",
     # The cases it follows, and finding matters to offer (a model reads only the subjects)
     "cases", "case_read", "case_suggest",
     # Its Google Calendar: reading events, finding free time, listing unanswered invitations
