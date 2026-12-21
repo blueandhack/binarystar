@@ -19,6 +19,13 @@
   ],
   "shortcuts": [
     {
+      "name": "Talk to your Assistant",
+      "short_name": "Talk",
+      "description": "A voice call with the Assistant: your mail, calendar and reminders",
+      "url": "/?models=assistant&call=true",
+      "icons": [{ "src": "/static/icon-maskable-192.png", "type": "image/png", "sizes": "192x192" }]
+    },
+    {
       "name": "New chat",
       "url": "/",
       "icons": [{ "src": "/static/icon-maskable-192.png", "type": "image/png", "sizes": "192x192" }]

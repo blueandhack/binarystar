@@ -114,6 +114,12 @@ Google lets an app ask for Gmail access only through an OAuth client registered 
 
 `sudo ./host/gmail.py status` lists each connected account (the first 8 characters of its id) and how long its token has left. If an access ends (revoked, a new password, or a client still in Testing), the hub lists it under Attention and on its Assistant page, the timer logs why (`journalctl -u bstar-gmail`), and that person's Settings say so in red. Then they press **Connect** again.
 
+## Talk to it
+
+The Assistant takes voice calls like any model on the chat page ([voice](chat.md#voice-and-https)): you speak, Cohere Transcribe writes it down, and Kokoro reads the answer in the voice you chose. Open the chat page over its HTTPS address (browsers give the microphone only to HTTPS pages), choose the Assistant, and tap the voice button. To start a call in one step, open `/?models=assistant&call=true` on the chat page's address. The app has it as a shortcut too, **Talk to your Assistant**: on Android and in desktop Chrome or Edge, long-press or right-click the app's icon. iPhone doesn't show web-app shortcuts, so there choose the Assistant and tap the voice button.
+
+In a call, Open WebUI tells the model everything it says is spoken, and the Assistant's own instructions add the rest: no ids, links, email addresses or long numbers out loud, times and dates as people say them, the two or three things that matter first and the rest on request. A draft, a calendar change and an answer to an invitation still wait for your **Allow**: it says so, and the button is in the chat.
+
 ## Notifications on your phone
 
 The chat page added to the Home Screen (or open in a browser) can take the assistant's notifications itself, and tapping one opens the app. On an iPhone this is the only way to land in the app: iOS opens a link from another app's notification in Safari.
