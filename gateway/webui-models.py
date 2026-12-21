@@ -151,7 +151,7 @@ BRIEF = {
     "prompt": """Write my morning brief for today.
 
 1. Calendar: my events today, and anything before noon tomorrow, with times (calendar_events, for today and tomorrow), and invitations I haven't answered (calendar_invitations, for the next 14 days: never answer them in the brief). Point out clashes, and anything I need to prepare for.
-2. Mail: my unread mail from the last 24 hours (mail_unread). Sort it into: needs my reply or action (one line each: who, what they want, by when); worth knowing; and the rest, only counted (newsletters, receipts, notifications).
+2. Mail: my unread mail from the last 24 hours (mail_unread). Sort it into: needs my reply or action (one line each: who, what they want, by when); worth knowing; and the rest, only counted (newsletters, receipts, notifications). Don't write drafts: nobody is there to allow one.
 3. The lab: one line from lab_status, or what is wrong if a box or a service is down, a drive is nearly full or security updates are waiting.
 
 Keep it short enough to read in a minute. Then send_push with the title "Morning brief" and the one to three things that matter most today.""",

@@ -182,13 +182,13 @@ They stay in the `assistant` volume (`reminders.json`). The hub's copy (`gateway
 
 **Automations** in the sidebar (`/automations`) lists **Morning brief**. It runs the Assistant every day at 07:00 in your timezone (Settings → General), in a new chat each day. It covers:
 
-- today's events and tomorrow morning's;
+- today's events and tomorrow morning's, and the [invitations](#invitations) of the next two weeks you haven't answered (it never answers them);
 - unread mail from the last day, and what the [watcher](#the-watcher) held back, sorted into what needs you, what's worth knowing and the rest, counted;
 - one line on the lab;
 
 and ends with a push of the one to three things that matter most. Run it now with the automation's **Run** button.
 
-`make gateway` makes the automation only once (`gateway/webui-models.py`, `BRIEF`). If you change its time or prompt, pause it or delete it there, it stays that way.
+`make gateway` makes the automation only once (`gateway/webui-models.py`, `BRIEF`). If you change its time or prompt, pause it or delete it there, it stays that way. So a brief keeps the prompt it was made with when `BRIEF` changes later: the newest is kept as `binarystar.brief_template` in Open WebUI's config, and the owner's was brought up to it on 2026-12-20 (invitations).
 
 An automation runs with nobody there to press Allow, so a call that needs approval is refused, not left waiting. The brief only reads and sends the push, so it needs none.
 
