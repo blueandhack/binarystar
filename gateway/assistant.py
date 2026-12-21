@@ -1593,7 +1593,25 @@ def money_once():
 
 
 def service_key(name):
-    return re.sub(r"[^a-z0-9+]+", " ", str(name).lower()).strip()
+    return re.sub(r"[^\w+]+", " ", str(name).lower()).strip()
+
+
+GENERIC = {"annual", "yearly", "monthly", "plan", "subscription", "membership", "the", "a", "of", "and"}
+
+
+def merged_keys(keys):
+    """One name for the same service written two ways ("LeetCode" and "LeetCode Premium"): a name whose words all
+    appear in exactly one longer name joins it."""
+    words = {k: set(k.split()) - GENERIC or set(k.split()) for k in keys}
+    into = {}
+    for k in keys:
+        bigger = [b for b in keys if b != k and (words[k] < words[b] or (words[k] == words[b] and k < b))]
+        if len(bigger) == 1:
+            into[k] = bigger[0]
+    for k in list(into):
+        while into[k] in into:
+            into[k] = into[into[k]]
+    return into
 
 
 def add_period(d, period):
@@ -1618,6 +1636,9 @@ def subscriptions_view():
         k = service_key(x["service"])
         if k and k not in m["dismissed"]:
             groups.setdefault(k, []).append(x)
+    for k, big in merged_keys(list(groups)).items():
+        if big in groups and k in groups:
+            groups[big] += groups.pop(k)
     out = []
     for k, xs in groups.items():
         xs.sort(key=lambda x: x["date"])
@@ -1646,15 +1667,16 @@ def subscriptions_view():
         ends = stopped["date"] if cancelled and stopped["date"] >= today.isoformat() else None
         if cancelled:
             nxt, how = None, ""
-        stale = bool(how == "expected" and last and period and
-                     (today - datetime.fromisoformat(last["date"]).date()).days > PERIODS[period] * 1.5 + 10)
+        stale = bool(how == "expected" and last and period and   # the charge it expected didn't come (3 weeks' grace)
+                     (today - datetime.fromisoformat(last["date"]).date()).days > PERIODS[period] + 21)
+        once = bool(not period and len(charges) < 2 and not ahead and not trial)   # may well be one payment
         if price and price["date"] and price["date"] <= (nxt or price["date"]):
             amount = price["new_amount"]
         out.append({"key": k, "service": xs[-1]["service"], "period": period, "amount": amount,
                     "currency": (last or xs[-1])["currency"], "last": last["date"] if last else None, "next": nxt, "how": how,
                     "trial": trial, "price": price, "cancelled": cancelled, "stale": stale, "charges": len(charges),
-                    "mail": xs[-1]["mail"], "ends": ends,
-                    "active": (ends is not None or not cancelled) and not stale and bool(last or ahead or trial)})
+                    "mail": xs[-1]["mail"], "ends": ends, "once": once, "seen": xs[-1]["date"],
+                    "active": (ends is not None or not cancelled) and not stale and not once and bool(last or ahead or trial)})
     return sorted(out, key=lambda s: (s["next"] or "9999", s["service"]))
 
 
@@ -1700,8 +1722,12 @@ def subscriptions(include_inactive=False):
     total = "; ".join(f"≈ {money_amount(round(v, 2), c)} a month, {money_amount(round(v * 12), c)} a year" for c, v in totals.items())
     out = (f"Subscriptions and memberships found in the user's mail (the last 13 months), {len(act)} running"
            + (f": {total}" if total else "") + ".\n" + ("\n".join(lines) or "None found."))
+    once = [s for s in subs if s["once"] and not s["cancelled"]]
+    if once:
+        out += ("\n\nCharged once, not clear it repeats:\n" + "\n".join(
+            f"- {s['service']}: {money_amount(s['amount'], s['currency'])} on {s['last'] or s['seen']}  [mail id {s['mail']}]" for s in once))
     if include_inactive:
-        gone = [s for s in subs if not s["active"]]
+        gone = [s for s in subs if not s["active"] and not s["once"]]
         out += "\n\nStopped or not seen lately:\n" + ("\n".join(
             f"- {s['service']}: " + ("cancelled" if s["cancelled"] else f"no charge seen since {s['last']}" if s["last"]
                                      else "no charge seen") for s in gone) or "none")
