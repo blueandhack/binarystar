@@ -30,6 +30,7 @@ description: "Find the code and configuration for llama-swap, LiteLLM, Open WebU
 | `gateway/webui-models.py` | Applies the [chat menu](../guides/choosing.md), tools and media connections | pollux |
 | `gateway/open-webui/` | [Temporary chats](../guides/temporary-chats.md), file handling, progress, exports and browser controls | pollux |
 | `gateway/approvals.py` | [Tool approval decisions](../guides/chat.md#tool-approvals) in Auto mode | pollux |
+| `gateway/assistant-check.py` | [Does the Assistant still work](../guides/assistant.md#upgrades-of-open-webui-and-open-terminal) with this Open WebUI and Open Terminal; upgrades run it before and after (`make assistant-check`) | pollux |
 | `gateway/comfyui/` and `llm/comfyui/` | [Image workflows](../guides/images.md) and the engine that runs them | pollux |
 | `gateway/videos.py` | [Video jobs](../guides/video.md) and MP4 conversion | pollux |
 | `gateway/assistant.py` | The [assistant's](../guides/assistant.md) mail and push tools, and the push to the chat page's app | pollux |

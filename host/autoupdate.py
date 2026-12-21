@@ -246,6 +246,19 @@ def answers(url):
         return False
 
 
+def assistant_check():
+    """The Assistant's checks (gateway/assistant-check.py), each one a probe of its own: Binary Star's code
+    against Open WebUI's, the tool servers, the approvals' judge, Open Terminal's routes, the chat page's
+    brand scripts. So an upgrade of Open WebUI or Open Terminal that breaks one that passed before is
+    rolled back like any other. About a minute: it starts a throwaway browser."""
+    rc, out, err = sh(sys.executable, str(REPO / "gateway" / "assistant-check.py"), "--json", timeout=420)
+    try:
+        return {f"assistant: {r['check']}": bool(r["ok"]) for r in json.loads(out.strip().splitlines()[-1])}
+    except (ValueError, IndexError, KeyError, TypeError):
+        log(f"the assistant's check gave no answer (exit {rc}): {(err or out).strip()[-300:]}")
+        return {"assistant: the check": False}
+
+
 def probes(containers, tailscale):
     """{what: works} for everything an update must leave working."""
     ok = {"docker": sh("systemctl", "is-active", "--quiet", "docker")[0] == 0,
@@ -263,6 +276,8 @@ def probes(containers, tailscale):
     for n in containers:
         st = status.get(n, "")
         ok[f"container {n}"] = st.startswith("Up") and "health: starting" not in st and "unhealthy" not in st
+    if "open-webui" in containers and (REPO / "gateway" / "assistant-check.py").is_file():
+        ok.update(assistant_check())
     return ok
 
 

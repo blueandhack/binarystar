@@ -89,6 +89,26 @@ The check found the bug it was built for: a search that found mail failed for ev
 
 The Assistant model also goes without five of Open WebUI's built-in tool groups: skills, knowledge, notes, tools and channels. Asked about an email, the model tried those before its own mail tools. Memory, web search, time, automations and the terminal stay. `ASSISTANT_BUILTIN_OFF` in `gateway/webui-models.py` lists them.
 
+## Upgrades of Open WebUI and Open Terminal
+
+The Assistant reaches into Open WebUI in many places: Binary Star's modules in it, the settings and the Assistant model `gateway/webui-models.py` writes, the tool servers, the approvals' judge, the brand scripts on the page. An upgrade can move any of them and still leave every container healthy. So `gateway/assistant-check.py` checks them, and every upgrade runs it before and after ([Updates](../operations/updates.md): the hub's Upgrade and Deploy buttons, and the nightly updates). A check that passed before and still fails 10 minutes after rolls the upgrade back.
+
+| Check | What must still hold |
+|---|---|
+| code | Every name Binary Star's code (`gateway/open-webui/*.py`, `webui-models.py`) imports from Open WebUI is there, and each call to one still fits its signature |
+| settings | Every setting `webui-models.py` writes is one Open WebUI still reads. A renamed one would be ignored without a word, the approvals' judge among them |
+| routes | The routes Binary Star adds to Open WebUI answer |
+| assistant, tools, approvals | The Assistant model has its tools and prompt; Open WebUI's own MCP client lists the Assistant's and the lab's tools, as in a chat; the assistant and approvals services answer; the Morning brief and Weekly review are scheduled |
+| terminal | Open Terminal takes its key and runs a command, and each route Open WebUI and the approvals call is there (each one a result of its own, so only a route that was there before counts) |
+| page | The chat page in a browser: every brand script loads without an error, Overview and Snap a letter are in the sidebar, a tool call shows by its readable name |
+| chat | (`make assistant-check` only) a question the Assistant answers with its own tool: how many unread emails |
+
+The page check runs in a throwaway browser from the playwright image, on the gateway's own network, removed after (the screenshot browser stays behind the VPN, where it can't reach the chat page). It signs in with a session of its own, "Binary Star check", revoked at the end, and the page and chat checks each make one chat and delete it. Nothing else changes. Run it by hand with `make assistant-check` on pollux; the last result is in `gateway/state/assistant-check.json`. When an upgrade changes something the check itself uses, the check fails and the upgrade waits: fix the check, then upgrade again.
+
+The patches to Open WebUI's code (`gateway/open-webui/patch.py`) and the brand build stop the image build when Open WebUI moves what they look for, so a broken build never replaces the running image.
+
+The check found a bug on its first run: the assistant's `/health` had failed on every call since accounts got their own Assistants.
+
 ## Connect Gmail
 
 The assistant uses Google's Gmail, Calendar and Drive APIs with five permissions, each a box at Google's sign-in:
@@ -133,6 +153,8 @@ Google lets an app ask for Gmail access only through an OAuth client registered 
 ## Talk to it
 
 The Assistant takes voice calls like any model on the chat page ([voice](chat.md#voice-and-https)): you speak, Cohere Transcribe writes it down, and Kokoro reads the answer in the voice you chose. Open the chat page over its HTTPS address (browsers give the microphone only to HTTPS pages), choose the Assistant, and tap the voice button. To start a call in one step, open `/?models=assistant&call=true` on the chat page's address. The app has it as a shortcut too, **Talk to your Assistant**: on Android and in desktop Chrome or Edge, long-press or right-click the app's icon. iPhone doesn't show web-app shortcuts, so there choose the Assistant and tap the voice button.
+
+A tool call shows by what it does, "View Result from mail search", "Allow reply draft?", not by the name the model called (`binarystar-assistant_mail_search`); hover over the row for that. `gateway/open-webui/brand/tool-names.js` keeps the words, in English and Chinese, for the Assistant's tools, Open WebUI's and Open Terminal's; a tool it doesn't list reads as its name with spaces.
 
 In a call, Open WebUI tells the model everything it says is spoken, and the Assistant's own instructions add the rest: no ids, links, email addresses or long numbers out loud, times and dates as people say them, the two or three things that matter first and the rest on request. A draft, a calendar change and an answer to an invitation still wait for your **Allow**: it says so, and the button is in the chat.
 

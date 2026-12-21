@@ -57,7 +57,7 @@ The notes and the helper's answers are cached per version pair. Without a token,
 
 The buttons work as the VPN switch does: the hub writes the request to `gateway/state/upgrade`, and the box does the work as root, so the hub never gets Docker or the repo. The box acts on its own list, never on what the request says. It waits for the same quiet moment as the nightly updates below: no request on either box, no download, no backup, scan or cleanup, and no container the lab didn't start (a test run by hand with `docker run`).
 
-It checks every 30 s for up to 30 minutes, and the row says `waiting…` meanwhile. Afterwards, everything that worked before must work again within 10 minutes: Docker, the hub, llama-swap, the firewall, and every container with a restart policy (healthy, if it has a health check).
+It checks every 30 s for up to 30 minutes, and the row says `waiting…` meanwhile. Afterwards, everything that worked before must work again within 10 minutes: Docker, the hub, llama-swap, the firewall, and every container with a restart policy (healthy, if it has a health check). On pollux it also takes [the Assistant's check](../guides/assistant.md#upgrades-of-open-webui-and-open-terminal): each of its checks that passed before must pass again, so an Open WebUI or Open Terminal upgrade that leaves every container healthy but breaks the Assistant is rolled back too.
 
 If not, it **rolls back**: the old image under its tag, or the old files and `.env` lines (kept in `/var/lib/bstar-upgrades/backup/`), and the same `make` targets. The row then says why. Each box keeps a read-only copy of the repo's history from the public GitHub repo (`/var/lib/bstar-upgrades/repo.git`) to tell committed versions from local edits; `~/binarystar` stays a plain copy.
 
