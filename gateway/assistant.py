@@ -2020,7 +2020,9 @@ def mail_dates(days=30, brief=False, include_handled=False):
         d = dates_load()
     today = datetime.now().astimezone().date()
     last = (today + timedelta(days=days)).isoformat()
-    items = [x for x in d["items"] if today.isoformat() <= x["date"] <= last]
+    gone = (datetime.now().astimezone() - timedelta(hours=1)).strftime("%H:%M")   # today, its time passed
+    items = [x for x in d["items"] if today.isoformat() <= x["date"] <= last
+             and not (x["date"] == today.isoformat() and x["time"] and x["time"] < gone)]
     if brief:      # found since yesterday's brief, or due within three days and not handled
         soon = (today + timedelta(days=3)).isoformat()
         items = [x for x in items if x["status"] == "new" and (x["found"] > time.time() - 26 * 3600 or x["date"] <= soon)]

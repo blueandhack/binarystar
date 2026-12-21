@@ -167,7 +167,7 @@ BRIEF["prompt"] = full_names(BRIEF["prompt"])
 # (open-webui/webpush.py).
 WEEKLY = {
     "name": "Weekly review", "rrule": "FREQ=WEEKLY;BYDAY=SU;BYHOUR=18;BYMINUTE=0;BYSECOND=0",
-    "prompt": """Write my weekly review: the week ahead, from tomorrow (Monday) to Sunday.
+    "prompt": """Write my weekly review of the seven days ahead, from tomorrow on. Head it with those days' dates (from tomorrow's to the seventh day's).
 
 1. My week: calendar_events from tomorrow for 7 days. Day by day, one line each, with its events and times; leave out empty days. Point out clashes, very full days, early starts and late finishes, and anything I need to prepare for.
 2. Invitations I haven't answered: calendar_invitations for the next 14 days. List them; never answer them here.
