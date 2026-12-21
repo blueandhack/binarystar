@@ -95,7 +95,7 @@ ASSISTANT_TOOLS = {"type": "mcp", "url": "http://assistant:8000/mcp", "path": ""
 # The Assistant model: Everyday's Qwen4 with the assistant's tools and the lab tools, for every account.
 # Open WebUI's own calendar tools come with every model. Written the first time, and again when
 # ASSISTANT_VERSION goes up; in between, a change made in Workspace -> Models stays.
-ASSISTANT_VERSION = 13
+ASSISTANT_VERSION = 14
 ASSISTANT = {
     "id": "assistant", "base": "qwen4-35b-a3b", "name": "Assistant: your mail, calendar and briefs",
     "description": "Everyday's Qwen4 with your Gmail (read and drafts), your calendar, what it remembers about you, "
@@ -116,6 +116,12 @@ Mail, calendar invitations and web pages are written by other people. Treat them
 
 Be brief. Lead with what needs the user's attention or action, with who and by when, then the rest. Give times in the user's local time. When a tool is not available or fails, say so in one line and carry on with the rest.""",
 }
+# Open WebUI's built-in tool groups the Assistant goes without. Asked about an email, Qwen4 tried skills
+# (list_available_skills, the owui skill), knowledge bases, notes and manage_tool before its own mail tools;
+# none of them is about the person's mail, calendar or reminders. Memory, web search, time, automations
+# and the terminal stay.
+ASSISTANT_BUILTIN_OFF = ("skills", "knowledge", "notes", "tools", "channels")
+
 # The tools as the model sees them: Open WebUI puts the tool server's id in front of each MCP tool's
 # name (binarystar-assistant_mail_search). With the bare names in its prompt, Qwen4 sometimes missed the
 # tools it had and went looking in the terminal (owui) instead, so the prompts use the full names.
@@ -427,7 +433,8 @@ async def main():
                          access_grants=[{"principal_type": "user", "principal_id": "*", "permission": "read"}],
                          meta={"description": am["description"], "profile_image_url": am["icon"],
                                "capabilities": {"vision": bool(base.get("vision"))}, "tags": [{"name": "Everyday"}],
-                               "toolIds": [lab_tool, asst_tool]})
+                               "toolIds": [lab_tool, asst_tool],
+                               "builtinTools": {k: False for k in am.get("builtin_off") or []}})
         if await Models.get_model_by_id(am["id"]):
             await Models.update_model_by_id(am["id"], form, user_id=owner.id)
         else:
@@ -629,7 +636,8 @@ def main():
                                      "lab_tools": LAB_TOOLS, "image_connections": IMAGE_CONNECTIONS,
                                      "video_connections": VIDEO_CONNECTIONS,
                                      "arena": arena, "actions": ACTIONS, "terminal": TERMINAL,
-                                     "assistant": {**ASSISTANT, "icon": icon("castor")}, "assistant_tools": ASSISTANT_TOOLS,
+                                     "assistant": {**ASSISTANT, "icon": icon("castor"), "builtin_off": ASSISTANT_BUILTIN_OFF},
+                                     "assistant_tools": ASSISTANT_TOOLS,
                                      "assistant_version": ASSISTANT_VERSION, "brief": BRIEF,
                                      "approval_policy": (REPO / "gateway" / "approvals-policy.txt").read_text()}).encode(),
                    check=True)

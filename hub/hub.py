@@ -98,6 +98,7 @@ GMAIL_PUBLIC = pathlib.Path("/vpn-state/gmail.json")
 # Counts across the assistant's accounts, and one line per account for the Assistant page
 # (gateway/assistant.py): what each has set up, never what it holds
 ACCOUNTS_PUBLIC = pathlib.Path("/vpn-state/assistant/accounts.json")
+CHECK_NOW = pathlib.Path("/vpn-state/assistant/check-now")    # Check now: the assistant runs its checks
 # Each account's Gmail as host/gmail.py keeps it (connected, the address, drafts, a refusal), and where the
 # Assistant page's Disconnect goes: the same folder of asks as the chat page's (host/gmail.py request)
 GMAIL_USERS = pathlib.Path("/vpn-state/gmail/users.json")
@@ -1244,6 +1245,7 @@ def assistant_page():
                                                   "devices", "reminders", "next_reminder", "watcher", "paused_until",
                                                   "quiet", "mail_watch", "meetings", "sent_today", "daily_limit",
                                                   "last_check", "memories", "about_you")},
+                       "check": check_view(r.get("check")),
                        "gmail": {"connected": bool(m.get("connected")), "account": str(m.get("account") or "")[:120],
                                  "drafts": bool(m.get("drafts")), "calendar": str(m.get("calendar") or "")[:8],
                                  "error": str(m.get("error") or "")[:200],
@@ -1255,11 +1257,21 @@ def assistant_page():
             "gmail_t": int(pub.get("t") or 0)}
 
 
+def check_view(c):
+    """An account's last check, as the assistant published it: when, ok, how many calls, what failed."""
+    if not isinstance(c, dict):
+        return None
+    return {"t": int(c.get("t") or 0), "ok": bool(c.get("ok")), "calls": int(c.get("calls") or 0),
+            "failed": [{"name": str(f.get("name") or "")[:40], "note": str(f.get("note") or "")[:160]}
+                       for f in (c.get("failed") or [])[:8] if isinstance(f, dict)]}
+
+
 def assistant_change(want, user, passed_on=False):
-    """The Assistant page's Disconnect: revoke one account's Gmail at Google and delete it from pollux
-    (host/gmail.py, as the chat page's own Disconnect does). On castor, pass it on to pollux's hub."""
-    if want != "disconnect" or not ACCOUNT_ID.fullmatch(str(user or "")):
-        return 400, {"error": "want disconnect and an account"}
+    """The Assistant page's buttons. Disconnect: revoke one account's Gmail at Google and delete it from
+    pollux (host/gmail.py, as the chat page's own Disconnect does). Check now: the assistant runs each
+    account's check within 30 seconds. On castor, pass it on to pollux's hub."""
+    if want not in ("disconnect", "check") or (want == "disconnect" and not ACCOUNT_ID.fullmatch(str(user or ""))):
+        return 400, {"error": "want disconnect and an account, or check"}
     if assistant_page() is None:
         if passed_on or "=" not in PEER:
             return 404, {"error": "the assistant isn't on this box"}
@@ -1272,6 +1284,9 @@ def assistant_change(want, user, passed_on=False):
                 return r.status, json.load(r)
         except urllib.error.HTTPError as e:
             return e.code, json.load(e)
+    if want == "check":
+        CHECK_NOW.write_text(str(int(time.time())))
+        return 200, {"ok": True}
     nonce = secrets.token_hex(8)
     tmp = GMAIL_ASKS / f".{nonce}.tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -1975,7 +1990,7 @@ pre.code{margin:0 0 0 22px;height:180px;overflow:auto;padding:12px 0 14px;font:1
 .hy .bad{color:var(--red);font-weight:600}.hy .hm{color:var(--ink);font-weight:700}.hy .good{color:var(--mute)}
 .vs .diff{color:var(--red)}
 /* The Assistant page: one line per chat page account, then the setup and its commands */
-.accts .tr{grid-template-columns:10px minmax(0,1.3fr) minmax(0,1.8fr) 56px minmax(0,1fr) minmax(0,1.2fr) 74px minmax(0,1fr) 118px}
+.accts .tr{grid-template-columns:10px minmax(0,1.3fr) minmax(0,1.8fr) 56px minmax(0,1fr) minmax(0,1.2fr) 74px minmax(0,1fr) minmax(0,1fr) 118px}
 .accts .tr:not(.th){height:50px}.accts .tr>div{min-width:0}
 .accts .l{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:18px}
 .accts .l2{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:16px;color:var(--mute)}
@@ -2215,6 +2230,7 @@ const epReach=e=>e[2]==='ext'?'internet':(e[6]||{}).hub?'the box\'s containers':
 function issues(){const out=[],add=(sev,text,pg='status')=>out.push({sev,text,pg}),pm=PM();
  for(const n of BOXES){const b=B(n);
   if(b.down){add('crit',`${n} is not answering`);continue}
+  for(const p of (b.assistant||{}).people||[])if(p.uses&&p.check&&!p.check.ok)add('bad',`${p.name||'an account'}: the Assistant's check failed · ${p.check.failed.map(f=>f.name).join(', ')}`,'assistant');
   for(const p of (b.assistant||{}).people||[])if(p.gmail.connected&&p.gmail.error)add('warn',`${p.name||'an account'}: Google refused its Gmail · Connect again in their Settings`,'assistant');
   if(!b.llm&&!b.cluster)add('crit',`${n}: model server down`);
   const g=gpu(n);if(g.total&&g.used/g.total>.97)add('warn',`${n}: GPU memory ${Math.round(100*g.used/g.total)}% full`);
@@ -2990,7 +3006,7 @@ function drawAssistant(){const n=BOXES.find(AWHO),a=n?B(n).assistant:null,now=Da
  if(ADIS&&now-ADIS.t>6)ADIS=null;
  const ppl=a?a.people:[],uses=ppl.filter(p=>p.uses).length,gm=ppl.filter(p=>p.gmail.connected).length;
  setText('ameta',a?`${cnt(ppl.length,'account')} on the chat page · ${uses} using the Assistant · ${gm} with Gmail${a.updated?' · '+ago(now-a.updated)+' ago':''}`:'');
- const head=`<div class="tr th cap"><span></span><span>Account</span><span>Google</span><span class="r">Phones</span><span>Reminders</span><span>Watcher</span><span class="r">Memories</span><span>Brief</span><span></span></div>`;
+ const head=`<div class="tr th cap"><span></span><span>Account</span><span>Google</span><span class="r">Phones</span><span>Reminders</span><span>Watcher</span><span class="r">Memories</span><span>Brief</span><span>Check</span><span></span></div>`;
  const dash='<span class="faint">—</span>';
  const row=p=>{const g=p.gmail,u=p.uses;
   const who=(p.owner?'owner':p.role==='admin'?'admin':p.role||'user')+(p.active?' · active '+ago(now-p.active)+' ago':'');
@@ -3002,13 +3018,16 @@ function drawAssistant(){const n=BOXES.find(AWHO),a=n?B(n).assistant:null,now=Da
   const wt=!u?[dash,'']:p.watcher==='paused'?['<span class="ink">paused</span>','until '+hm(p.paused_until)]:p.watcher==='off'?['<span class="mute">off</span>','']
    :[`<span class="ink">on</span><span class="mute"> · quiet ${esc(p.quiet)}</span>`,[p.mail_watch&&g.connected?'mail':'',p.meetings?'meetings':''].filter(Boolean).join(' · ')+` · ${p.sent_today}/${p.daily_limit} today`];
   const br=p.brief?[p.brief_next?hm(p.brief_next):'on',p.brief_next?inS(p.brief_next-now):'']:['<span class="mute">off</span>',g.connected?'':'made at Connect'];
+  const c=p.check,ck=!u?[dash,'']:!c?['<span class="mute">not yet</span>','a minute after start']
+   :c.ok?[`<span class="ink">ok</span><span class="mute"> · ${c.calls} calls</span>`,ago(now-c.t)+' ago']
+   :[`<span class="red">${c.failed.length} failed</span>`,esc(c.failed.map(f=>f.name).join(', '))];
   const sure=ADIS&&ADIS.id===p.id;
   const btn=g.busy?'<button class="act" disabled>Working</button>':g.connected?`<button class="act" data-adis="${esc(p.id)}" title="Revokes ${esc(p.name||'this account')}'s Gmail at Google and deletes it from pollux. They can Connect again in their Settings.">${sure?'Sure?':'Disconnect'}</button>`:'';
   const two=(x,y,cls='')=>`<div class="${cls}"><span class="l">${x}</span><span class="l2">${y||'&nbsp;'}</span></div>`;
   return `<div class="tr"><span class="sq ${g.connected&&g.error?'down':g.connected?'on':''}"></span>`+
    two(`<span class="ink">${esc(p.name||p.id.slice(0,8))}</span>`,`<span class="cap">${esc(who)}</span>`)+two(mail[0],mail[1])+
    `<div class="r m">${u?p.devices:dash}</div>`+two(rem[0],rem[1],'m')+two(wt[0],wt[1],'m')+
-   `<div class="r m" title="${u?`${p.about_you} about them`:''}">${u?p.memories:dash}</div>`+two(br[0],br[1],'m')+`<div class="act">${btn}</div></div>`};
+   `<div class="r m" title="${u?`${p.about_you} about them`:''}">${u?p.memories:dash}</div>`+two(br[0],br[1],'m')+`<div class="m" title="${c&&!c.ok?esc(c.failed.map(f=>f.name+': '+f.note).join('\n')):''}"><span class="l">${ck[0]}</span><span class="l2">${ck[1]||'&nbsp;'}</span></div><div class="act">${btn}</div></div>`};
  put('accts',head+(a?(ppl.length?ppl.map(row).join(''):`<div class="tr"><span></span><div class="mute" style="grid-column:2/-1">No accounts yet: the assistant lists the chat page's accounts every 5 minutes.</div></div>`)
   :`<div class="tr"><span></span><div class="mute" style="grid-column:2/-1">${BOXES.every(x=>B(x).down)?'—':'The assistant runs on pollux: make gateway there (docs: Assistant).'}</div></div>`));
  const ok=(t)=>`<span class="good">${t}</span>`,bad=t=>`<span class="bad">${t}</span>`;
@@ -3019,6 +3038,7 @@ function drawAssistant(){const n=BOXES.find(AWHO),a=n?B(n).assistant:null,now=Da
   ['User cap','each new Google account uses one of 100, for good'],
   ['Tokens renewed',a.gmail_t?ago(now-a.gmail_t)+' ago · every 30 min':'—'],
   ['Refused now',(()=>{const r=ppl.filter(p=>p.gmail.connected&&p.gmail.error).length;return r?bad(cnt(r,'account')):ok('none')})()],
+  ['Daily check',`each account's read-only tools at 06:30, and a minute after each start · <button class="act" data-acheck${ACHK&&now-ACHK<45?' disabled>Checking':'>Check now'}</button>`],
   ['Where people change theirs','chat page Settings: Preferences (Gmail, notifications) · Personalization (Memory)']];
  put('asetup',rows.map(([k,v])=>`<div class="tr"><div>${k}</div><div class="m ink">${v}</div></div>`).join(''));
  put('acmds',ACMDS.map(c=>`<div class="tr"><div><kbd data-copy="${esc(c[0])}" title="Copy">${esc(c[0])}</kbd></div><div class="mute">${esc(c[1])}</div></div>`).join(''))}
@@ -3026,6 +3046,11 @@ const ACMDS=[["sudo ./host/gmail.py status","Each account's Gmail, and how long 
  ["make gmail-client","Set or replace the Google OAuth client (prints the redirect URI)"],
  ["make gmail-logout","Disconnect every account's Gmail"],
  ["docker logs assistant","Tool calls by name and time, never mail or whose"]];
+let ACHK=0;
+async function assistantCheck(el){ACHK=Date.now()/1000-SKEW;drawAssistant();
+ try{const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({want:'check'})});if(signin(r))return;
+  if(!r.ok){ACHK=0;drawAssistant();return}}catch(e){ACHK=0;drawAssistant();return}
+ for(const t of [15000,35000,50000])setTimeout(()=>{refresh();if(PAGE==='assistant')drawAssistant()},t)}
 async function assistantDisconnect(id,el){const now=Date.now()/1000-SKEW;
  if(!ADIS||ADIS.id!==id||now-ADIS.t>6){ADIS={id,t:now};drawAssistant();setTimeout(()=>{if(PAGE==='assistant')drawAssistant()},6100);return}
  ADIS=null;el.disabled=true;el.textContent='Working';
@@ -3045,12 +3070,13 @@ function copy(t,el){const was=el.textContent,done=()=>{el.textContent='Copied';s
  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).then(done);
  const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();   // plain HTTP: no clipboard API
  try{document.execCommand('copy');done()}finally{ta.remove()}}
-document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-adis],[data-cl],[data-up],[data-tab],[data-copycode],[data-sel],[data-svc],[data-kind],[data-upall],[data-full],[data-px],[data-pxr],[data-pxc]');if(!t)return;
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[data-ctl],[data-vpn],[data-adis],[data-cl],[data-up],[data-tab],[data-copycode],[data-sel],[data-svc],[data-kind],[data-upall],[data-full],[data-px],[data-pxr],[data-pxc],[data-acheck]');if(!t)return;
  if(t.dataset.px){ev.stopPropagation();setText('pxe','');$('pxd').showModal();return pxDraw()}
  if(t.dataset.pxc)return $('pxd').close();
  if(t.dataset.pxr)return pxSet('remove',t.dataset.pxr,t);
  if(t.dataset.full)return fullDiagram(!FULL);
  if(t.dataset.adis){ev.stopPropagation();return assistantDisconnect(t.dataset.adis,t)}
+ if('acheck' in t.dataset){ev.stopPropagation();if(!t.disabled)assistantCheck(t);return}
  if(t.dataset.upall){UPALL=!UPALL;try{localStorage.setItem('bstar-upg-all',UPALL?'1':'0')}catch(e){}return drawUpgrades()}
  if(t.dataset.kind){KIND=t.dataset.kind;try{localStorage.setItem('bstar-kind',KIND)}catch(e){}return drawModels()}
  if(t.dataset.copy!=null){ev.stopPropagation();return copy(t.dataset.copy,t)}

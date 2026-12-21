@@ -1278,6 +1278,7 @@ def publish_public():
             w = watch_load()
             items = rem_load()["items"]
             m = MEMORY.get(a) or {}
+            c = check_load()
             rows.setdefault(a, {"id": a, "name": "", "role": "", "owner": False, "active": 0, "brief": False,
                                 "brief_next": 0}).update(
                 uses=True, devices=len(devices()), reminders=len(items),
@@ -1286,7 +1287,10 @@ def publish_public():
                 paused_until=int(w["paused_until"]), quiet=w["quiet"], mail_watch=bool(w["mail"]),
                 meetings=bool(w["meetings"]), sent_today=int(w["sent_today"]) if w["day"] == time.strftime("%Y-%m-%d") else 0,
                 daily_limit=int(w["daily_limit"]), last_check=int(w["last_check"]),
-                memories=m.get("count", 0), about_you=m.get("about_you", 0))
+                memories=m.get("count", 0), about_you=m.get("about_you", 0),
+                check={"t": int(c.get("t") or 0), "ok": bool(c.get("ok")), "calls": len(c.get("results") or []),
+                       "failed": [{"name": r["name"], "note": r["note"]} for r in c.get("results") or []
+                                  if not r.get("ok")][:8]} if c else None)
         finally:
             ACCOUNT.reset(tok)
     for a in accounts():
@@ -1318,6 +1322,115 @@ def publish_public():
         os.replace(tmp, PUBLIC / name)
 
 
+# The daily check: each account's read-only tools, called through /mcp with the account's header as a chat
+# calls them, so a broken path (a token, a scope, the account in a worker thread) shows on the hub and the
+# phone before the person needs it. Nothing is sent, saved or changed. It runs a minute after each start
+# (so after each deploy), each day at CHECK_AT, before the brief, and when the hub's Check now asks.
+CHECK_AT = os.environ.get("CHECK_AT", "06:30")
+CHECK = {"next": time.time() + 60}
+
+
+def check_file():
+    return home() / "check.json"
+
+
+def check_load():
+    try:
+        return json.loads(check_file().read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def call_self(method, params=None):
+    """One JSON-RPC call to this server's /mcp, as Open WebUI makes it for this account."""
+    req = urllib.request.Request("http://127.0.0.1:8000/mcp", method="POST",
+                                 data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": method,
+                                                  "params": params or {}}).encode(),
+                                 headers={"Authorization": f"Bearer {KEY}", "Content-Type": "application/json",
+                                          "X-Binarystar-User": account()})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.load(r)
+
+
+def self_check():
+    """Run this account's read-only tools and keep how each went: its name, ok, seconds and, when it failed,
+    a short reason (an error, never mail). Returns the result."""
+    results = []
+
+    def run(name, args):
+        started = time.monotonic()
+        try:
+            out = call_self("tools/call", {"name": name, "arguments": args})
+            if "error" in out:
+                ok, text = False, str(out["error"].get("message") or "error")
+            else:
+                ok, text = not out["result"].get("isError"), out["result"]["content"][0]["text"]
+        except Exception as e:
+            ok, text = False, f"no answer: {e!r}"
+        results.append({"name": name, "ok": ok, "s": round(time.monotonic() - started, 2),
+                        "note": "" if ok else " ".join(text.split())[:160]})
+        return text if ok else ""
+
+    try:
+        names = {t["name"] for t in call_self("tools/list")["result"]["tools"]}
+        results.append({"name": "tools/list", "ok": True, "s": 0, "note": ""})
+    except Exception as e:
+        names = set()
+        results.append({"name": "tools/list", "ok": False, "s": 0, "note": f"no answer: {e!r}"[:160]})
+    want = set()
+    if mail_on():
+        want |= {"mail_unread", "mail_search", "mail_read"}
+    if mail_on() and calendar_on():
+        want |= {"calendar_events", "calendar_free"}
+    missing = sorted(want - names)
+    if names and missing:
+        results.append({"name": "tools/list", "ok": False, "s": 0, "note": "missing: " + ", ".join(missing)})
+    if "mail_unread" in names:
+        run("mail_unread", {"hours": 72, "limit": 3})
+    if "mail_search" in names:
+        found = re.search(r"^- id ([A-Za-z0-9]+)", run("mail_search", {"query": "in:inbox", "limit": 3}), re.M)
+        if found and "mail_read" in names:
+            run("mail_read", {"id": found.group(1)})
+    if "calendar_events" in names:
+        run("calendar_events", {"start": "today", "days": 7, "limit": 5})
+    if "calendar_free" in names:
+        run("calendar_free", {"start": "tomorrow", "days": 1})
+    for name in ("watcher_status", "reminders"):
+        if name in names:
+            run(name, {})
+    before = check_load()
+    result = {"t": int(time.time()), "ok": all(r["ok"] for r in results), "results": results}
+    write_private(check_file(), json.dumps(result).encode())
+    failed = sorted({r["name"] for r in results if not r["ok"]})
+    print(f"check {account()[:8]}: {'ok' if result['ok'] else 'failed: ' + ', '.join(failed)}, "
+          f"{len(results)} calls", flush=True)
+    if not result["ok"] and before.get("ok", True) and push_on():
+        try:       # once when it starts failing, not each day it still does
+            send_push(f"Your Assistant's check failed: {', '.join(failed)}. Until it is fixed, it may not "
+                      "answer about your mail or calendar.", "Assistant check")
+        except Exception as e:
+            print(f"check {account()[:8]}: the notification failed: {e!r}", flush=True)
+    return result
+
+
+def next_check(now=None):
+    """The next CHECK_AT, in local time."""
+    now = datetime.fromtimestamp(now or time.time())
+    h, m = (int(x) for x in CHECK_AT.split(":"))
+    at = now.replace(hour=h, minute=m, second=0, microsecond=0)
+    return (at if at > now else at + timedelta(days=1)).timestamp()
+
+
+def check_due():
+    """Whether the checks should run now; clears the hub's Check now."""
+    ask = PUBLIC / "check-now"
+    if ask.exists() or time.time() >= CHECK["next"]:
+        ask.unlink(missing_ok=True)
+        CHECK["next"] = next_check()
+        return True
+    return False
+
+
 def watch_loop():
     while True:
         try:
@@ -1334,6 +1447,18 @@ def watch_loop():
                         print(f"watcher: a pass of {one.__name__} for {a[:8]} failed: {e!r}", flush=True)
             finally:
                 ACCOUNT.reset(tok)
+        try:
+            if check_due():
+                for a in accounts():
+                    tok = ACCOUNT.set(a)
+                    try:
+                        self_check()
+                    except Exception as e:
+                        print(f"check {a[:8]}: failed to run: {e!r}", flush=True)
+                    finally:
+                        ACCOUNT.reset(tok)
+        except Exception as e:
+            print(f"check: {e!r}", flush=True)
         try:
             owner()
             publish_public()

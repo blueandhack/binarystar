@@ -54,6 +54,23 @@ A call that names no account is refused: there is no shared default. The watcher
 
 Before accounts there was one Gmail access and one set of data. They became the chat page owner's (its first admin) on the first start of the new version.
 
+## The daily check
+
+Every day at 06:30, before the Morning brief, the assistant checks each account's read-only tools. It calls them through its own `/mcp` with that account's header, the same way a chat calls them:
+
+- the tool list, and whether the mail and calendar tools the account's access allows are in it;
+- unread mail from the last 3 days, a search of the inbox, and reading the newest message it found;
+- this week's calendar and tomorrow's free time, when the calendar is connected;
+- the watcher's status and the reminders.
+
+It sends, saves and changes nothing. It also runs a minute after the container starts, so after each deploy, and when the hub's **Check now** asks (the hub writes `state/assistant/check-now`; the assistant picks it up within 30 seconds).
+
+Each account's result goes to `/data/users/<account>/check.json`: each call's name, whether it worked, its time, and, for one that failed, a short reason (the error, never mail). The hub's Assistant page shows it in the **Check** column (hover for the reasons), and a failed check is listed under Attention. When an account's check starts failing, that account's phones get one notification. It doesn't repeat each day the check still fails. `docker logs assistant` has a `check <account>` line for each run.
+
+The check found the bug it was built for: a search that found mail failed for every account, because the message fetches ran in worker threads that didn't know whose request it was.
+
+The Assistant model also goes without five of Open WebUI's built-in tool groups: skills, knowledge, notes, tools and channels. Asked about an email, the model tried those before its own mail tools. Memory, web search, time, automations and the terminal stay. `ASSISTANT_BUILTIN_OFF` in `gateway/webui-models.py` lists them.
+
 ## Connect Gmail
 
 The assistant uses Google's Gmail and Calendar APIs with four permissions, each a box at Google's sign-in:
