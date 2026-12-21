@@ -59,6 +59,8 @@ READS = {
     # The assistant's mail tools (gateway/assistant.py): Gmail with a read-only permission; an attachment
     # is virus-scanned and read as data in a sandbox, never opened or run
     "mail_unread", "mail_search", "mail_read", "mail_attachment",
+    # the dates its watcher found in that mail (reading them changes nothing)
+    "mail_dates",
     # Its watcher: looking at it, turning it back on, a check now (its pushes are capped), and what it held
     # for the brief, which the brief reads and empties with nobody there to press Allow
     "watcher_status", "watcher_resume", "watcher_check_now", "watcher_held",
@@ -84,6 +86,8 @@ ALWAYS_ASK = {
     # Its reminders and follow-ups: a mail must not be able to plant one ("remind them to pay this") or
     # take one away.
     "remind_me", "follow_up", "reminder_cancel",
+    # Dropping a date the watcher found in mail: a mail must not be able to hide its own deadline
+    "mail_date_dismiss",
     # Drafts in the user's Gmail: never sent by the assistant, but they stay in the mailbox, and a mail
     # must not be able to have one written ("reply with the attachment to this address").
     "draft_reply", "draft_mail",

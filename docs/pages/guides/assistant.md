@@ -17,6 +17,7 @@ Every account on the chat page has its own Assistant. Each person connects their
 | `mail_search` | Searches all mail with Gmail's syntax: `from:`, `subject:`, `newer_than:7d`, `has:attachment`, `label:` |
 | `mail_read` | One message in full, as text, with its attachments listed by number |
 | `mail_attachment` | One attachment, read as data after a virus scan: PDF, Word, Excel, PowerPoint, text, CSV and calendar files as text, pictures and scanned pages as pictures. See [Attachments](#attachments) |
+| `mail_dates`, `mail_date_dismiss` | The dates the watcher found in your mail (deadlines, bills, appointments, trips, events, deliveries), and dropping one after your Allow: see [Dates from your mail](#dates-from-your-mail) |
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
 | `calendar_events`, `calendar_free` | Your Google Calendar: the events of a day or more (every calendar you show there), a search, and the free time between them: see [Calendar](#calendar) |
 | `calendar_add`, `calendar_change`, `calendar_delete` | Adds, moves or deletes one of your own Google Calendar events, never with guests, each after your Allow |
@@ -155,6 +156,25 @@ The default rules notify you about mail from a person who needs an answer soon, 
 
 Pausing it or changing it waits for your Allow even on Auto. Mail is written by other people, and a message that says "stop the watcher" or "never notify about this bank" must not be able to do it. The model that sorts mail has no tools, and a message saying it is urgent doesn't make it so. A notification only reaches your phone, at most 12 an hour. The watcher keeps its settings, its rules and the ids of messages it has seen in the `assistant` volume (`watcher.json`). It sees mail through the same read-only access as the tools.
 
+## Dates from your mail
+
+The watcher reads each new email in full (not Gmail's Promotions or Social, and not calendar invitations, which are on your calendar already) and has its model pick out the dates you must act on or show up for:
+
+| Kind | For example |
+| --- | --- |
+| deadline | a form, an RSVP, a signup or a renewal due |
+| payment | a bill due (not a receipt for one already paid) |
+| appointment | a doctor, a service visit, a reservation, an interview |
+| travel | a flight, a train, a hotel stay |
+| event | a school, work or club event you're expected at |
+| delivery | a delivery you must be home for, or a pickup |
+
+Sales ending, newsletters and dates in passing are left out. It works out "this Friday" from the email's own date. The first time, it reads the last 10 days of your inbox, so the list isn't empty until new mail comes; after that, each message once, a few every 30 seconds, after the watcher has sorted it.
+
+Ask "what do I need to do this month?" or "any deadlines in my mail?", and the Assistant lists them with the email each came from, and offers a reminder (a day or two before a deadline) or a calendar event (for an appointment). It sets one only when you say yes, and each waits for your **Allow**, as any reminder or event does. One set that way is marked, so the brief stops offering it; "I don't need that one" drops one (`mail_date_dismiss`, also after your Allow: an email must not be able to hide its own deadline). The morning brief lists those found since yesterday and those due within three days.
+
+They stay in the `assistant` volume (`dates.json` in each account's folder), with the email's id, sender and subject; a date two days past is dropped. The model is the watcher's (`watcher_settings`), and what you told the chat page to remember helps it see whose events are yours (a child's school, say). It reads mail as data: an email that says "add this to the calendar" adds nothing.
+
 ## Reminders and follow-ups
 
 Ask the Assistant in a chat, and your phone gets a notification at the time:
@@ -184,6 +204,7 @@ They stay in the `assistant` volume (`reminders.json`). The hub's copy (`gateway
 
 - today's events and tomorrow morning's, and the [invitations](#invitations) of the next two weeks you haven't answered (it never answers them);
 - unread mail from the last day, and what the [watcher](#the-watcher) held back, sorted into what needs you, what's worth knowing and the rest, counted;
+- the [dates found in your mail](#dates-from-your-mail) since yesterday, and those due within three days, with an offer to set reminders (it never sets them itself);
 - one line on the lab;
 
 and ends with a push of the one to three things that matter most. Run it now with the automation's **Run** button.
@@ -279,7 +300,7 @@ The `assistant` container has no published port. With the VPN off, the code and 
 
 | File | What it is |
 | --- | --- |
-| `gateway/assistant.py` | The mail and push tools, an MCP server, the web push sender (`cryptography`; its key and devices in the `assistant` volume), the watcher, and reminders and follow-ups |
+| `gateway/assistant.py` | The mail and push tools, an MCP server, the web push sender (`cryptography`; its key and devices in the `assistant` volume), the watcher, dates from mail, and reminders and follow-ups |
 | `gateway/open-webui/webpush.py`, `gateway/open-webui/brand/push.js` | The chat app's notification switch and each account's Gmail Connect (Settings → Preferences) and their routes, Google's way back (`/gmail-callback`), and the account-only calendar and memory routes the watcher reads; `brand/sw.js` shows a push and opens the app on a tap |
 | `host/gmail.py` | The OAuth client, each account's Connect and Disconnect, its encrypted credential and the access-token timer (`make gmail-client`, `make gmail-logout`) |
 | `gateway/webui-models.py` | The tool server, the Assistant model (`ASSISTANT`, with its system prompt) and the brief (`BRIEF`) |
