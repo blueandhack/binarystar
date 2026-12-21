@@ -73,6 +73,8 @@ READS = {
     # The weather (Open-Meteo) for home or a place, and the trips ahead (the calendar, mail, a forecast, a
     # drive time): they send a place's name or rounded coordinates out, nothing else
     "weather", "trips",
+    # Bills and subscriptions found in its mail: listing them changes and pays nothing
+    "money_ahead", "subscriptions",
     # Its Google Calendar: reading events, finding free time, listing unanswered invitations
     "calendar_events", "calendar_free", "calendar_invitations",
 }
@@ -97,6 +99,8 @@ ALWAYS_ASK = {
     "remind_me", "follow_up", "reminder_cancel",
     # Dropping a date the watcher found in mail: a mail must not be able to hide its own deadline
     "mail_date_dismiss",
+    # Leaving a service out of the money lists: a mail must not be able to hide its own charge
+    "money_dismiss",
     # Drafts in the user's Gmail: never sent by the assistant, but they stay in the mailbox, and a mail
     # must not be able to have one written ("reply with the attachment to this address").
     "draft_reply", "draft_mail",

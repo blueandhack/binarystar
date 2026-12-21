@@ -22,6 +22,7 @@ Every account on the chat page has its own Assistant. Each person connects their
 | `drive_search`, `drive_read` | Your Google Drive, read-only: finds files by words in their name or text (or the latest), and reads one, scanned for viruses first. See [Your Google Drive](#your-google-drive) |
 | `weather`, `weather_home` | The forecast for home or any place, up to 16 days; and setting where home is. See [Weather and trips](#weather-and-trips) |
 | `trips` | The trips ahead from your calendar and mail: the days, the drive, the weather there and the booking mail. See [Weather and trips](#weather-and-trips) |
+| `subscriptions`, `money_ahead`, `money_dismiss` | Your subscriptions and bills, found in your mail: what each costs, what comes up, and leaving one out. See [Bills and subscriptions](#bills-and-subscriptions) |
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
 | `calendar_events`, `calendar_free` | Your Google Calendar: the events of a day or more (every calendar you show there), a search, and the free time between them: see [Calendar](#calendar) |
 | `calendar_add`, `calendar_change`, `calendar_delete` | Adds, moves or deletes one of your own Google Calendar events, never with guests, each after your Allow |
@@ -211,11 +212,12 @@ They stay in the `assistant` volume (`reminders.json`). The hub's copy (`gateway
 - unread mail from the last day, and what the [watcher](#the-watcher) held back, sorted into what needs you, what's worth knowing and the rest, counted;
 - the [dates found in your mail](#dates-from-your-mail) since yesterday, and those due within three days, with an offer to set reminders (it never sets them itself);
 - the [weather](#weather-and-trips) at home today and tomorrow, and the trips of the next three days with their booking details, drive and weather;
+- [money](#bills-and-subscriptions) coming up in the next three days (a trial ending, a renewal, a bill due), when there is any;
 - one line on the lab;
 
 and ends with a push of the one to three things that matter most. Run it now with the automation's **Run** button.
 
-`make gateway` makes the automation only once (`gateway/webui-models.py`, `BRIEF`). If you change its time or prompt, pause it or delete it there, it stays that way. So a brief keeps the prompt it was made with when `BRIEF` changes later: the newest is kept as `binarystar.brief_template` in Open WebUI's config, and the owner's was brought up to it on 2026-12-20 (invitations, then dates from mail) and 2026-12-21 (weather and trips).
+`make gateway` makes the automation only once (`gateway/webui-models.py`, `BRIEF`). If you change its time or prompt, pause it or delete it there, it stays that way. So a brief keeps the prompt it was made with when `BRIEF` changes later: the newest is kept as `binarystar.brief_template` in Open WebUI's config, and the owner's was brought up to it on 2026-12-20 (invitations, then dates from mail) and 2026-12-21 (weather and trips, then money).
 
 An automation runs with nobody there to press Allow, so a call that needs approval is refused, not left waiting. The brief only reads and sends the push, so it needs none.
 
@@ -229,6 +231,7 @@ An automation runs with nobody there to press Allow, so a call that needs approv
 - the mail waiting on your answer (`mail_waiting`: conversations from people in the last two weeks whose last message isn't yours, newsletters and notifications left out), only those that really need one;
 - your reminders and follow-ups for the week, and any follow-up that passed with no answer;
 - the week's [weather](#weather-and-trips) at home on the days that matter, and the trips of the next two weeks;
+- the [money](#bills-and-subscriptions) of the next two weeks, and, when a month begins that week, every subscription with the total a month and a year;
 
 and ends with a push of the two or three things to get ready for. Like the brief, it only reads: it offers reminders and drafts but makes none.
 
@@ -251,6 +254,26 @@ For each it gives the days, the drive from home (by road, without traffic, from 
 **The evening before.** At 17:00 the day before a trip, or the morning of one found late, the [watcher](#the-watcher) sends one notification. It reads the booking mail with the watcher's model and gives the check-in time and confirmation number, the address, the drive and the weather. A tap opens a chat that gets you ready. It keeps quiet hours, and `watcher_settings` with `trips` off stops it.
 
 **What leaves pollux.** A place's name or address goes to Open-Meteo or OpenStreetMap's [Nominatim](https://nominatim.org/) to find it; coordinates rounded to about a kilometre go to Open-Meteo for the forecast and to OSRM for the drive. No account, key or anything else of yours is sent, and each answer is kept so a place is looked up once.
+
+## Bills and subscriptions
+
+Ask "what subscriptions do I have?", "what's coming up this month?" or "how much do I spend on subscriptions?". The Assistant answers from your mail:
+
+- `subscriptions`: each subscription and membership, with its amount, how often, the last charge, the next one, and the total a month and a year. With `include_inactive`, also those cancelled or not charged lately.
+- `money_ahead`: what comes up in the next days: renewals with their amounts, free trials ending, price rises, cancelled ones ending, and bills due (with whether they're on autopay), including the payment dates the watcher found in your mail.
+
+**How it knows.** The [watcher](#the-watcher) reads your money mail: receipts, invoices, renewal and trial notices, statements and price changes, leaving out promotions and social mail. The first time it reads the last 13 months, so that yearly renewals show up too: about 400 emails take half an hour in the background, and until then the lists say they aren't complete. Then it reads each new one. The watcher's model keeps only the service, the kind, the amount, how often and the date, never a card or account number, in `money.json` for your account. The next charge is the one a renewal notice names, or else the last charge plus its period ("expected").
+
+**Notifications.** At most one a day, after 09:00 and outside quiet hours, for:
+
+- a free trial ending within three days;
+- a yearly renewal within a week;
+- a price rise within two weeks;
+- a bill due within three days that isn't on autopay.
+
+Each is announced once. Monthly renewals aren't announced. `watcher_settings` with `money` off stops them.
+
+**It only reads.** It can't cancel, pay or change anything; it tells you where to do that. `money_dismiss` leaves a service out of the lists and the notifications, after your Allow, so a mail can't hide its own charge. Amounts are what the emails state, so a bill whose email only says "your statement is ready" has its amount unknown.
 
 ## Calendar
 
