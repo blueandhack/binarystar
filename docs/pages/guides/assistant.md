@@ -21,6 +21,7 @@ Every account on the chat page has its own Assistant. Each person connects their
 | `mail_dates`, `mail_date_dismiss` | The dates the watcher found in your mail (deadlines, bills, appointments, trips, events, deliveries), and dropping one after your Allow: see [Dates from your mail](#dates-from-your-mail) |
 | `drive_search`, `drive_read` | Your Google Drive, read-only: finds files by words in their name or text (or the latest), and reads one, scanned for viruses first. See [Your Google Drive](#your-google-drive) |
 | `weather`, `weather_home` | The forecast for home or any place, up to 16 days; and setting where home is. See [Weather and trips](#weather-and-trips) |
+| `drive_time` | The drive to a place from home (or elsewhere), and when to leave to arrive by a time. See [Time to leave](#time-to-leave) |
 | `trips` | The trips ahead from your calendar and mail: the days, the drive, the weather there and the booking mail. See [Weather and trips](#weather-and-trips) |
 | `subscriptions`, `money_ahead`, `money_dismiss` | Your subscriptions and bills, found in your mail: what each costs, what comes up, and leaving one out. See [Bills and subscriptions](#bills-and-subscriptions) |
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
@@ -252,6 +253,17 @@ Each account with a Morning brief gets one, once (`WEEKLY` in `gateway/webui-mod
 For each it gives the days, the drive from home (by road, without traffic, from [OSRM](https://project-osrm.org/)), the weather there, and the mail that may hold the booking. Ask "help me get ready for my trip" and the Assistant reads that mail for the check-in time, address and confirmation number, and suggests what to pack for the weather.
 
 **The evening before.** At 17:00 the day before a trip, or the morning of one found late, the [watcher](#the-watcher) sends one notification. It reads the booking mail with the watcher's model and gives the check-in time and confirmation number, the address, the drive and the weather. A tap opens a chat that gets you ready. It keeps quiet hours, and `watcher_settings` with `trips` off stops it.
+
+### Time to leave
+
+For each event in your Google Calendar with an address, the watcher works out the drive and sends **Leave by 14:05: Dentist** five minutes before you should go. The alert gives the drive time, the distance and the margin. It replaces that event's usual 15-minute reminder, and says **Leave now** with how far behind you are when you're already late.
+
+- **From where.** From home, or from the event just before it, when that one has an address and ends within three hours.
+- **Traffic.** [OSRM](https://project-osrm.org/) gives the drive without traffic, so a margin goes on top: 20% of the drive and at least 10 minutes, 40% in weekday rush hours (07:00 to 10:00 and 16:00 to 19:00). Ask your Assistant to "use a 30-minute traffic margin" to set your own (`watcher_settings` `leave_buffer_minutes`; 0 goes back to automatic).
+- **Which events.** Not all-day events, online meetings, events you declined or marked free, places less than 2 km away, or drives over five hours (that's a [trip](#weather-and-trips)).
+- **It needs home set** ("my home is …"). Ask "turn off time-to-leave alerts" to stop them.
+
+In a chat, "when should I leave for my 3 PM?" uses `drive_time`, and the Morning brief gives a leave time for each of the day's events at an address.
 
 **What leaves pollux.** A place's name or address goes to Open-Meteo or OpenStreetMap's [Nominatim](https://nominatim.org/) to find it; coordinates rounded to about a kilometre go to Open-Meteo for the forecast and to OSRM for the drive. No account, key or anything else of yours is sent, and each answer is kept so a place is looked up once.
 

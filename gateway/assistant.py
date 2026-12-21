@@ -1455,6 +1455,148 @@ TRIP_TOOLS = [
 ]
 
 
+# ---- Time to leave -----------------------------------------------------------------------------------
+# For an event with an address, the watcher works out the drive (from home, or from the event just before
+# it) and says when to leave. OSRM knows no traffic, so a margin goes on top: 20% of the drive and at
+# least 10 minutes, 40% in weekday rush hours, or the minutes the user set.
+
+LEAVE_AHEAD = 5 * 60        # the alert this long before the time to leave
+LEAVE_LOOK = 6 * 3600       # events starting within this long are planned
+LEAVE_MIN_KM = 2            # nearer than this: no alert
+LEAVE_MAX_DRIVE = 5 * 3600  # longer drives: a trip (flight or a day's drive), not an alert
+
+
+def rush(t):
+    return t.weekday() < 5 and (7 <= t.hour < 10 or 16 <= t.hour < 19)
+
+
+def margin(seconds, arrive, buffer=0):
+    if buffer:
+        return int(buffer) * 60
+    return max(600, int(seconds * (0.4 if rush(arrive) else 0.2)))
+
+
+def fmt_minutes(s):
+    m = int(round(s / 60))
+    return f"{m // 60} h {m % 60} min" if m >= 60 else f"{m} min"
+
+
+def drive_plan(to, arrive, origin=None, buffer=0):
+    """(leave_at, seconds, metres, margin, origin's name) to reach a place by a time, or None."""
+    h = places_load().get("home")
+    start = origin or h
+    dest = geocode(to)
+    if not start or not dest or km_between(start, dest) < LEAVE_MIN_KM:
+        return None
+    road = drive(start, dest)
+    if not road or road[0] > LEAVE_MAX_DRIVE:
+        return None
+    extra = margin(road[0], arrive, buffer)
+    return arrive - timedelta(seconds=road[0] + extra), road[0], road[1], extra, \
+        "home" if start is h else place_name(start)
+
+
+def drive_time(to, arrive="", start=""):
+    if not str(to or "").strip():
+        raise ValueError("give where to: an address, a place or a town")
+    h = places_load().get("home")
+    origin = None
+    if str(start or "").strip():
+        origin = geocode(start)
+        if not origin:
+            raise ValueError(f"no place called {str(start)[:80]!r} was found")
+    elif not h:
+        return "Home isn't set: ask the user for their town or ZIP code and save it with weather_home, or give start."
+    dest = geocode(to)
+    if not dest:
+        raise ValueError(f"no place called {str(to)[:80]!r} was found: try the full address, or a town with its state")
+    road = drive(origin or h, dest)
+    frm = place_name(origin) if origin else "home"
+    if not road:
+        km = km_between(origin or h, dest)
+        return f"No road route from {frm} to {place_name(dest)} ({km:.0f} km in a straight line): too far, or over water."
+    dist = f"{road[1] / 1609.34:.0f} mi" if units() == "imperial" else f"{road[1] / 1000:.0f} km"
+    out = (f"From {frm} to {str(to).strip()[:80]} ({place_name(dest)}): {dist}, about {fmt_minutes(road[0])} by car "
+           "without traffic (OSRM).")
+    if str(arrive or "").strip():
+        m = re.fullmatch(r"(?:(\d{4}-\d{2}-\d{2}|today|tomorrow)[ T])?(\d{1,2}):(\d{2})", str(arrive).strip().lower())
+        if not m:
+            raise ValueError("arrive is a time like 15:00, or 2026-12-22 15:00")
+        day = local_day(m[1] or "today")
+        at = day.replace(hour=int(m[2]), minute=int(m[3]))
+        w = watch_load()
+        extra = margin(road[0], at, w.get("leave_buffer", 0))
+        leave = at - timedelta(seconds=road[0] + extra)
+        out += (f" To arrive by {at:%a %H:%M}: leave by {leave:%H:%M} ({fmt_minutes(extra)} of margin for traffic"
+                + (", rush hour" if rush(at) and not w.get("leave_buffer") else "") + ").")
+    return out
+
+
+def leave_once():
+    """Every 5 minutes: plan the next hours' events with an address, and say when to leave, once each."""
+    with WATCH_LOCK:
+        w = watch_load()
+    now = time.time()
+    if not (w["on"] and w["paused_until"] < now and w.get("leave", True) and push_on() and mail_on() and calendar_on()) \
+            or now - w.get("leave_checked", 0) < 300 or not places_load().get("home"):
+        return
+    with WATCH_LOCK:
+        w = watch_load()
+        w["leave_checked"] = now
+        watch_save(w)
+    local = datetime.now().astimezone()
+    events = [e for e in events_between(local - timedelta(hours=4), local + timedelta(seconds=LEAVE_LOOK))
+              if not e["all_day"] and not e["declined"] and not e["free"]]
+    for i, e in enumerate(events):
+        key = f"g:{e['calendar']}:{e['id']}:{int(e['start'].timestamp())}"   # check_meetings' key: one replaces the other
+        if e["start"] <= local or not e["location"] or e["location"].startswith(("http://", "https://")) \
+                or key in w.get("left", {}):
+            continue
+        before = next((p for p in reversed(events[:i]) if p["location"] and p["end"] <= e["start"]
+                       and e["start"] - p["end"] <= timedelta(hours=3) and not p["location"].startswith("http")), None)
+        origin = geocode(before["location"]) if before else None
+        try:
+            plan = drive_plan(e["location"], e["start"], origin, w.get("leave_buffer", 0))
+        except (OSError, ValueError) as err:
+            print(f"leave: planning {e['title']!r} failed: {err!r}", flush=True)
+            continue
+        if not plan:
+            continue
+        leave_at, secs, metres, extra, frm = plan
+        if now < leave_at.timestamp() - LEAVE_AHEAD:
+            continue
+        late = now > leave_at.timestamp() + 60
+        dist = f"{metres / 1609.34:.0f} mi" if units() == "imperial" else f"{metres / 1000:.0f} km"
+        title = (f"Leave now: {e['title']}" if late else f"Leave by {leave_at:%H:%M}: {e['title']}")[:200]
+        body = (f"{e['start']:%H:%M} at {e['location'][:120]}\n{fmt_minutes(secs)} from {frm} ({dist})"
+                f" + {fmt_minutes(extra)} for traffic" + (" (rush hour)" if rush(e["start"]) and not w.get("leave_buffer") else "")
+                + (f"\nYou're {fmt_minutes(now - leave_at.timestamp())} behind: say you'll be late?" if late else ""))
+        try:
+            send_push(body, title, "high", chat_link(f"I'm leaving for \"{e['title'][:120]}\" at {e['start']:%H:%M}: "
+                                                     "how long is the drive (drive_time), and anything I should bring?"))
+        except (OSError, ValueError) as err:
+            print(f"leave: the notification failed: {err}", flush=True)
+            continue
+        with WATCH_LOCK:
+            w = watch_load()
+            w.setdefault("left", {})[key] = int(now)
+            w["reminded"][key] = int(now)          # no second "in 15 min" for the same event
+            w["left"] = {k: v for k, v in w["left"].items() if v > now - 2 * 86400}
+            watch_log(w, f"time to leave: {e['title']}")
+            watch_save(w)
+
+
+LEAVE_TOOLS = [
+    {"name": "drive_time",
+     "description": "The drive by car to a place (an address, a place or a town), from home or from start: the "
+                    "distance and time without traffic, and with arrive, when to leave (a margin for traffic added).",
+     "inputSchema": {"type": "object", "required": ["to"], "properties": {
+         "to": {"type": "string"},
+         "arrive": {"type": "string", "description": "Like 15:00, or 2026-12-22 15:00"},
+         "start": {"type": "string", "description": "Where from, when not home"}}}},
+]
+
+
 # ---- Bills and subscriptions -----------------------------------------------------------------------
 # The watcher reads the money mail (receipts, renewals, free trials, bills, price changes) of the last 13
 # months once, then each new one, with its model, and keeps what it found in money.json: never a card
@@ -2204,7 +2346,7 @@ DEFAULT_RULES = (
     "Everything else that is worth knowing can wait for the morning brief.\n"
     "Skip: newsletters, promotions, receipts, social media and other automated mail, unless a rule above names it.")
 DEFAULTS = {"on": True, "paused_until": 0, "interval": 10, "quiet": "22:00-07:00", "daily_limit": 8,
-            "remind": 15, "mail": True, "meetings": True, "trips": True, "money": True, "model": "qwen4-35b-a3b", "rules": DEFAULT_RULES}
+            "remind": 15, "mail": True, "meetings": True, "trips": True, "money": True, "leave": True, "leave_buffer": 0, "model": "qwen4-35b-a3b", "rules": DEFAULT_RULES}
 SORT_PROMPT = """You sort new email for one person, to decide what reaches their phone.
 
 Their rules, in their words:
@@ -2701,7 +2843,7 @@ def watch_loop():
         for a in accounts():
             tok = ACCOUNT.set(a)
             try:
-                for one in (reminders_once, watch_once, memory_state, dates_once, trips_once, money_pass):
+                for one in (reminders_once, leave_once, watch_once, memory_state, dates_once, trips_once, money_pass):
                     try:
                         one()
                     except Exception as e:      # never let one bad pass end the thread
@@ -2738,6 +2880,9 @@ def watcher_status():
         f"sorted by {w['model']}; last check {clock(w['last_check']) if w['last_check'] else 'never'}.",
         f"Meeting reminders: {'on, ' + str(w['remind']) + ' min before' if w['meetings'] else 'off'}.",
         f"Trip notifications: {'on, the evening before (' + str(TRIP_HOUR) + ':00)' if w.get('trips', True) else 'off'}.",
+        f"Time-to-leave alerts: {'on' if w.get('leave', True) else 'off'}"
+        + (f", traffic margin {w['leave_buffer']} min" if w.get("leave_buffer") else ", traffic margin automatic (20%, 40% at rush hour, at least 10 min)")
+        + ("" if places_load().get("home") else "; home isn't set, so none are sent") + ".",
         f"Money notifications: {'on (trials ending, yearly renewals, price rises, bills due; one a day at most)' if w.get('money', True) else 'off'}.",
         f"Quiet hours: {w['quiet'] or 'none'} (mail waits for the brief{', now' if quiet_now(w) else ''}). "
         f"Daily limit: {w['daily_limit']} mail notifications, {w['sent_today'] if w['day'] == datetime.now().astimezone().strftime('%Y-%m-%d') else 0} sent today.",
@@ -2779,7 +2924,7 @@ def watcher_check_now():
 
 
 def watcher_settings(interval_minutes=None, quiet_hours=None, daily_limit=None, remind_minutes=None, mail=None,
-                     meetings=None, model=None, trips=None, money=None):
+                     meetings=None, model=None, trips=None, money=None, leave=None, leave_buffer_minutes=None):
     with WATCH_LOCK:
         w = watch_load()
         changed = []
@@ -2804,6 +2949,11 @@ def watcher_settings(interval_minutes=None, quiet_hours=None, daily_limit=None, 
             w["meetings"] = bool(meetings); changed.append(f"meeting reminders {'on' if w['meetings'] else 'off'}")
         if trips is not None:
             w["trips"] = bool(trips); changed.append(f"trip notifications {'on' if w['trips'] else 'off'}")
+        if leave is not None:
+            w["leave"] = bool(leave); changed.append(f"time-to-leave alerts {'on' if w['leave'] else 'off'}")
+        if leave_buffer_minutes is not None:
+            w["leave_buffer"] = max(0, min(int(leave_buffer_minutes), 120))
+            changed.append(f"traffic margin {str(w['leave_buffer']) + ' min' if w['leave_buffer'] else 'automatic'}")
         if money is not None:
             w["money"] = bool(money); changed.append(f"money notifications {'on' if w['money'] else 'off'}")
         if model is not None and str(model).strip():
@@ -3422,7 +3572,7 @@ def tools():
                  "priority": {"type": "string", "enum": ["low", "default", "high"],
                               "description": "high only for something the user must see soon"},
                  "link": {"type": "string", "description": "A chat page address to open when tapped"}}}})
-    out += WEATHER_TOOLS + (TRIP_TOOLS if mail_on() and calendar_on() else [])
+    out += WEATHER_TOOLS + LEAVE_TOOLS + (TRIP_TOOLS if mail_on() and calendar_on() else [])
     return out + WATCHER_TOOLS + REMINDER_TOOLS + (DATES_TOOLS + MONEY_TOOLS if mail_on() else [])
 
 
@@ -3449,6 +3599,8 @@ WATCHER_TOOLS = [
          "mail": {"type": "boolean"}, "meetings": {"type": "boolean"},
          "trips": {"type": "boolean", "description": "The evening-before notification for a trip"},
          "money": {"type": "boolean", "description": "Notifications of trials ending, yearly renewals, price rises and bills due"},
+         "leave": {"type": "boolean", "description": "Time-to-leave alerts for events with an address"},
+         "leave_buffer_minutes": {"type": "integer", "description": "Minutes of traffic margin on every drive; 0 for automatic (20%, 40% at rush hour, at least 10)"},
          "model": {"type": "string", "description": "The model that sorts mail"}}}},
     {"name": "watcher_rules",
      "description": "Replace the rules, in plain words, by which the watcher sorts mail into notify now, keep for the "
@@ -3473,7 +3625,7 @@ FUNCTIONS = {"mail_unread": mail_unread, "mail_search": mail_search, "mail_read"
              "calendar_add": calendar_add, "calendar_change": calendar_change, "calendar_delete": calendar_delete,
              "mail_dates": mail_dates, "mail_date_dismiss": mail_date_dismiss,
              "drive_search": drive_search, "drive_read": drive_read,
-             "weather": weather, "weather_home": weather_home, "trips": trips,
+             "weather": weather, "weather_home": weather_home, "trips": trips, "drive_time": drive_time,
              "money_ahead": money_ahead, "subscriptions": subscriptions, "money_dismiss": money_dismiss}
 
 

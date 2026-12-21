@@ -72,7 +72,7 @@ READS = {
     "reminders",
     # The weather (Open-Meteo) for home or a place, and the trips ahead (the calendar, mail, a forecast, a
     # drive time): they send a place's name or rounded coordinates out, nothing else
-    "weather", "trips",
+    "weather", "trips", "drive_time",
     # Bills and subscriptions found in its mail: listing them changes and pays nothing
     "money_ahead", "subscriptions",
     # Its Google Calendar: reading events, finding free time, listing unanswered invitations
