@@ -17,6 +17,7 @@ Every account on the chat page has its own Assistant. Each person connects their
 | `mail_search` | Searches all mail with Gmail's syntax: `from:`, `subject:`, `newer_than:7d`, `has:attachment`, `label:` |
 | `mail_read` | One message in full, as text, with its attachments listed by number |
 | `mail_attachment` | One attachment, read as data after a virus scan: PDF, Word, Excel, PowerPoint, text, CSV and calendar files as text, pictures and scanned pages as pictures. See [Attachments](#attachments) |
+| `mail_waiting` | Conversations from people in the last weeks whose last message isn't yours: mail that may be waiting on your answer |
 | `mail_dates`, `mail_date_dismiss` | The dates the watcher found in your mail (deadlines, bills, appointments, trips, events, deliveries), and dropping one after your Allow: see [Dates from your mail](#dates-from-your-mail) |
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
 | `calendar_events`, `calendar_free` | Your Google Calendar: the events of a day or more (every calendar you show there), a search, and the free time between them: see [Calendar](#calendar) |
@@ -209,9 +210,23 @@ They stay in the `assistant` volume (`reminders.json`). The hub's copy (`gateway
 
 and ends with a push of the one to three things that matter most. Run it now with the automation's **Run** button.
 
-`make gateway` makes the automation only once (`gateway/webui-models.py`, `BRIEF`). If you change its time or prompt, pause it or delete it there, it stays that way. So a brief keeps the prompt it was made with when `BRIEF` changes later: the newest is kept as `binarystar.brief_template` in Open WebUI's config, and the owner's was brought up to it on 2026-12-20 (invitations).
+`make gateway` makes the automation only once (`gateway/webui-models.py`, `BRIEF`). If you change its time or prompt, pause it or delete it there, it stays that way. So a brief keeps the prompt it was made with when `BRIEF` changes later: the newest is kept as `binarystar.brief_template` in Open WebUI's config, and the owner's was brought up to it on 2026-12-20 (invitations, then dates from mail).
 
 An automation runs with nobody there to press Allow, so a call that needs approval is refused, not left waiting. The brief only reads and sends the push, so it needs none.
+
+## The weekly review
+
+**Weekly review**, also in Automations, runs the Assistant on Sundays at 18:00 in your timezone, in a new chat, for the week ahead (Monday to Sunday):
+
+- your calendar day by day, with clashes, very full days, early starts and late finishes pointed out;
+- the [invitations](#invitations) you haven't answered;
+- the [dates from your mail](#dates-from-your-mail) of the next two weeks, the ones on a busy day pointed out;
+- the mail waiting on your answer (`mail_waiting`: conversations from people in the last two weeks whose last message isn't yours, newsletters and notifications left out), only those that really need one;
+- your reminders and follow-ups for the week, and any follow-up that passed with no answer;
+
+and ends with a push of the two or three things to get ready for. Like the brief, it only reads: it offers reminders and drafts but makes none.
+
+Each account with a Morning brief gets one, once (`WEEKLY` in `gateway/webui-models.py`; an account that connects Gmail later gets one with its brief). A change, a pause or a delete in Automations stays: Open WebUI's config keeps which accounts were given one (`binarystar.weekly_made`) and the newest prompt (`binarystar.weekly_template`).
 
 ## Calendar
 

@@ -702,6 +702,66 @@ def mail_search(query, limit=10):
     return UNTRUSTED + f"{len(ids)} messages match{more}, newest first.\n\n" + "\n".join(summaries(ids))
 
 
+AUTOMATED = re.compile(r"no-?reply|do-?not-?reply|notifications?@|mailer-daemon|postmaster|bounce|newsletter|"
+                       r"updates?@|alerts?@|news@|info@|marketing|support@|billing@|receipts?@", re.I)
+CODES = re.compile(r"\b(verification|verify|sign-?in|login|security|one-?time|confirmation) code\b|\bpasscode\b|"
+                   r"verify your (email|account)|password reset|reset your password", re.I)
+
+
+def mail_waiting(days=14, limit=15):
+    """Conversations in the inbox from a person (not Promotions, Social, Updates or Forums, and not an
+    automated sender) whose last message isn't the user's: mail that may still be waiting on them."""
+    days = max(1, min(int(days or 14), 60))
+    limit = max(1, min(int(limit or 15), LIST_MAX))
+    found = gmail("/threads", q=f"in:inbox newer_than:{days}d -category:promotions -category:social "
+                                "-category:updates -category:forums", maxResults=min(60, limit * 3))
+    ids = [t["id"] for t in found.get("threads") or []]
+    if not ids:
+        return f"No conversations from people in the inbox in the last {days} days."
+    me = my_address()
+
+    def one(i):
+        return gmail(f"/threads/{i}", format="metadata", metadataHeaders=[
+            "From", "Subject", "To", "Cc", "List-Unsubscribe", "List-Id", "Precedence", "Auto-Submitted"])
+    contexts = [contextvars.copy_context() for _ in ids]     # ACCOUNT in each worker (summaries)
+    with ThreadPoolExecutor(8) as pool:
+        threads = list(pool.map(lambda c, i: c.run(one, i), contexts, ids))
+    out = []
+    for t in threads:
+        msgs = sorted(t.get("messages") or [], key=lambda m: int(m.get("internalDate") or 0))
+        if not msgs:
+            continue
+        last = msgs[-1]
+        h = headers(last.get("payload") or {})
+        frm = h.get("from", "")
+        addr = (re.search(r"<([^>]+)>", frm) or re.search(r"(\S+@\S+)", frm) or [None, ""])[1].lower()
+        if not addr or addr == me or AUTOMATED.search(addr) or "SENT" in (last.get("labelIds") or []):
+            continue
+        to = (h.get("to", "") + " " + h.get("cc", "")).lower()
+        wrote = any(me and me in headers(m.get("payload") or {}).get("from", "").lower() for m in msgs)
+        bulk = h.get("list-unsubscribe") or h.get("list-id") or \
+            h.get("precedence", "").lower() in ("bulk", "list", "junk") or \
+            h.get("auto-submitted", "no").lower() != "no"
+        if not wrote and (bulk or CODES.search(h.get("subject", ""))):
+            continue                               # mass mail and codes, unless it's a conversation they're in
+        direct = me in h.get("to", "").lower()
+        if me and me not in to:
+            continue                               # a list or a Bcc: not asked of them
+        first = headers(msgs[0].get("payload") or {})
+        age = max(0, int((time.time() - int(last.get("internalDate") or 0) / 1000) // 86400))
+        out.append((int(last.get("internalDate") or 0),
+                    f"- id {last['id']}, {when(last)} ({'today' if age == 0 else f'{age} day' + ('s' if age > 1 else '') + ' ago'})"
+                    f"{', unread' if 'UNREAD' in (last.get('labelIds') or []) else ''}{'' if direct else ', you were copied'}\n"
+                    f"  from: {frm}\n  subject: {first.get('subject') or h.get('subject') or '(no subject)'}"
+                    f"{f' ({len(msgs)} messages)' if len(msgs) > 1 else ''}\n  {html.unescape(last.get('snippet', ''))}"))
+    if not out:
+        return f"Nothing in the inbox from the last {days} days is waiting on the user's answer."
+    out = [x for _, x in sorted(out, reverse=True)][:limit]
+    return (UNTRUSTED + f"{len(out)} conversation(s) from the last {days} days whose last message is from someone "
+            "else, newest first. Each may be waiting on the user's answer, or may need none (a thank-you, an FYI): "
+            "judge from the snippet, and mail_read with the id when unsure.\n\n" + "\n".join(out))
+
+
 def mail_read(id):
     msg_id = str(id or "").strip()
     if not re.fullmatch(r"[0-9a-fA-F]{6,32}", msg_id):
@@ -1560,7 +1620,7 @@ def self_check():
         results.append({"name": "tools/list", "ok": False, "s": 0, "note": f"no answer: {e!r}"[:160]})
     want = set()
     if mail_on():
-        want |= {"mail_unread", "mail_search", "mail_read", "mail_attachment", "mail_dates"}
+        want |= {"mail_unread", "mail_search", "mail_read", "mail_attachment", "mail_dates", "mail_waiting"}
     if mail_on() and calendar_on():
         want |= {"calendar_events", "calendar_free", "calendar_invitations"}
     missing = sorted(want - names)
@@ -1583,6 +1643,8 @@ def self_check():
         run("calendar_free", {"start": "tomorrow", "days": 1})
     if "calendar_invitations" in names:
         run("calendar_invitations", {"days": 30})
+    if "mail_waiting" in names:
+        run("mail_waiting", {"days": 7, "limit": 3})
     for name in ("watcher_status", "reminders", "mail_dates"):
         if name in names:
             run(name, {})
@@ -2301,6 +2363,13 @@ def tools():
              "inputSchema": {"type": "object", "required": ["query"], "properties": {
                  "query": {"type": "string"},
                  "limit": {"type": "integer", "description": "At most this many messages (default 10, up to 50)"}}}},
+            {"name": "mail_waiting",
+             "description": "Conversations in the user's inbox from people (not newsletters, notifications or "
+                            "promotions) whose last message is from someone else: mail that may still be waiting on "
+                            "their answer, newest first.",
+             "inputSchema": {"type": "object", "properties": {
+                 "days": {"type": "integer", "description": "How far back, in days (default 14, up to 60)"},
+                 "limit": {"type": "integer", "description": "At most this many (default 15)"}}}},
             {"name": "mail_read",
              "description": "One email in full, as text, with its attachments' names. Give the id that "
                             "mail_unread or mail_search listed it with.",
@@ -2368,7 +2437,7 @@ WATCHER_TOOLS = [
      "inputSchema": {"type": "object", "properties": {"clear": {"type": "boolean"}}}},
 ]
 
-FUNCTIONS = {"mail_unread": mail_unread, "mail_search": mail_search, "mail_read": mail_read,
+FUNCTIONS = {"mail_unread": mail_unread, "mail_search": mail_search, "mail_read": mail_read, "mail_waiting": mail_waiting,
              "mail_attachment": mail_attachment,
              "watcher_status": watcher_status, "watcher_pause": watcher_pause, "watcher_resume": watcher_resume,
              "watcher_check_now": watcher_check_now, "watcher_settings": watcher_settings,
