@@ -364,11 +364,27 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
   color:var(--bstar-ink);font:500 14px/1 var(--font-mono);letter-spacing:.02em}
  .bstar-keys button:is([aria-pressed=true],:active){opacity:1;background:var(--bstar-ink);color:var(--app-bg)}
  .bstar-keys button:disabled{opacity:.35;background:none;color:var(--bstar-ink)}
+ /* Open WebUI's own row under a terminal (Tab, Esc, Ctrl, ^C, the arrows, | ~ / - _) in the same
+    cells, so a terminal has one row of keys, not two (touch.js adds its own only where this is
+    missing). Its arrows drawn as ours: as text they sit low and small. */
+ #controls-container .terminal-view>div:has(>button[aria-label="Interrupt"]){gap:0;padding:0!important;border-top:1px solid var(--bstar-ink);background:var(--app-bg)}
+ #controls-container .terminal-view>div:has(>button[aria-label="Interrupt"])>button{display:inline-flex;align-items:center;justify-content:center;flex:1 0 auto;min-width:44px;height:44px;
+  padding:0 10px;border-radius:0;border-inline-end:1px solid var(--bstar-hair);background:none!important;
+  color:var(--bstar-ink)!important;font:500 14px/1 var(--font-mono);letter-spacing:.02em}
+ #controls-container .terminal-view>div:has(>button[aria-label="Interrupt"])>button:is([aria-pressed=true],:active,.bg-base-900,.dark\:bg-base-100){background:var(--bstar-ink)!important;color:var(--app-bg)!important}
+ #controls-container .terminal-view>div:has(>button[aria-label="Interrupt"])>button:is([aria-label="Up"],[aria-label="Down"],[aria-label="Left"],[aria-label="Right"]){font-size:0}
+ #controls-container .terminal-view>div:has(>button[aria-label="Interrupt"])>button:is([aria-label="Up"],[aria-label="Down"],[aria-label="Left"],[aria-label="Right"])::before{content:"";width:18px;height:18px;background:currentColor;
+  -webkit-mask:var(--bstar-arrow) center/contain no-repeat;mask:var(--bstar-arrow) center/contain no-repeat}
+ #controls-container .terminal-view>div:has(>button[aria-label="Interrupt"])>button[aria-label="Up"]{--bstar-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M6 11l6-6 6 6'/%3E%3C/svg%3E")}
+ #controls-container .terminal-view>div:has(>button[aria-label="Interrupt"])>button[aria-label="Down"]{--bstar-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M6 13l6 6 6-6'/%3E%3C/svg%3E")}
+ #controls-container .terminal-view>div:has(>button[aria-label="Interrupt"])>button[aria-label="Left"]{--bstar-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H5M11 6l-6 6 6 6'/%3E%3C/svg%3E")}
+ #controls-container .terminal-view>div:has(>button[aria-label="Interrupt"])>button[aria-label="Right"]{--bstar-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E")}
  /* The Browser and Desktop tabs get the row too, led by Type (the keyboard) and, on the Desktop,
     1:1 and Move. The desktop's own text box for the keyboard is out of sight; the Desktop tab is a
     column so the row sits under the desktop, which is drawn on the paper (noVNC greys the bands
-    beside it). At 1:1 the desktop takes its own size and the tab scrolls; Move lays a clear sheet
-    over it that the finger scrolls. The Browser tab's address is a ruled field, not loose text. */
+    beside it). Zoomed (Fill: the desktop fills the tab's height, or width, whichever is larger;
+    1:1: its own size) it takes that size and the tab scrolls; Move lays a clear sheet over it that
+    the finger scrolls. The Browser tab's address is a ruled field, not loose text. */
  .bstar-type{position:absolute;left:0;bottom:0;width:1px;height:1px;padding:0;border:0;opacity:0;resize:none;font-size:16px;pointer-events:none}
  #controls-container div:has(>[aria-label=Desktop]):has(>.bstar-keys){display:flex;flex-direction:column}
  #controls-container div:has(>.bstar-keys)>[aria-label=Desktop]{flex:1;min-height:0;height:auto}

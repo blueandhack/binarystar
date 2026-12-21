@@ -29,7 +29,7 @@ When pollux doesn't answer (the phone is off Tailscale, or Open WebUI is restart
 
 The message box stays at the bottom and scrolls once it reaches 40% of the space above the keyboard. The split panel fills that space for Files, terminals, Browser and Desktop.
 
-On touch screens the terminal adds **Esc**, **Tab**, **Ctrl**, arrows and `|` `~` `/` `-`. **Ctrl** applies to the next key. Tap **Ctrl** then **c** to interrupt a command. Closing the tab stops the shell. In Browser and Desktop, **Type** opens the keyboard. Desktop also offers **1:1** for native resolution and **Move** to pan without moving the pointer.
+On touch screens the terminal has one row of keys under it: **Tab**, **Esc**, **Ctrl**, **^C** (interrupt), arrows and `|` `~` `/` `-` `_`. **Ctrl** applies to the next key. Closing the tab stops the shell. Browser and Desktop get a row too (**Esc**, **Tab**, **Ctrl**, arrows), where **Type** opens the keyboard. In Browser, a finger's drag scrolls the page and a flick carries on; a tap clicks; hold still for half a second, then drag, to select text; two fingers scroll and pinch as before. Desktop's zoom button steps through **Fit** (the whole desktop in the tab), **Fill** (the desktop as tall as the tab, scrolled sideways) and **1:1** (its own size); while zoomed, **Move** pans it without moving the pointer. On a phone, Browser is the one for reading and using websites, and the terminal for commands; Desktop is for the rare program that needs a window, best at **Fill** or with the phone turned sideways.
 
 The touch controls, larger tap targets and keyboard layout live in `gateway/open-webui/brand/touch.js` and `custom.css`.
 

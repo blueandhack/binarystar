@@ -22,10 +22,14 @@
    - The height the keyboard leaves (--bstar-vh on <html>, and --bstar-vt, how far iOS has
      scrolled the page to show the field): a phone's keyboard covers the page without shrinking
      100dvh, so custom.css caps the message box by this, and ends the split panel above it.
-   - A row of the keys a phone's keyboard lacks under a terminal, the Browser tab and the Desktop
-     tab: Esc, Tab, Ctrl, the arrows and | ~ / -. Ctrl holds for the next key, from the row or the
-     keyboard (Ctrl, then c, is ^C). The Browser and Desktop rows open the keyboard (Type), and
-     the Desktop's shows the desktop at its own size (1:1) and pans it (Move).
+   - A row of the keys a phone's keyboard lacks under the Browser tab and the Desktop tab (and a
+     terminal, where Open WebUI has no row of its own): Esc, Tab, Ctrl, the arrows and | ~ / -.
+     Ctrl holds for the next key, from the row or the keyboard (Ctrl, then c, is ^C). The Browser
+     and Desktop rows open the keyboard (Type); the Desktop's zooms the desktop (Fit, Fill, 1:1)
+     and pans it (Move).
+   - A quick drag on the Browser tab scrolls its page, and a flick carries on; a tap still clicks,
+     and a hold then a drag selects. Its page comes over VNC, which took every drag for a mouse's
+     and selected text, so scrolling took two fingers.
    - Voice mode's centre as an instrument: the model's picture in a ring that follows the
      microphone, and a dial a square orbits (listening, thinking, speaking, muted).
    - The + menu's Image and Video rows name their model on the button that opens the list of
@@ -431,8 +435,9 @@
   // because xterm.js decides by it. Ctrl holds for the next key, from the row or the keyboard.
   // The Browser and Desktop tabs keep the phone's keyboard shut, as their page is no text field,
   // so their row starts with Type, which opens it and sends what you type. The Desktop's also has
-  // 1:1, the desktop at its own size instead of shrunk to the screen, and Move, which pans it
-  // with a finger instead of moving the desktop's pointer.
+  // a zoom (Fit, the desktop shrunk to the tab, as Open WebUI draws it; Fill, filling the tab's
+  // height or width, whichever is larger, so the other way scrolls; 1:1, its own size), and Move,
+  // which pans it with a finger instead of moving the desktop's pointer.
   const KEYS = [['Esc', 'Escape', 27], ['Tab', 'Tab', 9], ['Ctrl'], ['↑', 'ArrowUp', 38], ['↓', 'ArrowDown', 40],
     ['←', 'ArrowLeft', 37], ['→', 'ArrowRight', 39], ['|', '|', 220], ['~', '~', 192], ['/', '/', 191], ['-', '-', 189]];
   const NAMED = { Backspace: 8, Tab: 9, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
@@ -508,22 +513,30 @@
       bar.append(type);
     }
     if (kind === 'desktop') {
-      const fit = button('1:1', T('Actual size', '实际大小', '實際大小'), false), move = button(T('Move', '移动', '移動'), T('Move', '移动', '移動'), false);
+      const ZOOMS = [T('Fit', '适应', '符合'), T('Fill', '填满', '填滿'), '1:1'];
+      const zoom = button(ZOOMS[0], T('Zoom', '缩放', '縮放'), false), move = button(T('Move', '移动', '移動'), T('Move', '移动', '移動'), false);
+      let mode = 0;                                  // 0 Fit, 1 Fill, 2 1:1
       move.disabled = true;
-      fit.addEventListener('click', () => {
-        const on = fit.getAttribute('aria-pressed') !== 'true';
-        const cv = view.querySelector('[aria-label=Desktop] canvas');
-        fit.setAttribute('aria-pressed', String(on));
-        if (on && cv) {
-          view.style.setProperty('--bstar-dw', cv.width + 'px');
-          view.style.setProperty('--bstar-dh', cv.height + 'px');
+      zoom.style.minWidth = '64px';                  // the same width for each of its words
+      zoom.addEventListener('click', () => {
+        const box = view.querySelector('[aria-label=Desktop]'), cv = box?.querySelector('canvas');
+        if (!cv) return;
+        mode = (mode + 1) % 3;
+        // fill: the larger of the two fits; a desktop that already fills the tab at 1:1 skips it
+        let s = mode === 2 ? 1 : Math.max(box.clientWidth / cv.width, box.clientHeight / cv.height);
+        if (mode === 1 && s >= 0.98) { mode = 2; s = 1; }
+        zoom.textContent = ZOOMS[mode];
+        zoom.setAttribute('aria-pressed', String(mode > 0));
+        if (mode) {
+          view.style.setProperty('--bstar-dw', Math.round(cv.width * s) + 'px');
+          view.style.setProperty('--bstar-dh', Math.round(cv.height * s) + 'px');
           view.dataset.bstarZoom = '';
         } else delete view.dataset.bstarZoom;
-        move.disabled = !on;
-        if (!on) pan(view, move, false);
+        move.disabled = !mode;
+        if (!mode) pan(view, move, false);
       });
       move.addEventListener('click', () => pan(view, move, move.getAttribute('aria-pressed') !== 'true'));
-      bar.append(fit, move);
+      bar.append(zoom, move);
     }
     for (const [label, key, code] of KEYS) {
       const b = button(label, key || 'Control', key ? undefined : false);
@@ -596,12 +609,106 @@
   }
   document.addEventListener('keydown', e => { if (e.isTrusted) ctrlNext(e, e.key); }, true);
   document.addEventListener('beforeinput', e => ctrlNext(e, e.data), true);
+  // Open WebUI's own row of keys under a terminal (custom.css draws it as ours); ours only without it
+  const OWN_ROW = ':scope>div>button[aria-label="Interrupt"]';   // a selector: locale_labels.py
   function rows() {
-    document.querySelectorAll('#controls-container .terminal-view').forEach(v => keys(v, 'terminal'));
+    document.querySelectorAll('#controls-container .terminal-view').forEach(v => {
+      if (v.querySelector(OWN_ROW)) v.querySelector(':scope>.bstar-keys')?.remove();
+      else keys(v, 'terminal');
+    });
     document.querySelectorAll('#controls-container [role=application][aria-label="Browser page"]')
-      .forEach(s => { const v = s.closest('.flex-col'); if (v) keys(v, 'browser'); });
+      .forEach(s => { const v = s.closest('.flex-col'); if (v) keys(v, 'browser'); swipe(s); });
     document.querySelectorAll('#controls-container [aria-label=Desktop]')
       .forEach(d => keys(d.parentElement, 'desktop'));
+  }
+
+  // The Browser tab: its page comes over VNC, and noVNC reads one finger as a mouse (a drag
+  // selects text, scrolling takes two fingers). Here a quick drag scrolls instead: wheel turns
+  // where it started, one per frame, and a flick carries on and slows. A new touch is kept from
+  // noVNC until it is known: a drag stays here; a tap, a hold (still about half a second: then a
+  // drag selects, as before) or a second finger is handed on, starting with the touch it held
+  // back. Its listeners capture, so they run before noVNC's on the canvas.
+  function swipe(app) {
+    if (app.dataset.bstarSwipe !== undefined) return;
+    app.dataset.bstarSwipe = '';
+    let held = null, tgt = null, mode = '', at = null, last = null, v = { x: 0, y: 0 };
+    let owed = { x: 0, y: 0 }, frame = 0, glide = 0, wait = 0, handing = false;
+    const send = () => {
+      frame = 0;
+      if (!tgt || (!owed.x && !owed.y)) return;
+      tgt.dispatchEvent(new WheelEvent('wheel', { deltaX: owed.x, deltaY: owed.y, deltaMode: 0,
+        clientX: at.x, clientY: at.y, bubbles: true, cancelable: true }));
+      owed = { x: 0, y: 0 };
+    };
+    const scroll = (dx, dy) => { owed.x += dx; owed.y += dy; frame ||= requestAnimationFrame(send); };
+    const handOn = () => {                           // noVNC gets the touch it was kept from
+      clearTimeout(wait);
+      mode = 'pass';
+      if (!held) return;
+      const e = held;
+      held = null;
+      handing = true;
+      try { tgt.dispatchEvent(e); } finally { handing = false; }
+    };
+    const stop = e => { e.stopPropagation(); if (e.cancelable) e.preventDefault(); };
+    app.addEventListener('touchstart', e => {
+      if (handing) return;
+      if (mode === 'pass') return;                   // noVNC's until every finger is up
+      if (mode === 'drag') return stop(e);
+      if (held) return handOn();                     // a second finger: noVNC's pinch and scroll
+      if (e.touches.length !== 1) return;
+      cancelAnimationFrame(glide);
+      glide = 0;
+      const t = e.touches[0];
+      held = e;
+      tgt = e.target;
+      mode = 'wait';
+      at = { x: t.clientX, y: t.clientY };
+      last = { x: t.clientX, y: t.clientY, t: e.timeStamp };
+      v = { x: 0, y: 0 };
+      e.stopPropagation();
+      wait = setTimeout(handOn, 450);
+    }, { capture: true, passive: false });
+    app.addEventListener('touchmove', e => {
+      if (mode === 'pass' || !mode) return;
+      const t = e.touches[0];
+      if (mode === 'wait') {
+        if (Math.hypot(t.clientX - at.x, t.clientY - at.y) < 8) return e.stopPropagation();
+        clearTimeout(wait);
+        held = null;
+        mode = 'drag';
+      }
+      stop(e);
+      const dx = last.x - t.clientX, dy = last.y - t.clientY, dt = Math.max(1, e.timeStamp - last.t);
+      v = { x: 0.8 * dx / dt + 0.2 * v.x, y: 0.8 * dy / dt + 0.2 * v.y };    // px a ms
+      last = { x: t.clientX, y: t.clientY, t: e.timeStamp };
+      scroll(dx, dy);
+    }, { capture: true, passive: false });
+    const end = e => {
+      if (mode === 'wait') {
+        if (e.type === 'touchend') handOn();         // a tap: noVNC gets both ends of it
+        else { clearTimeout(wait); held = null; mode = ''; e.stopPropagation(); }
+      } else if (mode === 'drag') {
+        stop(e);                                     // a drag is no click
+        if (e.touches.length) return;
+        mode = '';
+        if (e.type !== 'touchend' || e.timeStamp - last.t > 80 || Math.hypot(v.x, v.y) < 0.3) return;
+        let { x, y } = v, prev = performance.now();
+        const step = now => {
+          const dt = Math.min(64, now - prev);
+          prev = now;
+          const k = Math.pow(0.95, dt / 16);
+          x *= k; y *= k;
+          if (Math.hypot(x, y) < 0.03) { glide = 0; return; }
+          scroll(x * dt, y * dt);
+          glide = requestAnimationFrame(step);
+        };
+        glide = requestAnimationFrame(step);
+      }
+      if (mode === 'pass' && !e.touches.length) setTimeout(() => { if (!held) mode = ''; });
+    };
+    app.addEventListener('touchend', end, { capture: true, passive: false });
+    app.addEventListener('touchcancel', end, { capture: true, passive: false });
   }
 
   /* ---- voice mode's centre ---- */

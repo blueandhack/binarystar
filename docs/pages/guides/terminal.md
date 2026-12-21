@@ -37,7 +37,7 @@ It goes out the same way as the terminal, and its profile (cookies, sign-ins) st
 
 You watch it in the side panel's Desktop tab, and the model sees it by screenshots and clicks and types at positions on them, so it needs a model that reads images (the Qwen4 ones).
 
-The desktop draws in software inside a VNC server, and every repaint reaches the tab as a picture, so `make desktop-terminal` (also run by `make gateway`, since 2026-12-15) makes it lighter to send: xfwm4's compositor is off (no shadows or whole-window repaints), windows move and resize as an outline, and the backdrop is a flat colour (the hub's ink) instead of a picture. The settings are XFCE's own, in the `open-terminal` volume: set at once if the desktop is running, otherwise at its next start. The tab is also smoother at the desktop's own size (full screen, or **1:1** on a phone) than shrunk into the side panel.
+The desktop draws in software inside a VNC server, and every repaint reaches the tab as a picture, so `make desktop-terminal` (also run by `make gateway`, since 2026-12-15) makes it lighter to send: xfwm4's compositor is off (no shadows or whole-window repaints), windows move and resize as an outline, and the backdrop is a flat colour (the hub's ink) instead of a picture. The settings are XFCE's own, in the `open-terminal` volume: set at once if the desktop is running, otherwise at its next start. The tab is also smoother at the desktop's own size (full screen, or **Fill** or **1:1** on a phone) than shrunk into the side panel.
 
 ## Pi
 
