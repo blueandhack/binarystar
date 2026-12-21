@@ -6335,7 +6335,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/health":
-            return self.send(200, {"ok": True, "mail": mail_on(), "push": push_on()})
+            # no account here: how many there are, not one account's mail or phones
+            return self.send(200, {"ok": True, "accounts": len(accounts())})
         if self.path == "/push":
             if not self.authorized():
                 return self.send(401, {"error": "wrong or missing key"})
