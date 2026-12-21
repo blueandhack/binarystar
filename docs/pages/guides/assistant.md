@@ -26,6 +26,7 @@ Every account on the chat page has its own Assistant. Each person connects their
 | `trips` | The trips ahead from your calendar and mail: the days, the drive, the weather there and the booking mail. See [Weather and trips](#weather-and-trips) |
 | `subscriptions`, `money_ahead`, `money_dismiss` | Your subscriptions and bills, found in your mail: what each costs, what comes up, and leaving one out. See [Bills and subscriptions](#bills-and-subscriptions) |
 | `person`, `waiting_on_others` | What your mail and calendar say about someone, and the mail you sent that got no answer. See [People](#people) |
+| `packages`, `package_dismiss` | Your packages, found in your shipping mail: what is on the way, when it should come, and leaving one out. See [Packages](#packages) |
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
 | `calendar_events`, `calendar_free` | Your Google Calendar: the events of a day or more (every calendar you show there), a search, and the free time between them: see [Calendar](#calendar) |
 | `calendar_add`, `calendar_change`, `calendar_delete` | Adds, moves or deletes one of your own Google Calendar events, never with guests, each after your Allow |
@@ -294,6 +295,16 @@ Ask "what subscriptions do I have?", "what's coming up this month?" or "how much
 Each is announced once. Monthly renewals aren't announced. `watcher_settings` with `money` off stops them.
 
 **It only reads.** It can't cancel, pay or change anything; it tells you where to do that. `money_dismiss` leaves a service out of the lists and the notifications, after your Allow, so a mail can't hide its own charge. Amounts are what the emails state, so a bill whose email only says "your statement is ready" has its amount unknown.
+
+## Packages
+
+The watcher reads your shipping mail: "shipped", "out for delivery", "delivered", "delayed", "ready for pickup". It reads the last 30 days once, then each new email within about 5 minutes. Its model keeps one record per package: the shop, the item, the carrier and tracking number, the day it should come and the latest news. Emails about the same package are joined by tracking number, or else by order number. It doesn't ask the carriers' sites: what it knows is what the emails say.
+
+Ask "where are my packages?" or "when does my Apple order come?". You get what is on the way, soonest first, with a tracking link for UPS, FedEx, USPS, DHL, OnTrac and Amazon numbers, and what was delivered in the last week.
+
+You get a notification when a package is out for delivery, delivered, held up or waiting for pickup, and once when one is a day past its expected day with no news. Quiet hours wait, and each piece of news is sent once. Mail from the first read-through never notifies. To turn them off, ask the Assistant (`watcher_settings` with `packages`). The brief lists packages expected today or tomorrow and late ones, and the weekly review lists what is still on the way.
+
+A "delivery problem" email that asks for a fee or a click to reschedule is a common scam. The Assistant says so and points you to the carrier's own site.
 
 ## People
 

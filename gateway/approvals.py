@@ -79,6 +79,8 @@ READS = {
     "money_ahead", "subscriptions",
     # What its mail and calendar say about a person, and the mail it sent that got no answer
     "person", "waiting_on_others",
+    # Its packages, from the shipping mail
+    "packages",
     # Its Google Calendar: reading events, finding free time, listing unanswered invitations
     "calendar_events", "calendar_free", "calendar_invitations",
 }
@@ -105,6 +107,8 @@ ALWAYS_ASK = {
     "mail_date_dismiss",
     # Leaving a service out of the money lists: a mail must not be able to hide its own charge
     "money_dismiss",
+    # Leaving a package out: a mail must not be able to hide its own parcel ("delivered", a scam's "held")
+    "package_dismiss",
     # Drafts in the user's Gmail: never sent by the assistant, but they stay in the mailbox, and a mail
     # must not be able to have one written ("reply with the attachment to this address").
     "draft_reply", "draft_mail",
