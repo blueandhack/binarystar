@@ -27,6 +27,7 @@ Every account on the chat page has its own Assistant. Each person connects their
 | `subscriptions`, `money_ahead`, `money_dismiss` | Your subscriptions and bills, found in your mail: what each costs, what comes up, and leaving one out. See [Bills and subscriptions](#bills-and-subscriptions) |
 | `person`, `waiting_on_others` | What your mail and calendar say about someone, and the mail you sent that got no answer. See [People](#people) |
 | `packages`, `package_dismiss` | Your packages, found in your shipping mail: what is on the way, when it should come, and leaving one out. See [Packages](#packages) |
+| `cases`, `case_read`, `case_suggest`, `case_track`, `case_note`, `case_close` | Long-running matters you follow, each from its mail: where it stands and who acts next. See [Cases](#cases) |
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
 | `calendar_events`, `calendar_free` | Your Google Calendar: the events of a day or more (every calendar you show there), a search, and the free time between them: see [Calendar](#calendar) |
 | `calendar_add`, `calendar_change`, `calendar_delete` | Adds, moves or deletes one of your own Google Calendar events, never with guests, each after your Allow |
@@ -302,12 +303,23 @@ Each is announced once. Monthly renewals aren't announced. `watcher_settings` wi
 
 - **Today:** the weather at home, now, today and tomorrow; your events until tomorrow noon, with when to leave for one at an address; your reminders for the week.
 - **Waiting:** mail waiting on your answer, and mail you sent that got no answer. Tap one to have the Assistant help you answer it.
+- **Cases:** the matters you follow, and who acts next.
 - **Packages:** what is on the way, with tracking links, and what was delivered in the last two days.
 - **Money:** your subscriptions' total a month, and what comes due in the next 14 days.
 - **Trips:** the next three weeks', with the drive.
 - **Watcher:** whether it is on, its quiet hours, when it last checked mail, and what it did today.
 
 Each part has **Ask the Assistant**, which opens a chat about it. The page asks no model: it reads what the Assistant keeps, plus Google and the weather. The calendar is kept 2 minutes, mail 10 and the weather 30, so opening it again is instant. **Refresh** asks again. Each person who signs in sees their own.
+
+## Cases
+
+Some matters run for months: an immigration or legal case, an insurance claim, a dispute, a lease, a school or hiring process. Ask "what ongoing matters should I follow?" and `case_suggest` looks at who you have written with over weeks (not lists or shops) and offers the likely ones. Or name one yourself: "follow my insurance claim with example.com". Following one (`case_track`) asks for your Allow; it is named by the other side's addresses or domains, and if needed words the mail must contain, such as a claim number.
+
+The watcher then reads that mail with its model: the last year once, then each new email within about 30 minutes. It keeps a timeline (`cases.json`) of each step, where the case stands, and who acts next and by when. It never writes down a password, a government ID number or a bank or card number; a case or claim number is fine.
+
+You get a notification when the next step turns to you, and once two days before a date it is due. Mail from the first read-through never notifies, and quiet hours wait. To turn them off, ask the Assistant (`watcher_settings` with `cases`).
+
+Ask "where do my cases stand?" or "what happened with the claim?" (`cases`, `case_read`). Add your own note, such as a call you made (`case_note`), or stop following one (`case_close`; its timeline stays); both ask for your Allow. The Overview has a Cases part, the brief names cases waiting on you or due within a week, and the weekly review gives one line on each.
 
 ## Packages
 

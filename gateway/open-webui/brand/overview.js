@@ -3,7 +3,7 @@
 
    A row under Search in the sidebar (and /#overview, the app's Overview shortcut) opens it over the
    page: today (the weather at home, the events with when to leave, reminders), mail waiting on you
-   and on others, packages, money coming up, trips, and what the watcher did today. It comes from
+   and on others, the cases you follow, packages, money coming up, trips, and what the watcher did today. It comes from
    the signed-in person's own assistant (webpush.py's /api/binarystar/overview), with no model asked,
    so it opens in a moment; Refresh asks Google again. Each part has Ask, which opens a chat with the
    Assistant about it. Close, Escape or the Back gesture's Escape leave it. */
@@ -137,6 +137,24 @@
       T('What mail is waiting on my answer, and who hasn\'t answered me?', '有哪些邮件等我回复？谁还没回复我？', '有哪些郵件等我回覆？誰還沒回覆我？'));
   }
 
+  function casesPart() {
+    if (!data.mail) return '';
+    const c = data.cases || [];
+    if (!c.length && !(data.errors && data.errors.cases))
+      return part(T('Cases', '事务', '事務'), '0', `<p class="bov-empty">${esc(T('No cases followed. Ask the Assistant to find ongoing matters in your mail.', '没有在跟进的事务。可以让助手从邮件里找出进行中的事务。', '沒有在追蹤的事務。可以讓助理從郵件裡找出進行中的事務。'))}</p>`,
+        T('Which ongoing matters in my mail should I follow as cases?', '我邮件里有哪些进行中的事务值得跟进？', '我郵件裡有哪些進行中的事務值得追蹤？'));
+    const whose = { you: T('On you', '轮到你', '輪到你'), them: T('On them', '等对方', '等對方'), none: T('Nothing pending', '无待办', '無待辦') };
+    const h = '<ul>' + c.map(x => {
+      const nx = x.next || {}, mine = nx.who === 'you';
+      const due = nx.due ? dayName(ymd(nx.due)) : (x.last ? dayName(ymd(x.last.date)) : '—');
+      return row(esc(due), `<b>${esc(x.title)}</b><span class="bov-sub">${esc(whose[nx.who] || '')}${nx.what ? ': ' + esc(nx.what) : ''}</span>` +
+        (x.status ? `<span class="bov-sub">${esc(x.status)}</span>` : '') +
+        (x.reading ? `<span class="bov-sub">${esc(T(`reading ${x.reading} email(s)…`, `正在读 ${x.reading} 封邮件…`, `正在讀 ${x.reading} 封郵件…`))}</span>` : ''),
+        'bov-go' + (mine ? ' bov-red' : ''), ` data-q="${esc(T(`Where does my case "${x.title}" stand? (case_read ${x.id})`, `我的事务“${x.title}”进展如何？（case_read ${x.id}）`, `我的事務「${x.title}」進展如何？（case_read ${x.id}）`))}" role="button" tabindex="0"`);
+    }).join('') + '</ul>' + err('cases');
+    return part(T('Cases', '事务', '事務'), String(c.length), h, T('Where do my cases stand?', '我的事务进展如何？', '我的事務進展如何？'));
+  }
+
   function packages() {
     if (!data.mail) return part(T('Packages', '包裹', '包裹'), '', noMail);
     const p = data.packages || { coming: [], delivered: [] };
@@ -241,7 +259,7 @@
     const grid = root.querySelector('.bov-grid');
     if (!data) { grid.innerHTML = `<section><p class="bov-load">${esc(T('Asking your Assistant…', '正在询问助手…', '正在詢問助理…'))}</p></section>`; return; }
     if (data.failed) { grid.innerHTML = `<section><p class="bov-err">${esc(data.failed)}</p></section>`; return; }
-    grid.innerHTML = [today(), waiting(), packages(), moneyPart(), tripsPart(), watcherPart()].join('');
+    grid.innerHTML = [today(), waiting(), casesPart(), packages(), moneyPart(), tripsPart(), watcherPart()].join('');
   }
   async function load(fresh) {
     if (busy) return;
