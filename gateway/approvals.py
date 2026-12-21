@@ -87,6 +87,8 @@ READS = {
     "letters",
     # Prices: one look at a shop's page (through the chat page's browser), and the watch list
     "price_check", "price_watches",
+    # Meetings: gathering for a prep or a recap, and the recaps kept
+    "meeting_prep", "meeting_recap", "meetings",
     # The cases it follows, and finding matters to offer (a model reads only the subjects)
     "cases", "case_read", "case_suggest",
     # Its Google Calendar: reading events, finding free time, listing unanswered invitations
@@ -124,6 +126,8 @@ ALWAYS_ASK = {
     "letter_file",
     # A price watch reads a shop's page every few hours from now on: the user starts and ends each one
     "price_watch", "price_unwatch",
+    # Keeping a meeting's recap: it sets reminders for the user's own action items
+    "meeting_save",
     # Following, noting and closing cases: a mail must not be able to start one or hide its own
     "case_track", "case_note", "case_close",
     # Drafts in the user's Gmail: never sent by the assistant, but they stay in the mailbox, and a mail

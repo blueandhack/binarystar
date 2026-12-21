@@ -108,7 +108,9 @@
       const when = e.all_day ? (day0(new Date(e.start * 1000)) <= day0(new Date()) ? T('All day', '全天', '全天') : dayName(new Date(e.start * 1000)))
         : (day0(new Date(e.start * 1000)) > day0(new Date()) ? dayName(new Date(e.start * 1000)) + ' ' : '') + clock(e.start);
       const leave = e.leave ? `<span class="bov-sub${e.leave * 1000 < Date.now() + 15 * 6e4 ? ' bov-red' : ''}">${esc(T('Leave by', '出发', '出發'))} ${clock(e.leave)} · ${esc(T('drive', '车程', '車程'))} ${mins(e.drive_min)}</span>` : '';
-      return row(esc(when), `<b>${esc(e.title)}</b>${e.where ? `<span class="bov-sub">${esc(e.where)}</span>` : ''}${leave}`);
+      const prep = !e.all_day && e.guests ? ` data-q="${esc(T(`Prep me for "${e.title}" at ${clock(e.start)} (meeting_prep).`, `帮我准备 ${clock(e.start)} 的会议“${e.title}”（meeting_prep）。`, `幫我準備 ${clock(e.start)} 的會議「${e.title}」（meeting_prep）。`))}" role="button" tabindex="0"` : '';
+      return row(esc(when), `<b>${esc(e.title)}</b>${e.where ? `<span class="bov-sub">${esc(e.where)}</span>` : ''}${leave}` +
+        (prep ? `<span class="bov-sub">${esc(T('Tap to prep', '点按准备', '點按準備'))} →</span>` : ''), prep ? 'bov-go' : '', prep);
     }).join('') + '</ul>';
     h += err('events');
     const r = data.reminders || [];

@@ -30,6 +30,7 @@ Every account on the chat page has its own Assistant. Each person connects their
 | `returns`, `warranties`, `purchase_dismiss` | What you can still return and until when, and warranties ending, from your order mail. See [Returns and warranties](#returns-and-warranties) |
 | `letter_file`, `letters` | Files a paper letter you photographed: its dates into the dates list, and a step in a case. See [Paper letters](#paper-letters) |
 | `price_check`, `price_watch`, `price_watches`, `price_unwatch` | A product's price and stock now, or watched, with a notification when it drops, reaches your price or comes back. See [Price watch](#price-watch) |
+| `meeting_prep`, `meeting_recap`, `meeting_save`, `meetings`, `meeting_action_done` | A prep before a meeting, and a recap after, with its action items. See [Meeting prep and recap](#meeting-prep-and-recap) |
 | `cases`, `case_read`, `case_suggest`, `case_track`, `case_note`, `case_close` | Long-running matters you follow, each from its mail: where it stands and who acts next. See [Cases](#cases) |
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
 | `calendar_events`, `calendar_free` | Your Google Calendar: the events of a day or more (every calendar you show there), a search, and the free time between them: see [Calendar](#calendar) |
@@ -313,6 +314,21 @@ Each is announced once. Monthly renewals aren't announced. `watcher_settings` wi
 - **Watcher:** whether it is on, its quiet hours, when it last checked mail, and what it did today.
 
 Each part has **Ask the Assistant**, which opens a chat about it. The page asks no model: it reads what the Assistant keeps, plus Google and the weather. The calendar is kept 2 minutes, mail 10 and the weather 30, so opening it again is instant. **Refresh** asks again. Each person who signs in sees their own.
+
+## Meeting prep and recap
+
+"Prep me for my next meeting" (`meeting_prep`) gathers:
+- the event whole: its notes without the dial-in numbers, its attached files and who said yes;
+- for each guest, what is open between you, from [People](#people);
+- recent mail whose subject names the meeting;
+- a [case](#cases) with the guests' company;
+- the recap of the last one in its series.
+
+The Assistant turns that into a short prep. The meeting reminder's notification opens the same prep when tapped, and so does a meeting with guests on the Overview.
+
+"Recap my last meeting" (`meeting_recap`) reads the Meet transcript or Gemini notes when Drive has them (attached to the event, or named for it that day), and what you tell it ("we agreed to ship Friday; I send the deck by Wednesday"). With nothing to go on, it asks how it went. It shows the recap, the decisions and the action items, then keeps them with your Allow (`meeting_save`, `meetings.json`). Your own action items with a date become reminders, at 09:00 that day. For someone else's, it can wait on their mail with a follow-up, or draft the recap to send, when you ask.
+
+About 5 to 60 minutes after a meeting with other people ends, one notification asks how it went; tap it to recap. That's at most 3 a day; turn it off by asking the Assistant (`recaps`). "What did we decide with …?" and "what's still open from my meetings?" read the recaps (`meetings`), and "done with the deck" marks an item done (`meeting_action_done`). The weekly review lists open action items.
 
 ## Price watch
 
