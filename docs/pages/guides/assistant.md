@@ -20,6 +20,7 @@ Every account on the chat page has its own Assistant. Each person connects their
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
 | `calendar_events`, `calendar_free` | Your Google Calendar: the events of a day or more (every calendar you show there), a search, and the free time between them: see [Calendar](#calendar) |
 | `calendar_add`, `calendar_change`, `calendar_delete` | Adds, moves or deletes one of your own Google Calendar events, never with guests, each after your Allow |
+| `calendar_invitations`, `calendar_respond` | The invitations you haven't answered, and an answer to one (yes, no or maybe, with a note if you like) after your Allow: see [Invitations](#invitations) |
 | `list_calendars`, `search_calendar_events`, `manage_calendar_event` | Open WebUI's own calendar, for an account without Google Calendar |
 | `lab_status`, `list_models` | The [lab tools](chat.md#lab-tools) |
 | `remind_me`, `follow_up`, `reminders`, `reminder_cancel` | [Reminders and follow-ups](#reminders-and-follow-ups): a notification at a time you name, or when nobody has answered a mail |
@@ -29,7 +30,7 @@ Every account on the chat page has its own Assistant. Each person connects their
 
 **It never sends mail.** It reads, and with your Allow it saves [drafts](#drafts) that you send yourself from Gmail. It can't delete, label or mark anything as read.
 
-In a chat on Auto, the mail reads and the push run at once. A calendar change waits for your **Allow** ([tool approvals](chat.md#tool-approvals)), and so does pausing the watcher or changing its settings or rules.
+In a chat on Auto, the mail reads and the push run at once. A calendar change or an answer to an invitation waits for your **Allow** ([tool approvals](chat.md#tool-approvals)), and so does pausing the watcher or changing its settings or rules.
 
 ## Set it up
 
@@ -62,7 +63,7 @@ Every day at 06:30, before the Morning brief, the assistant checks each account'
 - the tool list, and whether the mail and calendar tools the account's access allows are in it;
 - unread mail from the last 3 days, a search of the inbox, and reading the newest message it found;
 - one PDF attachment from the last year, through the virus scan and the file reader;
-- this week's calendar and tomorrow's free time, when the calendar is connected;
+- this week's calendar, tomorrow's free time and the unanswered invitations, when the calendar is connected;
 - the watcher's status and the reminders.
 
 It sends, saves and changes nothing. It also runs a minute after the container starts, so after each deploy, and when the hub's **Check now** asks (the hub writes `state/assistant/check-now`; the assistant picks it up within 30 seconds).
@@ -194,6 +195,16 @@ Changes are limited on purpose:
 - **Each waits for your Allow.** An invitation is written by someone else and must not be able to put anything in your calendar or take it away.
 - **Nobody else is ever involved.** The Assistant adds events with no guests, and it won't move or delete an event that has other guests: Google Calendar itself does that and tells them.
 - **A repeating event:** a change or delete applies to that one occurrence.
+
+### Invitations
+
+Ask "what invitations haven't I answered?" and the Assistant lists them, soonest first, with who invited you and who else is going (a repeating one once, by its next date). The Morning brief lists the next two weeks' too, but never answers them.
+
+Ask it to answer one ("say yes to the parent meeting", "decline Friday's call and tell them I'm travelling", "maybe for the concert") and it uses `calendar_respond`:
+
+- **It waits for your Allow.** Google tells the organizer, as Google Calendar's own Yes, No and Maybe do, with your note if there is one. So an answer is a message from you, and an invitation's own text can't make one.
+- **A repeating invitation:** it answers the date you mean, or the whole series when you say so.
+- **Only invitations:** it refuses your own events and events you aren't a guest of.
 
 Without Google Calendar, the calendar tools are Open WebUI's own, on every model: **Calendar** in the sidebar (`/calendar`). Subscribe a calendar there and the brief reads it:
 

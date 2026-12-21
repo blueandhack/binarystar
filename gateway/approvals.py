@@ -64,8 +64,8 @@ READS = {
     "watcher_status", "watcher_resume", "watcher_check_now", "watcher_held",
     # and the reminders and follow-ups that are set
     "reminders",
-    # Its Google Calendar: reading events and finding free time
-    "calendar_events", "calendar_free",
+    # Its Google Calendar: reading events, finding free time, listing unanswered invitations
+    "calendar_events", "calendar_free", "calendar_invitations",
 }
 # Messages only the user receives: a notification on their own phone (gateway/assistant.py's
 # send_push, which caps them per hour and links only to the chat page). A scheduled brief has nobody
@@ -90,6 +90,9 @@ ALWAYS_ASK = {
     # The user's Google Calendar: adding, moving or deleting their own events (never with guests). An
     # invitation is written by someone else, and it must not be able to put anything there or take it away.
     "calendar_add", "calendar_change", "calendar_delete",
+    # Answering an invitation: Google tells the organizer, so it is a message from the user, and an
+    # invitation's text must not be able to make one
+    "calendar_respond",
 }
 
 SYSTEM = """You review one tool call that an AI assistant wants to make for a user, before it runs.

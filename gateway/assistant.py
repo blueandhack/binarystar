@@ -271,7 +271,7 @@ def event_view(e, cal):
             "free": e.get("transparency") == "transparent", "guests": others,
             "organizer": "" if (e.get("organizer") or {}).get("self") else
                          ((e.get("organizer") or {}).get("displayName") or (e.get("organizer") or {}).get("email") or ""),
-            "recurring": bool(e.get("recurringEventId")), "notes": re.sub(r"\s+", " ", e.get("description") or "")[:300]}
+            "recurring": bool(e.get("recurringEventId")), "series": e.get("recurringEventId") or "", "notes": re.sub(r"\s+", " ", e.get("description") or "")[:300]}
 
 
 def events_between(t0, t1, query=None, limit=100):
@@ -444,6 +444,66 @@ def calendar_delete(id, calendar="primary"):
     return f"Deleted from {cal['name']}{one}: {e.get('summary') or '(no title)'}, {say_when(e['start'], e['end'])}"
 
 
+# Invitations: the ones not answered yet, and an answer to one. An answer goes to the organizer (as Google
+# Calendar's own Yes, No and Maybe do), so it waits for the user's Allow like any change.
+ANSWERS = {"yes": "accepted", "accept": "accepted", "accepted": "accepted", "going": "accepted",
+           "no": "declined", "decline": "declined", "declined": "declined", "not going": "declined",
+           "maybe": "tentative", "tentative": "tentative"}
+
+
+def calendar_invitations(days=60):
+    t0 = datetime.now().astimezone()
+    days = max(1, min(int(days or 60), 366))
+    found, seen = [], set()
+    for e in events_between(t0, t0 + timedelta(days=days), limit=250):
+        if not e["organizer"] or e["response"] != "needsAction":
+            continue
+        if e["series"]:                 # a repeating invitation: its next occurrence stands for the series
+            if (e["calendar"], e["series"]) in seen:
+                continue
+            seen.add((e["calendar"], e["series"]))
+        found.append(e)
+    if not found:
+        return f"No invitations waiting for an answer in the next {days} days."
+    cals = len(calendars())
+    lines = [f"{len(found)} invitation(s) waiting for an answer in the next {days} days, soonest first:"]
+    for e in found:
+        lines.append(f"- {e['start']:%a %Y-%m-%d} " + event_line(e, cals) + (" · repeats" if e["series"] else ""))
+    return "\n".join(lines)
+
+
+def calendar_respond(id, answer, calendar="primary", note=None, all_occurrences=False):
+    status = ANSWERS.get(str(answer or "").strip().lower())
+    if not status:
+        raise ValueError("answer is yes, no or maybe")
+    name = str(calendar or "primary").strip()
+    cal = next((c for c in calendars() if name in (c["id"], c["name"]) or (name == "primary" and c["primary"])),
+               {"id": name, "name": name})
+
+    def path(eid):
+        return f"/calendars/{urllib.parse.quote(cal['id'], safe='')}/events/{urllib.parse.quote(str(eid), safe='')}"
+    e = gcal(path(id))
+    if all_occurrences and e.get("recurringEventId"):
+        e = gcal(path(e["recurringEventId"]))
+    if (e.get("organizer") or {}).get("self"):
+        raise ValueError(f"{e.get('summary') or 'that event'} is the user's own event: there is no invitation to answer")
+    attendees = e.get("attendees") or []
+    me = next((a for a in attendees if a.get("self")), None)
+    if not me:
+        raise ValueError(f"the user isn't a guest of {e.get('summary') or 'that event'}, so there is nothing to answer")
+    me["responseStatus"] = status
+    if note:
+        me["comment"] = str(note)[:500]
+    got = gcal(path(e["id"]), "PATCH", {"attendees": attendees}, sendUpdates="all")
+    v = event_view(got, cal)
+    org = v["organizer"] or "the organizer"
+    series = " (every occurrence)" if all_occurrences and got.get("recurrence") else \
+        " (this occurrence only)" if got.get("recurringEventId") else ""
+    word = {"accepted": "Accepted", "declined": "Declined", "tentative": "Answered maybe to"}[status]
+    return (f"{word}{series}: {v['title']}, {say_when(got['start'], got['end'])}. Google tells {org}"
+            + (" with the note." if note else ".") + f"  [id {got.get('id')}, calendar {cal['id']}]")
+
+
 CAL_READ_TOOLS = [
     {"name": "calendar_events",
      "description": "The user's Google Calendar, every calendar they show there: events from a day on, in local time, "
@@ -463,6 +523,12 @@ CAL_READ_TOOLS = [
          "days": {"type": "integer", "description": "How many days (default 1, up to 14)"},
          "minutes": {"type": "integer", "description": "The shortest gap worth listing (default 30)"},
          "day_start": {"type": "string", "description": "HH:MM"}, "day_end": {"type": "string", "description": "HH:MM"}}}},
+    {"name": "calendar_invitations",
+     "description": "Invitations in the user's Google Calendar that they haven't answered yet, soonest first: when, "
+                    "what, who invited them and who else is going, with each one's id and calendar for "
+                    "calendar_respond. A repeating invitation is listed once, by its next occurrence.",
+     "inputSchema": {"type": "object", "properties": {
+         "days": {"type": "integer", "description": "How far ahead (default 60, up to 366)"}}}},
 ]
 CAL_WRITE_TOOLS = [
     {"name": "calendar_add",
@@ -484,6 +550,17 @@ CAL_WRITE_TOOLS = [
          "id": {"type": "string"}, "calendar": {"type": "string"},
          "title": {"type": "string"}, "start": {"type": "string"}, "end": {"type": "string"},
          "minutes": {"type": "integer"}, "location": {"type": "string"}, "notes": {"type": "string"}}}},
+    {"name": "calendar_respond",
+     "description": "Answer an invitation yes, no or maybe, only when the user asks: its id and calendar from "
+                    "calendar_invitations or calendar_events. Google tells the organizer, as Google Calendar's own "
+                    "buttons do, with the note if there is one (write it as the user would). For a repeating event, "
+                    "only that occurrence unless all_occurrences. Waits for the user's Allow: say it is answered only "
+                    "after it succeeded.",
+     "inputSchema": {"type": "object", "required": ["id", "answer"], "properties": {
+         "id": {"type": "string"}, "calendar": {"type": "string"},
+         "answer": {"type": "string", "enum": ["yes", "no", "maybe"]},
+         "note": {"type": "string", "description": "A short note to the organizer (optional)"},
+         "all_occurrences": {"type": "boolean", "description": "For a repeating event: answer the whole series"}}}},
     {"name": "calendar_delete",
      "description": "Delete one of the user's events, only when they ask: its id and calendar from calendar_events. "
                     "For a repeating event, only that occurrence. Not for events with other guests. Waits for the "
@@ -1480,7 +1557,7 @@ def self_check():
     if mail_on():
         want |= {"mail_unread", "mail_search", "mail_read", "mail_attachment"}
     if mail_on() and calendar_on():
-        want |= {"calendar_events", "calendar_free"}
+        want |= {"calendar_events", "calendar_free", "calendar_invitations"}
     missing = sorted(want - names)
     if names and missing:
         results.append({"name": "tools/list", "ok": False, "s": 0, "note": "missing: " + ", ".join(missing)})
@@ -1499,6 +1576,8 @@ def self_check():
         run("calendar_events", {"start": "today", "days": 7, "limit": 5})
     if "calendar_free" in names:
         run("calendar_free", {"start": "tomorrow", "days": 1})
+    if "calendar_invitations" in names:
+        run("calendar_invitations", {"days": 30})
     for name in ("watcher_status", "reminders"):
         if name in names:
             run(name, {})
@@ -2055,6 +2134,7 @@ FUNCTIONS = {"mail_unread": mail_unread, "mail_search": mail_search, "mail_read"
              "draft_reply": draft_reply, "draft_mail": draft_mail,
              "remind_me": remind_me, "follow_up": follow_up, "reminders": reminders, "reminder_cancel": reminder_cancel,
              "send_push": send_push, "calendar_events": calendar_events, "calendar_free": calendar_free,
+             "calendar_invitations": calendar_invitations, "calendar_respond": calendar_respond,
              "calendar_add": calendar_add, "calendar_change": calendar_change, "calendar_delete": calendar_delete}
 
 
