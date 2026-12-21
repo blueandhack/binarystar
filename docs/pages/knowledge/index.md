@@ -28,6 +28,7 @@ For a single PC, check [which models fit together in 128 GB](../architecture/mem
 - [Compare edit times](edits.md) when a model returns a whole file after a small change.
 - Compare the Qwen4 variants for [Pi](pi.md), [Swift](swift.md) and [ThinkingCap](thinkingcap.md), or read the tests of [uncensored models](uncensored.md).
 - See how [DeepSeek V4.1 Flash](deepseek.md) runs across both boxes, and why cluster mode limits its speculation.
+- See how [Mistral 5 Nano](nemochonk.md) scores like DeepSeek on one box, and how fast it writes.
 
 ## Media
 

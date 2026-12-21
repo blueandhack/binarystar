@@ -1181,6 +1181,7 @@ ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;ma
   <tr><th>For</th><th>Model id</th><th>Box</th><th>Why</th></tr>
   <tr><td>Agents, coding, everyday chat</td><td><code>qwen4-35b-a3b</code></td><td>castor</td><td>The first choice. ~160 tok/s, answers start at once, 1M context, reads images, reliable tool calls.</td></tr>
   <tr><td>Everyday, with shorter thinking (on trial)</td><td><code>qwen4-35b-thinkingcap</code></td><td>castor</td><td>The same Qwen4 tuned to stop thinking sooner on hard questions: as accurate as <code>qwen4-35b-a3b</code> in our tests, with about half the thinking on the hardest. ~165 tok/s, 1M context, reads images. Built here; published as <a href="https://huggingface.co/blueandhack/halogen-thinkingcap-qwen4-35b-a3b" target="_blank" rel="noopener">halogen-thinkingcap-qwen4-35b-a3b</a>.</td></tr>
+  <tr><td>Careful answers on castor alone</td><td><code>nemochonk-nano-95b</code></td><td>castor</td><td>Mistral 5 Nano 95B: as accurate as DeepSeek in our tests, at ~43 tok/s. Always thinks a little and longer than <code>qwen4-35b-a3b</code>; <code>reasoning_effort</code> takes only <code>low</code>, <code>high</code> or <code>max</code>. 256k context, reads images.</td></tr>
   <tr><td>Hard problems</td><td><code>qwen3.8-flash-next</code></td><td>castor</td><td>A bigger, smarter model at ~100 tok/s. Takes all of castor; the first request waits ~45 s.</td></tr>
   <tr><td>A whole codebase or book in one prompt</td><td><code>qwen3.8-flash-next-1m</code></td><td>castor</td><td>Flash-Next stretched to 1M tokens. Slightly worse on short prompts, so use it only for long ones. <code>qwen4-35b-a3b</code> also takes 1M and reads faster.</td></tr>
   <tr><td>Chat while castor is busy</td><td><code>qwen4-35b-a3b-pollux</code></td><td>pollux</td><td>The same Qwen4, always on pollux. <code>qwen4-35b-a3b</code> already moves here by itself while castor's copy is answering; use this id to keep an agent on pollux.</td></tr>
@@ -1194,7 +1195,7 @@ ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;ma
   <tr><td>The Pi coding agent, while castor is busy</td><td><code>qwen4-35b-pi-pollux</code>, <code>qwen4-35b-pi-uncensored-pollux</code></td><td>pollux</td><td>The same two Pi-tuned Qwen4s on pollux. Only one Qwen4 fits on pollux at a time, so one unloads the other.</td></tr>
   <tr><td>Search and RAG</td><td><code>qwen3-embedding-0.6b</code></td><td>pollux</td><td>Embeddings only (<code>/v1/embeddings</code>). Always loaded.</td></tr>
  </table>
- <p class="gnote">Most models think briefly before answering (<code>qwen4-35b</code> does not unless the request sends <code>"enable_thinking": true</code>). Sending <code>"reasoning_effort": "none"</code> turns thinking off on every model here, which is fastest for routine edits; <code>"high"</code> asks for more. Speeds are for one request at a time; the hub's Models section shows what is loaded right now.</p>
+ <p class="gnote">Most models think briefly before answering (<code>qwen4-35b</code> does not unless the request sends <code>"enable_thinking": true</code>). Sending <code>"reasoning_effort": "none"</code> turns thinking off on every model here but <code>nemochonk-nano-95b</code> (which still thinks a little), and is fastest for routine edits; <code>"high"</code> asks for more. Speeds are for one request at a time; the hub's Models section shows what is loaded right now.</p>
 </div>
 <div class="gpane" id="g-new" hidden>
  <p class="gintro">Paste a Hugging Face link above and the page tags each version as fitting one box, needing cluster mode, or too big. What else decides whether a model is worth the download:</p>
@@ -1454,6 +1455,7 @@ const GM=[
  {id:'qwen3.8-flash-next',name:'Qwen3.8 Flash-Next',ctx:262144,out:32768,think:1},
  {id:'qwen3.8-flash-next-1m',name:'Qwen3.8 Flash-Next 1M',ctx:1048576,out:32768,think:1},
  {id:'qwen4-35b-a3b-pollux',name:'Qwen4 35B (pollux)',ctx:1048576,out:32768,think:1,img:1},
+ {id:'nemochonk-nano-95b',name:'Mistral 5 Nano 95B',ctx:262144,out:32768,img:1},
  {id:'gpt-oss-120b',name:'gpt-oss 120B',ctx:131072,out:32768,think:1},
  {id:'qwen4-35b',name:'Qwen4 35B uncensored',ctx:1048576,out:32768,think:1,img:1},
  {id:'qwen4-35b-pollux',name:'Qwen4 35B uncensored (pollux)',ctx:1048576,out:32768,think:1,img:1},

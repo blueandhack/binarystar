@@ -226,6 +226,29 @@ models:
     checkEndpoint: /v1/models
     unloadTimeout: 60
 
+  nemochonk-nano-95b:
+    name: "Careful: Mistral 5 Nano 95B"
+    description: "Mistral and NVIDIA's 95B model (NemoChonk Nano): as accurate as DeepSeek in our tests, on castor alone. ~43 tok/s, always thinks a little and longer than Everyday. 256k context, reads images."
+    capabilities:
+      context: 262144
+      in: [text, image]
+      tools: true
+    # mistralai/NemoChonk-Nano-95B-A7B-Preview (95B, 6.7B active, Apache-2.0), unsloth UD-Q4_K_XL with
+    # its vision file and its draft head (MTP), which unsloth ships as a separate file: the main GGUF has
+    # none, so -md loads it. Tested 2026-12-21 (docs/pages/knowledge/nemochonk.md): MMLU-Pro 99/120,
+    # HumanEval 60/60 (stock Qwen4 100/57, DeepSeek cluster mode 100/60); 35 tok/s without the draft
+    # head, 43 with 2 guesses per step, 1 or 3 no better; adding ngram-mod made it swing 33-49, so it
+    # has neither ${fast} nor ${fast-mtp}. Its chat template takes reasoning_effort low, high
+    # (default) or max and answers 400 to anything else but "none"; it cannot turn thinking off.
+    # 256k, not its native 1M: 1M takes 70 GiB, too much to stay loaded beside Everyday (44).
+    capacities: {mem: 64}     # 63.9 GPU at 256k with the vision file and draft head, after one request
+    cmd: |
+      ${server}
+      -m /models/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/UD-Q4_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf
+      --mmproj /models/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/mmproj-F16.gguf
+      -md /models/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf
+      -c 262144 -ub 2048 -b 2048 --spec-type draft-mtp --spec-draft-n-max 2
+
   minimax-m2.5:
     name: "Agent: MiniMax M2.5 230B"
     description: "Large agent model that thinks before answering. The slowest here (~30 tok/s); 32k context."
@@ -250,7 +273,8 @@ models:
 # memory"). Each model declares its size in GiB (capacities.mem). Any set of models whose sizes add
 # up to at most the pool stays loaded together. A model that doesn't fit unloads the cheapest set of idle models (lowest summed
 # evict_cost, then the fewest); a request waits rather than unload a model that is still answering.
-# Two Qwen4s fit together (88) and three don't (132); Flash-Next and MiniMax need castor to themselves.
+# Two Qwen4s fit together (88) and three don't (132); Mistral 5 Nano (64) fits beside one Qwen4 (108);
+# Flash-Next and MiniMax need castor to themselves.
 # The Qwen4s run with an 8-bit context cache ("kv8", llm/halogen/ctl.py), 44 each: at full precision
 # (54 each, 108) two left castor too little memory for their lookup tables, and on 2026-12-14 the kernel
 # stalled compacting memory until Halogen stopped answering (docs: Design decisions).

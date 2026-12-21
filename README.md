@@ -57,7 +57,7 @@ From the Mac or either box, run `./host/status.py --watch` to check both hosts e
 | Operations | [Hub](docs/pages/guides/hub.md) · [NAS storage](docs/pages/operations/storage.md) · [Backups](docs/pages/operations/backups.md) · [Updates and vulnerabilities](docs/pages/operations/updates.md) |
 | Reference | [Commands](docs/pages/reference/commands.md) · [Configuration](docs/pages/reference/settings.md) · [Endpoints](docs/pages/reference/endpoints.md) |
 | Benchmarks | [Speed](docs/pages/knowledge/speed.md) · [Edits](docs/pages/knowledge/edits.md) · [Engines](docs/pages/knowledge/engines.md) · [Images](docs/pages/knowledge/image-tests.md) · [Video](docs/pages/knowledge/video-tests.md) · [Music](docs/pages/knowledge/ace-music.md) |
-| Engineering notes | [Design decisions](docs/pages/knowledge/decisions.md) · [Uncensored models](docs/pages/knowledge/uncensored.md) · [Pi-adapted Qwen4](docs/pages/knowledge/pi.md) · [Swift](docs/pages/knowledge/swift.md) · [ThinkingCap](docs/pages/knowledge/thinkingcap.md) · [Experiments](docs/pages/knowledge/experiments.md) |
+| Engineering notes | [Design decisions](docs/pages/knowledge/decisions.md) · [Uncensored models](docs/pages/knowledge/uncensored.md) · [Pi-adapted Qwen4](docs/pages/knowledge/pi.md) · [Swift](docs/pages/knowledge/swift.md) · [ThinkingCap](docs/pages/knowledge/thinkingcap.md) · [Mistral 5 Nano](docs/pages/knowledge/nemochonk.md) · [Experiments](docs/pages/knowledge/experiments.md) |
 
 ## Preview the docs
 

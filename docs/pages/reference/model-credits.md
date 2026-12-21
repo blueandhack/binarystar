@@ -19,6 +19,7 @@ Use the API ID from [Choosing a model](../guides/choosing.md) to find the origin
 | `qwen4-35b-pi` and `qwen4-35b-pi-uncensored` | [harness-hub’s Pi adapter](https://huggingface.co/harness-hub/Qwen4-35B-A3B-pi-adapted) for Qwen4. The second build also includes SC117’s changes. See the [Pi adapter tests](../knowledge/pi.md). |
 | `qwen4-35b` | [SC117’s Qwen4 variant](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF) · [Binary Star’s Halogen conversion](https://huggingface.co/blueandhack/Qwen4-35B-A3B-abliterated-hgn) |
 | `qwen4-35b-cyber` | [sergiogmn’s Qwen4 Cyber](https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF) · [Binary Star’s Halogen conversion](https://huggingface.co/blueandhack/Qwen4-35B-A3B-Cyber-Halogen) |
+| `nemochonk-nano-95b` | [Mistral 5 Nano Preview (NemoChonk 95B)](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) · [unsloth’s GGUF files](https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF) · [test results](../knowledge/nemochonk.md) |
 | `qwen3.8-flash-next` and `qwen3.8-flash-next-1m` | [Qwen3.8 Flash-Next](https://huggingface.co/Qwen/Qwen3.8-Flash-Next) · [Peonist’s Halogen files](https://huggingface.co/peonist-ai/halogen-qwen3.8-flash-next) with two context settings |
 | `qwen3.8-flash-next-uncensored` | [SC117’s GGUF variant](https://huggingface.co/SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF) |
 | `gpt-oss-120b` | [OpenAI’s gpt-oss-120b](https://huggingface.co/openai/gpt-oss-120b) · [ggml-org’s MXFP4 GGUF](https://huggingface.co/ggml-org/gpt-oss-120b-GGUF) |
