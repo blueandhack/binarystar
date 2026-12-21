@@ -36,6 +36,11 @@
   });
   const takeOff = test => { if (chips) chips.remove(ch => ch.id.startsWith('ref:') && test(chips.info(ch.id), ch)); tags(); };
   const thumb = rel => `${API}/files/${rel.split('/').map(encodeURIComponent).join('/')}`;
+  // Binary Star's words in the page's language (lang.js), and the server's collection and category
+  // names in it (bstarWord). An entry's own name and description stay as the collection has them,
+  // and so does a chip's label ("Outfit · …"), which image-chips.js reads and the model gets.
+  const T = (en, hans, hant) => (window.bstarT ? window.bstarT(en, hans, hant) : en);
+  const word = w => (window.bstarWord ? window.bstarWord(w) : w);
 
 
   const css = document.createElement('style');
@@ -120,10 +125,10 @@
       d.innerHTML = '<img alt=""><span style="font:500 10.5px/1 var(--font-mono,monospace);letter-spacing:.09em;' +
         'text-transform:uppercase"></span><b></b><button type="button">×</button>';
       d.querySelector('img').src = chips.thumb(r.chip);
-      d.querySelector('span').textContent = r.kind;
+      d.querySelector('span').textContent = word(r.kind);
       d.querySelector('b').textContent = r.n;
-      d.title = 'Drag into the message to place it there';
-      d.querySelector('button').setAttribute('aria-label', `Take off the reference ${r.n}`);
+      d.title = T('Drag into the message to place it there', '拖进消息里，放在那个位置', '拖進訊息裡，放在那個位置');
+      d.querySelector('button').setAttribute('aria-label', T(`Take off the reference ${r.n}`, `移除参考图 ${r.n}`, `移除參考圖 ${r.n}`));
       d.querySelector('button').onclick = () => takeOff((i, ch) => ch.id === r.chip);
       chips.dragSource(d, r.chip, r.label);
       t.append(d);
@@ -139,13 +144,18 @@
     sheet.id = 'bstar-ref-sheet';
     sheet.innerHTML =
       '<section role="dialog" aria-modal="true" aria-labelledby="bstar-ref-title">' +
-      '<header><h2 id="bstar-ref-title">References</h2><span class="br-note">Choose up to 3 (an outfit, face, ' +
-      'hairstyle, expression, scene, light, prop, piece of furniture or pose) for your next picture, then say ' +
-      'what to do with them: "dress the fox in this outfit", "draw the fox in this pose". Image must be on.</span>' +
-      '<button type="button" data-nsfw class="br-tag" hidden aria-pressed="false" title="Admins: also show NSFW outfits and ' +
-      'poses">NSFW</button><button type="button" data-close>Close</button></header>' +
-      '<div class="br-row" role="toolbar" aria-label="Collections" data-colls></div>' +
-      '<div class="br-row" role="toolbar" aria-label="Categories" data-cats></div>' +
+      `<header><h2 id="bstar-ref-title">${T('References', '参考图', '參考圖')}</h2><span class="br-note">` +
+      T('Choose up to 3 (an outfit, face, hairstyle, expression, scene, light, prop, piece of furniture or pose) for ' +
+        'your next picture, then say what to do with them: "dress the fox in this outfit", "draw the fox in this pose". ' +
+        'Image must be on.',
+        '为下一张图片选最多 3 个（服装、面孔、发型、表情、场景、光线、道具、家具或姿势），再说要怎么用：' +
+        '“给狐狸穿上这套衣服”“把狐狸画成这个姿势”。需要打开“图片”。',
+        '為下一張圖片選最多 3 個（服裝、臉孔、髮型、表情、場景、光線、道具、家具或姿勢），再說要怎麼用：' +
+        '「給狐狸穿上這套衣服」「把狐狸畫成這個姿勢」。需要開啟「圖片」。') + '</span>' +
+      `<button type="button" data-nsfw class="br-tag" hidden aria-pressed="false" title="${T('Admins: also show NSFW outfits and poses', '管理员：同时显示 NSFW 服装和姿势', '管理員：同時顯示 NSFW 服裝和姿勢')}">NSFW</button>` +
+      `<button type="button" data-close>${T('Close', '关闭', '關閉')}</button></header>` +
+      `<div class="br-row" role="toolbar" aria-label="${T('Collections', '合集', '合集')}" data-colls></div>` +
+      `<div class="br-row" role="toolbar" aria-label="${T('Categories', '分类', '分類')}" data-cats></div>` +
       '<div class="br-body"><div class="br-grid" role="list"></div><aside hidden aria-live="polite"></aside></div>' +
       '<footer><span class="br-tag" data-count></span><span class="br-tag" data-attached></span></footer></section>';
     document.body.append(sheet);
@@ -172,7 +182,7 @@
 
     const attachedText = () => {
       const n = pending().length;
-      q('[data-attached]').textContent = n ? `${n} of ${MAX} in your message` : '';
+      q('[data-attached]').textContent = n ? T(`${n} of ${MAX} in your message`, `消息里已有 ${n}/${MAX}`, `訊息裡已有 ${n}/${MAX}`) : '';
     };
 
     function show(entry) {
@@ -181,7 +191,7 @@
       aside.hidden = false;
       // The button before the description, which can be long: it stays in sight without scrolling.
       aside.innerHTML = '<img alt=""><h3></h3><div class="br-views"></div>' +
-        '<button type="button" data-attach>Put in message</button><p data-status></p><p data-desc></p>';
+        `<button type="button" data-attach>${T('Put in message', '放进消息', '放進訊息')}</button><p data-status></p><p data-desc></p>`;
       const img = aside.querySelector('img'), views = aside.querySelector('.br-views');
       const status = aside.querySelector('[data-status]'), attach = aside.querySelector('[data-attach]');
       aside.querySelector('h3').textContent = entry.n;
@@ -194,7 +204,7 @@
         entry.a.forEach((a, k) => {
           const b = document.createElement('button');
           b.type = 'button'; b.dataset.v = k; b.className = 'br-tag';
-          b.textContent = a.l || `View ${k + 1}`;
+          b.textContent = a.l || T(`View ${k + 1}`, `视角 ${k + 1}`, `視角 ${k + 1}`);
           b.onclick = () => { view = k; paintView(); };
           views.append(b);
         });
@@ -204,16 +214,23 @@
       attach.onclick = () => {
         const list = pending();
         if (list.some(r => r.c === coll.id && r.id === entry.id && r.v === view)) {
-          status.textContent = 'Already in the message.'; return;
+          status.textContent = T('Already in the message.', '已经在消息里了。', '已經在訊息裡了。'); return;
         }
-        if (list.length >= MAX) { status.textContent = `${MAX} at most: take one off above the message box first.`; return; }
+        if (list.length >= MAX) {
+          status.textContent = T(`${MAX} at most: take one off above the message box first.`,
+            `最多 ${MAX} 个：先在输入框上方移除一个。`, `最多 ${MAX} 個：先在輸入框上方移除一個。`);
+          return;
+        }
         const kind = coll.kind.charAt(0).toUpperCase() + coll.kind.slice(1);
         if (!chips || !chips.insert(`ref:${coll.id}/${entry.id}/${view}${entry.x ? '!' : ''}`, `${kind} · ${entry.n}`)) {
-          status.textContent = 'Open a chat first: the reference goes into its message box.'; return;
+          status.textContent = T('Open a chat first: the reference goes into its message box.',
+            '先打开一个对话：参考图会放进它的输入框。', '先開啟一個對話：參考圖會放進它的輸入框。'); return;
         }
         tags();
-        status.textContent = 'Put in your message where the cursor was. Drag its tag above the message box to move it. ' +
-          'Turn on Image, then say what to do with it.';
+        status.textContent = T('Put in your message where the cursor was. Drag its tag above the message box to move it. ' +
+          'Turn on Image, then say what to do with it.',
+          '已放进消息里光标所在的位置。拖动输入框上方的标签可以移动它。打开“图片”，再说要怎么用。',
+          '已放進訊息裡游標所在的位置。拖曳輸入框上方的標籤可以移動它。開啟「圖片」，再說要怎麼用。');
         attachedText();
       };
     }
@@ -238,11 +255,15 @@
       if (!list.length) {
         const d = document.createElement('div');
         d.className = 'br-empty';
-        d.textContent = items.length ? 'Nothing by that name.' : 'No references on this box yet (models/pull.sh references).';
+        d.textContent = items.length ? T('Nothing by that name.', '没有叫这个名字的。', '沒有叫這個名字的。')
+          : T('No references on this box yet (models/pull.sh references).', '这台机器上还没有参考图（models/pull.sh references）。',
+            '這台機器上還沒有參考圖（models/pull.sh references）。');
         grid.append(d);
       }
       q('[data-count]').textContent = list.length > shown.length
-        ? `${shown.length} of ${list.length} shown · search to narrow` : `${list.length} of ${items.length}`;
+        ? T(`${shown.length} of ${list.length} shown · search to narrow`, `显示 ${shown.length}/${list.length} · 搜索可缩小范围`,
+            `顯示 ${shown.length}/${list.length} · 搜尋可縮小範圍`)
+        : T(`${list.length} of ${items.length}`, `${list.length}/${items.length}`, `${list.length}/${items.length}`);
       for (const b of catsRow.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.cat === cat);
     }
 
@@ -259,12 +280,12 @@
       if (coll !== c) return;
       catsRow.replaceChildren(...['All', ...(c.categories || []), ...(on ? c.nsfw_categories || [] : [])].map(name => {
         const b = document.createElement('button');
-        b.type = 'button'; b.dataset.cat = name; b.className = 'br-tag'; b.textContent = name;
+        b.type = 'button'; b.dataset.cat = name; b.className = 'br-tag'; b.textContent = name === 'All' ? T('All', '全部', '全部') : word(name);
         b.onclick = () => { cat = name; draw(); };
         return b;
       }));
       const search = document.createElement('input');
-      search.type = 'search'; search.placeholder = `Search ${c.name.toLowerCase()}`;
+      search.type = 'search'; search.placeholder = T(`Search ${c.name.toLowerCase()}`, `搜索${word(c.name)}`, `搜尋${word(c.name)}`);
       search.setAttribute('aria-label', search.placeholder);
       search.value = query;
       search.oninput = () => { query = search.value; draw(); };
@@ -280,7 +301,7 @@
         const b = document.createElement('button');
         b.type = 'button'; b.dataset.coll = c.id; b.className = 'br-tag';
         b.innerHTML = '<span></span><small></small>';
-        b.firstChild.textContent = c.name;
+        b.firstChild.textContent = word(c.name);
         b.lastChild.textContent = c.count + (on ? c.nsfw_count || 0 : 0);
         b.onclick = () => pick(c);
         return b;
@@ -326,7 +347,7 @@
       '<div class="flex flex-1 gap-2 items-center truncate">' +
       '<div class="shrink-0" style="display:flex"><svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true" ' +
       'fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="3.5" width="7" height="9"/>' +
-      '<path d="M5.5 1.5h7v9"/></svg></div><div class="truncate">References</div></div>';
+      `<path d="M5.5 1.5h7v9"/></svg></div><div class="truncate">${T('References', '参考图', '參考圖')}</div></div>`;
     const open = e => {
       e.preventDefault();
       e.stopPropagation();
@@ -339,8 +360,8 @@
   }
 
   function place() {
-    const pick = [...document.querySelectorAll('button[role="menuitem"][aria-label]')]
-      .find(b => /image/i.test(b.getAttribute('aria-label')));
+    // Image's model button, by a selector, so the build adds its Chinese names (locale_labels.py)
+    const pick = document.querySelector('button[role="menuitem"][aria-label="Choose image model"]');
     const imageRow = pick && pick.closest('[role="presentation"]');
     const item = imageRow && imageRow.parentElement;
     const ours = document.getElementById('bstar-image-refs');

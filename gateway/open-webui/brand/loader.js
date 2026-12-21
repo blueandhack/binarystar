@@ -38,9 +38,9 @@
    model's chevron, so it moves with the box instead of chasing it. TURN OFF and CONFIRM OFF take
    the same width.
 
-   It speaks the page's language: Simplified Chinese when Open WebUI is set to zh-CN, Traditional
-   for zh-TW or zh-HK (Open WebUI's language: <html lang>), English otherwise; country names come
-   from the browser's own (Intl.DisplayNames). */
+   It speaks the page's language (lang.js): Simplified Chinese when Open WebUI is set to zh-CN,
+   Traditional for zh-TW or zh-HK, English otherwise; country names come from the browser's own
+   (Intl.DisplayNames). */
 (() => {
   const RED = 'var(--bstar-red,#BC2408)';   // custom.css: the fault colour of the palette in use
   const KEY = 'bstar-vpn-switching';       // sessionStorage: {want, at, until}, so a reload keeps it
@@ -51,18 +51,9 @@
   const PHONE = matchMedia('(max-width: 767px)');
   const TOUCH = matchMedia('(pointer: coarse)');
 
-  // The words, in the page's language. Each tool, state and sentence once per language; the
-  // Traditional text uses the words Taiwan uses (網路, 伺服器, 連線).
-  // Until Open WebUI has loaded its language the page says lang="en" (index.html), so the badge
-  // reads the choice where Open WebUI keeps it (localStorage "locale", else the browser's), and
-  // its first frame is already in the right language.
-  const lang = () => {
-    const set = document.documentElement.lang;
-    let l = set && set !== 'en' ? set : null;
-    try { l ||= localStorage.getItem('locale'); } catch (e) {}
-    l = (l || navigator.language || '').toLowerCase();
-    return l.startsWith('zh') ? (/(tw|hk|mo|hant)/.test(l) ? 'hant' : 'hans') : 'en';
-  };
+  // The words, in the page's language (lang.js). Each tool, state and sentence once per language;
+  // the Traditional text uses the words Taiwan uses (網路, 伺服器, 連線).
+  const lang = () => (window.bstarLang ? window.bstarLang() : 'en');
   const WORDS = {
     en: {
       tool: { search: 'Web search', 'page reading': 'Page reading', code: 'Code' },
@@ -90,50 +81,50 @@
       want: w => w, sep: ' · ', place: (city, land) => [city, land].filter(Boolean).join(', '),
     },
     hans: {
-      tool: { search: '网页搜索', 'page reading': '网页读取', code: '代码执行' },
-      tools: '网页搜索、网页读取和代码执行', Tools: '网页搜索、网页读取和代码执行',
+      tool: { search: '联网搜索', 'page reading': '网页读取', code: '代码执行' },
+      tools: '联网搜索、网页读取和代码执行', Tools: '联网搜索、网页读取和代码执行',
       connected: '已连接', down: '已断开', us: null,
       exits: n => `${n} 个出口`, plusPrivate: ' + 专属出口', privateDown: '专属出口已断开', privateExit: '专属出口',
       off: 'VPN 已关闭', downLabel: 'VPN 未连接', switching: w => `正在${w}…`,
       sites: (n, names) => `${n} 个网站` + (names.length ? '：' + names.join('、') : ''),
       pxUp: x => `列表中的网站改走你自己的服务器（${x}）；某个网站拦截 NordVPN 时，模型会把它加进列表。`,
       pxDown: x => `专属出口已断开：恢复之前无法访问它的网站（${x}）；这些网站不会改走 NordVPN 或家庭网络。`,
-      offNote: 'VPN 已关闭：网页搜索、网页读取和代码执行使用家庭网络。',
+      offNote: 'VPN 已关闭：联网搜索、网页读取和代码执行使用家庭网络。',
       onNote: '每个工具各走一台 NordVPN 服务器，每 1–3 小时更换一次。',
-      onSheet: '网页搜索、网页读取和代码执行各走一台 NordVPN 服务器，每 1–3 小时更换一次。',
+      onSheet: '联网搜索、网页读取和代码执行各走一台 NordVPN 服务器，每 1–3 小时更换一次。',
       downNote: list => `VPN 已开启，但${list || '一条隧道'}未连接：连上之前会暂停，不会改走家庭网络。`,
       downSheet: list => `${list || '一条隧道'}未连接：连上之前会暂停，不会改走家庭网络。`,
       listCase: t => t, join: a => a.join('、'),
-      turning: w => `正在${w} VPN。网页搜索、网页读取和代码执行将在 10–30 秒后恢复，聊天不受影响。`,
-      back: '网页搜索、网页读取和代码执行将在 10–30 秒后恢复，聊天不受影响。',
+      turning: w => `正在${w} VPN。联网搜索、网页读取和代码执行将在 10–30 秒后恢复，聊天不受影响。`,
+      back: '联网搜索、网页读取和代码执行将在 10–30 秒后恢复，聊天不受影响。',
       turnOn: '开启', turnOff: '关闭', confirmOff: '确认关闭',
-      onTip: '让网页搜索、网页读取和代码执行重新走 NordVPN。它们会暂停 10–30 秒，聊天不受影响。',
-      offTip: '让网页搜索、网页读取和代码执行改用家庭网络。它们会暂停几秒，聊天不受影响。',
+      onTip: '让联网搜索、网页读取和代码执行重新走 NordVPN。它们会暂停 10–30 秒，聊天不受影响。',
+      offTip: '让联网搜索、网页读取和代码执行改用家庭网络。它们会暂停几秒，聊天不受影响。',
       failed: m => '切换失败：' + m, details: l => l + '：详情',
       state: { on: '已开启', down: '未连接', off: '已关闭', switching: w => `正在${w}…` },
       sheetOn: '开启 VPN', sheetOff: '关闭 VPN', sheetArmed: '再点一次即关闭', close: '完成',
       want: w => w === 'on' ? '开启' : '关闭', sep: ' · ', place: (city, land) => [land, city].filter(Boolean).join(' '),
     },
     hant: {
-      tool: { search: '網頁搜尋', 'page reading': '網頁讀取', code: '程式碼執行' },
-      tools: '網頁搜尋、網頁讀取和程式碼執行', Tools: '網頁搜尋、網頁讀取和程式碼執行',
+      tool: { search: '網路搜尋', 'page reading': '網頁讀取', code: '程式碼執行' },
+      tools: '網路搜尋、網頁讀取和程式碼執行', Tools: '網路搜尋、網頁讀取和程式碼執行',
       connected: '已連線', down: '已中斷', us: null,
       exits: n => `${n} 個出口`, plusPrivate: ' + 專屬出口', privateDown: '專屬出口已中斷', privateExit: '專屬出口',
       off: 'VPN 已關閉', downLabel: 'VPN 未連線', switching: w => `正在${w}…`,
       sites: (n, names) => `${n} 個網站` + (names.length ? '：' + names.join('、') : ''),
       pxUp: x => `清單中的網站改走你自己的伺服器（${x}）；某個網站封鎖 NordVPN 時，模型會把它加進清單。`,
       pxDown: x => `專屬出口已中斷：恢復之前無法連上它的網站（${x}）；這些網站不會改走 NordVPN 或家用網路。`,
-      offNote: 'VPN 已關閉：網頁搜尋、網頁讀取和程式碼執行使用家用網路。',
+      offNote: 'VPN 已關閉：網路搜尋、網頁讀取和程式碼執行使用家用網路。',
       onNote: '每個工具各走一台 NordVPN 伺服器，每 1–3 小時更換一次。',
-      onSheet: '網頁搜尋、網頁讀取和程式碼執行各走一台 NordVPN 伺服器，每 1–3 小時更換一次。',
+      onSheet: '網路搜尋、網頁讀取和程式碼執行各走一台 NordVPN 伺服器，每 1–3 小時更換一次。',
       downNote: list => `VPN 已開啟，但${list || '一條通道'}未連線：連上之前會暫停，不會改走家用網路。`,
       downSheet: list => `${list || '一條通道'}未連線：連上之前會暫停，不會改走家用網路。`,
       listCase: t => t, join: a => a.join('、'),
-      turning: w => `正在${w} VPN。網頁搜尋、網頁讀取和程式碼執行將在 10–30 秒後恢復，聊天不受影響。`,
-      back: '網頁搜尋、網頁讀取和程式碼執行將在 10–30 秒後恢復，聊天不受影響。',
+      turning: w => `正在${w} VPN。網路搜尋、網頁讀取和程式碼執行將在 10–30 秒後恢復，聊天不受影響。`,
+      back: '網路搜尋、網頁讀取和程式碼執行將在 10–30 秒後恢復，聊天不受影響。',
       turnOn: '開啟', turnOff: '關閉', confirmOff: '確認關閉',
-      onTip: '讓網頁搜尋、網頁讀取和程式碼執行重新走 NordVPN。它們會暫停 10–30 秒，聊天不受影響。',
-      offTip: '讓網頁搜尋、網頁讀取和程式碼執行改用家用網路。它們會暫停幾秒，聊天不受影響。',
+      onTip: '讓網路搜尋、網頁讀取和程式碼執行重新走 NordVPN。它們會暫停 10–30 秒，聊天不受影響。',
+      offTip: '讓網路搜尋、網頁讀取和程式碼執行改用家用網路。它們會暫停幾秒，聊天不受影響。',
       failed: m => '切換失敗：' + m, details: l => l + '：詳情',
       state: { on: '已開啟', down: '未連線', off: '已關閉', switching: w => `正在${w}…` },
       sheetOn: '開啟 VPN', sheetOff: '關閉 VPN', sheetArmed: '再點一次即關閉', close: '完成',

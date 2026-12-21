@@ -39,6 +39,10 @@
     refresh();
   }
   const thumb = id => `/api/binarystar/poses/${encodeURIComponent(id)}.webp`;
+  // Binary Star's words in the page's language (lang.js). A chip's label stays English ("Pose · …"):
+  // image-chips.js reads the kind from it, and the model gets it.
+  const T = (en, hans, hant) => (window.bstarT ? window.bstarT(en, hans, hant) : en);
+  const word = w => (window.bstarWord ? window.bstarWord(w) : w);   // a group's name, sent in English
 
 
   const css = document.createElement('style');
@@ -102,16 +106,18 @@
     sheet.id = 'bstar-pose-sheet';
     sheet.innerHTML =
       '<section role="dialog" aria-modal="true" aria-labelledby="bstar-pose-title">' +
-      '<header><h2 id="bstar-pose-title">Pose</h2><span class="bp-note">Puts the character in your picture, ' +
-      'or in the new one, into this pose. For the next picture only.</span>' +
-      '<button type="button" data-make title="Pose a 3D mannequin yourself, starting from the pose chosen">Make a pose</button>' +
-      '<button type="button" data-nsfw class="bp-tag" hidden aria-pressed="false" title="Admins: also show NSFW ' +
-      'poses">NSFW</button>' +
-      '<button type="button" data-close aria-label="Close">Close</button></header>' +
-      '<div class="bp-bar" role="toolbar" aria-label="Groups"></div>' +
+      `<header><h2 id="bstar-pose-title">${T('Pose', '姿势', '姿勢')}</h2><span class="bp-note">` +
+      T('Puts the character in your picture, or in the new one, into this pose. For the next picture only.',
+        '把你图片里（或新图片里）的人物摆成这个姿势。只用于下一张图片。',
+        '把你圖片裡（或新圖片裡）的人物擺成這個姿勢。只用於下一張圖片。') + '</span>' +
+      `<button type="button" data-make title="${T('Pose a 3D mannequin yourself, starting from the pose chosen', '从所选姿势开始，自己摆一个 3D 人偶', '從所選姿勢開始，自己擺一個 3D 人偶')}">` +
+      `${T('Make a pose', '自己摆姿势', '自己擺姿勢')}</button>` +
+      `<button type="button" data-nsfw class="bp-tag" hidden aria-pressed="false" title="${T('Admins: also show NSFW poses', '管理员：同时显示 NSFW 姿势', '管理員：同時顯示 NSFW 姿勢')}">NSFW</button>` +
+      `<button type="button" data-close aria-label="${T('Close', '关闭', '關閉')}">${T('Close', '关闭', '關閉')}</button></header>` +
+      `<div class="bp-bar" role="toolbar" aria-label="${T('Groups', '分组', '分組')}"></div>` +
       '<div class="bp-grid" role="list"></div>' +
       '<footer><span class="bp-tag" data-count></span><button type="button" data-none class="bp-tag" ' +
-      'style="border:0;background:none;color:inherit;cursor:pointer;padding:6px 0">No pose</button></footer></section>';
+      `style="border:0;background:none;color:inherit;cursor:pointer;padding:6px 0">${T('No pose', '不用姿势', '不用姿勢')}</button></footer></section>`;
     document.body.append(sheet);
     const bar = sheet.querySelector('.bp-bar'), grid = sheet.querySelector('.bp-grid');
     const count = sheet.querySelector('[data-count]');
@@ -146,7 +152,7 @@
         b.type = 'button';
         b.setAttribute('role', 'listitem');
         b.setAttribute('aria-pressed', !!now && now.id === p.id);
-        b.title = `${p.name} (${p.group})`;
+        b.title = `${p.name} (${word(p.group)})`;
         b.innerHTML = `<img loading="lazy" decoding="async" alt="" width="192" height="192"><span></span>`;
         b.firstChild.src = thumb(p.id);
         b.lastChild.textContent = p.name;
@@ -156,10 +162,11 @@
       if (!list.length) {
         const e = document.createElement('div');
         e.className = 'bp-empty';
-        e.textContent = index.poses.length ? 'No pose by that name.' : 'No poses on this box yet (models/pull.sh poses).';
+        e.textContent = index.poses.length ? T('No pose by that name.', '没有叫这个名字的姿势。', '沒有叫這個名字的姿勢。')
+          : T('No poses on this box yet (models/pull.sh poses).', '这台机器上还没有姿势（models/pull.sh poses）。', '這台機器上還沒有姿勢（models/pull.sh poses）。');
         grid.append(e);
       }
-      count.textContent = `${list.length} of ${index.poses.length}`;
+      count.textContent = T(`${list.length} of ${index.poses.length}`, `${list.length} / ${index.poses.length}`, `${list.length} / ${index.poses.length}`);
       for (const b of bar.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.group === group);
     }
 
@@ -183,14 +190,14 @@
         b.type = 'button';
         b.dataset.group = g;
         b.className = 'bp-tag';
-        b.textContent = g;
+        b.textContent = g === 'All' ? T('All', '全部', '全部') : word(g);
         b.onclick = () => { group = g; draw(); };
         bar.append(b);
       }
       const search = document.createElement('input');
       search.type = 'search';
-      search.placeholder = 'Search poses';
-      search.setAttribute('aria-label', 'Search poses');
+      search.placeholder = T('Search poses', '搜索姿势', '搜尋姿勢');
+      search.setAttribute('aria-label', search.placeholder);
       search.value = query;
       search.oninput = () => { query = search.value; draw(); };
       bar.append(search);
@@ -211,7 +218,7 @@
     const q = new URLSearchParams({ theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
                                     ...(nsfwOn() ? { nsfw: '1' } : {}), ...(from ? { from } : {}) });
     frame.src = `/api/binarystar/pose-studio?${q}`;
-    frame.title = 'Make a pose';
+    frame.title = T('Make a pose', '自己摆姿势', '自己擺姿勢');
     wrap.append(frame);
     document.body.append(wrap);
     const close = () => {
@@ -227,7 +234,7 @@
       if (e.data.type === 'bstar-pose-made' && typeof e.data.png === 'string' && e.data.png.startsWith('data:image/png;base64,')) {
         const id = chips.made.put(e.data.png, typeof e.data.thumb === 'string' ? e.data.thumb : '');
         close();
-        if (id) choose({ id, name: 'My pose' });
+        if (id) choose({ id, name: T('My pose', '我的姿势', '我的姿勢') });
       }
     };
     window.addEventListener('message', onMessage);
@@ -248,7 +255,7 @@
       '<div class="shrink-0" style="display:flex"><svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true" ' +
       'fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><circle cx="7" cy="2.4" r="1.6"/>' +
       '<path d="M7 4.6v4.2M7 8.8 4.4 13M7 8.8l2.6 4.2M2.6 5.2 7 6.2l4.4-1"/></svg></div>' +
-      '<div class="truncate">Pose <span data-bstar-name class="ms-0.5 text-xs text-base-500"></span></div></div>';
+      `<div class="truncate">${T('Pose', '姿势', '姿勢')} <span data-bstar-name class="ms-0.5 text-xs text-base-500"></span></div></div>`;
     const open = e => {
       e.preventDefault();
       e.stopPropagation();
@@ -264,7 +271,7 @@
 
   function paint(row) {
     const c = chosen();
-    row.querySelector('[data-bstar-name]').textContent = c ? c.name : 'None';
+    row.querySelector('[data-bstar-name]').textContent = c ? c.name : T('None', '无', '無');
   }
 
   // The tag above the message box while a pose waits for the next picture.
@@ -279,22 +286,22 @@
       t.id = 'bstar-pose-tag';
       t.dataset.id = c.id;
       t.innerHTML = '<img alt=""><span class="bp-tag" style="font:500 10.5px/1 var(--font-mono,monospace);' +
-        'letter-spacing:.09em;text-transform:uppercase">Pose</span><b></b><button type="button">×</button>';
+        `letter-spacing:.09em;text-transform:uppercase">${T('Pose', '姿势', '姿勢')}</span><b></b><button type="button">×</button>`;
       t.querySelector('img').src = chips.thumb(c.chip);
       t.querySelector('b').textContent = c.name;
-      t.querySelector('button').setAttribute('aria-label', `Take off the pose ${c.name}`);
+      t.querySelector('button').setAttribute('aria-label', T(`Take off the pose ${c.name}`, `取消姿势 ${c.name}`, `取消姿勢 ${c.name}`));
       t.querySelector('button').onclick = () => choose(null);
       t.querySelector('b').onclick = openSheet;
       t.querySelector('b').style.cursor = 'pointer';
-      t.title = 'Drag into the message to place the pose there';
+      t.title = T('Drag into the message to place the pose there', '拖进消息里，把姿势放在那个位置', '拖進訊息裡，把姿勢放在那個位置');
       chips.dragSource(t, c.chip, `Pose · ${c.name}`);
       box.prepend(t);
     }
   }
 
   function place() {
-    const pick = [...document.querySelectorAll('button[role="menuitem"][aria-label]')]
-      .find(b => /image/i.test(b.getAttribute('aria-label')));
+    // Image's model button, by a selector, so the build adds its Chinese names (locale_labels.py)
+    const pick = document.querySelector('button[role="menuitem"][aria-label="Choose image model"]');
     const imageRow = pick && pick.closest('[role="presentation"]');
     const item = imageRow && imageRow.parentElement;
     const ours = document.getElementById('bstar-image-pose');

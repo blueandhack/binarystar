@@ -13,6 +13,7 @@
    tab: folded, a reply shows only "Follow up" and how many it suggests. */
 (() => {
   const ASK = 'button[aria-label^="Follow up:"]';
+  const T = (en, hans, hant) => (window.bstarT ? window.bstarT(en, hans, hant) : en);   // lang.js
   const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" ' +
     'stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>';
 
@@ -72,8 +73,8 @@
       const edit = document.createElement('button');
       edit.type = 'button';
       edit.className = 'bstar-fu-edit';
-      edit.setAttribute('aria-label', 'Edit before asking: ' + question(row));
-      edit.innerHTML = PEN + '<span>Edit</span>';
+      edit.setAttribute('aria-label', T('Edit before asking: ', '先编辑再提问：', '先編輯再提問：') + question(row));
+      edit.innerHTML = PEN + `<span>${T('Edit', '编辑', '編輯')}</span>`;
       row.appendChild(edit);
     }
     for (const section of sections) {

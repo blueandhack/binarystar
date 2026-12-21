@@ -17,10 +17,14 @@
    groups the menu around these rows: each is set in under its feature and shown only while that
    feature is on. Loaded after loader.js (the image build in gateway/compose.yaml). */
 (() => {
+  const T = (en, hans, hant) => (window.bstarT ? window.bstarT(en, hans, hant) : en);   // lang.js
+  const SHAPE = { Square: ['方形', '方形'], Landscape: ['横向', '橫向'], Portrait: ['纵向', '直向'],
+    Wide: ['宽幅', '寬幅'], Tall: ['长幅', '長幅'] };
+  const shape = n => T(n, ...(SHAPE[n] || [n, n]));
   const MENUS = [
     {
       feature: 'image_generation', id: 'bstar-image-size', key: 'bstar-image-size', what: 'Picture',
-      pick: /image/i,                       // the Image row's model button, "Choose image model"
+      pick: '[aria-label="Choose image model"]',   // the Image row's model button (a selector: locale_labels.py)
       sizes: [
         ['1024x1024', 'Square', '1:1', 1, 1],
         ['1216x832', 'Landscape', '3:2', 3, 2],
@@ -32,7 +36,7 @@
     },
     {
       feature: 'video_generation', id: 'bstar-video-size', key: 'bstar-video-size', what: 'Video',
-      pick: /video/i,                       // "Choose video model"
+      pick: '[aria-label="Choose video model"]',
       sizes: [
         ['480x480', 'Square', '1:1', 1, 1],
         ['576x384', 'Landscape', '3:2', 3, 2],
@@ -76,7 +80,7 @@
 
   function paint(m, row) {
     const c = chosen(m);
-    row.querySelector('[data-bstar-name]').textContent = `${c[1]} ${c[2]}`;
+    row.querySelector('[data-bstar-name]').textContent = `${shape(c[1])} ${c[2]}`;
     for (const b of row.querySelectorAll('button[data-size]')) {
       const on = b.dataset.size === c[0];
       b.setAttribute('aria-checked', on);
@@ -90,11 +94,11 @@
     row.id = m.id;
     row.className = like.className.replace(/\bcursor-pointer\b/, '');
     row.setAttribute('role', 'group');
-    row.setAttribute('aria-label', `${m.what} size`);
+    row.setAttribute('aria-label', m.what === 'Video' ? T('Video size', '视频尺寸', '影片尺寸') : T('Picture size', '图片尺寸', '圖片尺寸'));
     row.innerHTML =
       '<div class="flex flex-1 gap-2 items-center truncate">' +
       `<div class="shrink-0" style="display:flex">${glyph(3, 2)}</div>` +
-      '<div class="truncate">Size <span data-bstar-name class="ms-0.5 text-xs text-base-500"></span></div></div>' +
+      `<div class="truncate">${T('Size', '尺寸', '尺寸')} <span data-bstar-name` + ' class="ms-0.5 text-xs text-base-500"></span></div></div>' +
       '<div class="flex shrink-0 items-center" style="gap:2px"></div>';
     const buttons = row.lastChild;
     for (const [size, name, ratio, w, h] of m.sizes) {
@@ -102,7 +106,7 @@
       b.type = 'button';
       b.dataset.size = size;
       b.setAttribute('role', 'menuitemradio');
-      b.title = `${name} ${ratio}, ${size.replace('x', '×')}`;
+      b.title = `${shape(name)} ${ratio}, ${size.replace('x', '×')}`;
       b.setAttribute('aria-label', b.title);
       b.style.cssText = `display:flex;align-items:center;justify-content:center;width:${TOUCH ? 40 : 22}px;` +
         `height:${TOUCH ? 40 : 20}px;` +
@@ -124,8 +128,7 @@
 
   // The + menu's Image (or Video) row: the one whose model button is labelled for it.
   function place(m) {
-    const pick = [...document.querySelectorAll('button[role="menuitem"][aria-label]')]
-      .find(b => m.pick.test(b.getAttribute('aria-label')));
+    const pick = document.querySelector('button[role="menuitem"]' + m.pick);
     const row = pick && pick.closest('[role="presentation"]');
     const item = row && row.parentElement;          // the feature's own wrapper, a sibling of the other rows
     const ours = document.getElementById(m.id);

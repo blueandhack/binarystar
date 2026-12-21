@@ -21,6 +21,15 @@
    file loads in <head> without defer (the image build in gateway/compose.yaml), so the palette is
    in place before the first paint. */
 (() => {
+  // Binary Star's words in the page's language (lang.js); NAME, the choices' names in Chinese.
+  // Theme and Colors are Open WebUI's own sections, under its own Chinese names (主题, 颜色).
+  const T = (en, hans, hant) => (window.bstarT ? window.bstarT(en, hans, hant) : en);
+  const NAME = {
+    Print: ['印刷', '印刷'], Graphite: ['石墨', '石墨'], Blueprint: ['蓝图', '藍圖'], Amber: ['琥珀', '琥珀'], Ledger: ['账簿', '帳簿'],
+    Night: ['夜间', '夜間'], 'High contrast': ['高对比度', '高對比'], Paper: ['纸张', '紙張'], Carbon: ['碳黑', '碳黑'],
+    Colour: ['彩色', '彩色'], Ink: ['墨色', '墨色'], Tile: ['方块', '方塊'], 'Ink tile': ['墨色方块', '墨色方塊'],
+  };
+  const named = l => (NAME[l] ? T(l, NAME[l][0], NAME[l][1]) : l);
   const PALETTES = {   // name: muted-grey share of ink, light and dark: [paper, ink, fault]
     print: { label: 'Print', mute: 0.58, light: ['#F2F1EC', '#111110', '#BC2408'], dark: ['#151513', '#F2F1EC', '#FA653D'] },
     graphite: { label: 'Graphite', mute: 0.58, light: ['#E9EAEC', '#16181B', '#B32700'], dark: ['#1B1D20', '#E4E6E9', '#FB6F49'] },
@@ -247,18 +256,20 @@
     const box = document.createElement('div');
     box.id = 'bstar-look';
     // Palette
-    box.insertAdjacentHTML('beforeend', '<div class="bl-row"><span class="bl-label" id="bl-pal-l">Palette</span></div>' +
-      '<p>Paper and ink for both sides of Theme, and the colour that marks faults. Each one is checked to read for colour-blind eyes too.</p>');
-    const pal = radios('bl-pal', 'Palette', Object.entries(PALETTES).map(([n, p]) => [n,
+    box.insertAdjacentHTML('beforeend', `<div class="bl-row"><span class="bl-label" id="bl-pal-l">${T('Palette', '配色', '配色')}</span></div>` +
+      '<p>' + T('Paper and ink for both sides of Theme, and the colour that marks faults. Each one is checked to read for colour-blind eyes too.',
+        '纸色和墨色，用于“主题”的浅色和深色两面，另加标记故障的颜色。每一套都检查过，色盲的眼睛也能看清。',
+        '紙色和墨色，用於「主題」的淺色和深色兩面，另加標記故障的顏色。每一套都檢查過，色盲的眼睛也能看清。') + '</p>');
+    const pal = radios('bl-pal', T('Palette', '配色', '配色'), Object.entries(PALETTES).map(([n, p]) => [n,
       `<span class="bl-sw" aria-hidden="true">${[p.light, p.dark].map(([bg, fg, sig]) =>
         `<span style="background:${bg};color:${fg}">Aa<i style="background:${sig}"></i></span>`).join('')}</span>` +
-      `<span class="bl-name">${esc(p.label)}</span>`]), look.theme || 'print', pickPalette);
+      `<span class="bl-name">${esc(named(p.label))}</span>`]), look.theme || 'print', pickPalette);
     pal.id = 'bl-pal';
     box.append(pal);
     // Colour-blind aids
     const row = document.createElement('div');
     row.className = 'bl-row';
-    row.innerHTML = '<span class="bl-label" id="bl-aids-l">Colour-blind aids</span>';
+    row.innerHTML = `<span class="bl-label" id="bl-aids-l">${T('Colour-blind aids', '色盲辅助', '色盲輔助')}</span>`;
     const sw = document.createElement('button');
     sw.type = 'button';
     sw.id = 'bl-aids';
@@ -268,19 +279,24 @@
     sw.addEventListener('click', () => { save({ aids: !look.aids }); draw(); });
     row.append(sw);
     box.append(row);
-    box.insertAdjacentHTML('beforeend', '<p>What colour alone marks also gets a shape: a wavy underline on faults (<span class="bl-sample">VPN off</span>), hatching on red buttons, a dashed ring on a muted microphone.</p>');
+    box.insertAdjacentHTML('beforeend', '<p>' + T('What colour alone marks also gets a shape: a wavy underline on faults (<span class="bl-sample">VPN off</span>), hatching on red buttons, a dashed ring on a muted microphone.',
+      '只靠颜色区分的地方再加一个形状：故障下面加波浪线（<span class="bl-sample">VPN 已关闭</span>），红色按钮加斜线，静音的麦克风加虚线圈。',
+      '只靠顏色區分的地方再加一個形狀：故障下面加波浪線（<span class="bl-sample">VPN 已關閉</span>），紅色按鈕加斜線，靜音的麥克風加虛線圈。') + '</p>');
     // Model icons
-    box.insertAdjacentHTML('beforeend', '<div class="bl-row" style="margin-top:6px"><span class="bl-label">Model icons</span></div>' +
-      '<p>Beside each model, the mark of the box it runs on: castor\'s ring, pollux\'s split disc, both for the two together. In the boxes\' colours or the palette\'s ink, with no background, or on a square.</p>');
-    const mk = radios('bl-mk', 'Model icons', Object.entries(MODES).map(([n, label]) => [n,
+    box.insertAdjacentHTML('beforeend', `<div class="bl-row" style="margin-top:6px"><span class="bl-label">${T('Model icons', '模型图标', '模型圖示')}</span></div>` +
+      '<p>' + T('Beside each model, the mark of the box it runs on: castor\'s ring, pollux\'s split disc, both for the two together. In the boxes\' colours or the palette\'s ink, with no background, or on a square.',
+        '每个模型旁边是它所在机器的标志：castor 是圆环，pollux 是分开的圆盘，两台一起时两个都有。可用两台机器的颜色或配色的墨色，无背景，或放在方块上。',
+        '每個模型旁邊是它所在機器的標誌：castor 是圓環，pollux 是分開的圓盤，兩台一起時兩個都有。可用兩台機器的顏色或配色的墨色，無背景，或放在方塊上。') + '</p>');
+    const mk = radios('bl-mk', T('Model icons', '模型图标', '模型圖示'), Object.entries(MODES).map(([n, label]) => [n,
       '<span class="bl-mks" aria-hidden="true">' + ['castor', 'pollux'].map(b => `<img data-box="${b}" alt="" width="28" height="28">`).join('') + '</span>' +
-      `<span class="bl-name">${esc(label)}</span>`]), look.marks || 'colour', n => { save({ marks: n }); draw(); paintAll(); });
+      `<span class="bl-name">${esc(named(label))}</span>`]), look.marks || 'colour', n => { save({ marks: n }); draw(); paintAll(); });
     mk.id = 'bl-mk';
     box.append(mk);
     // Home-screen icon
-    box.insertAdjacentHTML('beforeend', '<div class="bl-row" style="margin-top:6px"><span class="bl-label">Home-screen icon</span></div><p class="bl-icon-note"></p>');
-    const ico = radios('bl-ico', 'Home-screen icon', Object.entries(ICONS).map(([n, label]) => [n,
-      `<img src="/static/home-icons/${n}.png" alt="" width="64" height="64" loading="lazy"><span class="bl-name">${esc(label)}</span>`]),
+    const HOME = T('Home-screen icon', '主屏幕图标', '主畫面圖示');
+    box.insertAdjacentHTML('beforeend', `<div class="bl-row" style="margin-top:6px"><span class="bl-label">${HOME}</span></div><p class="bl-icon-note"></p>`);
+    const ico = radios('bl-ico', HOME, Object.entries(ICONS).map(([n, label]) => [n,
+      `<img src="/static/home-icons/${n}.png" alt="" width="64" height="64" loading="lazy"><span class="bl-name">${esc(named(label))}</span>`]),
       look.icon || 'night', n => { save({ icon: n }); draw(); });
     ico.id = 'bl-ico';
     box.append(ico);
@@ -323,11 +339,18 @@
     const own = (() => { try { return JSON.parse(localStorage.themeColors || '{}'); } catch (e) { return {}; } })();
     const note = box.querySelector('.bl-icon-note');
     note.textContent = !IOS
-      ? 'iPhone and iPad take this icon when Safari adds the chat page to the Home Screen. Android and computers install with the standard icon. Browser tabs keep the transparent eclipse.'
+      ? T('iPhone and iPad take this icon when Safari adds the chat page to the Home Screen. Android and computers install with the standard icon. Browser tabs keep the transparent eclipse.',
+        'Safari 把聊天页添加到主屏幕时，iPhone 和 iPad 会用这个图标。Android 和电脑安装时用标准图标。浏览器标签页仍是透明的日食标志。',
+        'Safari 把聊天頁加入主畫面時，iPhone 和 iPad 會用這個圖示。Android 和電腦安裝時用標準圖示。瀏覽器分頁仍是透明的日食標誌。')
       : STANDALONE
-        ? 'An app on the Home Screen keeps the icon it was added with, and this choice is kept only inside it. To change the icon: open the chat page in Safari, choose it there under Settings > Preferences, then Share > Add to Home Screen, and remove the old one.'
-        : 'Safari takes this icon when you tap Share > Add to Home Screen. To change an icon already on the Home Screen, add the page again after choosing, and remove the old one.';
-    box.querySelector('#bl-pal').title = own.light || own.dark ? 'Your own colours under Colors are in use; choosing a palette clears them' : '';
+        ? T('An app on the Home Screen keeps the icon it was added with, and this choice is kept only inside it. To change the icon: open the chat page in Safari, choose it there under Settings > Preferences, then Share > Add to Home Screen, and remove the old one.',
+          '主屏幕上的应用保留添加时的图标，这里的选择只在应用里有效。要换图标：在 Safari 打开聊天页，在设置 > 偏好设置里选好，再点分享 > 添加到主屏幕，并删除旧的。',
+          '主畫面上的 App 保留加入時的圖示，這裡的選擇只在 App 裡有效。要換圖示：在 Safari 開啟聊天頁，在設定 > 偏好設定裡選好，再點分享 > 加入主畫面，並刪除舊的。')
+        : T('Safari takes this icon when you tap Share > Add to Home Screen. To change an icon already on the Home Screen, add the page again after choosing, and remove the old one.',
+          '点分享 > 添加到主屏幕时，Safari 会用这个图标。要换掉主屏幕上已有的图标，选好后再添加一次，并删除旧的。',
+          '點分享 > 加入主畫面時，Safari 會用這個圖示。要換掉主畫面上已有的圖示，選好後再加入一次，並刪除舊的。');
+    box.querySelector('#bl-pal').title = own.light || own.dark ? T('Your own colours under Colors are in use; choosing a palette clears them',
+      '正在使用“颜色”里你自己的颜色；选择配色会清除它们', '正在使用「顏色」裡你自己的顏色；選擇配色會清除它們') : '';
   }
 
   // Open WebUI's Colors swatches show its defaults (white and black) when no colours of one's own are

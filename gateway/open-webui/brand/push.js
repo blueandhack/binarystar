@@ -19,6 +19,10 @@
   const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   const CAN = isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  // Binary Star's words in the page's language (lang.js). An error's own text (from the browser, the
+  // assistant or Google) stays as it came, after a translated start.
+  const T = (en, hans, hant) => (window.bstarT ? window.bstarT(en, hans, hant) : en);
+  const COULD_NOT = () => T('Could not: ', '没能完成：', '沒能完成：');
 
   const style = document.createElement('style');
   style.textContent = `
@@ -88,22 +92,37 @@
       if (!r.ok) throw new Error(j.detail || 'HTTP ' + r.status);
       if (want === 'connect') { location.assign(j.url); return; }
       for (let i = 0; i < 20; i++) { await new Promise(ok => setTimeout(ok, 1000)); await loadGmail(); if (!gm.busy) break; }
-    } catch (e) { gm = { ...gm, error: 'Could not: ' + e.message }; }
+    } catch (e) { gm = { ...gm, error: COULD_NOT() + e.message }; }
     gmBusy = false; draw();
   }
   function gmailText() {
     if (!gm) return ['', '', false];
-    if (gm.failed) return ['Can\'t reach the chat page\'s Gmail settings: ' + gm.failed, '', true];
-    if (!gm.client) return ['Not set up on pollux yet: an admin runs make gmail-client once.', '', false];
-    if (gmBusy || gm.busy) return ['Working…', '…', false];
-    const who = gm.account || 'your Gmail';
-    if (gm.connected && gm.error) return ['Google refused the access to ' + who + ' (' + gm.error + '). Connect again.', 'Connect', true];
-    const has = ['read', gm.drafts ? 'drafts' : '', gm.calendar === 'write' ? 'calendar' : gm.calendar ? 'calendar (view only)' : ''].filter(Boolean).join(', ');
-    if (gm.connected && !gm.calendar) return ['Connected: ' + who + ', ' + has + '. Add calendar lets your Assistant see your Google Calendar and, with your Allow, add or move your events.', 'Add calendar', false];
-    if (gm.connected && !gm.drafts) return ['Connected: ' + who + ', ' + has + '. Add drafts lets your Assistant save replies in your Drafts for you to send.', 'Add drafts', false];
-    if (gm.connected) return ['Connected: ' + who + ': ' + has + '. Only your Assistant uses it; it never sends mail or invites anyone.', '', false];
-    if (gm.error) return [gm.error, 'Connect', true];
-    return ['Not connected. Connect lets your Assistant read your mail, save drafts that you send yourself, and see your Google Calendar. No other account\'s Assistant can see it.', 'Connect', false];
+    const CONNECT = T('Connect', '连接', '連結');
+    if (gm.failed) return [T('Can\'t reach the chat page\'s Gmail settings: ', '连不上聊天页的 Gmail 设置：', '連不上聊天頁的 Gmail 設定：') + gm.failed, '', true];
+    if (!gm.client) return [T('Not set up on pollux yet: an admin runs make gmail-client once.',
+      'pollux 上还没设置：需要管理员运行一次 make gmail-client。', 'pollux 上還沒設定：需要管理員執行一次 make gmail-client。'), '', false];
+    if (gmBusy || gm.busy) return [T('Working…', '处理中…', '處理中…'), '…', false];
+    const who = gm.account || T('your Gmail', '你的 Gmail', '你的 Gmail');
+    if (gm.connected && gm.error) return [T(`Google refused the access to ${who} (${gm.error}). Connect again.`,
+      `Google 拒绝了对 ${who} 的访问（${gm.error}）。请重新连接。`, `Google 拒絕了對 ${who} 的存取（${gm.error}）。請重新連結。`), CONNECT, true];
+    const has = [T('read', '读信', '讀信'), gm.drafts ? T('drafts', '草稿', '草稿') : '',
+      gm.calendar === 'write' ? T('calendar', '日历', '日曆') : gm.calendar ? T('calendar (view only)', '日历（只读）', '日曆（唯讀）') : '']
+      .filter(Boolean).join(T(', ', '、', '、'));
+    if (gm.connected && !gm.calendar) return [T(`Connected: ${who}, ${has}. Add calendar lets your Assistant see your Google Calendar and, with your Allow, add or move your events.`,
+      `已连接：${who}，${has}。“添加日历”让你的助理能看到你的 Google 日历，并在你允许后添加或移动日程。`,
+      `已連結：${who}，${has}。「加入日曆」讓你的助理能看到你的 Google 日曆，並在你允許後新增或移動行程。`),
+      T('Add calendar', '添加日历', '加入日曆'), false];
+    if (gm.connected && !gm.drafts) return [T(`Connected: ${who}, ${has}. Add drafts lets your Assistant save replies in your Drafts for you to send.`,
+      `已连接：${who}，${has}。“添加草稿”让你的助理能把回复存进你的草稿箱，由你自己发送。`,
+      `已連結：${who}，${has}。「加入草稿」讓你的助理能把回覆存進你的草稿匣，由你自己傳送。`),
+      T('Add drafts', '添加草稿', '加入草稿'), false];
+    if (gm.connected) return [T(`Connected: ${who}: ${has}. Only your Assistant uses it; it never sends mail or invites anyone.`,
+      `已连接：${who}：${has}。只有你的助理会用它；它从不发邮件，也不邀请任何人。`,
+      `已連結：${who}：${has}。只有你的助理會用它；它從不寄信，也不邀請任何人。`), '', false];
+    if (gm.error) return [gm.error, CONNECT, true];
+    return [T('Not connected. Connect lets your Assistant read your mail, save drafts that you send yourself, and see your Google Calendar. No other account\'s Assistant can see it.',
+      '未连接。连接后，你的助理能读你的邮件、存好由你自己发送的草稿，并查看你的 Google 日历。其他账号的助理看不到。',
+      '未連結。連結後，你的助理能讀你的郵件、存好由你自己傳送的草稿，並查看你的 Google 日曆。其他帳號的助理看不到。'), CONNECT, false];
   }
 
   async function load() {
@@ -147,7 +166,7 @@
     }
     state = { ...state, ...await api('/add', { subscription: s.toJSON(), device: label() }) };
     sub = s; on = true;
-    say('On. Send a test to see one arrive.');
+    say(T('On. Send a test to see one arrive.', '已打开。发一条测试，看看能不能收到。', '已開啟。傳一則測試，看看能不能收到。'));
   }
   async function turnOff() {
     if (sub) {
@@ -155,11 +174,12 @@
       await sub.unsubscribe().catch(() => {});
     }
     sub = null; on = false;
-    say('Off. Nothing more comes to this device.');
+    say(T('Off. Nothing more comes to this device.', '已关闭。这台设备不会再收到通知。', '已關閉。這台裝置不會再收到通知。'));
   }
   async function test() {
     const r = await api('/test', { subscription: { endpoint: sub.endpoint } });
-    say((r.result || 'Sent.') + ' It may take a few seconds.');
+    // The assistant's answer is written for its model ("Sent to the user's phone…"): in Chinese, our own words
+    say(T((r.result || 'Sent.') + ' It may take a few seconds.', '已发送，可能要几秒钟才到。', '已傳送，可能要幾秒鐘才到。'));
   }
   function say(text, isBad) { said = text; bad = !!isBad; }
   // What went wrong on this device, for the chat page's log (docker logs open-webui): no keys, no address
@@ -170,31 +190,40 @@
   async function run(fn) {
     if (busy) return;
     busy = true; draw();
-    try { await fn(); } catch (e) { say('Could not: ' + e.message, true); report('failed: ' + e.message); }
+    try { await fn(); } catch (e) { say(COULD_NOT() + e.message, true); report('failed: ' + e.message); }
     busy = false; draw();
   }
 
   function why() {
-    if (state.error) return 'Can\'t reach the assistant: ' + state.error;
-    if (!CAN && IOS && !STANDALONE) return 'On iPhone and iPad, notifications come to the chat page on the Home Screen: Share > Add to Home Screen, open Binary Star from there, and turn this on in its Settings.';
-    if (!CAN) return 'This browser can\'t take notifications.';
-    if (Notification.permission === 'denied') return 'Notifications are blocked for this app. Allow them in the phone\'s Settings > Notifications > Binary Star (or this site\'s settings in the browser), then turn this on.';
+    if (state.error) return T('Can\'t reach the assistant: ', '连不上助理：', '連不上助理：') + state.error;
+    if (!CAN && IOS && !STANDALONE) return T('On iPhone and iPad, notifications come to the chat page on the Home Screen: Share > Add to Home Screen, open Binary Star from there, and turn this on in its Settings.',
+      '在 iPhone 和 iPad 上，通知只会发到主屏幕上的聊天页：分享 > 添加到主屏幕，从那里打开 Binary Star，再在它的设置里打开这个开关。',
+      '在 iPhone 和 iPad 上，通知只會傳到主畫面上的聊天頁：分享 > 加入主畫面，從那裡開啟 Binary Star，再在它的設定裡開啟這個開關。');
+    if (!CAN) return T('This browser can\'t take notifications.', '这个浏览器不支持通知。', '這個瀏覽器不支援通知。');
+    if (Notification.permission === 'denied') return T('Notifications are blocked for this app. Allow them in the phone\'s Settings > Notifications > Binary Star (or this site\'s settings in the browser), then turn this on.',
+      '这个应用的通知被阻止了。请在手机的设置 > 通知 > Binary Star（或浏览器里这个网站的设置）中允许，再打开这个开关。',
+      '這個 App 的通知被封鎖了。請在手機的設定 > 通知 > Binary Star（或瀏覽器裡這個網站的設定）中允許，再開啟這個開關。');
     const n = (state.devices || []).length;
     const others = on ? n - 1 : n;
-    const more = others > 0 ? ` ${others} other device${others > 1 ? 's' : ''} ${others > 1 ? 'have' : 'has'} them on.` : '';
+    const more = others > 0 ? T(` ${others} other device${others > 1 ? 's' : ''} ${others > 1 ? 'have' : 'has'} them on.`,
+      `另有 ${others} 台设备开着通知。`, `另有 ${others} 台裝置開著通知。`) : '';
     return (on
-      ? 'On for this device: the 07:00 brief and anything the assistant sends arrive here, and tapping one opens this app.'
-      : 'Off for this device. Turn on to get the 07:00 brief and the assistant\'s notifications here; tapping one opens this app.') + more;
+      ? T('On for this device: the 07:00 brief and anything the assistant sends arrive here, and tapping one opens this app.',
+        '这台设备已打开：07:00 简报和助理发来的通知都会到这里，点一下就会打开这个应用。',
+        '這台裝置已開啟：07:00 簡報和助理傳來的通知都會到這裡，點一下就會開啟這個 App。')
+      : T('Off for this device. Turn on to get the 07:00 brief and the assistant\'s notifications here; tapping one opens this app.',
+        '这台设备已关闭。打开后，07:00 简报和助理的通知会发到这里，点一下就会打开这个应用。',
+        '這台裝置已關閉。開啟後，07:00 簡報和助理的通知會傳到這裡，點一下就會開啟這個 App。')) + more;
   }
 
   function build() {
     const box = document.createElement('div');
     box.id = 'bstar-push';
-    box.innerHTML = '<div class="bp-row"><span class="bp-label" id="bp-l">Assistant\'s notifications</span>' +
+    box.innerHTML = `<div class="bp-row"><span class="bp-label" id="bp-l">${T('Assistant\'s notifications', '助理的通知', '助理的通知')}</span>` +
       '<button type="button" role="switch" id="bp-sw" aria-labelledby="bp-l"><span></span></button></div>' +
       '<p class="bp-why"></p><p class="bp-said" role="status"></p>' +
-      '<button type="button" class="bp-test">Send a test</button>' +
-      '<div class="bp-gm"><div class="bp-row"><span class="bp-label">Gmail and Calendar for your Assistant</span></div>' +
+      `<button type="button" class="bp-test">${T('Send a test', '发送测试', '傳送測試')}</button>` +
+      `<div class="bp-gm"><div class="bp-row"><span class="bp-label">${T('Gmail and Calendar for your Assistant', '给助理用的 Gmail 和日历', '給助理用的 Gmail 和日曆')}</span></div>` +
       '<p class="bp-gm-why"></p><div class="bp-row" style="justify-content:flex-start"><button type="button" class="bp-test bp-gm-btn"></button>' +
       '<button type="button" class="bp-test bp-gm-off"></button></div></div>';
     box.querySelector('#bp-sw').addEventListener('click', () => run(on ? turnOff : turnOn));
@@ -218,7 +247,7 @@
     sw.firstElementChild.dataset.state = sw.dataset.state;
     box.querySelector('.bp-why').textContent = why();
     const s = box.querySelector('.bp-said');
-    s.textContent = busy ? 'Working…' : said;
+    s.textContent = busy ? T('Working…', '处理中…', '處理中…') : said;
     s.hidden = !busy && !said;
     s.classList.toggle('bp-bad', bad && !busy);
     const t = box.querySelector('.bp-test');
@@ -233,7 +262,7 @@
     gb.hidden = !button;
     gb.disabled = gmBusy || button === '…';
     const off = box.querySelector('.bp-gm-off');
-    off.textContent = Date.now() - gmSure < 6000 ? 'Tap again to disconnect' : 'Disconnect';
+    off.textContent = Date.now() - gmSure < 6000 ? T('Tap again to disconnect', '再点一次断开', '再點一次中斷連結') : T('Disconnect', '断开', '中斷連結');
     off.hidden = !(gm && gm.connected && !gm.busy && !gmBusy);
   }
 

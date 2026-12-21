@@ -153,6 +153,11 @@ a{text-decoration-thickness:1px;text-underline-offset:2px}
  content:"Temporary \00b7  not saved";position:absolute;left:-1px;bottom:100%;height:20px;padding:0 8px;display:flex;
  align-items:center;background:var(--bstar-ink);color:var(--app-bg);white-space:pre;pointer-events:none;
  font:500 10.5px/1 var(--font-mono);letter-spacing:.09em;text-transform:uppercase}
+/* the same in Chinese (Open WebUI sets html lang); Chinese reads better in the page's own face */
+:is(html.bstar-temporary,html:has(#save-temporary-chat-button,#temporary-chat-button path[d="M8 12L11 15L16 10"])):lang(zh) #message-input-container::before{
+ content:"临时 \00b7  不保存";font-family:inherit;font-weight:600;font-size:11px;letter-spacing:.02em}
+:is(html.bstar-temporary,html:has(#save-temporary-chat-button,#temporary-chat-button path[d="M8 12L11 15L16 10"])):is(:lang(zh-TW),:lang(zh-HK),:lang(zh-MO),:lang(zh-Hant)) #message-input-container::before{
+ content:"臨時 \00b7  不儲存"}
 :is(html.bstar-temporary,html:has(#save-temporary-chat-button,#temporary-chat-button path[d="M8 12L11 15L16 10"])) .user-message .rounded-3xl{border-inline-start-style:dashed}
 :is(html.bstar-temporary,html:has(#save-temporary-chat-button,#temporary-chat-button path[d="M8 12L11 15L16 10"])) :is(#temporary-chat-button,#save-temporary-chat-button){
  background:var(--bstar-ink)!important;color:var(--app-bg)!important}

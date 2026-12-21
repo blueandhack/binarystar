@@ -18,6 +18,7 @@
 
    Loaded from index.html after video-player.js (the image build in gateway/compose.yaml). */
 (() => {
+  const T = (en, hans, hant) => (window.bstarT ? window.bstarT(en, hans, hant) : en);   // lang.js
   const TOUCH = matchMedia('(pointer: coarse)').matches;
   const B = TOUCH ? 44 : 30;                        // button height
   const BARS = 240;                                 // waveform columns kept per song
@@ -151,15 +152,15 @@ div:has(>video.bmp-src){flex:1 1 100%;min-width:0}
     root.tabIndex = 0;
     root.setAttribute('role', 'group');
     root.innerHTML =
-      `<button type="button" class="bmp-play" data-act="play" aria-label="Play" title="Play (Space)">${ICONS.play}</button>` +
+      `<button type="button" class="bmp-play" data-act="play" aria-label="${T('Play', '播放', '播放')}" title="${T('Play (Space)', '播放（空格）', '播放（空白鍵）')}">${ICONS.play}</button>` +
       '<div class="bmp-main"><div class="bmp-head"><span class="bmp-title"></span>' +
-      `<a class="bmp-ace bmp-tag" href="${LINK}" target="_blank" rel="noopener" title="Made with ACE Music">ACE Music ↗</a></div>` +
+      `<a class="bmp-ace bmp-tag" href="${LINK}" target="_blank" rel="noopener" title="${T('Made with ACE Music', '由 ACE Music 生成', '由 ACE Music 產生')}">ACE Music ↗</a></div>` +
       '<div class="bmp-style"></div>' +
-      '<div class="bmp-wave" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><canvas></canvas></div>' +
+      `<div class="bmp-wave" role="slider" tabindex="0" aria-label="${T('Seek', '进度', '進度')}" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><canvas></canvas></div>` +
       '<div class="bmp-bar"><span class="bmp-time bmp-tag"><b>0:00</b> <span>/ 0:00</span></span>' +
       '<span class="bmp-note bmp-tag" role="status"></span>' +
-      `<button type="button" data-act="loop" class="bmp-tag" aria-label="Loop" title="Loop (L)">${ICONS.loop}</button>` +
-      `<button type="button" data-act="save" class="bmp-tag" aria-label="Save the song" title="Save">${ICONS.save}<span>Save</span></button>` +
+      `<button type="button" data-act="loop" class="bmp-tag" aria-label="${T('Loop', '循环', '循環')}" title="${T('Loop', '循环', '循環')} (L)">${ICONS.loop}</button>` +
+      `<button type="button" data-act="save" class="bmp-tag" aria-label="${T('Save the song', '保存歌曲', '儲存歌曲')}" title="${T('Save', '保存', '儲存')}">${ICONS.save}<span>${T('Save', '保存', '儲存')}</span></button>` +
       '</div></div><audio preload="metadata"></audio>';
     const q = s => root.querySelector(s);
     const a = q('audio'), wave = q('.bmp-wave'), canvas = q('canvas'), playBtn = q('.bmp-play');
@@ -177,7 +178,7 @@ div:has(>video.bmp-src){flex:1 1 100%;min-width:0}
       peaks = storedPeaks(src);
       seconds = 0;
       titleEl.textContent = titleEl.title = title();
-      root.setAttribute('aria-label', `Song: ${title()}`);
+      root.setAttribute('aria-label', T(`Song: ${title()}`, `歌曲：${title()}`, `歌曲：${title()}`));
       styleEl.textContent = styleEl.title = '';
       const mine = src;
       record(src).then(d => {
@@ -250,8 +251,8 @@ div:has(>video.bmp-src){flex:1 1 100%;min-width:0}
       if (playBtn.dataset.on !== String(playing)) {
         playBtn.dataset.on = String(playing);
         playBtn.innerHTML = playing ? ICONS.pause : ICONS.play;
-        playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
-        playBtn.title = playing ? 'Pause (Space)' : 'Play (Space)';
+        playBtn.setAttribute('aria-label', playing ? T('Pause', '暂停', '暫停') : T('Play', '播放', '播放'));
+        playBtn.title = playing ? T('Pause (Space)', '暂停（空格）', '暫停（空白鍵）') : T('Play (Space)', '播放（空格）', '播放（空白鍵）');
       }
       q('[data-act=loop]').setAttribute('aria-pressed', String(a.loop));
       if (playing && !raf) raf = requestAnimationFrame(tick);
@@ -261,9 +262,9 @@ div:has(>video.bmp-src){flex:1 1 100%;min-width:0}
     /* ---- the song's events ---- */
     a.addEventListener('play', () => { document.dispatchEvent(new CustomEvent('bstar-media-play', { detail: a })); state(); });
     for (const ev of ['pause', 'ended', 'seeked', 'timeupdate', 'loadedmetadata', 'durationchange']) a.addEventListener(ev, state);
-    a.addEventListener('waiting', () => { note.textContent = 'Loading'; });
+    a.addEventListener('waiting', () => { note.textContent = T('Loading', '加载中', '載入中'); });
     a.addEventListener('playing', () => { note.textContent = ''; });
-    a.addEventListener('error', () => { if (a.getAttribute('src')) note.textContent = 'Could not load it'; });
+    a.addEventListener('error', () => { if (a.getAttribute('src')) note.textContent = T('Could not load it', '无法加载', '無法載入'); });
 
     /* ---- actions ---- */
     function toggle() {
@@ -273,14 +274,14 @@ div:has(>video.bmp-src){flex:1 1 100%;min-width:0}
     const seek = t => { const d = duration(); if (!d) return; a.currentTime = Math.max(0, Math.min(d, t)); paint(); };
     async function save() {
       try {
-        if (!cached) { say('Preparing'); cached = await blobOf(src); }
+        if (!cached) { say(T('Preparing', '准备中', '準備中')); cached = await blobOf(src); }
         const name = `${title().replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'song'}.mp3`;
         const file = new File([cached], name, { type: cached.type || 'audio/mpeg' });
         if (TOUCH && navigator.canShare && navigator.canShare({ files: [file] })) {
           try { await navigator.share({ files: [file] }); note.textContent = ''; return; }
           catch (e) {
             if (e.name === 'AbortError') { note.textContent = ''; return; }
-            if (e.name === 'NotAllowedError') { say('Ready: tap Save again'); return; }
+            if (e.name === 'NotAllowedError') { say(T('Ready: tap Save again', '好了：再点一次保存', '好了：再點一次儲存')); return; }
           }
         }
         const url = URL.createObjectURL(cached);
@@ -288,12 +289,12 @@ div:has(>video.bmp-src){flex:1 1 100%;min-width:0}
         link.href = url; link.download = name;
         document.body.append(link); link.click(); link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 30000);
-        say('Downloaded');
-      } catch (e) { say('Could not save it'); }
+        say(T('Downloaded', '已下载', '已下載'));
+      } catch (e) { say(T('Could not save it', '保存失败', '儲存失敗')); }
     }
     const acts = {
       play: toggle,
-      loop: () => { a.loop = prefs.loop = !a.loop; keep(); state(); say(a.loop ? 'Loop on' : 'Loop off'); },
+      loop: () => { a.loop = prefs.loop = !a.loop; keep(); state(); say(a.loop ? T('Loop on', '循环已开', '循環已開') : T('Loop off', '循环已关', '循環已關')); },
       save,
     };
     root.querySelectorAll('[data-act]').forEach(b => {

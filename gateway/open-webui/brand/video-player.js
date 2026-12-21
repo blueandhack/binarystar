@@ -28,6 +28,7 @@
   const B = TOUCH ? 44 : 30;                        // button height
   const FPS = 24;                                   // LTX-2.5 and H3 both make 24 frames a second
   const RATES = [1, 0.5, 0.25, 2];
+  const T = (en, hans, hant) => (window.bstarT ? window.bstarT(en, hans, hant) : en);   // lang.js
   const SHAPES = 'bstar-video-shapes';
   const PREFS = 'bstar-video';
   const SRC = '#messages-container video:not(.bvp-video):not([aria-label$=".mp3" i])';   // songs: music-player.js
@@ -173,26 +174,26 @@ div:has(>video.bvp-src){flex:1 1 100%;min-width:0}
     root.className = 'bvp';
     root.tabIndex = 0;
     root.setAttribute('role', 'group');
-    root.setAttribute('aria-label', 'Video player');
+    root.setAttribute('aria-label', T('Video player', '视频播放器', '影片播放器'));
     root.dataset.state = 'paused';
     root.innerHTML =
       '<div class="bvp-stage"><video class="bvp-video" playsinline webkit-playsinline preload="metadata" disablepictureinpicture></video>' +
       `<span class="bvp-big" aria-hidden="true"><span class="bvp-i-play">${ICONS.play}</span><span class="bvp-i-again">${ICONS.again}</span></span>` +
       '<span class="bvp-info bvp-tag"></span><span class="bvp-note bvp-tag" role="status"></span>' +
       '<span class="bvp-scrub bvp-tag" aria-hidden="true"></span><span class="bvp-toast bvp-tag" role="status"></span></div>' +
-      '<div class="bvp-bar" role="toolbar" aria-label="Video">' +
-      `<button type="button" data-act="play" aria-label="Play" title="Play (Space)">${ICONS.play}</button>` +
-      `<button type="button" data-act="back" data-wide aria-label="Previous frame" title="Previous frame (,)">${ICONS.back}</button>` +
-      `<button type="button" data-act="fwd" data-wide aria-label="Next frame" title="Next frame (.)">${ICONS.fwd}</button>` +
+      `<div class="bvp-bar" role="toolbar" aria-label="${T('Video', '视频', '影片')}">` +
+      `<button type="button" data-act="play" aria-label="${T('Play', '播放', '播放')}" title="${T('Play (Space)', '播放（空格）', '播放（空白鍵）')}">${ICONS.play}</button>` +
+      `<button type="button" data-act="back" data-wide aria-label="${T('Previous frame', '上一帧', '上一格')}" title="${T('Previous frame', '上一帧', '上一格')} (,)">${ICONS.back}</button>` +
+      `<button type="button" data-act="fwd" data-wide aria-label="${T('Next frame', '下一帧', '下一格')}" title="${T('Next frame', '下一帧', '下一格')} (.)">${ICONS.fwd}</button>` +
       '<span class="bvp-time bvp-tag"><b>0:00.0</b> <span>/ 0:00.0</span></span>' +
-      '<div class="bvp-rail" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">' +
+      `<div class="bvp-rail" role="slider" tabindex="0" aria-label="${T('Seek', '进度', '進度')}" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">` +
       '<div class="bvp-track"><i class="bvp-buf"></i><i class="bvp-fill"></i></div><i class="bvp-knob"></i></div>' +
       '<i class="bvp-sep" data-wide></i>' +
-      `<button type="button" data-act="loop" class="bvp-tag" aria-label="Loop" title="Loop (L)">${ICONS.loop}</button>` +
-      '<button type="button" data-act="rate" class="bvp-tag" aria-label="Speed" title="Speed">1×</button>' +
-      `<button type="button" data-act="mute" aria-label="Mute" title="Sound (M)">${ICONS.sound}</button>` +
-      `<button type="button" data-act="save" class="bvp-tag" aria-label="Save the video" title="Save">${ICONS.save}<span data-wide>Save</span></button>` +
-      `<button type="button" data-act="full" aria-label="Full screen" title="Full screen (F)">${ICONS.full}</button>` +
+      `<button type="button" data-act="loop" class="bvp-tag" aria-label="${T('Loop', '循环', '循環')}" title="${T('Loop', '循环', '循環')} (L)">${ICONS.loop}</button>` +
+      `<button type="button" data-act="rate" class="bvp-tag" aria-label="${T('Speed', '速度', '速度')}" title="${T('Speed', '速度', '速度')}">1×</button>` +
+      `<button type="button" data-act="mute" aria-label="${T('Mute', '静音', '靜音')}" title="${T('Sound', '声音', '聲音')} (M)">${ICONS.sound}</button>` +
+      `<button type="button" data-act="save" class="bvp-tag" aria-label="${T('Save the video', '保存视频', '儲存影片')}" title="${T('Save', '保存', '儲存')}">${ICONS.save}<span data-wide>${T('Save', '保存', '儲存')}</span></button>` +
+      `<button type="button" data-act="full" aria-label="${T('Full screen', '全屏', '全螢幕')}" title="${T('Full screen', '全屏', '全螢幕')} (F)">${ICONS.full}</button>` +
       '</div>';
     const q = s => root.querySelector(s);
     const v = q('video'), stage = q('.bvp-stage'), rail = q('.bvp-rail'), fill = q('.bvp-fill'), buf = q('.bvp-buf');
@@ -203,8 +204,8 @@ div:has(>video.bvp-src){flex:1 1 100%;min-width:0}
     let src = '', raf = 0, toastTimer = 0, cached = null, dragging = false, made = '', facts = '';
     const label = () => {
       info.textContent = [made, facts].filter(Boolean).join(' · ');
-      info.title = made ? `Made by ${made}` : '';
-      root.setAttribute('aria-label', made ? `Video by ${made}` : 'Video player');
+      info.title = made ? T(`Made by ${made}`, `由 ${made} 生成`, `由 ${made} 產生`) : '';
+      root.setAttribute('aria-label', made ? T(`Video by ${made}`, `${made} 生成的视频`, `${made} 產生的影片`) : T('Video player', '视频播放器', '影片播放器'));
     };
     const shape = s => { const k = shapes[shapeKey(s)]; if (k) root.style.setProperty('--ar', k); };
     function load() {
@@ -252,22 +253,22 @@ div:has(>video.bvp-src){flex:1 1 100%;min-width:0}
       if (b.dataset.on !== String(playing)) {
         b.dataset.on = String(playing);
         b.innerHTML = playing ? ICONS.pause : ICONS.play;
-        attr(b, 'aria-label', playing ? 'Pause' : 'Play');
-        b.title = playing ? 'Pause (Space)' : 'Play (Space)';
+        attr(b, 'aria-label', playing ? T('Pause', '暂停', '暫停') : T('Play', '播放', '播放'));
+        b.title = playing ? T('Pause (Space)', '暂停（空格）', '暫停（空白鍵）') : T('Play (Space)', '播放（空格）', '播放（空白鍵）');
       }
       attr(btn('loop'), 'aria-pressed', String(v.loop));
       set(r, 'textContent', `${v.playbackRate}×`);
-      attr(r, 'aria-label', `Speed ${v.playbackRate} times`);
+      attr(r, 'aria-label', T(`Speed ${v.playbackRate} times`, `${v.playbackRate} 倍速`, `${v.playbackRate} 倍速`));
       if (m.dataset.on !== String(v.muted)) {
         m.dataset.on = String(v.muted);
         m.innerHTML = v.muted ? ICONS.muted : ICONS.sound;
-        attr(m, 'aria-label', v.muted ? 'Sound on' : 'Mute');
+        attr(m, 'aria-label', v.muted ? T('Sound on', '打开声音', '開啟聲音') : T('Mute', '静音', '靜音'));
         attr(m, 'aria-pressed', String(v.muted));
       }
       if (f.dataset.on !== String(full)) {
         f.dataset.on = String(full);
         f.innerHTML = full ? ICONS.shrink : ICONS.full;
-        attr(f, 'aria-label', full ? 'Leave full screen' : 'Full screen');
+        attr(f, 'aria-label', full ? T('Leave full screen', '退出全屏', '結束全螢幕') : T('Full screen', '全屏', '全螢幕'));
       }
       if (playing && !raf) raf = requestAnimationFrame(loop);
       paint();
@@ -284,7 +285,7 @@ div:has(>video.bvp-src){flex:1 1 100%;min-width:0}
       if (w && h) {
         root.style.setProperty('--ar', `${w}/${h}`);
         remember(src, w, h);
-        facts = `${w} × ${h} · ${v.duration.toFixed(1)} s`;
+        facts = `${w} × ${h} · ${v.duration.toFixed(1)} ${T('s', '秒', '秒')}`;
         label();
       }
       if (v.duration > 0) root.style.setProperty('--sec', `${Math.min(100, 100 / v.duration)}%`);
@@ -300,12 +301,12 @@ div:has(>video.bvp-src){flex:1 1 100%;min-width:0}
     });
     for (const ev of ['pause', 'ratechange', 'volumechange', 'seeked', 'timeupdate', 'progress']) v.addEventListener(ev, state);
     v.addEventListener('ended', () => { root.dataset.ended = ''; state(); });
-    v.addEventListener('waiting', () => { note.textContent = 'Loading'; });
+    v.addEventListener('waiting', () => { note.textContent = T('Loading', '加载中', '載入中'); });
     for (const ev of ['playing', 'canplay', 'seeked']) v.addEventListener(ev, () => { if (root.dataset.state !== 'error') note.textContent = ''; });
     v.addEventListener('error', () => {
       if (!v.getAttribute('src')) return;
       root.dataset.state = 'error';
-      note.textContent = 'This video could not be loaded';
+      note.textContent = T('This video could not be loaded', '这个视频无法加载', '這部影片無法載入');
       facts = '';
       label();
     });
@@ -336,14 +337,14 @@ div:has(>video.bvp-src){flex:1 1 100%;min-width:0}
     async function save() {
       const n = [...document.querySelectorAll('#messages-container .bvp')].indexOf(root) + 1 || 1;
       try {
-        if (!cached) { say('Preparing'); cached = await blobOf(src); }
+        if (!cached) { say(T('Preparing', '准备中', '準備中')); cached = await blobOf(src); }
         const name = fileName(n, cached.type);
         const file = new File([cached], name, { type: cached.type || 'video/mp4' });
         if (TOUCH && navigator.canShare && navigator.canShare({ files: [file] })) {
           try { await navigator.share({ files: [file] }); toast.textContent = ''; return; }
           catch (e) {
             if (e.name === 'AbortError') { toast.textContent = ''; return; }
-            if (e.name === 'NotAllowedError') { say('Ready: tap Save again'); return; }   // the fetch outlasted the tap
+            if (e.name === 'NotAllowedError') { say(T('Ready: tap Save again', '好了：再点一次保存', '好了：再點一次儲存')); return; }   // the fetch outlasted the tap
           }
         }
         const url = URL.createObjectURL(cached);
@@ -351,14 +352,14 @@ div:has(>video.bvp-src){flex:1 1 100%;min-width:0}
         a.href = url; a.download = name;
         document.body.append(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 30000);
-        say('Downloaded');
-      } catch (e) { say('Could not save it'); }
+        say(T('Downloaded', '已下载', '已下載'));
+      } catch (e) { say(T('Could not save it', '保存失败', '儲存失敗')); }
     }
     const acts = {
       play: toggle,
       back: () => frame(-1),
       fwd: () => frame(1),
-      loop: () => { v.loop = prefs.loop = !v.loop; keep(); state(); say(v.loop ? 'Loop on' : 'Loop off'); },
+      loop: () => { v.loop = prefs.loop = !v.loop; keep(); state(); say(v.loop ? T('Loop on', '循环已开', '循環已開') : T('Loop off', '循环已关', '循環已關')); },
       rate: () => {
         const r = RATES[(RATES.indexOf(v.playbackRate) + 1) % RATES.length] || 1;
         v.playbackRate = v.defaultPlaybackRate = prefs.rate = r; keep();

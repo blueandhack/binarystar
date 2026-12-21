@@ -122,6 +122,11 @@
     return { items, at };
   }
 
+  // Binary Star's words in the page's language (lang.js). whoSaid keeps the English 'You' and
+  // 'Not sent yet' as markers, and they show translated (said).
+  const T = (en, hans, hant) => (window.bstarT ? window.bstarT(en, hans, hant) : en);
+  const said = who => who === 'You' ? T('You', '你', '你') : who === 'Not sent yet' ? T('Not sent yet', '尚未发送', '尚未傳送') : who;
+
   function whoSaid(el) {
     if (el.closest('.user-message')) return 'You';
     if (el.closest('#message-input-container')) return 'Not sent yet';
@@ -175,31 +180,35 @@
     root.id = 'bstar-viewer';
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-modal', 'true');
-    root.setAttribute('aria-label', 'Pictures');
+    root.setAttribute('aria-label', T('Pictures', '图片', '圖片'));
     root.tabIndex = -1;
     const many = items.length > 1;
     root.innerHTML =
       '<header><span class="bv-count bv-tag" aria-live="polite"></span>' +
       '<div class="bv-meta"><span class="bv-said bv-tag"></span><span class="bv-name"></span><span class="bv-dim bv-tag"></span></div>' +
-      '<div class="bv-tools" role="toolbar" aria-label="Picture">' +
-      `<button type="button" data-act="out" aria-label="Zoom out" title="Zoom out (−)">${ICONS.out}</button>` +
-      '<button type="button" data-act="fit" class="bv-tag" aria-label="Fit to the screen" title="Fit to the screen (0)"></button>' +
-      `<button type="button" data-act="in" aria-label="Zoom in" title="Zoom in (+)">${ICONS.in}</button>` +
-      '<button type="button" data-act="one" data-wide class="bv-tag" aria-label="Actual size" title="Actual size (1)">1:1</button>' +
+      `<div class="bv-tools" role="toolbar" aria-label="${T('Picture', '图片', '圖片')}">` +
+      `<button type="button" data-act="out" aria-label="${T('Zoom out', '缩小', '縮小')}" title="${T('Zoom out', '缩小', '縮小')} (−)">${ICONS.out}</button>` +
+      `<button type="button" data-act="fit" class="bv-tag" aria-label="${T('Fit to the screen', '适应屏幕', '符合螢幕')}" title="${T('Fit to the screen', '适应屏幕', '符合螢幕')} (0)"></button>` +
+      `<button type="button" data-act="in" aria-label="${T('Zoom in', '放大', '放大')}" title="${T('Zoom in', '放大', '放大')} (+)">${ICONS.in}</button>` +
+      `<button type="button" data-act="one" data-wide class="bv-tag" aria-label="${T('Actual size', '实际大小', '實際大小')}" title="${T('Actual size', '实际大小', '實際大小')} (1)">1:1</button>` +
       '<i data-wide></i>' +
-      `<button type="button" data-act="copy" data-wide class="bv-tag" title="Copy the picture (Ctrl/⌘ C)">${ICONS.copy}<span>Copy</span></button>` +
-      `<button type="button" data-act="save" class="bv-tag" aria-label="Download" title="Download (Ctrl/⌘ S)">${ICONS.save}<span>Download</span></button>` +
-      `<button type="button" data-act="open" data-wide class="bv-tag" aria-label="Open in a new tab" title="Open in a new tab">${ICONS.open}<span>Open</span></button>` +
-      `<button type="button" data-act="close" class="bv-tag" aria-label="Close" title="Close (Esc)">${ICONS.close}<span>Close</span></button>` +
+      `<button type="button" data-act="copy" data-wide class="bv-tag" title="${T('Copy the picture', '复制图片', '複製圖片')} (Ctrl/⌘ C)">${ICONS.copy}<span>${T('Copy', '复制', '複製')}</span></button>` +
+      `<button type="button" data-act="save" class="bv-tag" aria-label="${T('Download', '下载', '下載')}" title="${T('Download', '下载', '下載')} (Ctrl/⌘ S)">${ICONS.save}<span>${T('Download', '下载', '下載')}</span></button>` +
+      `<button type="button" data-act="open" data-wide class="bv-tag" aria-label="${T('Open in a new tab', '在新标签页中打开', '在新分頁中開啟')}" title="${T('Open in a new tab', '在新标签页中打开', '在新分頁中開啟')}">${ICONS.open}<span>${T('Open', '打开', '開啟')}</span></button>` +
+      `<button type="button" data-act="close" class="bv-tag" aria-label="${T('Close', '关闭', '關閉')}" title="${T('Close', '关闭', '關閉')} (Esc)">${ICONS.close}<span>${T('Close', '关闭', '關閉')}</span></button>` +
       '</div></header>' +
       '<div class="bv-stage">' +
-      `<button type="button" class="bv-nav bv-prev" aria-label="Previous picture" title="Previous (←)">${ICONS.prev}</button>` +
+      `<button type="button" class="bv-nav bv-prev" aria-label="${T('Previous picture', '上一张', '上一張')}" title="${T('Previous', '上一张', '上一張')} (←)">${ICONS.prev}</button>` +
       '<img class="bv-img" alt="" draggable="false">' +
-      `<button type="button" class="bv-nav bv-next" aria-label="Next picture" title="Next (→)">${ICONS.next}</button>` +
+      `<button type="button" class="bv-nav bv-next" aria-label="${T('Next picture', '下一张', '下一張')}" title="${T('Next', '下一张', '下一張')} (→)">${ICONS.next}</button>` +
       '<div class="bv-note bv-tag" role="status"></div><div class="bv-toast bv-tag" role="status"></div><div class="bv-made bv-tag"></div></div>' +
-      '<footer><div class="bv-strip" role="list" aria-label="Pictures in this chat"></div>' +
-      '<div class="bv-keys bv-tag"><b>← →</b> picture · <b>scroll</b> zoom · <b>drag</b> move<br>' +
-      '<b>0</b> fit · <b>1</b> actual size · <b>esc</b> close</div></footer>';
+      `<footer><div class="bv-strip" role="list" aria-label="${T('Pictures in this chat', '这个对话里的图片', '這個對話裡的圖片')}"></div>` +
+      T('<div class="bv-keys bv-tag"><b>← →</b> picture · <b>scroll</b> zoom · <b>drag</b> move<br>' +
+        '<b>0</b> fit · <b>1</b> actual size · <b>esc</b> close</div></footer>',
+        '<div class="bv-keys bv-tag"><b>← →</b> 切换 · <b>滚轮</b> 缩放 · <b>拖动</b> 移动<br>' +
+        '<b>0</b> 适应 · <b>1</b> 实际大小 · <b>esc</b> 关闭</div></footer>',
+        '<div class="bv-keys bv-tag"><b>← →</b> 切換 · <b>滾輪</b> 縮放 · <b>拖曳</b> 移動<br>' +
+        '<b>0</b> 符合 · <b>1</b> 實際大小 · <b>esc</b> 關閉</div></footer>');
     const q = s => root.querySelector(s);
     const stage = q('.bv-stage'), img = q('.bv-img'), strip = q('.bv-strip'), note = q('.bv-note'), toast = q('.bv-toast');
     const prev = q('.bv-prev'), next = q('.bv-next'), zoomLabel = q('[data-act=fit]');
@@ -259,8 +268,8 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.setAttribute('role', 'listitem');
-      b.setAttribute('aria-label', `Picture ${k + 1}${it.who ? `, ${it.who}` : ''}`);
-      b.title = `${k + 1}${it.who ? ` · ${it.who}` : ''}`;
+      b.setAttribute('aria-label', T(`Picture ${k + 1}`, `图片 ${k + 1}`, `圖片 ${k + 1}`) + (it.who ? `, ${said(it.who)}` : ''));
+      b.title = `${k + 1}${it.who ? ` · ${said(it.who)}` : ''}`;
       const t = document.createElement('img');
       t.alt = ''; t.decoding = 'async'; t.loading = 'lazy'; t.draggable = false;
       t.src = it.src;
@@ -274,14 +283,15 @@
       if (k < 0 || k >= items.length) return;
       idx = k;
       const it = items[k], mine = ++seq;
-      q('.bv-count').textContent = many ? `${String(k + 1).padStart(2, '0')} / ${String(items.length).padStart(2, '0')}` : 'Picture';
-      q('.bv-said').textContent = it.who;
+      q('.bv-count').textContent = many ? `${String(k + 1).padStart(2, '0')} / ${String(items.length).padStart(2, '0')}` : T('Picture', '图片', '圖片');
+      q('.bv-said').textContent = said(it.who);
       q('.bv-said').title = '';
       q('.bv-made').textContent = '';
       if (it.who !== 'You' && it.who !== 'Not sent yet') madeBy(it.src).then(m => {
         if (mine !== seq || !m) return;
         q('.bv-said').textContent = m;
-        q('.bv-said').title = `Made by ${m}${it.who ? `, in a reply from ${it.who}` : ''}`;
+        q('.bv-said').title = it.who ? T(`Made by ${m}, in a reply from ${it.who}`, `由 ${m} 生成，出自 ${it.who} 的回复`, `由 ${m} 產生，出自 ${it.who} 的回覆`)
+          : T(`Made by ${m}`, `由 ${m} 生成`, `由 ${m} 產生`);
         q('.bv-made').textContent = m;
       });
       const named = it.alt && !GENERIC.test(it.alt);
@@ -309,11 +319,11 @@
         note.textContent = '';
         fit(false);
       };
-      const failed = () => { if (mine === seq) { img.style.opacity = '0'; note.textContent = 'This picture could not be loaded'; } };
+      const failed = () => { if (mine === seq) { img.style.opacity = '0'; note.textContent = T('This picture could not be loaded', '这张图片无法加载', '這張圖片無法載入'); } };
       if (pre.complete && pre.naturalWidth) ready();
       else {
         img.style.opacity = '0';
-        note.textContent = 'Loading';
+        note.textContent = T('Loading', '加载中', '載入中');
         pre.decode().then(ready, () => (pre.complete && pre.naturalWidth ? ready() : failed()));
       }
       for (const j of [k - 1, k + 1]) if (items[j]) { const p = new Image(); p.src = items[j].src; }
@@ -334,8 +344,8 @@
         a.href = url; a.download = fileName(it, idx + 1, blob.type);
         document.body.append(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 30000);
-        say('Downloaded');
-      } catch (e) { say('Could not download it'); }
+        say(T('Downloaded', '已下载', '已下載'));
+      } catch (e) { say(T('Could not download it', '下载失败', '下載失敗')); }
     }
     async function asPng(blob) {
       if (blob.type === 'image/png') return blob;
@@ -349,7 +359,7 @@
       if (!window.ClipboardItem || !navigator.clipboard || !navigator.clipboard.write) return;
       // Safari wants the ClipboardItem made in the click itself, with the bytes still to come.
       navigator.clipboard.write([new ClipboardItem({ 'image/png': blobOf(items[idx].src).then(asPng) })])
-        .then(() => say('Copied'), () => say('Could not copy it'));
+        .then(() => say(T('Copied', '已复制', '已複製')), () => say(T('Could not copy it', '复制失败', '複製失敗')));
     }
     function openTab() {
       const src = items[idx].src;

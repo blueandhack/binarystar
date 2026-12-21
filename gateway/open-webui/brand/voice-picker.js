@@ -32,6 +32,17 @@
     bf_lily: 'D', bm_daniel: 'D', zf_xiaobei: 'D', zf_xiaoni: 'D', zf_xiaoxiao: 'D', zf_xiaoyi: 'D',
     zm_yunjian: 'D', zm_yunxi: 'D', zm_yunxia: 'D', zm_yunyang: 'D', am_santa: 'D-', am_adam: 'F+',
   };
+  // Binary Star's words in the page's language (lang.js). A voice's language, gender and tag stay
+  // English in its record (the filters and groups compare them) and show through these.
+  const T = (en, hans, hant) => (window.bstarT ? window.bstarT(en, hans, hant) : en);
+  const WORD = {
+    'English (US)': ['美式英语', '美式英語'], 'English (UK)': ['英式英语', '英式英語'], Spanish: ['西班牙语', '西班牙語'],
+    French: ['法语', '法語'], Hindi: ['印地语', '印地語'], Italian: ['意大利语', '義大利語'], Japanese: ['日语', '日語'],
+    'Portuguese (Brazil)': ['巴西葡萄牙语', '巴西葡萄牙語'], 'Mandarin Chinese': ['普通话', '普通話'], Other: ['其他', '其他'],
+    Female: ['女声', '女聲'], Male: ['男声', '男聲'], extra: ['额外', '額外'], Best: ['最佳', '最佳'],
+    'Earlier and extra voices': ['早期与额外的声音', '早期與額外的聲音'],
+  };
+  const W = w => (WORD[w] ? T(w, WORD[w][0], WORD[w][1]) : w);
   const RANK = g => (g ? 'FDCBA'.indexOf(g[0]) * 3 + (g[1] === '+' ? 1 : g[1] === '-' ? -1 : 0) : -9);
   const SAMPLE = {
     en: n => `Hi, I'm ${n}. This is how I'll read your replies aloud.`,          // n: a name, or "a mix of A and B"
@@ -64,11 +75,12 @@
   };
   const code = p => (p.b ? `${p.a}(${p.share.toFixed(1)})+${p.b}(${(1 - p.share).toFixed(1)})` : p.a);
   const describe = p => {
-    if (!p) return { title: 'Custom', line: '' };
+    if (!p) return { title: T('Custom', '自定义', '自訂'), line: '' };
     const a = about(p.a);
-    if (!p.b) return { title: a.name, line: [a.lang, a.gender, a.grade && `grade ${a.grade}`, a.tag].filter(Boolean).join(' · ') };
+    if (!p.b) return { title: a.name, line: [W(a.lang), W(a.gender), a.grade && T(`grade ${a.grade}`, `评级 ${a.grade}`, `評級 ${a.grade}`), W(a.tag)].filter(Boolean).join(' · ') };
     const b = about(p.b), pa = Math.round(p.share * 100);
-    return { title: `${a.name} ${pa} + ${b.name} ${100 - pa}`, line: `Mix · ${a.lang}${b.lang !== a.lang ? ` and ${b.lang}` : ''}` };
+    return { title: `${a.name} ${pa} + ${b.name} ${100 - pa}`,
+      line: `${T('Mix', '混合', '混合')} · ${W(a.lang)}${b.lang !== a.lang ? T(` and ${b.lang}`, `与${W(b.lang)}`, `與${W(b.lang)}`) : ''}` };
   };
 
   const css = document.createElement('style');
@@ -134,7 +146,7 @@
   let audio = null, playingBtn = null;
   function stop() {
     if (audio) { audio.pause(); audio = null; }
-    if (playingBtn) { playingBtn.innerHTML = PLAY + (playingBtn.dataset.label ? `<span>${playingBtn.dataset.label}</span>` : ''); playingBtn.setAttribute('aria-label', playingBtn.dataset.name || 'Listen'); }
+    if (playingBtn) { playingBtn.innerHTML = PLAY + (playingBtn.dataset.label ? `<span>${playingBtn.dataset.label}</span>` : ''); playingBtn.setAttribute('aria-label', playingBtn.dataset.name || T('Listen', '试听', '試聽')); }
     playingBtn = null;
   }
   async function listen(voice, btn) {
@@ -158,14 +170,14 @@
       delete btn.dataset.busy;
       audio = new Audio(clips.get(voice));
       playingBtn = btn;
-      btn.innerHTML = STOP + (btn.dataset.label ? `<span>Stop</span>` : '');
-      btn.setAttribute('aria-label', 'Stop');
+      btn.innerHTML = STOP + (btn.dataset.label ? `<span>${T('Stop', '停止', '停止')}</span>` : '');
+      btn.setAttribute('aria-label', T('Stop', '停止', '停止'));
       audio.onended = stop;
       await audio.play();
     } catch (e) {
       delete btn.dataset.busy;
       stop();
-      btn.title = "Couldn't play this voice";
+      btn.title = T("Couldn't play this voice", '无法播放这个声音', '無法播放這個聲音');
     }
   }
   const listenBtn = (voice, label, name) => {
@@ -173,7 +185,7 @@
     b.type = 'button';
     b.className = 'bvo-btn';
     b.dataset.voice = voice;
-    b.dataset.name = name || 'Listen';
+    b.dataset.name = name || T('Listen', '试听', '試聽');
     if (label) b.dataset.label = label;
     b.innerHTML = PLAY + (label ? `<span>${label}</span>` : '');
     b.setAttribute('aria-label', b.dataset.name);
@@ -200,29 +212,30 @@
     let mixing = !!start.b, gender = '';
     const root = document.createElement('div');
     root.id = 'bstar-voices';
-    root.innerHTML = '<div class="bvo-scrim"></div><section role="dialog" aria-modal="true" aria-label="Choose a voice">' +
-      `<header><h2>Voice</h2><span class="bvo-tag">${list.length} voices</span><button type="button" class="bvo-btn bvo-ink" data-act="close" aria-label="Close">${CLOSE}</button></header>` +
-      '<div class="bvo-find"><input type="search" placeholder="Search by name or language" aria-label="Search voices" enterkeyhint="search">' +
-      '<button type="button" class="bvo-btn" data-g="Female" aria-pressed="false">Female</button><button type="button" class="bvo-btn" data-g="Male" aria-pressed="false">Male</button></div>' +
-      '<div class="bvo-list" role="listbox" aria-label="Voices"></div>' +
+    root.innerHTML = `<div class="bvo-scrim"></div><section role="dialog" aria-modal="true" aria-label="${T('Choose a voice', '选择声音', '選擇聲音')}">` +
+      `<header><h2>${T('Voice', '声音', '聲音')}</h2><span class="bvo-tag">${T(`${list.length} voices`, `${list.length} 个声音`, `${list.length} 個聲音`)}</span>` +
+      `<button type="button" class="bvo-btn bvo-ink" data-act="close" aria-label="${T('Close', '关闭', '關閉')}">${CLOSE}</button></header>` +
+      `<div class="bvo-find"><input type="search" placeholder="${T('Search by name or language', '按名字或语言搜索', '依名字或語言搜尋')}" aria-label="${T('Search voices', '搜索声音', '搜尋聲音')}" enterkeyhint="search">` +
+      `<button type="button" class="bvo-btn" data-g="Female" aria-pressed="false">${W('Female')}</button><button type="button" class="bvo-btn" data-g="Male" aria-pressed="false">${W('Male')}</button></div>` +
+      `<div class="bvo-list" role="listbox" aria-label="${T('Voices', '声音', '聲音')}"></div>` +
       '<footer><div class="bvo-pick"><div class="bvo-what"><span class="bvo-tag" data-line></span><b data-title></b></div></div>' +
-      '<div class="bvo-mix" hidden><select aria-label="Mix with"></select>' +
-      '<input type="range" min="10" max="90" step="10" aria-label="How much of the first voice"><span class="bvo-tag" data-share></span></div>' +
-      '<div class="bvo-pick"><button type="button" class="bvo-btn" data-act="mix" aria-pressed="false">Mix</button><span style="flex:1"></span>' +
-      '<button type="button" class="bvo-btn bvo-ink" data-act="use">Use this voice</button></div></footer></section>';
+      `<div class="bvo-mix" hidden><select aria-label="${T('Mix with', '混合对象', '混合對象')}"></select>` +
+      `<input type="range" min="10" max="90" step="10" aria-label="${T('How much of the first voice', '第一个声音的比例', '第一個聲音的比例')}"><span class="bvo-tag" data-share></span></div>` +
+      `<div class="bvo-pick"><button type="button" class="bvo-btn" data-act="mix" aria-pressed="false">${T('Mix', '混合', '混合')}</button><span style="flex:1"></span>` +
+      `<button type="button" class="bvo-btn bvo-ink" data-act="use">${T('Use this voice', '使用这个声音', '使用這個聲音')}</button></div></footer></section>`;
     const q = s => root.querySelector(s);
     const box = q('.bvo-list'), search = q('input[type=search]'), sel = q('select'), range = q('input[type=range]');
-    const pickBtn = listenBtn(code(pick), 'Listen', 'Listen to this voice');
+    const pickBtn = listenBtn(code(pick), T('Listen', '试听', '試聽'), T('Listen to this voice', '试听这个声音', '試聽這個聲音'));
     q('.bvo-pick').append(pickBtn);            // the first row: what is chosen, and Listen
 
     const sorted = [...list].sort((x, y) => RANK(y.grade) - RANK(x.grade) || x.name.localeCompare(y.name));
-    sel.innerHTML = sorted.filter(v => !v.tag).map(v => `<option value="${v.id}">${v.name} · ${v.lang} · ${v.gender}</option>`).join('');
+    sel.innerHTML = sorted.filter(v => !v.tag).map(v => `<option value="${v.id}">${v.name} · ${W(v.lang)} · ${W(v.gender)}</option>`).join('');
 
     function rows() {
       stop();
       const words = search.value.trim().toLowerCase();
       const match = v => (!gender || v.gender === gender) &&
-        (!words || `${v.name} ${v.lang} ${v.gender} ${v.id}`.toLowerCase().includes(words));
+        (!words || `${v.name} ${v.lang} ${v.gender} ${v.id} ${W(v.lang)} ${W(v.gender)}`.toLowerCase().includes(words));
       const groups = [['Best', sorted.filter(v => RANK(v.grade) >= RANK('B-'))]];
       for (const [k, [lang]] of Object.entries(LANGS)) groups.push([lang, sorted.filter(v => v.id[0] === k && !v.tag && RANK(v.grade) < RANK('B-'))]);
       groups.push(['Earlier and extra voices', sorted.filter(v => v.tag)]);
@@ -233,7 +246,7 @@
         const shown = vs.filter(match);
         if (!shown.length) continue;
         const h = document.createElement('h3');
-        h.textContent = `${title} · ${shown.length}`;
+        h.textContent = `${W(title)} · ${shown.length}`;
         box.append(h);
         for (const v of shown) {
           n++;
@@ -243,17 +256,18 @@
           r.setAttribute('aria-selected', String(v.id === pick.a));
           r.tabIndex = 0;
           r.dataset.id = v.id;
-          r.innerHTML = '<div class="bvo-what"><b></b><div class="bvo-tag"></div></div><span class="bvo-grade" title="Kokoro\'s quality grade"></span>';
+          r.innerHTML = '<div class="bvo-what"><b></b><div class="bvo-tag"></div></div><span class="bvo-grade"></span>';
+          r.lastChild.title = T("Kokoro's quality grade", 'Kokoro 的质量评级', 'Kokoro 的品質評級');
           r.querySelector('b').textContent = v.name;
-          r.querySelector('.bvo-tag').textContent = [title === 'Best' && v.lang, v.gender, v.tag].filter(Boolean).join(' · ');
+          r.querySelector('.bvo-tag').textContent = [title === 'Best' && W(v.lang), W(v.gender), W(v.tag)].filter(Boolean).join(' · ');
           r.querySelector('.bvo-grade').textContent = v.grade || '–';
-          r.prepend(listenBtn(v.id, '', `Listen to ${v.name}`));
+          r.prepend(listenBtn(v.id, '', T(`Listen to ${v.name}`, `试听 ${v.name}`, `試聽 ${v.name}`)));
           r.addEventListener('click', () => choose(v.id));
           r.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(v.id); } });
           box.append(r);
         }
       }
-      if (!n) box.innerHTML = '<div class="bvo-none">No voice matches</div>';
+      if (!n) box.innerHTML = `<div class="bvo-none">${T('No voice matches', '没有符合的声音', '沒有符合的聲音')}</div>`;
     }
     function choose(id) {
       pick.a = id;
@@ -340,12 +354,12 @@
       const choose = document.createElement('button');
       choose.type = 'button';
       choose.className = 'bvo-btn bvo-ink';
-      choose.textContent = 'Choose voice';
+      choose.textContent = T('Choose voice', '选择声音', '選擇聲音');
       choose.addEventListener('click', () => sheet(input));
-      c.append(listenBtn(input.value, 'Listen', 'Listen to this voice'), choose);
+      c.append(listenBtn(input.value, T('Listen', '试听', '試聽'), T('Listen to this voice', '试听这个声音', '試聽這個聲音')), choose);
       input.parentElement.before(c);
       input.addEventListener('input', () => card(input));
-      input.setAttribute('placeholder', 'A voice code, or two mixed: af_heart(0.7)+bm_george(0.3)');
+      input.setAttribute('placeholder', T('A voice code, or two mixed: af_heart(0.7)+bm_george(0.3)', '一个声音代码，或混合两个：af_heart(0.7)+bm_george(0.3)', '一個聲音代碼，或混合兩個：af_heart(0.7)+bm_george(0.3)'));
     }
     const d = describe(parse(input.value) || (input.value ? null : { a: 'af_heart', b: '', share: 1 }));
     c.querySelector('[data-title]').textContent = d.title;

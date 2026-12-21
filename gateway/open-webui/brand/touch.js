@@ -34,6 +34,11 @@
      or side panel that is open, topmost first, before it leaves the page. */
 (() => {
   const root = document.documentElement;
+  // Binary Star's words in the page's language (lang.js). Key caps (Esc, Tab, Ctrl) stay as on a keyboard.
+  const T = (en, hans, hant) => (window.bstarT ? window.bstarT(en, hans, hant) : en);
+  // Our own actions' names under a reply (clear_button.py, response_export.py), shown in the sheet
+  const ACTION = { 'Clear temporary files': ['清除临时文件', '清除臨時檔案'], 'E-Mail': ['邮件', '郵件'] };
+  const actionName = n => (ACTION[n] ? T(n, ...ACTION[n]) : n);
 
   /* ---- theme colour ---- */
   const meta = () => document.querySelector('meta[name="theme-color"]');
@@ -140,14 +145,14 @@
     pull = Math.min(MAX, (dy - 10) * 0.55);
     const armed = pull >= MARK;
     if (armed && !was && navigator.vibrate) navigator.vibrate(8);
-    draw(pull, armed ? 'Release to refresh' : 'Pull to refresh', armed);
+    draw(pull, armed ? T('Release to refresh', '松开刷新', '放開重新整理') : T('Pull to refresh', '下拉刷新', '下拉重新整理'), armed);
   }, { passive: false });
 
   function end() {
     if (state !== 'pulling') { if (state === 'maybe') state = 'idle'; return; }
     if (pull >= MARK) {
       state = 'done';
-      draw(MARK, 'Refreshing', true);
+      draw(MARK, T('Refreshing', '刷新中', '重新整理中'), true);
       bar.parentElement.classList.add('busy');
       setTimeout(() => location.reload(), 120);
     } else {
@@ -269,7 +274,7 @@
       m = document.createElement('button');
       m.type = 'button';
       m.className = 'bstar-more size-7';
-      m.setAttribute('aria-label', 'More actions');
+      m.setAttribute('aria-label', T('More actions', '更多操作', '更多動作'));
       m.setAttribute('aria-haspopup', 'dialog');
       m.innerHTML = DOTS;
       m.addEventListener('click', e => { e.stopPropagation(); sheetFor(bar); });
@@ -289,12 +294,14 @@
     const has = (...k) => k.every(x => Number.isFinite(v[x]));
     const tokIn = v.prompt_n ?? v.prompt_tokens, tokOut = v.predicted_n ?? v.completion_tokens;
     const cells = [
-      has('predicted_per_second') && ['Speed', `${v.predicted_per_second.toFixed(1)} tok/s`],
-      has('prompt_per_second') && ['Reading', `${n(v.prompt_per_second)} tok/s`],
-      Number.isFinite(tokIn) && Number.isFinite(tokOut) && ['Tokens', `${n(tokIn)} in · ${n(tokOut)} out`],
-      has('prompt_ms', 'predicted_ms') && ['Time', `${((v.prompt_ms + v.predicted_ms) / 1000).toFixed(1)} s`],
-      v.cache_n > 0 && ['Cached', `${n(v.cache_n)} tok`],
-      v.draft_n > 0 && Number.isFinite(v.draft_n_accepted) && ['Draft', `${n(v.draft_n_accepted)} of ${n(v.draft_n)} kept`],
+      has('predicted_per_second') && [T('Speed', '速度', '速度'), `${v.predicted_per_second.toFixed(1)} tok/s`],
+      has('prompt_per_second') && [T('Reading', '读入', '讀入'), `${n(v.prompt_per_second)} tok/s`],
+      Number.isFinite(tokIn) && Number.isFinite(tokOut) && [T('Tokens', '词元', '詞元'),
+        T(`${n(tokIn)} in · ${n(tokOut)} out`, `输入 ${n(tokIn)} · 输出 ${n(tokOut)}`, `輸入 ${n(tokIn)} · 輸出 ${n(tokOut)}`)],
+      has('prompt_ms', 'predicted_ms') && [T('Time', '用时', '耗時'), `${((v.prompt_ms + v.predicted_ms) / 1000).toFixed(1)} ${T('s', '秒', '秒')}`],
+      v.cache_n > 0 && [T('Cached', '缓存', '快取'), `${n(v.cache_n)} tok`],
+      v.draft_n > 0 && Number.isFinite(v.draft_n_accepted) && [T('Draft', '草稿模型', '草稿模型'),
+        T(`${n(v.draft_n_accepted)} of ${n(v.draft_n)} kept`, `保留 ${n(v.draft_n_accepted)}/${n(v.draft_n)}`, `保留 ${n(v.draft_n_accepted)}/${n(v.draft_n)}`)],
     ].filter(Boolean);
     const box = document.createElement('div');
     box.className = 'ba-figures';
@@ -310,7 +317,7 @@
       box.append(dl);
     }
     const all = document.createElement('details');
-    all.innerHTML = '<summary>All figures</summary><pre></pre>';
+    all.innerHTML = `<summary>${T('All figures', '全部数据', '全部數據')}</summary><pre></pre>`;
     all.querySelector('pre').textContent = text;
     if (!cells.length) all.open = true;
     box.append(all);
@@ -325,8 +332,8 @@
     const usageText = usage && document.getElementById(usage.getAttribute('aria-describedby') || '')?.textContent.trim();
     const root = document.createElement('div');
     root.id = 'bstar-actions';
-    root.innerHTML = '<div class="ba-scrim"></div><section role="dialog" aria-modal="true" aria-label="Reply actions">' +
-      '<h2>This reply</h2></section>';
+    root.innerHTML = `<div class="ba-scrim"></div><section role="dialog" aria-modal="true" aria-label="${T('Reply actions', '回复操作', '回覆動作')}">` +
+      `<h2>${T('This reply', '这条回复', '這則回覆')}</h2></section>`;
     const sheet = root.querySelector('section');
     if (usageText) sheet.append(figures(usageText));
     const back = document.activeElement;
@@ -347,22 +354,22 @@
       const icon = b.querySelector('svg,img');      // an action plugin's icon is an <img>
       if (icon) r.append(icon.cloneNode(true));
       const t = document.createElement('span');
-      t.textContent = label(b);
+      t.textContent = actionName(label(b));
       r.append(t);
       if (b.getAttribute('aria-pressed') === 'true') {
         const on = document.createElement('i');
-        on.textContent = 'Chosen';
+        on.textContent = T('Chosen', '已选', '已選');
         r.append(on);
       }
       r.addEventListener('click', () => { close(); b.click(); });
       sheet.append(r);
     };
     plain.forEach(row);
-    if (exports.length) { group('Export'); exports.forEach(row); }
+    if (exports.length) { group(T('Export', '导出', '匯出')); exports.forEach(row); }
     const cancel = document.createElement('button');
     cancel.type = 'button';
     cancel.className = 'ba-cancel';
-    cancel.textContent = 'Cancel';
+    cancel.textContent = T('Cancel', '取消', '取消');
     cancel.onclick = close;
     sheet.append(cancel);
     root.querySelector('.ba-scrim').addEventListener('click', close);
@@ -479,10 +486,10 @@
     const bar = document.createElement('div');
     bar.className = 'bstar-keys';
     bar.setAttribute('role', 'toolbar');
-    bar.setAttribute('aria-label', 'Keys');
+    bar.setAttribute('aria-label', T('Keys', '按键', '按鍵'));
     if (kind !== 'terminal') {
       if (kind === 'desktop') typing(view);
-      const type = button('Type', 'Keyboard', false);
+      const type = button(T('Type', '打字', '打字'), T('Keyboard', '键盘', '鍵盤'), false);
       let want = false;                              // the keyboard asked for, kept through taps
       type.addEventListener('click', () => {
         const t = K.input(view);
@@ -501,7 +508,7 @@
       bar.append(type);
     }
     if (kind === 'desktop') {
-      const fit = button('1:1', 'Actual size', false), move = button('Move', 'Move', false);
+      const fit = button('1:1', T('Actual size', '实际大小', '實際大小'), false), move = button(T('Move', '移动', '移動'), T('Move', '移动', '移動'), false);
       move.disabled = true;
       fit.addEventListener('click', () => {
         const on = fit.getAttribute('aria-pressed') !== 'true';
@@ -545,7 +552,7 @@
   // the difference after each change as keys (Android's keyboards send whole words as they change).
   function typing(view) {
     const t = Object.assign(document.createElement('textarea'), { className: 'bstar-type' });
-    t.setAttribute('aria-label', 'Type on the desktop');
+    t.setAttribute('aria-label', T('Type on the desktop', '在桌面上打字', '在桌面上打字'));
     t.autocapitalize = 'off';
     t.setAttribute('autocorrect', 'off');
     t.spellcheck = false;
