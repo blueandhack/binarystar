@@ -22,6 +22,7 @@ service workers, downloads and video are refused; a page gets 30 s to load.
 import asyncio
 import json
 import logging
+import re
 import time
 import urllib.parse
 from typing import Optional
@@ -108,8 +109,9 @@ async def guard(route, checked: dict, session):
             pass
 
 
-async def shoot(url: str, size: str, full_page: bool):
-    """The picture (PNG bytes), the page's title and its address after redirects."""
+async def shoot(url: str, size: str, full_page: bool, read: bool = False):
+    """The picture (PNG bytes), the page's title and its address after redirects. With read, in place of
+    the picture: what the page says about the product it sells (OFFER_JS)."""
     from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeout
     from open_webui.retrieval.web.utils import get_ssrf_safe_session
 
@@ -167,6 +169,24 @@ async def shoot(url: str, size: str, full_page: bool):
                 except PlaywrightTimeout:
                     pass
             await page.wait_for_timeout(500)
+            if read:     # many shops draw the price after the page loads
+                try:
+                    await page.wait_for_selector(PRICE_SEEN, timeout=6_000)
+                except PlaywrightTimeout:
+                    pass
+                facts = await page.evaluate(OFFER_JS)
+                deliver = ((facts or {}).get("el") or {}).get("deliver") or ""
+                if host_of(page.url).endswith("amazon.com") and re.search(r"(?i)update location|select your address", deliver):
+                    zipped = await page.evaluate(AMAZON_ZIP_JS, AMAZON_ZIP)
+                    if zipped == "ok":
+                        await page.reload(wait_until="load", timeout=LOAD_TIMEOUT)
+                        try:
+                            await page.wait_for_selector(PRICE_SEEN, timeout=6_000)
+                        except PlaywrightTimeout:
+                            pass
+                        facts = await page.evaluate(OFFER_JS)
+                    facts["zip"] = zipped
+                return facts, (await page.title() or "").strip()[:200], page.url, False
             if full_page:
                 page_height = await page.evaluate("document.documentElement.scrollHeight")
                 shot = await page.screenshot(full_page=True, type="png", animations="disabled",
@@ -180,6 +200,103 @@ async def shoot(url: str, size: str, full_page: bool):
             return shot, title, page.url, cut
         finally:
             await browser.close()
+
+
+# What a shop's page says about what it sells, for the assistant's price watch (webpush.py's
+# /api/binarystar/assistant/page): schema.org Product data (JSON-LD and microdata), the price meta tags,
+# a few big shops' own price and stock elements, and the top of the page's text for when none of
+# those is there. It only reads; nothing on the page is clicked.
+PRICE_SEEN = ('script[type="application/ld+json"], meta[property$="price:amount"], [itemprop=price], '
+              '#corePrice_feature_div .a-offscreen, .priceToPay .a-offscreen, [data-test="product-price"], .priceView-customer-price')
+OFFER_JS = r"""() => {
+  const out = {ld: [], meta: {}, el: {}, text: ''};
+  const walk = (o, depth) => {
+    if (!o || typeof o !== 'object' || depth > 6 || out.ld.length >= 6) return;
+    if (Array.isArray(o)) { o.forEach(x => walk(x, depth + 1)); return; }
+    const t = [].concat(o['@type'] || []).join(' ');
+    if (/Product|Offer|ProductGroup/.test(t) || o.offers) {
+      const offers = [].concat(o.offers || []).flatMap(x => x && x.offers ? [].concat(x.offers) : [x]).slice(0, 8)
+        .map(x => x && ({price: x.price ?? x.lowPrice ?? (x.priceSpecification && [].concat(x.priceSpecification)[0]?.price),
+          currency: x.priceCurrency ?? (x.priceSpecification && [].concat(x.priceSpecification)[0]?.priceCurrency),
+          availability: x.availability, high: x.highPrice}));
+      out.ld.push({type: t, name: o.name, sku: o.sku, brand: o.brand && (o.brand.name || o.brand), offers});
+    }
+    for (const k of ['@graph', 'hasVariant', 'itemListElement', 'mainEntity']) if (o[k]) walk(o[k], depth + 1);
+  };
+  for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+    try { walk(JSON.parse(s.textContent), 0); } catch (e) {}
+  }
+  for (const m of document.querySelectorAll('meta[property],meta[name],meta[itemprop]')) {
+    const k = m.getAttribute('property') || m.getAttribute('name') || m.getAttribute('itemprop');
+    if (/^(og:title|og:price:amount|og:price:currency|product:price:amount|product:price:currency|og:availability|product:availability|price|priceCurrency|availability|twitter:data1)$/i.test(k))
+      out.meta[k] = (m.getAttribute('content') || '').slice(0, 200);
+  }
+  for (const e of document.querySelectorAll('[itemprop=price],[itemprop=availability],[itemprop=priceCurrency]')) {
+    out.meta['itemprop:' + e.getAttribute('itemprop')] = (e.getAttribute('content') || e.getAttribute('href') || e.textContent || '').trim().slice(0, 100);
+  }
+  // textContent for prices (Amazon's sit in visually hidden spans), the text one sees for the rest (no scripts)
+  const pick = (sel, seen) => { const e = document.querySelector(sel); const t = e && (seen ? e.innerText : e.textContent);
+    return t ? t.replace(/\s+/g, ' ').trim().slice(0, 200) || undefined : undefined; };
+  out.el = {
+    title: pick('#productTitle', 1) || pick('h1', 1),
+    price: pick('#corePrice_feature_div .a-offscreen') || pick('#corePriceDisplay_desktop_feature_div .a-offscreen') ||
+           pick('.priceToPay .a-offscreen') || pick('#apex_desktop .a-price .a-offscreen') ||
+           pick('#tp_price_block_total_price_ww .a-offscreen') || pick('#buybox .a-price .a-offscreen') ||
+           pick('#priceblock_ourprice') || pick('.priceView-customer-price span') || pick('[data-test="product-price"]') ||
+           pick('[itemprop=price]'),
+    availability: pick('#availability', 1) || pick('#outOfStock', 1) || pick('[data-test="fulfillment-cell-shipping"]', 1) ||
+                  pick('.fulfillment-add-to-cart-button', 1),
+    deliver: pick('#glow-ingress-line2', 1) || pick('#contextualIngressPtLabel_deliveryShortLine', 1),
+    cart: !!document.querySelector('#add-to-cart-button, [data-test="shippingButton"], [data-test="orderPickupButton"], button[name="add"]:not([disabled]), form[action*="/cart/add"] [type=submit]:not([disabled])'),
+    walled: !!document.querySelector('form[action*="validateCaptcha"], #captchacharacters, #px-captcha, #challenge-form, #cf-challenge-running'),
+    blocked: /access denied|you have been blocked|access blocked|are you a robot|verify you are (a )?human|pardon our interruption|request unsuccessful|unusual traffic/i
+      .test((document.title || '') + ' ' + (document.querySelector('h1') || {}).textContent),
+  };
+  out.text = (document.body ? document.body.innerText : '').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').slice(0, 5000);
+  return out;
+}"""
+
+
+# Amazon prices and stock by where it delivers, and it can't place the page-reading tunnel's address
+# (the private exit, for amazon.com) in the US: then much shows as unavailable. The same "Deliver to"
+# a visitor sets without signing in, to a neutral ZIP (not the person's own), in this one throwaway
+# browser session.
+AMAZON_ZIP = "10001"
+AMAZON_ZIP_JS = r"""async (zip) => {
+  try {
+    // the "Deliver to" link carries the token its popover is asked for with; the popover, the one for the change
+    const link = document.querySelector('#nav-global-location-data-modal-action');
+    let modal = {};
+    try { modal = JSON.parse(link && link.getAttribute('data-a-modal') || '{}'); } catch (e) {}
+    const first = (modal.ajaxHeaders || {})['anti-csrftoken-a2z'];
+    const sel = await fetch(modal.url || '/portal-migration/hz/glow/get-rendered-address-selections?deviceType=desktop' +
+      '&pageType=Detail&storeContext=NoStoreName&actionSource=desktop-modal',
+      {credentials: 'include', headers: first ? {'anti-csrftoken-a2z': first} : {}}).then(r => r.text());
+    const tok = (sel.match(/CSRF_TOKEN\s*:\s*"([^"]+)"/) || sel.match(/"CSRF_TOKEN"\s*:\s*"([^"]+)"/) ||
+                 sel.match(/anti-csrftoken-a2z['"]?\s*[:=]\s*['"]([^'"]+)/i) || [])[1];
+    if (!tok) return 'no token (link ' + !!link + ', first ' + !!first + ', ' + sel.length + ' bytes)';
+    const r = await fetch('/portal-migration/hz/glow/address-change?actionSource=glow', {method: 'POST', credentials: 'include',
+      headers: {'content-type': 'application/json', 'anti-csrftoken-a2z': tok},
+      body: JSON.stringify({locationType: 'LOCATION_INPUT', zipCode: zip, deviceType: 'web', storeContext: 'generic',
+                            pageType: 'Detail', actionSource: 'glow'})});
+    return r.ok ? 'ok' : 'refused ' + r.status;
+  } catch (e) { return 'failed: ' + e; }
+}"""
+
+
+async def read_offer(url: str) -> dict:
+    """The facts OFFER_JS finds on a public page, its title and its address after redirects; ValueError
+    for an address that isn't a public web page."""
+    url = (url or "").strip()
+    if url and "://" not in url:
+        url = "https://" + url
+    if not url.lower().startswith(("http://", "https://")) or not await allowed(url, {}):
+        raise ValueError("only public web pages (http or https)")
+    if not await offered():
+        raise ValueError("the chat page has no browser for reading pages")
+    async with BUSY:
+        facts, title, final, _ = await asyncio.wait_for(shoot(url, "desktop", False, read=True), 90)
+    return {"url": final, "title": title, **(facts or {})}
 
 
 async def screenshot_page(

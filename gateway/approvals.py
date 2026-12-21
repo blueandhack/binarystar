@@ -85,6 +85,8 @@ READS = {
     "returns", "warranties",
     # The paper letters it filed from the user's photos
     "letters",
+    # Prices: one look at a shop's page (through the chat page's browser), and the watch list
+    "price_check", "price_watches",
     # The cases it follows, and finding matters to offer (a model reads only the subjects)
     "cases", "case_read", "case_suggest",
     # Its Google Calendar: reading events, finding free time, listing unanswered invitations
@@ -120,6 +122,8 @@ ALWAYS_ASK = {
     # Filing a photographed letter's dates (and a case step): the user checks what was read first, and a
     # picture must not be able to plant a deadline
     "letter_file",
+    # A price watch reads a shop's page every few hours from now on: the user starts and ends each one
+    "price_watch", "price_unwatch",
     # Following, noting and closing cases: a mail must not be able to start one or hide its own
     "case_track", "case_note", "case_close",
     # Drafts in the user's Gmail: never sent by the assistant, but they stay in the mailbox, and a mail

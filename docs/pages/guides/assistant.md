@@ -29,6 +29,7 @@ Every account on the chat page has its own Assistant. Each person connects their
 | `packages`, `package_dismiss` | Your packages, found in your shipping mail: what is on the way, when it should come, and leaving one out. See [Packages](#packages) |
 | `returns`, `warranties`, `purchase_dismiss` | What you can still return and until when, and warranties ending, from your order mail. See [Returns and warranties](#returns-and-warranties) |
 | `letter_file`, `letters` | Files a paper letter you photographed: its dates into the dates list, and a step in a case. See [Paper letters](#paper-letters) |
+| `price_check`, `price_watch`, `price_watches`, `price_unwatch` | A product's price and stock now, or watched, with a notification when it drops, reaches your price or comes back. See [Price watch](#price-watch) |
 | `cases`, `case_read`, `case_suggest`, `case_track`, `case_note`, `case_close` | Long-running matters you follow, each from its mail: where it stands and who acts next. See [Cases](#cases) |
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
 | `calendar_events`, `calendar_free` | Your Google Calendar: the events of a day or more (every calendar you show there), a search, and the free time between them: see [Calendar](#calendar) |
@@ -312,6 +313,19 @@ Each is announced once. Monthly renewals aren't announced. `watcher_settings` wi
 - **Watcher:** whether it is on, its quiet hours, when it last checked mail, and what it did today.
 
 Each part has **Ask the Assistant**, which opens a chat about it. The page asks no model: it reads what the Assistant keeps, plus Google and the weather. The calendar is kept 2 minutes, mail 10 and the weather 30, so opening it again is instant. **Refresh** asks again. Each person who signs in sees their own.
+
+## Price watch
+
+Give the Assistant a product page's address: "watch this, tell me under $150" (`price_watch`, with your Allow). Name a product without a link and it finds the page first, and says which one it found. About every 6 hours the chat page's browser reads the page again: its product data, its price and stock, the way it reads any page, through the VPN and never from your home address. It keeps them in `prices.json`.
+
+You get a notification when:
+- the price drops 5% or more (and at least a dollar) since the last notice;
+- it reaches your price (`below`);
+- it comes back in stock.
+
+A change counts only once a second read, 30 minutes later, agrees, so a page that shows another seller's price for a moment says nothing. Notices wait through quiet hours. Ask "how are my prices?" (`price_watches`) for the list. "What's the price of this now?" (`price_check`) reads a page once. "Stop watching it" removes a watch (`price_unwatch`, with your Allow). Ask the Assistant to turn the notifications off (`prices`). The Overview shows a Price watch part while something is watched. Up to 30 watches.
+
+Amazon prices and stock depend on where it delivers. The page-reading address is the private exit for amazon.com, which Amazon doesn't place in the US, so the browser sets the page's "Deliver to" to a neutral New York ZIP (10001, not yours) in that one throwaway session. Some shops refuse browsers coming through a VPN (B&H, Best Buy) or draw their price only for known visitors (Target): the Assistant then says it can't watch that page.
 
 ## Paper letters
 

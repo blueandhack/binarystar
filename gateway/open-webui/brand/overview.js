@@ -42,6 +42,7 @@
 #bstar-ov .bov-v b{font-weight:600}
 #bstar-ov .bov-sub{display:block;margin-top:2px;font-size:12px;color:var(--bstar-mute)}
 #bstar-ov .bov-red,#bstar-ov .bov-red .bov-k{color:var(--bstar-red)}
+#bstar-ov .bov-good .bov-k{color:var(--app-fg);font-weight:700}
 #bstar-ov a{color:inherit;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}
 #bstar-ov .bov-empty{margin:0;font-size:13px;color:var(--bstar-mute)}
 #bstar-ov .bov-err{margin:8px 0 0;font:500 11.5px/1.5 var(--font-mono,monospace);color:var(--bstar-red);overflow-wrap:anywhere}
@@ -179,6 +180,23 @@
     return part(T('Packages', '包裹', '包裹'), String(p.coming.length), h, T('Where are my packages, and what can I still return?', '我的包裹到哪了？还有哪些能退货？', '我的包裹到哪了？還有哪些能退貨？'));
   }
 
+  function pricesPart() {
+    const w = data.prices || [];
+    if (!w.length && !(data.errors || {}).prices) return '';      // nothing watched: no part
+    const stock = x => x.in_stock === false ? T('out of stock', '缺货', '缺貨') : '';
+    let h = '<ul>' + w.map(x => {
+      const d = x.price && x.first ? Math.round((x.price - x.first) / x.first * 100) : 0;
+      const hit = x.below && x.price && x.price <= x.below;
+      return row(esc(x.price ? money(x.price, x.currency) : '—'), `<b>${esc(x.title)}</b> · ${esc(x.shop)}<span class="bov-sub">` +
+        [d ? `${d < 0 ? '↓' : '↑'}${Math.abs(d)}% ${esc(T('since added', '自加入以来', '自加入以來'))}` : '', x.below ? esc(T(`waiting for ${money(x.below, x.currency)}`, `等到 ${money(x.below, x.currency)}`, `等到 ${money(x.below, x.currency)}`)) : '',
+         esc(stock(x)), x.failed ? esc(T("couldn't read the page lately", '最近读不到页面', '最近讀不到頁面')) : ''].filter(Boolean).join(' · ') + '</span>',
+        hit || d <= -5 ? 'bov-good' : x.in_stock === false ? 'bov-red' : '');
+    }).join('') + '</ul>';
+    h += err('prices');
+    return part(T('Price watch', '价格关注', '價格關注'), String(w.length), h,
+      T('How are the prices I watch?', '我关注的价格怎么样了？', '我關注的價格怎麼樣了？'));
+  }
+
   function moneyPart() {
     if (!data.mail) return part(T('Money', '钱', '錢'), '', noMail);
     const m = data.money || { rows: [], month: [] };
@@ -264,7 +282,7 @@
     const grid = root.querySelector('.bov-grid');
     if (!data) { grid.innerHTML = `<section><p class="bov-load">${esc(T('Asking your Assistant…', '正在询问助手…', '正在詢問助理…'))}</p></section>`; return; }
     if (data.failed) { grid.innerHTML = `<section><p class="bov-err">${esc(data.failed)}</p></section>`; return; }
-    grid.innerHTML = [today(), waiting(), casesPart(), packages(), moneyPart(), tripsPart(), watcherPart()].join('');
+    grid.innerHTML = [today(), waiting(), casesPart(), packages(), pricesPart(), moneyPart(), tripsPart(), watcherPart()].join('');
   }
   async function load(fresh) {
     if (busy) return;

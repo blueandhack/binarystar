@@ -35,6 +35,10 @@ GET  /api/binarystar/assistant/owner                  the chat page's first admi
 GET  /api/binarystar/assistant/events?user=&minutes=N that account's calendar events starting in the next
                                                       N minutes (the chat page's Calendar, its subscriptions
                                                       included; repeats expanded; no Scheduled Tasks runs)
+GET  /api/binarystar/assistant/page?url=              what a public shop page says about what it sells (its
+                                                      product data, price and stock), read by the browser that
+                                                      reads pages (screenshot.read_offer: through the VPN, with
+                                                      the same checks), for the assistant's price watch
 GET  /api/binarystar/assistant/memories?user=         how many memories that account has saved (Settings >
                                                       Personalization > Memory), and the facts about them
                                                       ("user" memories, newest first), for sorting its mail
@@ -47,6 +51,7 @@ import hashlib
 import hmac
 import html
 import json
+import logging
 import os
 import pathlib
 import re
@@ -64,6 +69,8 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from open_webui.utils.auth import get_verified_user
+
+log = logging.getLogger(__name__)
 
 router = APIRouter()
 ASSISTANT = "http://assistant:8000"
@@ -193,6 +200,21 @@ async def assistant_accounts(request: Request):
                        "owner": bool(owner and owner.id == u.id), "active": int(u.last_active_at or 0),
                        "brief": bool(briefs), "brief_next": int(nxt // 1_000_000_000) if nxt else 0})
     return {"people": people}
+
+
+@router.get("/api/binarystar/assistant/page")
+async def assistant_page(request: Request, url: str = ""):
+    _assistant_only(request)
+    from open_webui.utils import binarystar_screenshot as shots
+
+    try:
+        return await shots.read_offer(url[:2000])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        log.warning("assistant page: %s", type(e).__name__)
+        raise HTTPException(502, ("the page took too long" if isinstance(e, asyncio.TimeoutError)
+                                  else str(e).splitlines()[0][:200] if str(e) else type(e).__name__))
 
 
 @router.get("/api/binarystar/assistant/memories")
