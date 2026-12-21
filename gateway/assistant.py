@@ -3152,10 +3152,12 @@ def flights(days=30):
     if not lines:
         busy = f["queue"] or not f["backfilled"]
         return head + f"No flights in the next {days} days in the booking mail" + \
-            (f" read so far ({len(f['queue'])} emails still to read: ask again in a few minutes)." if busy else ".")
+            (f" read so far: {len(f['queue'])} travel emails are still to be read, within the hour. The watcher reads them "
+             "by itself and notifies when check-in opens for a flight it finds; nothing to promise or set up." if busy else ".")
     return (head + f"Flights in the next {days} days:\n" + "\n".join(lines)
             + ("\n\nBoarding pass mail from the last 3 days (read with mail_read):\n" + "\n".join(passes) if passes else "")
-            + ("\n\nStill reading travel mail: more may show up." if f["queue"] else ""))
+            + ("\n\nStill reading travel mail (within the hour): more may show up, and the watcher notifies for those too."
+               if f["queue"] else ""))
 
 
 def flight_dismiss(key):
