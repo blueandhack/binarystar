@@ -21,11 +21,12 @@ MODELS  = docker compose -f models/compose.yaml --env-file .env
 HUB_PEER = $(if $(filter castor,$(NODE)),pollux=http://$(POLLUX_LINK_IP):80,castor=http://$(CASTOR_LINK_IP):80)
 export HUB_PEER
 HUB     = docker compose -f hub/compose.yaml --env-file .env
-# LiteLLM, the videos page, the approvals judge and the assistant restart when their file changes: compose sees a new label.
+# LiteLLM, the videos page, the approvals judge, the assistant and the file reader restart when their file changes: compose sees a new label.
 GATEWAY_SHAS = LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16) \
 	VIDEOS_SHA=$$(sha256sum gateway/videos.py | cut -c1-16) \
 	APPROVALS_SHA=$$(sha256sum gateway/approvals.py | cut -c1-16) \
-	ASSISTANT_SHA=$$(sha256sum gateway/assistant.py | cut -c1-16)
+	ASSISTANT_SHA=$$(sha256sum gateway/assistant.py | cut -c1-16) \
+	FILEREADER_SHA=$$(sha256sum gateway/filereader.py | cut -c1-16)
 
 .PHONY: help up down restart logs status webui gateway webui-models gmail-client gmail-logout monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply private-exit cluster-switch pi-terminal desktop-terminal terminal-tools strix
 

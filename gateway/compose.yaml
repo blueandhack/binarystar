@@ -317,6 +317,10 @@ services:
       LITELLM_URL: http://litellm:4000/v1
       LITELLM_KEY: ${OPENWEBUI_LITELLM_KEY:-${LITELLM_MASTER_KEY}}
       OPENWEBUI_URL: http://open-webui:8080
+      # Attachments: ClamAV scans each one first, then the file reader takes it apart (see below)
+      CLAMD: clamav:3310
+      FILEREADER_URL: http://filereader:8001
+    networks: [default, files, scan]
     volumes:
       - ./assistant.py:/app/assistant.py:ro
       - assistant:/data
@@ -325,7 +329,54 @@ services:
       # What the hub shows: counts across accounts, and the owner's reminders (what and when only); the
       # hub reads state/ as /vpn-state
       - ./state/assistant:/public
-    mem_limit: 128m
+    mem_limit: 256m
+
+  # Reads an email attachment for the assistant (gateway/filereader.py): PDF, Word, Excel, PowerPoint,
+  # text, calendar files and pictures, as text or fresh pictures. Nothing in a file is opened with an app
+  # or run. It has no network out: only the assistant reaches it, over the internal files network. It
+  # runs as nobody, with no capabilities, on a read-only disk, and each file is read by a child process
+  # with limits on memory, CPU time and writes.
+  filereader:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
+        RUN apk upgrade --no-cache && apk add --no-cache poppler-utils \
+         && pip install --no-cache-dir --root-user-action=ignore pillow==13.0.0 defusedxml==0.7.1
+    image: binarystar/filereader
+    container_name: filereader
+    restart: unless-stopped
+    command: ["python3", "-I", "-u", "/app/filereader.py"]
+    labels:
+      binarystar.config-sha: ${FILEREADER_SHA:-}
+    volumes:
+      - ./filereader.py:/app/filereader.py:ro
+    networks: [files]
+    user: "65534:65534"
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    pids_limit: 64
+    cpus: 2
+
+  # Scans each email attachment before it is read (the assistant asks it with clamd's INSTREAM, and
+  # refuses a file it flags, or any file while it can't answer). freshclam in it updates the virus
+  # signatures several times a day; they stay in the clamav volume. It is on a network of its own to
+  # reach the signature servers, and on the internal scan network to the assistant; nothing else
+  # reaches clamd. The first start downloads the signatures (about 300 MB) before it answers.
+  clamav:
+    image: clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+    container_name: clamav
+    restart: unless-stopped
+    environment:
+      CLAMAV_NO_MILTERD: "true"
+    volumes:
+      - clamav:/var/lib/clamav
+    networks: [scan, clamav-out]
+    mem_limit: 4g
 
   # Web search for Open WebUI. No published port: only Open WebUI reaches it, by its compose name.
   searxng:
@@ -538,6 +589,7 @@ volumes:
   jupyter:
   open-terminal:
   assistant:
+  clamav:
 
 # A fixed range, so the resolver, the tools' VPN networks and the tunnels (compose.vpn.yaml) keep the
 # addresses that Open WebUI's DNS and the hub point at. Outside Docker's own ranges (172.17-31, 192.168), so it never clashes with them.
@@ -546,3 +598,20 @@ networks:
     ipam:
       config:
         - subnet: 10.77.10.0/24
+  # The assistant and the file reader: internal, so the reader has no way out.
+  files:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.77.12.0/24
+  # The assistant and clamd: internal, so nothing else on the default network can reach clamd.
+  scan:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.77.13.0/24
+  # ClamAV's way out, for its signature updates; nothing else is on it.
+  clamav-out:
+    ipam:
+      config:
+        - subnet: 10.77.14.0/24

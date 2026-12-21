@@ -56,8 +56,9 @@ READS = {
     "browser_screenshot", "desktop_screenshot",
     # The lab's MCP tools (hub/hub.py)
     "lab_status", "list_models", "private_exit_sites",
-    # The assistant's mail tools (gateway/assistant.py): Gmail with a read-only permission
-    "mail_unread", "mail_search", "mail_read",
+    # The assistant's mail tools (gateway/assistant.py): Gmail with a read-only permission; an attachment
+    # is virus-scanned and read as data in a sandbox, never opened or run
+    "mail_unread", "mail_search", "mail_read", "mail_attachment",
     # Its watcher: looking at it, turning it back on, a check now (its pushes are capped), and what it held
     # for the brief, which the brief reads and empties with nobody there to press Allow
     "watcher_status", "watcher_resume", "watcher_check_now", "watcher_held",

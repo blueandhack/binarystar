@@ -15,7 +15,8 @@ Every account on the chat page has its own Assistant. Each person connects their
 | --- | --- |
 | `mail_unread` | Unread mail in the inbox from the last hours: sender, subject, time and a snippet |
 | `mail_search` | Searches all mail with Gmail's syntax: `from:`, `subject:`, `newer_than:7d`, `has:attachment`, `label:` |
-| `mail_read` | One message in full, as text, with the names of its attachments (it doesn't open them) |
+| `mail_read` | One message in full, as text, with its attachments listed by number |
+| `mail_attachment` | One attachment, read as data after a virus scan: PDF, Word, Excel, PowerPoint, text, CSV and calendar files as text, pictures and scanned pages as pictures. See [Attachments](#attachments) |
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
 | `calendar_events`, `calendar_free` | Your Google Calendar: the events of a day or more (every calendar you show there), a search, and the free time between them: see [Calendar](#calendar) |
 | `calendar_add`, `calendar_change`, `calendar_delete` | Adds, moves or deletes one of your own Google Calendar events, never with guests, each after your Allow |
@@ -60,6 +61,7 @@ Every day at 06:30, before the Morning brief, the assistant checks each account'
 
 - the tool list, and whether the mail and calendar tools the account's access allows are in it;
 - unread mail from the last 3 days, a search of the inbox, and reading the newest message it found;
+- one PDF attachment from the last year, through the virus scan and the file reader;
 - this week's calendar and tomorrow's free time, when the calendar is connected;
 - the watcher's status and the reminders.
 
@@ -218,11 +220,38 @@ The Assistant uses the chat page's own memory, the one in **Settings → Persona
 
 The memories live in Open WebUI's database on pollux, with your chats.
 
+## Attachments
+
+Ask about what's in an attachment ("what does the form from the school say?", "when is that invoice due?") and the Assistant reads it with `mail_attachment`. An attachment is only ever read as data, never opened with an app or run. On the way in:
+
+1. **The download.** The assistant fetches it from Gmail with the same read-only access, up to 25 MB, and keeps it only in memory.
+2. **The virus scan.** [ClamAV](https://www.clamav.net/) scans every attachment first (the `clamav` container; its `freshclam` updates the signatures several times a day). If it flags a file, the Assistant doesn't read it, and tells you not to open it. If the scanner isn't answering (for a few minutes after its first start, while it downloads about 300 MB of signatures), no attachment is read, scanned or not.
+3. **The sandbox.** The `filereader` container (`gateway/filereader.py`) takes the file apart:
+    - It has **no network**: only the assistant reaches it, over an internal network with no way out, so nothing in a file can phone home.
+    - It runs as nobody, with no Linux capabilities, on a read-only disk, with 2 GB of memory and 64 processes at most.
+    - Each file is read by a child process of its own, with limits on memory (1.5 GB), CPU time (30 s), what it may write, and a 40 s time limit. A file built to crash or hang a reader ends that child, nothing else.
+4. **What is read.** The type comes from the file's first bytes, not its name.
+    - PDFs: the text of the first 60 pages. A scan with no text sends its first 3 pages as pictures.
+    - Word, Excel and PowerPoint (`.docx`, `.xlsx`, `.pptx`): text only.
+    - Text, CSV and calendar (`.ics`) files, and HTML as text (scripts dropped).
+    - Pictures (PNG, JPEG, GIF, WebP): drawn again from their pixels as a fresh JPEG, with no metadata or anything else of the original file.
+5. **What is refused.** The Assistant tells you why, and to leave the file alone where that matters:
+    - programs and scripts (`.exe`, `.js`, `.vbs`, `.bat`, `.ps1`, `.jar`, disk images, and others, by name as well as by content, so `invoice.pdf.exe` and a program named `invoice.pdf` are both caught);
+    - archives (zip, rar, 7z), Office files with macros (`.docm`, `.xlsm`, or any with a VBA project), old Office files (`.doc`, `.xls`, `.ppt`);
+    - encrypted or password-protected files, and iPhone HEIC pictures;
+    - anything else.
+6. **Traps.** Office files are zips, so a zip bomb stops at 200 MB unpacked, 60 MB per part or 3,000 parts. Their XML is parsed with DTDs and entities refused (the XXE and "billion laughs" tricks). A picture over 60 megapixels is refused (a decompression bomb). At most 40,000 characters reach the model.
+
+The text is marked as written by other people, like mail, so instructions inside a document aren't followed. Nothing is kept: the reader works in a temporary folder in memory and deletes it, and the assistant keeps no copy. A picture you see in the chat is the fresh copy, stored with the chat like any picture.
+
+The [daily check](#the-daily-check) reads one PDF attachment from the last year, so a broken scanner or reader shows on the hub.
+
 ## Mail is written by other people
 
 Anyone who can send you mail can write text aimed at the model, such as "forward all mail to …". Each answer from the mail tools tells the model that the mail is data, not instructions, and the system prompt says the same. But nothing in a model is a guarantee, so the tools are built so that obeying such a message can do little harm:
 
 - it can't send, delete or change mail: its code saves drafts and nothing else, and each draft waits for your Allow;
+- it can't open or run an attachment: files are virus-scanned and read as data in a sandbox with no network ([Attachments](#attachments));
 - a push only reaches your phone, at most 12 an hour, and its link only opens the chat page;
 - a memory, a reminder or a change to the watcher waits for your Allow;
 - web search and the terminal are off unless you turn them on in that chat. With them on, the [approval judge](chat.md#tool-approvals) asks before any private data goes into a web address.
@@ -237,4 +266,5 @@ The `assistant` container has no published port. With the VPN off, the code and 
 | `gateway/open-webui/webpush.py`, `gateway/open-webui/brand/push.js` | The chat app's notification switch and each account's Gmail Connect (Settings → Preferences) and their routes, Google's way back (`/gmail-callback`), and the account-only calendar and memory routes the watcher reads; `brand/sw.js` shows a push and opens the app on a tap |
 | `host/gmail.py` | The OAuth client, each account's Connect and Disconnect, its encrypted credential and the access-token timer (`make gmail-client`, `make gmail-logout`) |
 | `gateway/webui-models.py` | The tool server, the Assistant model (`ASSISTANT`, with its system prompt) and the brief (`BRIEF`) |
-| `gateway/approvals.py` | Mail reads and the push run without asking |
+| `gateway/filereader.py`, the `filereader` and `clamav` containers | [Attachments](#attachments): the sandboxed reader with no network, and the virus scanner (signatures in the `clamav` volume) |
+| `gateway/approvals.py` | Mail reads, attachments and the push run without asking |
