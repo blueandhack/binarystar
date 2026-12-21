@@ -70,6 +70,9 @@ READS = {
     "watcher_status", "watcher_resume", "watcher_check_now", "watcher_held",
     # and the reminders and follow-ups that are set
     "reminders",
+    # The weather (Open-Meteo) for home or a place, and the trips ahead (the calendar, mail, a forecast, a
+    # drive time): they send a place's name or rounded coordinates out, nothing else
+    "weather", "trips",
     # Its Google Calendar: reading events, finding free time, listing unanswered invitations
     "calendar_events", "calendar_free", "calendar_invitations",
 }
@@ -87,6 +90,8 @@ ALWAYS_ASK = {
     # The assistant's watcher: pausing it or changing what it notifies about. Mail is written by other
     # people, and a message must not be able to silence it.
     "watcher_pause", "watcher_settings", "watcher_rules",
+    # Where home is (weather and drive times): a mail must not be able to move it
+    "weather_home",
     # Its reminders and follow-ups: a mail must not be able to plant one ("remind them to pay this") or
     # take one away.
     "remind_me", "follow_up", "reminder_cancel",
