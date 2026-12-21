@@ -638,3 +638,13 @@ edit("utils/middleware.py",
      "                                output_parts.append({'type': 'input_image', 'image_url': image_url})\n"
      "                                from open_webui.utils.binarystar_tool_pictures import show_tool_picture\n\n"
      "                                await show_tool_picture(response_tool_calls, result, image_url, metadata, event_emitter)\n")
+# A picture the tool result already stored as a file (an MCP image is, before this point) takes this way.
+edit("utils/middleware.py",
+     "                                display_files.append(file_item)\n"
+     "                                if file_item.get('type') == 'image' and file_item.get('url'):\n"
+     "                                    output_parts.append({'type': 'input_image', 'image_url': file_item['url']})\n",
+     "                                display_files.append(file_item)\n"
+     "                                if file_item.get('type') == 'image' and file_item.get('url'):\n"
+     "                                    output_parts.append({'type': 'input_image', 'image_url': file_item['url']})\n"
+     "                                    from open_webui.utils.binarystar_tool_pictures import show_tool_picture\n\n"
+     "                                    await show_tool_picture(response_tool_calls, result, file_item['url'], metadata, event_emitter)\n")
