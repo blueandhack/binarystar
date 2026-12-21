@@ -177,6 +177,7 @@ services:
       <<: *net-env
       NAME: vpn-read
       START: 10.77.11.12
+      READ: "yes"       # no new connection into the lab (vpn-net.sh): the browser fetches pages itself
     networks:
       default:
         ipv4_address: 10.77.10.54     # Open WebUI's DNS server, below

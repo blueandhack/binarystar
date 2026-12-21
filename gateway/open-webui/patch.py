@@ -1,4 +1,4 @@
-"""Wire private_chats.py, the approval judge's chat and user ids, no background memory review for the Assistant, chat_files.py, vpn_status.py, webpush.py, poses.py, references.py, progress.py, engine_reset.py, screenshot.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
+"""Wire private_chats.py, the approval judge's chat and user ids, no background memory review for the Assistant, chat_files.py, vpn_status.py, webpush.py, poses.py, references.py, progress.py, engine_reset.py, screenshot.py, web_route.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
 
 Each change finds its place by an exact piece of Open WebUI's code that must occur once. When a new
 Open WebUI moves one, the build stops here with the file and the text it looked for, and the
@@ -546,6 +546,38 @@ edit("utils/tools.py",
      "        and await has_user_permission('video_generation')\n"
      "    ):\n"
      "        builtin_functions.append(generate_music)\n")
+
+
+# Page reading through the VPN (web_route.py). Open WebUI's reader fetches each of the browser's
+# requests itself, from its own (home) connection, so the pages web search read saw the home address
+# even with the VPN on. While the browser is in vpn-read's network (the VPN on), which reaches neither
+# the lab nor home, the browser fetches instead, each redirect hop checked; with the VPN off, as before.
+shutil.copy(HERE / "web_route.py", APP / "utils" / "binarystar_web_route.py")
+edit("retrieval/web/utils.py",
+     "    async def _intercept_navigation(self, route, session):\n"
+     "        req = route.request\n"
+     "        if req.resource_type in _DROPPED_RESOURCE_TYPES:\n"
+     "            await route.abort()\n"
+     "            return\n",
+     "    async def _intercept_navigation(self, route, session):\n"
+     "        req = route.request\n"
+     "        if req.resource_type in _DROPPED_RESOURCE_TYPES:\n"
+     "            await route.abort()\n"
+     "            return\n\n"
+     "        from open_webui.utils import binarystar_web_route\n\n"
+     "        if binarystar_web_route.browser_walled():\n"
+     "            try:\n"
+     "                if await binarystar_web_route.public(req.url):\n"
+     "                    await binarystar_web_route.through_browser(route, timeout=self._request_timeout())\n"
+     "                else:\n"
+     "                    await route.abort()\n"
+     "            except Exception as e:\n"
+     "                log.debug('Playwright loader could not fetch %s: %s', req.url, e)\n"
+     "                try:\n"
+     "                    await route.abort()\n"
+     "                except Exception:\n"
+     "                    pass\n"
+     "            return\n")
 
 
 # Screenshots of web pages (screenshot.py): the screenshot_page tool, for the models and people that

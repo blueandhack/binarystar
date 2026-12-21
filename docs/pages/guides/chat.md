@@ -62,7 +62,7 @@ Ask any model with tool calling to show you a page: "take a screenshot of exampl
 
 - **Size:** a desktop window, 1280 pixels wide (the default), or a phone's screen (an iPhone's, at twice the pixels).
 - **How much:** what the first screen shows (the default), or the whole page. A very long page is cut at about 11 megapixels (8,500 desktop pixels tall), which the chat models can still read.
-- **Where it runs:** the `playwright` container's Chromium, the one that reads pages for web search, so with the [VPN](vpn.md) on the page sees the page-reading tunnel's address, not home's. It has no sign-ins and keeps nothing between screenshots: pages behind a login show their sign-in page, and cookie banners show as a first visit sees them.
+- **Where it runs:** the `playwright` container's Chromium, the one that reads pages for web search. With the [VPN](vpn.md) on, the browser fetches the page through the page-reading tunnel, so the site sees a NordVPN address, not home's; with it off, Open WebUI fetches for it from home. It has no sign-ins and keeps nothing between screenshots: pages behind a login show their sign-in page, and cookie banners show as a first visit sees them.
 - **Only public pages:** the address, every request the page makes and every redirect go through Open WebUI's web-fetch check (http or https, a public address). A page can't show or reach the lab, the home network or a box: anything else is dropped, and a page that leads there is refused with a short note. Web sockets, service workers, downloads and video are refused too.
 
 The tool is `gateway/open-webui/screenshot.py`, wired in by `patch.py`.

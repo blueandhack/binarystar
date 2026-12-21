@@ -13,11 +13,11 @@ Only public web pages. The address and every request the page makes go through O
 (retrieval/web/utils.validate_url: http or https, a public address, the filter list), and a request
 that fails it is dropped, so a page can't reach the lab, the home network or a box. Playwright's
 request filter doesn't see a redirect the browser follows itself (tested: a chain of two reached a
-refused address), so the browser never follows one: each request is fetched without following them
-(route.fetch, max_redirects=0) and each hop checked; when the page itself moves, it is opened at the new
-address as a new page load, checked again. The fetches run in the browser, so with
-the VPN on they leave through the page-reading tunnel (vpn-read). Web sockets, service workers,
-downloads and video are refused; a page gets 30 s to load.
+refused address), so the browser never follows one: each hop is fetched and checked by web_route.py,
+and when the page itself moves, it is opened at the new address as a new page load, checked again.
+With the VPN on the browser fetches, through the page-reading tunnel (vpn-read, which reaches neither
+the lab nor home); with it off, Open WebUI fetches for it through its pinned connection. Web sockets,
+service workers, downloads and video are refused; a page gets 30 s to load.
 """
 import asyncio
 import json
@@ -78,13 +78,15 @@ async def allowed(url: str, checked: dict) -> bool:
     return checked[key]
 
 
-async def guard(route, checked: dict):
+async def guard(route, checked: dict, session):
     """Each request of the page: dropped unless it, and each address it redirects to, is public.
 
-    The browser never follows a redirect itself: Playwright's filter wouldn't see the next request. A
-    request is fetched without following them (route.fetch, max_redirects=0) and each hop checked. When
-    the page itself moves, shoot() opens the new address as a new page load, which comes through
-    here again; any other request's hops are followed here, and the last one given to the browser."""
+    Fetched by web_route: in the browser, through the VPN, while the VPN is on (its network reaches
+    neither the lab nor home), from Open WebUI's pinned connection while it is off. Either way the
+    browser never follows a redirect itself, and when the page itself moves, shoot() opens the new
+    address as a new page load, which comes through here again."""
+    from open_webui.utils import binarystar_web_route as web_route
+
     req = route.request
     main = req.is_navigation_request() and req.frame.parent_frame is None
     try:
@@ -94,21 +96,10 @@ async def guard(route, checked: dict):
             return await route.abort()
         if not req.url.startswith(("http://", "https://")):
             return await route.continue_()
-        url = req.url
-        for _ in range(HOPS + 1):
-            resp = await route.fetch(url=url, max_redirects=0, timeout=LOAD_TIMEOUT)
-            location = resp.headers.get("location")
-            if not (300 <= resp.status < 400 and location):
-                return await route.fulfill(response=resp)
-            url = urllib.parse.urljoin(url, location)
-            if not await allowed(url, checked):
-                if main:
-                    checked["refused"] = url
-                return await route.abort()
-            if main:
-                checked["moved"] = url
-                return await route.abort()
-        return await route.abort()
+        what, url = await web_route.fetch(route, session, lambda u: allowed(u, checked),
+                                          LOAD_TIMEOUT / 1000, main_moves=True)
+        if what in ("refused", "moved") and main:
+            checked[what] = url
     except Exception as e:
         log.debug("screenshot_page: %s: %s", req.url, e)
         try:
@@ -120,11 +111,12 @@ async def guard(route, checked: dict):
 async def shoot(url: str, size: str, full_page: bool):
     """The picture (PNG bytes), the page's title and its address after redirects."""
     from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeout
+    from open_webui.retrieval.web.utils import get_ssrf_safe_session
 
     width, height, ratio = SIZES[size]
     tallest = min(TALLEST, MOST_PIXELS // (width * ratio * ratio))
     checked = {}
-    async with async_playwright() as p:
+    async with async_playwright() as p, get_ssrf_safe_session(trust_env=False) as session:
         browser = await p.chromium.connect(await ws_url(), timeout=15_000)
         try:
             context = await browser.new_context(
@@ -134,7 +126,7 @@ async def shoot(url: str, size: str, full_page: bool):
                     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 "
                     "(KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"),
                 service_workers="block", accept_downloads=False, java_script_enabled=True)
-            await context.route("**/*", lambda route: guard(route, checked))
+            await context.route("**/*", lambda route: guard(route, checked, session))
             await context.route_web_socket("**/*", lambda ws: None)   # never connects
             target, page = url, None
             for _ in range(HOPS + 1):

@@ -29,8 +29,9 @@
 #   vpn-net.sh sites          apply the private exit's list now (the container does it every 5 s)
 #
 # From compose.vpn.yaml: NAME, LAN (the gateway network), LINK, TUNNELS (their link addresses), START
-# (the tunnel to start on when host/vpn.py has written none for NAME in /rotate/routes), and CODE=yes
-# for the code runners' network, which may open no connection into the lab but LiteLLM's port, and
+# (the tunnel to start on when host/vpn.py has written none for NAME in /rotate/routes), CODE=yes
+# for the code runners' network, which may open no connection into the lab but LiteLLM's port,
+# READ=yes for the page-reading network, which may open none into the lab at all, and
 # PRIVATE, the private exit's link address (only with compose.private.yaml).
 set -eu
 D=/run/net
@@ -128,11 +129,17 @@ start() {
   # Out. Docker's resolver (127.0.0.11) would ask the home network's, so the tools get none.
   iptables -A OUTPUT -d 127.0.0.11 -j DROP
   iptables -A OUTPUT -o lo -j ACCEPT
-  if [ "${CODE:-}" = yes ]; then
+  if [ "${CODE:-}" = yes ] || [ "${READ:-}" = yes ]; then
     # The code runners: no new connection into the gateway network (pollux, every container) but
-    # LiteLLM's port, which needs a key (Pi in the models' terminal); on the link network, only the
-    # tunnels' DNS and control server, whose every route but two reads needs VPN_CONTROL_KEY.
-    iptables -A OUTPUT -o "$lan" -d 10.77.10.1 -p tcp --dport 4000 -j ACCEPT
+    # LiteLLM's port, which needs a key (Pi in the models' terminal); the page-reading browser: none
+    # at all, so a page whose name is pointed into the lab after Open WebUI checked it (DNS
+    # rebinding) reaches nothing there, and the browser can fetch pages itself, through the tunnel
+    # (gateway/open-webui/web_route.py). Open WebUI reaching playwright, and the resolver asking
+    # this network's DNS, are connections in, not out. On the link network, only the tunnels' DNS
+    # and control server, whose every route but two reads needs VPN_CONTROL_KEY.
+    if [ "${CODE:-}" = yes ]; then
+      iptables -A OUTPUT -o "$lan" -d 10.77.10.1 -p tcp --dport 4000 -j ACCEPT
+    fi
     iptables -A OUTPUT -o "$lan" -d "$LAN" -m conntrack --ctstate NEW -j DROP
     iptables -A OUTPUT -o "$link" -d "$LINK" -p udp --dport 53 -j ACCEPT
     iptables -A OUTPUT -o "$link" -d "$LINK" -p tcp -m multiport --dports 53,8000 -j ACCEPT
