@@ -1,4 +1,4 @@
-"""Wire private_chats.py, the approval judge's chat and user ids, no background memory review for the Assistant, chat_files.py, vpn_status.py, webpush.py, poses.py, references.py, progress.py, engine_reset.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
+"""Wire private_chats.py, the approval judge's chat and user ids, no background memory review for the Assistant, chat_files.py, vpn_status.py, webpush.py, poses.py, references.py, progress.py, engine_reset.py, screenshot.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
 
 Each change finds its place by an exact piece of Open WebUI's code that must occur once. When a new
 Open WebUI moves one, the build stops here with the file and the text it looked for, and the
@@ -546,6 +546,23 @@ edit("utils/tools.py",
      "        and await has_user_permission('video_generation')\n"
      "    ):\n"
      "        builtin_functions.append(generate_music)\n")
+
+
+# Screenshots of web pages (screenshot.py): the screenshot_page tool, for the models and people that
+# have web search. Unlike search_web and fetch_url it needs no Web Search switch in the chat: a
+# screenshot is asked for by name. It uses the playwright browser that reads pages.
+shutil.copy(HERE / "screenshot.py", APP / "utils" / "binarystar_screenshot.py")
+edit("utils/tools.py",
+     "        builtin_functions.extend([search_web, fetch_url])\n",
+     "        builtin_functions.extend([search_web, fetch_url])\n\n"
+     "    from open_webui.utils.binarystar_screenshot import screenshot_page, offered as screenshot_offered\n\n"
+     "    if (\n"
+     "        is_builtin_tool_enabled('web_search')\n"
+     "        and get_model_capability('web_search')\n"
+     "        and await has_user_permission('web_search')\n"
+     "        and await screenshot_offered()\n"
+     "    ):\n"
+     "        builtin_functions.append(screenshot_page)\n")
 
 
 # The approval judge (gateway/approvals.py) gets a browser click as a bare element ref (@e12), not

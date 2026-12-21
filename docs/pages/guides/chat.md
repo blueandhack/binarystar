@@ -56,6 +56,17 @@ It has no published port: only Open WebUI reaches it, at `http://searxng:8080`. 
 
 Its settings are in `gateway/searxng/settings.yml`, and `SEARXNG_SECRET` goes in `.env` (`openssl rand -hex 32`). Wikipedia, Wikidata and OpenStreetMap stay off because they need a contact URL, which `general.contact_url` in that file sets.
 
+## Screenshots of web pages
+
+Ask any model with tool calling to show you a page: "take a screenshot of example.com", "what does the store's page look like on a phone?", "the whole page, top to bottom". It calls `screenshot_page`, and the picture shows above its reply; the model sees it too, so it can answer questions about it. It takes a few seconds (3 to 8 in tests). The tool needs no Web Search switch, only the Web Search permission that the person and the model already have.
+
+- **Size:** a desktop window, 1280 pixels wide (the default), or a phone's screen (an iPhone's, at twice the pixels).
+- **How much:** what the first screen shows (the default), or the whole page. A very long page is cut at about 11 megapixels (8,500 desktop pixels tall), which the chat models can still read.
+- **Where it runs:** the `playwright` container's Chromium, the one that reads pages for web search, so with the [VPN](vpn.md) on the page sees the page-reading tunnel's address, not home's. It has no sign-ins and keeps nothing between screenshots: pages behind a login show their sign-in page, and cookie banners show as a first visit sees them.
+- **Only public pages:** the address, every request the page makes and every redirect go through Open WebUI's web-fetch check (http or https, a public address). A page can't show or reach the lab, the home network or a box: anything else is dropped, and a page that leads there is refused with a short note. Web sockets, service workers, downloads and video are refused too.
+
+The tool is `gateway/open-webui/screenshot.py`, wired in by `patch.py`.
+
 ## Chat page settings
 
 `make gateway` (through `gateway/webui-models.py`) also sets Open WebUI up for these boxes. Files are read by Docling (the `docling` container, no published port): PDF layout and tables, scanned pages through OCR, and Word, PowerPoint and Excel files, as Markdown.
