@@ -31,6 +31,7 @@ Every account on the chat page has its own Assistant. Each person connects their
 | `letter_file`, `letters` | Files a paper letter you photographed: its dates into the dates list, and a step in a case. See [Paper letters](#paper-letters) |
 | `price_check`, `price_watch`, `price_watches`, `price_unwatch` | A product's price and stock now, or watched, with a notification when it drops, reaches your price or comes back. See [Price watch](#price-watch) |
 | `meeting_prep`, `meeting_recap`, `meeting_save`, `meeting_recaps`, `meeting_action_done` | A prep before a meeting, and a recap after, with its action items. See [Meeting prep and recap](#meeting-prep-and-recap) |
+| `flights`, `flight_dismiss` | Your flights from the booking mail, when check-in opens and when to leave for the airport. See [Flights](#flights) |
 | `cases`, `case_read`, `case_suggest`, `case_track`, `case_note`, `case_close` | Long-running matters you follow, each from its mail: where it stands and who acts next. See [Cases](#cases) |
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
 | `calendar_events`, `calendar_free` | Your Google Calendar: the events of a day or more (every calendar you show there), a search, and the free time between them: see [Calendar](#calendar) |
@@ -336,6 +337,23 @@ Each is announced once. Monthly renewals aren't announced. `watcher_settings` wi
 - **Watcher:** whether it is on, its quiet hours, when it last checked mail, and what it did today.
 
 Each part has **Ask the Assistant**, which opens a chat about it. The page asks no model: it reads what the Assistant keeps, plus Google and the weather. The calendar is kept 2 minutes, mail 10 and the weather 30, so opening it again is instant. **Refresh** asks again. Each person who signs in sees their own.
+
+## Flights
+
+The Assistant finds your flights in your booking mail, any airline: itineraries, e-tickets, schedule changes and cancellations, 180 days back the first time and then each new one within half an hour. "When do I fly?" or "my flights" (`flights`) lists each one:
+- the flight and route, and the departure in its airport's own time (and in yours, when they differ);
+- the confirmation code;
+- when online check-in opens: 24 hours before for most airlines, 48 for Emirates, Qatar, Etihad, Singapore and Cathay, 30 for Air France and KLM, 23 for the Lufthansa group, or what the email says;
+- for a flight within a day and a half, when to leave home: the drive from home to the airport, plus the traffic margin of [Time to leave](#time-to-leave), arriving 2 hours before a domestic departure and 3 before an international one;
+- the airline's site, the emails it came from and, within 2 days of a flight, boarding-pass mail.
+
+A later email about the same flight replaces the times, so a schedule change or a cancellation shows. When Gmail put the flight on your calendar, that event gives the exact time. Google Calendar's own reminder emails are left out: they give the time in your zone, not the airport's.
+
+The watcher sends two notifications for each flight:
+- **Check-in is open**, once, when it opens (after quiet hours, if it opens during them). Tap it: the chat checks you in. With the browser tools in the chat, it opens the airline's site and fills in your name and confirmation code from the booking mail, and every step waits for your Allow. It never buys anything there (seats, bags, upgrades), never types a password, card or passport number, and stops at a captcha or a sign-in with the link for you to finish. Without the browser tools, it gives you the link, the code and the name to type.
+- **Leave for the airport by 05:10**, 15 minutes before, on the day, also in quiet hours, as Time to leave does. A flight's calendar event gets no ordinary Time to leave alert, which would aim for the departure itself.
+
+The brief lists flights in the next 2 days, the weekly review those in the next 14. `watcher_settings` with `flights` off stops the notifications; `flight_dismiss` (after your Allow) drops a flight that isn't yours or that you won't take. Flight status (delays, gates) isn't looked up: the airline's own emails and app say that, and the watcher reads the emails.
 
 ## Meeting prep and recap
 
