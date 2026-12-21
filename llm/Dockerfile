@@ -15,9 +15,9 @@ RUN apk add --no-cache curl tar \
 # Upstream builds it on Ubuntu 24.04 since master-1217 (26.04 before); the image here is newer than
 # both, so either runs. A new SD_CPP_VERSION needs that release's SHA-256 (README, "Images").
 FROM alpine:3@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS sd
-ARG SD_CPP_VERSION=master-1260-4aaf34b
+ARG SD_CPP_VERSION=master-1278-f5917dd
 ARG SD_CPP_UBUNTU=24.04
-ARG SD_CPP_SHA256=81e80431277ef8dce2b0cb7383ee005630f04d266921fe84755fccd273a91767
+ARG SD_CPP_SHA256=428d3af2dd36176cfc1201e48bbeda56a3cf86f67bf5a2b02e23abfa270a8974
 RUN apk add --no-cache curl unzip \
  && curl -fsSL -o /sd.zip "https://github.com/leejet/stable-diffusion.cpp/releases/download/${SD_CPP_VERSION}/sd-master-${SD_CPP_VERSION##*-}-bin-Linux-Ubuntu-${SD_CPP_UBUNTU}-x86_64-vulkan.zip" \
  && echo "${SD_CPP_SHA256}  /sd.zip" | sha256sum -c - \
