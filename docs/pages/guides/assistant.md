@@ -28,6 +28,7 @@ Every account on the chat page has its own Assistant. Each person connects their
 | `person`, `waiting_on_others` | What your mail and calendar say about someone, and the mail you sent that got no answer. See [People](#people) |
 | `packages`, `package_dismiss` | Your packages, found in your shipping mail: what is on the way, when it should come, and leaving one out. See [Packages](#packages) |
 | `returns`, `warranties`, `purchase_dismiss` | What you can still return and until when, and warranties ending, from your order mail. See [Returns and warranties](#returns-and-warranties) |
+| `letter_file`, `letters` | Files a paper letter you photographed: its dates into the dates list, and a step in a case. See [Paper letters](#paper-letters) |
 | `cases`, `case_read`, `case_suggest`, `case_track`, `case_note`, `case_close` | Long-running matters you follow, each from its mail: where it stands and who acts next. See [Cases](#cases) |
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
 | `calendar_events`, `calendar_free` | Your Google Calendar: the events of a day or more (every calendar you show there), a search, and the free time between them: see [Calendar](#calendar) |
@@ -311,6 +312,17 @@ Each is announced once. Monthly renewals aren't announced. `watcher_settings` wi
 - **Watcher:** whether it is on, its quiet hours, when it last checked mail, and what it did today.
 
 Each part has **Ask the Assistant**, which opens a chat about it. The page asks no model: it reads what the Assistant keeps, plus Google and the weather. The calendar is kept 2 minutes, mail 10 and the weather 30, so opening it again is instant. **Refresh** asks again. Each person who signs in sees their own.
+
+## Paper letters
+
+**Snap a letter**, in the chat page's sidebar under Overview (and in the app's shortcuts, a long press on its icon), opens the camera. On a computer it opens the file picker. The photo opens a new chat with the Assistant, attached, with a request already in the box: read it, say what to do by when, and file it. Add a word if you like ("it's for my immigration case"), then send. The page makes the photo smaller first (2000 pixels on its long side), and nothing leaves the page until you press Send.
+
+The Assistant reads the letter with its model on pollux: who it is from, what it says, and what you must do by when, with amounts. Then it asks your Allow to file it (`letter_file`).
+- Its dates go into the same list as the dates found in mail, so you can ask for a reminder or a calendar event, and the brief, money ahead and the Overview see them.
+- Named, it becomes a step in a followed case, and a date in it becomes the case's next step on you.
+- Account, card, policy and ID numbers are cut to their last four digits before anything is kept. The photo itself stays in the chat, like any picture you attach; delete the chat to remove it.
+
+Ask "what letters did I file?" (`letters`) for the list (`letters.json`).
 
 ## Returns and warranties
 

@@ -83,6 +83,8 @@ READS = {
     "packages",
     # Return windows and warranties, from the order mail
     "returns", "warranties",
+    # The paper letters it filed from the user's photos
+    "letters",
     # The cases it follows, and finding matters to offer (a model reads only the subjects)
     "cases", "case_read", "case_suggest",
     # Its Google Calendar: reading events, finding free time, listing unanswered invitations
@@ -115,6 +117,9 @@ ALWAYS_ASK = {
     "package_dismiss",
     # Leaving a purchase out of returns: a mail must not be able to hide its own deadline
     "purchase_dismiss",
+    # Filing a photographed letter's dates (and a case step): the user checks what was read first, and a
+    # picture must not be able to plant a deadline
+    "letter_file",
     # Following, noting and closing cases: a mail must not be able to start one or hide its own
     "case_track", "case_note", "case_close",
     # Drafts in the user's Gmail: never sent by the assistant, but they stay in the mailbox, and a mail

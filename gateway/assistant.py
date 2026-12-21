@@ -1305,7 +1305,7 @@ def trip_mail(t, limit=3):
             if m["id"] not in seen and len(found) < limit:
                 seen.add(m["id"])
                 found.append(m["id"])
-    if t.get("mail_date"):
+    if t.get("mail_date") and not t["mail_date"]["mail"].startswith("letter:"):
         found.insert(0, t["mail_date"]["mail"])
     return found[:limit]
 
@@ -2492,6 +2492,134 @@ BUY_TOOLS = [
 ]
 
 
+# ---- Paper letters --------------------------------------------------------------------------------------
+# A letter, bill, notice or form photographed in the chat (the chat page's Snap a letter, brand/letter.js):
+# the Assistant's model reads the picture, and letter_file (with the person's Allow, approvals.py) files
+# what it found: each date into the dates list (dates.json, the same list as mail's, so reminders, money,
+# the brief and the Overview see it), the letter into letters.json, and, named, a step in a case. Long
+# digit runs (account, card, ID numbers) are cut to their last four before anything is kept.
+
+LETTER_LOCK = threading.RLock()
+LETTER_KINDS = ("deadline", "payment", "appointment", "event")
+
+
+def scrub(text, n=300):
+    """Text from a letter, without full account, card or ID numbers: 8+ digits in a row, a social security number's
+    3-2-4, or a card's groups of four keep their last 4. Dates and phone numbers stay."""
+    text = re.sub(r"\s+", " ", str(text or "")).strip()
+    last4 = lambda m: "…" + re.sub(r"\D", "", m.group())[-4:]
+    text = re.sub(r"(?<![\w.,-])\d{4}(?:[ -]\d{4}){2,}(?:[ -]\d{1,4})?(?![\w.,-])", last4, text)
+    text = re.sub(r"(?<![\w.,-])\d{3}-\d{2}-\d{4}(?![\w.,-])", last4, text)
+    text = re.sub(r"(?<![\d.,])\d{8,}(?![\d.,])", last4, text)
+    return text[:n]
+
+
+def letters_load():
+    try:
+        x = json.loads((home() / "letters.json").read_text())
+    except (OSError, ValueError):
+        x = {}
+    return {"letters": [], **x}
+
+
+def letter_file(sender, title, summary, items=None, case=None):
+    sender, title, summary = scrub(sender, 80), scrub(title, 120), scrub(summary, 600)
+    if not (sender and title):
+        raise ValueError("give who the letter is from and what it is (title)")
+    clean = []
+    for it in (items or [])[:8]:
+        if not isinstance(it, dict):
+            continue
+        kind, day = it.get("kind"), str(it.get("date") or "")
+        if kind not in LETTER_KINDS or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+            raise ValueError(f"each item needs kind ({', '.join(LETTER_KINDS)}) and date YYYY-MM-DD")
+        tm = str(it.get("time") or "")
+        what = scrub(it.get("what") or title, 160)
+        if isinstance(it.get("amount"), (int, float)) and it["amount"] > 0:
+            what += f" ({money_amount(it['amount'], str(it.get('currency') or 'USD').upper()[:3])})"
+        clean.append({"kind": kind, "date": day, "time": tm if re.fullmatch(r"\d{2}:\d{2}", tm) else None, "what": what})
+    target = None
+    if case:
+        with CASE_LOCK:
+            target = case_find(cases_load(), case, open_only=True)
+    lid = "L" + secrets.token_hex(3)
+    now = int(time.time())
+    with LETTER_LOCK:
+        ls = letters_load()
+        ls["letters"] = (ls["letters"] + [{"id": lid, "t": now, "from": sender, "title": title, "summary": summary,
+                                           "items": clean, "case": target["id"] if target else None}])[-300:]
+        write_private(home() / "letters.json", json.dumps(ls, indent=1).encode())
+    ids = []
+    with DATES_LOCK:
+        d = dates_load()
+        used = {y["id"] for y in d["items"]}
+        for it in clean:
+            nid = secrets.token_hex(2)
+            while nid in used:
+                nid = secrets.token_hex(2)
+            used.add(nid)
+            d["items"].append({"id": nid, "mail": "letter:" + lid, "from": sender, "subject": f"Paper letter: {title}"[:200],
+                               **it, "found": now, "status": "new"})
+            ids.append(nid)
+        d["items"] = sorted(d["items"], key=lambda x: (x["date"], x["time"] or "99"))[:DATES_MAX]
+        dates_save(d)
+    if target:
+        with CASE_LOCK:
+            c = cases_load()
+            y = next(y for y in c["cases"] if y["id"] == target["id"])
+            y["events"].append({"t": now, "date": datetime.now().astimezone().date().isoformat(),
+                                "what": f"Paper letter from {sender}: {summary or title}"[:240], "mail": "letter:" + lid, "found": now})
+            due = [it for it in clean if it["kind"] in ("deadline", "payment", "appointment")]
+            if due:
+                first = min(due, key=lambda it: it["date"])
+                y["next"] = {"who": "you", "what": first["what"][:200], "due": first["date"], "t": now}
+            cases_save(c)
+    return (f"Filed {lid}: {title}, from {sender}." + (f" {len(ids)} date(s) in the dates list ({', '.join(ids)}): "
+            "remind_me or calendar_add with mail_date set to one, when the user asks." if ids else " No dates in it.")
+            + (f" Added to case {target['id']} {target['title']}." if target else ""))
+
+
+def letters(days=90):
+    days = max(1, min(int(days or 90), 1000))
+    since = time.time() - days * 86400
+    with LETTER_LOCK:
+        got = [x for x in letters_load()["letters"] if x["t"] >= since]
+    if not got:
+        return f"No paper letters filed in the last {days} days. The user can photograph one in a chat (Snap a letter)."
+    out = []
+    for x in reversed(got):
+        out.append(f"- {x['id']} {datetime.fromtimestamp(x['t']).astimezone():%Y-%m-%d}: {x['title']}, from {x['from']}"
+                   + (f" (case {x['case']})" if x["case"] else "") + (f"\n  {x['summary']}" if x["summary"] else "")
+                   + "".join(f"\n  {it['kind']} {it['date']}{' ' + it['time'] if it['time'] else ''}: {it['what']}" for it in x["items"]))
+    return (UNTRUSTED + f"Paper letters the user filed in the last {days} days, newest first (what the Assistant read "
+            "from their photos):\n" + "\n".join(out))
+
+
+LETTER_TOOLS = [
+    {"name": "letter_file",
+     "description": "File a paper letter, bill, notice or form the user photographed, after reading it to them: its "
+                    "dates go into the dates list (reminders, money, the brief see them), and, named, it becomes a step "
+                    "in a case. Never put a full account, card or ID number in it (the last four at most). With the "
+                    "user's Allow.",
+     "inputSchema": {"type": "object", "required": ["sender", "title"], "properties": {
+         "sender": {"type": "string", "description": "Who it is from (a company, an agency, a person)"},
+         "title": {"type": "string", "description": "What it is, short: 'Water bill', 'Jury summons', 'Lease renewal'"},
+         "summary": {"type": "string", "description": "What it says and asks, in one or two sentences"},
+         "items": {"type": "array", "description": "What must be done or attended, each with a date", "items": {
+             "type": "object", "required": ["kind", "date", "what"], "properties": {
+                 "kind": {"type": "string", "enum": list(LETTER_KINDS)},
+                 "date": {"type": "string", "description": "YYYY-MM-DD: the due date, the payment's due date, the appointment"},
+                 "time": {"type": "string", "description": "HH:MM, when it states one"},
+                 "what": {"type": "string", "description": "What to do: 'Pay the water bill', 'Report for jury duty'"},
+                 "amount": {"type": "number", "description": "The amount due, for a payment"},
+                 "currency": {"type": "string"}}}},
+         "case": {"type": "string", "description": "A followed case it belongs to (its id or title words), if any"}}}},
+    {"name": "letters",
+     "description": "The paper letters the user filed from photos: who from, what, and their dates.",
+     "inputSchema": {"type": "object", "properties": {"days": {"type": "integer", "description": "How far back (default 90)"}}}},
+]
+
+
 # ---- Cases --------------------------------------------------------------------------------------------
 # Long-running matters (a visa or immigration case, an insurance claim, a dispute, a lease, a school or job
 # process) the person asks to follow: each named by who it is with (addresses or domains) and, if needed,
@@ -2753,7 +2881,8 @@ def case_read(case):
     with CASE_LOCK:
         x = case_find(cases_load(), case)
     out = [case_line(x), "", f"Timeline ({len(x['events'])}):"]
-    out += [f"- {e['date']}: {e['what']}  [mail id {e['mail']}]" for e in x["events"][-60:]] or ["- (nothing yet)"]
+    out += [f"- {e['date']}: {e['what']}  " + (f"[paper letter {e['mail'][7:]}]" if e["mail"].startswith("letter:")
+                                               else f"[mail id {e['mail']}]") for e in x["events"][-60:]] or ["- (nothing yet)"]
     if x["notes"]:
         out += ["", "The user's notes:"] + [f"- {datetime.fromtimestamp(n['t']).astimezone():%Y-%m-%d}: {n['text']}" for n in x["notes"]]
     return UNTRUSTED + "\n".join(out) + "\n\nmail_read with a mail id gives that email whole."
@@ -4304,7 +4433,7 @@ def self_check():
     want = set()
     if mail_on():
         want |= {"mail_unread", "mail_search", "mail_read", "mail_attachment", "mail_dates", "mail_waiting",
-                 "money_ahead", "subscriptions", "person", "waiting_on_others", "packages", "cases", "returns", "warranties"}
+                 "money_ahead", "subscriptions", "person", "waiting_on_others", "packages", "cases", "returns", "warranties", "letters"}
     if mail_on() and calendar_on():
         want |= {"calendar_events", "calendar_free", "calendar_invitations"}
     if mail_on() and drive_on():
@@ -4348,6 +4477,8 @@ def self_check():
         run("returns", {"days": 120})
     if "warranties" in names:
         run("warranties", {})
+    if "letters" in names:
+        run("letters", {"days": 365})
         run("money_ahead", {"days": 14})
     if "calendar_free" in names:
         run("calendar_free", {"start": "tomorrow", "days": 1})
@@ -4748,7 +4879,8 @@ def date_line(x):
     soon = " (today)" if left == 0 else " (tomorrow)" if left == 1 else ""
     done = {"reminder": " · reminder set", "calendar": " · on the calendar", "dismissed": " · dismissed"}.get(x["status"], "")
     return (f"- {x['id']} · {day.strftime('%a %b %-d')}{' ' + x['time'] if x['time'] else ''}{soon} · {x['what']} "
-            f"({x['kind']}) · from {x['from']}, \"{x['subject'][:100]}\"{done}  [mail id {x['mail']}]")
+            f"({x['kind']}) · from {x['from']}, \"{x['subject'][:100]}\"{done}  "
+            + (f"[paper letter {x['mail'][7:]}]" if x["mail"].startswith("letter:") else f"[mail id {x['mail']}]"))
 
 
 def mail_dates(days=30, brief=False, include_handled=False):
@@ -4768,7 +4900,7 @@ def mail_dates(days=30, brief=False, include_handled=False):
     reading = f" Still reading {len(d['queue'])} recent email(s) for dates." if d["queue"] else ""
     if not items:
         return f"No dates from email{' for the brief' if brief else ''} in the next {days} days.{reading}"
-    return (UNTRUSTED + f"\n\nDates found in the user's email, the next {days} days{', for the brief' if brief else ''}:\n"
+    return (UNTRUSTED + f"\n\nDates found in the user's email (and paper letters they filed), the next {days} days{', for the brief' if brief else ''}:\n"
             + "\n".join(date_line(x) for x in items) + "\n\nTo act on one, only when the user asks: remind_me or "
             "calendar_add with mail_date set to its id (for a deadline, a reminder a day or two before; for an "
             "appointment or event, a calendar event), or mail_date_dismiss. mail_read with the mail id shows the "
@@ -5143,7 +5275,7 @@ def tools():
                               "description": "high only for something the user must see soon"},
                  "link": {"type": "string", "description": "A chat page address to open when tapped"}}}})
     out += WEATHER_TOOLS + LEAVE_TOOLS + MAP_TOOLS + (TRIP_TOOLS if mail_on() and calendar_on() else [])
-    return out + WATCHER_TOOLS + REMINDER_TOOLS + (DATES_TOOLS + MONEY_TOOLS + PEOPLE_TOOLS + PKG_TOOLS + BUY_TOOLS + CASE_TOOLS if mail_on() else [])
+    return out + WATCHER_TOOLS + REMINDER_TOOLS + (DATES_TOOLS + MONEY_TOOLS + PEOPLE_TOOLS + PKG_TOOLS + BUY_TOOLS + CASE_TOOLS + LETTER_TOOLS if mail_on() else [])
 
 
 WATCHER_TOOLS = [
@@ -5205,7 +5337,8 @@ FUNCTIONS = {"mail_unread": mail_unread, "mail_search": mail_search, "mail_read"
              "packages": packages, "package_dismiss": package_dismiss,
              "cases": cases, "case_read": case_read, "case_suggest": case_suggest, "case_track": case_track,
              "case_note": case_note, "case_close": case_close,
-             "returns": returns, "warranties": warranties, "purchase_dismiss": purchase_dismiss}
+             "returns": returns, "warranties": warranties, "purchase_dismiss": purchase_dismiss,
+             "letter_file": letter_file, "letters": letters}
 
 
 def mcp(msg):
