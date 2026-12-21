@@ -132,6 +132,13 @@ async def home_set(form: Home, user=Depends(get_verified_user)):
     return await run_in_threadpool(_call, "/home", user.id, {"place": place})
 
 
+@router.get("/api/binarystar/overview")
+async def overview(fresh: bool = False, user=Depends(get_verified_user)):
+    """The Overview page (brand/overview.js): the signed-in person's day, packages, mail waiting, money,
+    trips and watcher, from their own assistant."""
+    return await run_in_threadpool(_call, "/overview", user.id, {"fresh": fresh})
+
+
 @router.get("/api/binarystar/home/suggest")
 async def home_suggest(q: str = "", user=Depends(get_verified_user)):
     """Addresses for what is typed so far (the assistant asks OpenStreetMap's Photon, from pollux)."""

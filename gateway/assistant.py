@@ -709,16 +709,14 @@ CODES = re.compile(r"\b(verification|verify|sign-?in|login|security|one-?time|co
                    r"verify your (email|account)|password reset|reset your password", re.I)
 
 
-def mail_waiting(days=14, limit=15):
+def waiting_threads(days=14, limit=15):
     """Conversations in the inbox from a person (not Promotions, Social, Updates or Forums, and not an
-    automated sender) whose last message isn't the user's: mail that may still be waiting on them."""
-    days = max(1, min(int(days or 14), 60))
-    limit = max(1, min(int(limit or 15), LIST_MAX))
+    automated sender) whose last message isn't the user's, newest first: one dict each."""
     found = gmail("/threads", q=f"in:inbox newer_than:{days}d -category:promotions -category:social "
                                 "-category:updates -category:forums", maxResults=min(60, limit * 3))
     ids = [t["id"] for t in found.get("threads") or []]
     if not ids:
-        return f"No conversations from people in the inbox in the last {days} days."
+        return []
     me = my_address()
 
     def one(i):
@@ -749,15 +747,27 @@ def mail_waiting(days=14, limit=15):
         if me and me not in to:
             continue                               # a list or a Bcc: not asked of them
         first = headers(msgs[0].get("payload") or {})
-        age = max(0, int((time.time() - int(last.get("internalDate") or 0) / 1000) // 86400))
-        out.append((int(last.get("internalDate") or 0),
-                    f"- id {last['id']}, {when(last)} ({'today' if age == 0 else f'{age} day' + ('s' if age > 1 else '') + ' ago'})"
-                    f"{', unread' if 'UNREAD' in (last.get('labelIds') or []) else ''}{'' if direct else ', you were copied'}\n"
-                    f"  from: {frm}\n  subject: {first.get('subject') or h.get('subject') or '(no subject)'}"
-                    f"{f' ({len(msgs)} messages)' if len(msgs) > 1 else ''}\n  {html.unescape(last.get('snippet', ''))}"))
-    if not out:
+        out.append({"t": int(last.get("internalDate") or 0), "id": last["id"], "when": when(last), "from": frm,
+                    "name": sender_name(frm) or addr, "subject": first.get("subject") or h.get("subject") or "(no subject)",
+                    "count": len(msgs), "unread": "UNREAD" in (last.get("labelIds") or []), "direct": direct,
+                    "snippet": clean_snippet(last.get("snippet"), 300)})
+    return sorted(out, key=lambda x: -x["t"])[:limit]
+
+
+def mail_waiting(days=14, limit=15):
+    """Mail that may still be waiting on the user's answer (waiting_threads), for the model."""
+    days = max(1, min(int(days or 14), 60))
+    limit = max(1, min(int(limit or 15), LIST_MAX))
+    found = waiting_threads(days, limit)
+    if not found:
         return f"Nothing in the inbox from the last {days} days is waiting on the user's answer."
-    out = [x for _, x in sorted(out, reverse=True)][:limit]
+    out = []
+    for x in found:
+        age = max(0, int((time.time() - x["t"] / 1000) // 86400))
+        many = f" ({x['count']} messages)" if x["count"] > 1 else ""
+        out.append(f"- id {x['id']}, {x['when']} ({'today' if age == 0 else f'{age} day' + ('s' if age > 1 else '') + ' ago'})"
+                   f"{', unread' if x['unread'] else ''}{'' if x['direct'] else ', you were copied'}\n"
+                   f"  from: {x['from']}\n  subject: {x['subject']}{many}\n  {x['snippet']}")
     return (UNTRUSTED + f"{len(out)} conversation(s) from the last {days} days whose last message is from someone "
             "else, newest first. Each may be waiting on the user's answer, or may need none (a thank-you, an FYI): "
             "judge from the snippet, and mail_read with the id when unsure.\n\n" + "\n".join(out))
@@ -2353,10 +2363,8 @@ def person_line(addr):
     return ""
 
 
-def waiting_on_others(days=14, limit=10):
-    """Mail the user sent to a person in the last days that has had no answer for 2+ days."""
-    days = max(2, min(int(days or 14), 60))
-    limit = max(1, min(int(limit or 10), LIST_MAX))
+def unanswered(days=14, limit=10):
+    """Mail the user sent to a person in the last days that has had no answer for 2+ days, newest first."""
     found = gmail("/threads", q=f"in:sent newer_than:{days}d", maxResults=25)
     ids = [t["id"] for t in found.get("threads") or []]
     me = my_address()
@@ -2374,11 +2382,18 @@ def waiting_on_others(days=14, limit=10):
         if not to or time.time() - ms / 1000 < 2 * 86400:
             continue
         subj = headers(msgs[0].get("payload") or {}).get("subject") or "(no subject)"
-        out.append((ms, f"- {', '.join(n or a for n, a in to[:3])}: \"{subj[:100]}\", sent {ago(ms)}"
-                        f"{f' ({len(msgs)} messages)' if len(msgs) > 1 else ''}  [mail id {last['id']}]"))
-    if not out:
+        out.append({"t": ms, "id": last["id"], "to": [n or a for n, a in to[:3]], "subject": subj, "count": len(msgs)})
+    return sorted(out, key=lambda x: -x["t"])[:limit]
+
+
+def waiting_on_others(days=14, limit=10):
+    days = max(2, min(int(days or 14), 60))
+    limit = max(1, min(int(limit or 10), LIST_MAX))
+    found = unanswered(days, limit)
+    if not found:
         return f"Nothing the user sent in the last {days} days is still waiting on an answer."
-    out = [x for _, x in sorted(out, reverse=True)][:limit]
+    out = [f"- {', '.join(x['to'])}: \"{x['subject'][:100]}\", sent {ago(x['t'])}"
+           + (f" ({x['count']} messages)" if x["count"] > 1 else "") + f"  [mail id {x['id']}]" for x in found]
     return (UNTRUSTED + f"Mail the user sent in the last {days} days with no answer yet (2+ days), newest first. "
             "Some need none (a thank-you, a reply that closed it): judge from the subject.\n" + "\n".join(out)
             + "\n\nOffer a follow-up reminder (follow_up) or a draft only when the user asks.")
@@ -2678,8 +2693,8 @@ def subscriptions(include_inactive=False):
             "Nothing here can cancel a subscription: the user does that with the service." + money_reading())
 
 
-def money_ahead(days=30):
-    days = max(1, min(120, int(days or 30)))
+def money_rows(days):
+    """(date, kind, text) for each piece of money in the next days: renewals, trials, price changes, ends, bills."""
     today = datetime.now().astimezone().date()
     end = (today + timedelta(days=days)).isoformat()
     t0 = today.isoformat()
@@ -2713,9 +2728,16 @@ def money_ahead(days=30):
     for x in dated:
         if x["kind"] == "payment" and x["status"] == "new" and t0 <= x["date"] <= end and x["mail"] not in mails:
             rows.append((x["date"], "bill", f"{x['what']} (from {x['from']})"))
+    return sorted(rows)
+
+
+def money_ahead(days=30):
+    days = max(1, min(120, int(days or 30)))
+    today = datetime.now().astimezone().date()
+    end, t0 = (today + timedelta(days=days)).isoformat(), today.isoformat()
+    rows = money_rows(days)
     if not rows:
         return f"Nothing about money comes due in the next {days} days, as far as the user's mail says." + money_reading()
-    rows.sort()
     sums = {}
     for s in subscriptions_view():
         if s["active"] and s["next"] and t0 <= s["next"] <= end and s["amount"]:
@@ -4484,7 +4506,162 @@ def mcp(msg):
 
 
 # The chat page's notifications switch (open-webui/webpush.py passes these on, each for its own account).
+# ---- The overview page ------------------------------------------------------------------------------
+# The chat page's Overview (open-webui/brand/overview.js, through webpush.py's /api/binarystar/overview):
+# today, packages, what is waiting, money, trips and the watcher, in one answer for the signed-in account.
+# No model is asked: it reads what the assistant keeps, and Google and the weather (each part cached a
+# little while, so opening it again is quick and costs Gmail's quota nothing).
+
+OV_LOCK = threading.Lock()
+OV_CACHE = {}
+OV_TTL = {"events": 120, "weather": 1800, "waiting": 600, "unanswered": 600, "trips": 900}
+
+
+def ov_cached(part, fn, fresh=False):
+    key = (account(), part)
+    with OV_LOCK:
+        hit = OV_CACHE.get(key)
+    if hit and not fresh and time.time() - hit[0] < OV_TTL[part]:
+        return hit[1]
+    value = fn()
+    with OV_LOCK:
+        OV_CACHE[key] = (time.time(), value)
+        for k in [k for k, v in OV_CACHE.items() if time.time() - v[0] > 3600]:
+            OV_CACHE.pop(k, None)
+    return value
+
+
+def ov_events():
+    local = datetime.now().astimezone()
+    end = (local + timedelta(days=1)).replace(hour=12, minute=0, second=0, microsecond=0)
+    buffer = watch_load().get("leave_buffer", 0)
+    out, planned = [], 0
+    for e in events_between(local.replace(hour=0, minute=0, second=0, microsecond=0), end, limit=40):
+        if e["declined"] or (not e["all_day"] and e["end"] <= local):
+            continue
+        x = {"title": e["title"][:140], "start": int(e["start"].timestamp()), "end": int(e["end"].timestamp()),
+             "all_day": e["all_day"], "where": e["location"][:160], "calendar": e["calendar_name"][:60]}
+        if not e["all_day"] and e["location"] and not e["location"].startswith(("http://", "https://")) \
+                and e["start"] > local and planned < 4 and places_load().get("home"):
+            planned += 1
+            try:
+                plan = drive_plan(e["location"], e["start"], None, buffer)
+            except (OSError, ValueError):
+                plan = None
+            if plan:
+                x |= {"leave": int(plan[0].timestamp()), "drive_min": round(plan[1] / 60)}
+        out.append(x)
+    return out[:14]
+
+
+def ov_weather():
+    h = places_load().get("home")
+    if not h:
+        return None
+    f = forecast(h, 3)
+    d, c = f["daily"], f.get("current") or {}
+    return {"place": place_name(h), "unit": "°F" if units() == "imperial" else "°C",
+            "now": {"temp": round(c["temperature_2m"]), "feels": round(c["apparent_temperature"]),
+                    "what": WMO.get(c.get("weather_code"), "")} if c else None,
+            "days": [{"date": d["time"][i], "what": WMO.get(d["weather_code"][i], ""), "hi": round(d["temperature_2m_max"][i]),
+                      "lo": round(d["temperature_2m_min"][i]), "rain": d["precipitation_probability_max"][i]}
+                     for i in range(len(d["time"]))]}
+
+
+def ov_trips():
+    h = places_load().get("home")
+    out = []
+    for t in find_trips(21)[:5]:
+        x = {"title": t["title"][:120], "where": (t.get("where") or "")[:160], "first": t["first"].isoformat(),
+             "last": t["last"].isoformat()}
+        if h and t.get("place"):
+            try:
+                road = drive(h, t["place"])
+            except (OSError, ValueError):
+                road = None
+            if road:
+                x["drive_min"] = round(road[0] / 60)
+        out.append(x)
+    return out
+
+
+def ov_packages():
+    with PKG_LOCK:
+        p = pkg_load()
+    two = time.time() - 2 * 86400
+    view = [k for k in packages_view() if not k["dismissed"]]
+    one = lambda k: {"what": k["item"] or "", "shop": k["merchant"], "status": PKG_SAY.get(k["status"], k["status"]),
+                     "state": k["status"], "expected": k["expected"], "late": k["late"], "carrier": k["carrier"],
+                     "tracking": (k["tracking"] or [None])[0], "link": k["link"], "last": k["last"]}
+    return {"coming": [one(k) for k in view if k["status"] != "delivered" and not k["stale"]],
+            "delivered": [one(k) for k in view if k["status"] == "delivered" and k["last"] > two],
+            "reading": len(p["queue"]) if not p.get("caught_up") else 0}
+
+
+def ov_money():
+    with MONEY_LOCK:
+        m = money_load()
+    subs = [s for s in subscriptions_view() if s["active"]]
+    totals = {}
+    for s in subs:
+        if per_month(s) and not s["ends"]:
+            totals[s["currency"]] = totals.get(s["currency"], 0) + per_month(s)
+    return {"rows": [{"date": d, "kind": k, "text": t} for d, k, t in money_rows(14)],
+            "running": len(subs), "month": [{"currency": c, "amount": round(v, 2)} for c, v in totals.items()],
+            "reading": bool(m["queue"])}
+
+
+def ov_watcher():
+    with WATCH_LOCK:
+        w = watch_load()
+    midnight = datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    return {"on": bool(w["on"]), "paused_until": int(w["paused_until"]) if w["paused_until"] > time.time() else 0,
+            "quiet": w["quiet"], "push": push_on(),
+            "last_check": int(w.get("last_check") or 0),
+            "today": [{"t": int(t), "what": str(what)[:200]} for t, what in w["log"]
+                      if t >= midnight and str(what) != "mail: no new mail"][-10:]}
+
+
+def ov_reminders():
+    week = time.time() + 7 * 86400
+    return [{"at": int(x["at"]), "text": x["text"][:200], "kind": x["kind"], "repeat": x.get("repeat") or ""}
+            for x in sorted(rem_load()["items"], key=lambda x: x["at"]) if x["at"] <= week][:8]
+
+
+def overview_route(r):
+    fresh = bool(r.get("fresh"))
+    mail, cal = mail_on(), mail_on() and calendar_on()
+    parts = {"reminders": ov_reminders, "packages": lambda: ov_packages() if mail else None,
+             "money": lambda: ov_money() if mail else None, "watcher": ov_watcher,
+             "weather": lambda: ov_cached("weather", ov_weather, fresh),
+             "events": lambda: ov_cached("events", ov_events, fresh) if cal else None,
+             "trips": lambda: ov_cached("trips", ov_trips, fresh),
+             "waiting": lambda: ov_cached("waiting", lambda: [
+                 {k: x[k] for k in ("t", "id", "name", "subject", "snippet", "unread", "direct", "count")}
+                 for x in waiting_threads(14, 8)], fresh) if mail else None,
+             "unanswered": lambda: ov_cached("unanswered", lambda: unanswered(14, 6), fresh) if mail else None}
+    out, errors = {}, {}
+    names = list(parts)
+    contexts = [contextvars.copy_context() for _ in names]     # ACCOUNT in each worker
+
+    def run(name):
+        try:
+            return name, parts[name](), None
+        except Exception as e:      # one part that fails says so; the others still show
+            print(f"overview: {name} failed for {account()[:8]}: {e!r}", flush=True)
+            return name, None, str(e)[:200] or type(e).__name__
+    with ThreadPoolExecutor(6) as pool:
+        for name, value, err in pool.map(lambda c, n: c.run(run, n), contexts, names):
+            out[name] = value
+            if err:
+                errors[name] = err
+    h = places_load().get("home")
+    return {"now": int(time.time()), "home": (h.get("label") or place_name(h)) if h else "", "mail": mail,
+            "calendar": cal, **out, "errors": errors}
+
+
 PUSH_ROUTES = {
+    "/overview": overview_route,
     "/home": home_route,
     "/places": lambda r: {"places": suggest_places(r.get("q"))},
     "/push/add": lambda r: {"id": device_add(r.get("subscription"), r.get("device")), **push_state()},

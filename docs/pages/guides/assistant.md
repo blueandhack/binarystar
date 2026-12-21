@@ -296,6 +296,19 @@ Each is announced once. Monthly renewals aren't announced. `watcher_settings` wi
 
 **It only reads.** It can't cancel, pay or change anything; it tells you where to do that. `money_dismiss` leaves a service out of the lists and the notifications, after your Allow, so a mail can't hide its own charge. Amounts are what the emails state, so a bill whose email only says "your statement is ready" has its amount unknown.
 
+## Overview
+
+**Overview**, under Search in the chat page's sidebar, opens one page with what the Assistant knows about your day. The app's Overview shortcut (press and hold its icon) opens it too, as does `/#overview`. The page shows:
+
+- **Today:** the weather at home, now, today and tomorrow; your events until tomorrow noon, with when to leave for one at an address; your reminders for the week.
+- **Waiting:** mail waiting on your answer, and mail you sent that got no answer. Tap one to have the Assistant help you answer it.
+- **Packages:** what is on the way, with tracking links, and what was delivered in the last two days.
+- **Money:** your subscriptions' total a month, and what comes due in the next 14 days.
+- **Trips:** the next three weeks', with the drive.
+- **Watcher:** whether it is on, its quiet hours, when it last checked mail, and what it did today.
+
+Each part has **Ask the Assistant**, which opens a chat about it. The page asks no model: it reads what the Assistant keeps, plus Google and the weather. The calendar is kept 2 minutes, mail 10 and the weather 30, so opening it again is instant. **Refresh** asks again. Each person who signs in sees their own.
+
 ## Packages
 
 The watcher reads your shipping mail: "shipped", "out for delivery", "delivered", "delayed", "ready for pickup". It reads the last 30 days once, then each new email within about 5 minutes. Its model keeps one record per package: the shop, the item, the carrier and tracking number, the day it should come and the latest news. Emails about the same package are joined by tracking number, or else by order number. It doesn't ask the carriers' sites: what it knows is what the emails say.

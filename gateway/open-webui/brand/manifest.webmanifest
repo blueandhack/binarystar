@@ -26,6 +26,12 @@
       "icons": [{ "src": "/static/icon-maskable-192.png", "type": "image/png", "sizes": "192x192" }]
     },
     {
+      "name": "Overview",
+      "description": "Your day, mail waiting, packages, money and trips",
+      "url": "/#overview",
+      "icons": [{ "src": "/static/icon-maskable-192.png", "type": "image/png", "sizes": "192x192" }]
+    },
+    {
       "name": "New chat",
       "url": "/",
       "icons": [{ "src": "/static/icon-maskable-192.png", "type": "image/png", "sizes": "192x192" }]
