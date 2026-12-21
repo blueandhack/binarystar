@@ -198,10 +198,11 @@ async def assistant_events(request: Request, user: str = "", minutes: int = 30):
 
 GMAIL_STATE = pathlib.Path("/binarystar-state/gmail/users.json")   # host/gmail.py writes it (read-only here)
 GMAIL_ASKS = pathlib.Path("/binarystar/gmail-asks")           # and carries out what lands here
-# Reading, drafts the user sends from Gmail, and the calendar: reading it and changing the person's own events
-# (host/gmail.py says why each; it refuses any other). Google shows each as a box the person may untick.
+# Reading, drafts the user sends from Gmail, the calendar (reading it and changing the person's own events)
+# and reading Drive (host/gmail.py says why each; it refuses any other). Google shows each as a box the
+# person may untick.
 GMAIL_SCOPE = " ".join("https://www.googleapis.com/auth/" + s for s in (
-    "gmail.readonly", "gmail.compose", "calendar.readonly", "calendar.events"))
+    "gmail.readonly", "gmail.compose", "calendar.readonly", "calendar.events", "drive.readonly"))
 SIGNINS = {}         # state -> (PKCE verifier, account, when): a Connect not yet back from Google
 SIGNINS_LOCK = threading.Lock()
 
@@ -258,7 +259,7 @@ async def gmail_state(user=Depends(get_verified_user)):
     me = (st.get("users") or {}).get(user.id) or {}
     return {"client": bool((st.get("client") or {}).get("client_id")), "connected": bool(me.get("connected")),
             "account": me.get("account") or "", "drafts": bool(me.get("drafts")),
-            "calendar": me.get("calendar") or "", "error": me.get("error") or "",
+            "calendar": me.get("calendar") or "", "drive": bool(me.get("drive")), "error": me.get("error") or "",
             "busy": await run_in_threadpool(_pending, user.id)}
 
 
@@ -389,7 +390,8 @@ async def gmail_callback(request: Request):
                 return _page(200, "Gmail isn't connected", me["error"])
             what = ("read your mail and save drafts for you to send" if me.get("drafts") else "read your mail (no drafts)") + (
                 ", and see and change your calendar" if me.get("calendar") == "write"
-                else ", and see your calendar" if me.get("calendar") else "")
+                else ", and see your calendar" if me.get("calendar") else "") + (
+                ", and find and read your Drive files" if me.get("drive") else "")
             return _page(200, "Gmail connected", f"The Assistant can now {what}, for {me.get('account') or 'your account'} "
                          "only. Nothing is ever sent for you.")
     return _page(200, "Still connecting", "Google answered, and pollux is still saving it. Look at Settings, "

@@ -1247,7 +1247,7 @@ def assistant_page():
                                                   "last_check", "memories", "about_you")},
                        "check": check_view(r.get("check")),
                        "gmail": {"connected": bool(m.get("connected")), "account": str(m.get("account") or "")[:120],
-                                 "drafts": bool(m.get("drafts")), "calendar": str(m.get("calendar") or "")[:8],
+                                 "drafts": bool(m.get("drafts")), "calendar": str(m.get("calendar") or "")[:8], "drive": bool(m.get("drive")),
                                  "error": str(m.get("error") or "")[:200],
                                  "since": int(m.get("t") or 0), "busy": r["id"] in busy}})
     c = g.get("client") or {}
@@ -3013,7 +3013,7 @@ function drawAssistant(){const n=BOXES.find(AWHO),a=n?B(n).assistant:null,now=Da
   const who=(p.owner?'owner':p.role==='admin'?'admin':p.role||'user')+(p.active?' · active '+ago(now-p.active)+' ago':'');
   const mail=g.busy?['<span class="ink">working</span>','host/gmail.py is carrying it out']
    :g.connected&&g.error?[`<span class="red">refused</span>`,esc(g.error)]
-   :g.connected?[`<span class="ink">${['read',g.drafts?'drafts':'',g.calendar==='write'?'calendar':g.calendar?'calendar (view)':''].filter(Boolean).join(' · ')}</span>`,esc(g.account)]
+   :g.connected?[`<span class="ink">${['read',g.drafts?'drafts':'',g.calendar==='write'?'calendar':g.calendar?'calendar (view)':'',g.drive?'drive (read)':''].filter(Boolean).join(' · ')}</span>`,esc(g.account)]
    :g.error?[`<span class="red">off</span>`,esc(g.error)]:['<span class="mute">not connected</span>','Connect is in their Settings'];
   const rem=!u?[dash,'']:p.reminders?[`${p.reminders} set`,p.next_reminder?'next '+inS(p.next_reminder-now):'']:['<span class="mute">none</span>',''];
   const wt=!u?[dash,'']:p.watcher==='paused'?['<span class="ink">paused</span>','until '+hm(p.paused_until)]:p.watcher==='off'?['<span class="mute">off</span>','']

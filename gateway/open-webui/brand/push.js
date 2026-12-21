@@ -80,7 +80,7 @@
       gm = r.ok ? await r.json() : { failed: 'HTTP ' + r.status };
     } catch (e) { gm = { failed: e.message }; }
   }
-  // The card's first button connects (Connect, Add drafts, Add calendar: each is Google's sign-in again);
+  // The card's first button connects (Connect, Add drafts, Add calendar, Add Drive: each is Google's sign-in again);
   // the second, while connected, disconnects (tap twice).
   async function gmail(want) {
     if (gmBusy || !gm || gm.failed) return;
@@ -106,7 +106,8 @@
     if (gm.connected && gm.error) return [T(`Google refused the access to ${who} (${gm.error}). Connect again.`,
       `Google 拒绝了对 ${who} 的访问（${gm.error}）。请重新连接。`, `Google 拒絕了對 ${who} 的存取（${gm.error}）。請重新連結。`), CONNECT, true];
     const has = [T('read', '读信', '讀信'), gm.drafts ? T('drafts', '草稿', '草稿') : '',
-      gm.calendar === 'write' ? T('calendar', '日历', '日曆') : gm.calendar ? T('calendar (view only)', '日历（只读）', '日曆（唯讀）') : '']
+      gm.calendar === 'write' ? T('calendar', '日历', '日曆') : gm.calendar ? T('calendar (view only)', '日历（只读）', '日曆（唯讀）') : '',
+      gm.drive ? T('Drive (read only)', '云端硬盘（只读）', '雲端硬碟（唯讀）') : '']
       .filter(Boolean).join(T(', ', '、', '、'));
     if (gm.connected && !gm.calendar) return [T(`Connected: ${who}, ${has}. Add calendar lets your Assistant see your Google Calendar and, with your Allow, add or move your events.`,
       `已连接：${who}，${has}。“添加日历”让你的助理能看到你的 Google 日历，并在你允许后添加或移动日程。`,
@@ -116,13 +117,17 @@
       `已连接：${who}，${has}。“添加草稿”让你的助理能把回复存进你的草稿箱，由你自己发送。`,
       `已連結：${who}，${has}。「加入草稿」讓你的助理能把回覆存進你的草稿匣，由你自己傳送。`),
       T('Add drafts', '添加草稿', '加入草稿'), false];
+    if (gm.connected && !gm.drive) return [T(`Connected: ${who}, ${has}. Add Drive lets your Assistant find and read your Google Drive files (Docs, Sheets, PDFs). It can't change, share or delete any.`,
+      `已连接：${who}，${has}。“添加云端硬盘”让你的助理能查找和阅读你的 Google 云端硬盘文件（文档、表格、PDF），但不能修改、共享或删除。`,
+      `已連結：${who}，${has}。「加入雲端硬碟」讓你的助理能尋找和閱讀你的 Google 雲端硬碟檔案（文件、試算表、PDF），但不能修改、共用或刪除。`),
+      T('Add Drive', '添加云端硬盘', '加入雲端硬碟'), false];
     if (gm.connected) return [T(`Connected: ${who}: ${has}. Only your Assistant uses it; it never sends mail or invites anyone.`,
       `已连接：${who}：${has}。只有你的助理会用它；它从不发邮件，也不邀请任何人。`,
       `已連結：${who}：${has}。只有你的助理會用它；它從不寄信，也不邀請任何人。`), '', false];
     if (gm.error) return [gm.error, CONNECT, true];
-    return [T('Not connected. Connect lets your Assistant read your mail, save drafts that you send yourself, and see your Google Calendar. No other account\'s Assistant can see it.',
-      '未连接。连接后，你的助理能读你的邮件、存好由你自己发送的草稿，并查看你的 Google 日历。其他账号的助理看不到。',
-      '未連結。連結後，你的助理能讀你的郵件、存好由你自己傳送的草稿，並查看你的 Google 日曆。其他帳號的助理看不到。'), CONNECT, false];
+    return [T('Not connected. Connect lets your Assistant read your mail, save drafts that you send yourself, see your Google Calendar and read your Drive files. No other account\'s Assistant can see it.',
+      '未连接。连接后，你的助理能读你的邮件、存好由你自己发送的草稿、查看你的 Google 日历，并阅读你的云端硬盘文件。其他账号的助理看不到。',
+      '未連結。連結後，你的助理能讀你的郵件、存好由你自己傳送的草稿、查看你的 Google 日曆，並閱讀你的雲端硬碟檔案。其他帳號的助理看不到。'), CONNECT, false];
   }
 
   async function load() {
@@ -223,7 +228,7 @@
       '<button type="button" role="switch" id="bp-sw" aria-labelledby="bp-l"><span></span></button></div>' +
       '<p class="bp-why"></p><p class="bp-said" role="status"></p>' +
       `<button type="button" class="bp-test">${T('Send a test', '发送测试', '傳送測試')}</button>` +
-      `<div class="bp-gm"><div class="bp-row"><span class="bp-label">${T('Gmail and Calendar for your Assistant', '给助理用的 Gmail 和日历', '給助理用的 Gmail 和日曆')}</span></div>` +
+      `<div class="bp-gm"><div class="bp-row"><span class="bp-label">${T('Gmail, Calendar and Drive for your Assistant', '给助理用的 Gmail、日历和云端硬盘', '給助理用的 Gmail、日曆和雲端硬碟')}</span></div>` +
       '<p class="bp-gm-why"></p><div class="bp-row" style="justify-content:flex-start"><button type="button" class="bp-test bp-gm-btn"></button>' +
       '<button type="button" class="bp-test bp-gm-off"></button></div></div>';
     box.querySelector('#bp-sw').addEventListener('click', () => run(on ? turnOff : turnOn));

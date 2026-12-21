@@ -7,8 +7,9 @@ permission for drafts alone, so it could also send, but the assistant's code onl
 draft, and the user sends it from Gmail. Someone who unticks that box at Google stays read-only
 (gmail.json's drafts: false). It asks for the calendar too, on the same sign-in: calendar.readonly to
 read every calendar the person shows, and calendar.events to add, move or delete their own events
-(each waits for their Allow in the chat; the assistant never adds guests, so Google invites nobody).
-Either may be unticked. No other permission is taken: a token with any other is refused. Nothing can
+(each waits for their Allow in the chat; the assistant never adds guests, so Google invites nobody),
+and drive.readonly, to find and read their Google Drive files (it can change, share or delete none).
+Each may be unticked. No other permission is taken: a token with any other is refused. Nothing can
 delete or label mail or change settings.
 
 Every account on the chat page connects its own Gmail: Settings, Preferences, Gmail, Connect. That
@@ -61,7 +62,8 @@ SCOPE = "https://www.googleapis.com/auth/gmail.readonly"          # must be give
 DRAFTS = "https://www.googleapis.com/auth/gmail.compose"         # may be: the assistant's drafts
 CAL_READ = "https://www.googleapis.com/auth/calendar.readonly"     # may be: reading the calendars
 CAL_WRITE = "https://www.googleapis.com/auth/calendar.events"      # may be: changing its own events
-ALLOWED = {SCOPE, DRAFTS, CAL_READ, CAL_WRITE}
+DRIVE = "https://www.googleapis.com/auth/drive.readonly"            # may be: finding and reading Drive files
+ALLOWED = {SCOPE, DRAFTS, CAL_READ, CAL_WRITE, DRIVE}
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 PROFILE_URL = "https://gmail.googleapis.com/gmail/v1/users/me/profile"
@@ -212,6 +214,7 @@ def publish(user=None, **fields):
     write_json(PUBLIC, {"client_id": u["client"].get("client_id"), "redirect_uri": u["client"].get("redirect_uri"),
                         "accounts": len(on), "drafts": sum(bool(v.get("drafts")) for v in on),
                         "calendar": sum(bool(v.get("calendar")) for v in on),
+                        "drive": sum(bool(v.get("drive")) for v in on),
                         "errors": sum(bool(v.get("error")) for k, v in per.items() if k in live),
                         "connected": bool(on), "t": int(time.time())})
 
@@ -239,18 +242,20 @@ def drop_token(user):
 
 
 def scopes(tok, default=""):
-    """The permissions Google gave: Gmail reading, and maybe drafts and the calendar; anything else is refused.
-    {"drafts": bool, "calendar": "" | "read" | "write"}"""
+    """The permissions Google gave: Gmail reading, and maybe drafts, the calendar and Drive; anything else is
+    refused. {"drafts": bool, "calendar": "" | "read" | "write", "drive": bool}"""
     got = set(str(tok.get("scope", default)).split())
     if SCOPE not in got:
         raise ValueError("Google didn't give read access to Gmail (was the box ticked?)")
     if got - ALLOWED:
-        raise ValueError(f"Google gave more than mail, drafts and the calendar ({' '.join(sorted(got - ALLOWED))})")
-    return {"drafts": DRAFTS in got, "calendar": "write" if CAL_WRITE in got else "read" if CAL_READ in got else ""}
+        raise ValueError(f"Google gave more than mail, drafts, the calendar and Drive ({' '.join(sorted(got - ALLOWED))})")
+    return {"drafts": DRAFTS in got, "calendar": "write" if CAL_WRITE in got else "read" if CAL_READ in got else "",
+            "drive": DRIVE in got}
 
 
 def what(given):
-    return "read" + (", drafts" if given["drafts"] else "") + (f", calendar ({given['calendar']})" if given["calendar"] else "")
+    return "read" + (", drafts" if given["drafts"] else "") + (f", calendar ({given['calendar']})" if given["calendar"] else "") \
+        + (", drive (read)" if given.get("drive") else "")
 
 
 def adopt_legacy():
@@ -356,7 +361,7 @@ def disconnect(user):
             log(f"{user[:8]}: Google didn't take the revocation ({e}); remove it in the Google Account too")
         cred_file(user).unlink()
     drop_token(user)
-    publish(user, connected=False, account=None, drafts=False, calendar="", error=None)
+    publish(user, connected=False, account=None, drafts=False, calendar="", drive=False, error=None)
     log(f"{user[:8]} disconnected: its assistant has no mail tools")
 
 

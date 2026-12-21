@@ -63,6 +63,8 @@ READS = {
     "mail_dates",
     # and which conversations in it may be waiting on the user's answer
     "mail_waiting",
+    # Its Google Drive, read-only: finding files and reading one (scanned, sandboxed, nothing changed)
+    "drive_search", "drive_read",
     # Its watcher: looking at it, turning it back on, a check now (its pushes are capped), and what it held
     # for the brief, which the brief reads and empties with nobody there to press Allow
     "watcher_status", "watcher_resume", "watcher_check_now", "watcher_held",

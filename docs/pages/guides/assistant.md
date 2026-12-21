@@ -19,6 +19,7 @@ Every account on the chat page has its own Assistant. Each person connects their
 | `mail_attachment` | One attachment, read as data after a virus scan: PDF, Word, Excel, PowerPoint, text, CSV and calendar files as text, pictures and scanned pages as pictures. See [Attachments](#attachments) |
 | `mail_waiting` | Conversations from people in the last weeks whose last message isn't yours: mail that may be waiting on your answer |
 | `mail_dates`, `mail_date_dismiss` | The dates the watcher found in your mail (deadlines, bills, appointments, trips, events, deliveries), and dropping one after your Allow: see [Dates from your mail](#dates-from-your-mail) |
+| `drive_search`, `drive_read` | Your Google Drive, read-only: finds files by words in their name or text (or the latest), and reads one, scanned for viruses first. See [Your Google Drive](#your-google-drive) |
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
 | `calendar_events`, `calendar_free` | Your Google Calendar: the events of a day or more (every calendar you show there), a search, and the free time between them: see [Calendar](#calendar) |
 | `calendar_add`, `calendar_change`, `calendar_delete` | Adds, moves or deletes one of your own Google Calendar events, never with guests, each after your Allow |
@@ -78,7 +79,7 @@ The Assistant model also goes without five of Open WebUI's built-in tool groups:
 
 ## Connect Gmail
 
-The assistant uses Google's Gmail and Calendar APIs with four permissions, each a box at Google's sign-in:
+The assistant uses Google's Gmail, Calendar and Drive APIs with five permissions, each a box at Google's sign-in:
 
 | Permission | What Google calls it | For |
 | --- | --- | --- |
@@ -86,12 +87,13 @@ The assistant uses Google's Gmail and Calendar APIs with four permissions, each 
 | `gmail.compose` | Manage drafts and send emails | [drafts](#drafts) |
 | `calendar.readonly` | See and download any calendar you can access | reading every calendar you show |
 | `calendar.events` | View and edit events on all your calendars | adding, moving and deleting your own events |
+| `drive.readonly` | See and download all your Google Drive files | [finding and reading your files](#your-google-drive) |
 
 Untick any but the first to leave it out. After a one-time setup, connecting is a button, and each person presses their own.
 
-**Connect:** on the chat page, open **Settings → Preferences** and press **Connect** under **Gmail and Calendar for your Assistant**. Google's sign-in opens: pick the Google account and allow the permissions (at least the first). Google warns that it hasn't verified the app. It's the lab's own app, so choose **Advanced → Go to … (unsafe)**. Google then sends you back to the chat page, which says "Gmail connected". The first Connect also gives the account its own Morning brief. A chat started before that needs a new one to see the mail tools.
+**Connect:** on the chat page, open **Settings → Preferences** and press **Connect** under **Gmail, Calendar and Drive for your Assistant**. Google's sign-in opens: pick the Google account and allow the permissions (at least the first). Google warns that it hasn't verified the app. It's the lab's own app, so choose **Advanced → Go to … (unsafe)**. Google then sends you back to the chat page, which says "Gmail connected". The first Connect also gives the account its own Morning brief. A chat started before that needs a new one to see the mail tools.
 
-**Disconnect** in the same place revokes the access at Google and deletes it from pollux. Connect again to switch to another Gmail. **Add calendar** or **Add drafts** appears when an older Connect (or an unticked box) left one out: it is Connect again.
+**Disconnect** in the same place revokes the access at Google and deletes it from pollux. Connect again to switch to another Gmail. **Add calendar**, **Add drafts** or **Add Drive** appears when an older Connect (or an unticked box) left one out: it is Connect again.
 
 The way back from Google uses pollux's Tailscale HTTPS address, so the browser you connect from must be on your tailnet.
 
@@ -100,7 +102,7 @@ The way back from Google uses pollux's Tailscale HTTPS address, so the browser y
 Google lets an app ask for Gmail access only through an OAuth client registered in a Google Cloud project. Make your own once, in the [Google Cloud console](https://console.cloud.google.com/), signed in with any Google account:
 
 1. Create a project, for example `binarystar`.
-2. **APIs & Services → Library**: enable **Gmail API** and **Google Calendar API**.
+2. **APIs & Services → Library**: enable **Gmail API**, **Google Calendar API** and **Google Drive API**.
 3. **Google Auth Platform**. Under **Branding**, give the app a name, your support address, a home page and a privacy policy link (the repo and this guide will do), with `github.com` as an authorized domain. Under **Audience**, choose **External**, then **Publish app** so that its status is **In production**. While it is in **Testing**, Google ends the access after 7 days, and only the Google accounts listed as test users can connect. You don't need Google's verification for a household: an unverified app may have up to 100 people, and each sees the warning once.
 4. **Clients → Create client → Web application**. Under **Authorized redirect URIs**, add `https://<pollux's Tailscale name>/gmail-callback`. `make gmail-client` prints the exact address.
 5. On pollux, run `make gmail-client` and give it the client ID and secret. Or pipe in the JSON file Google offers: `sudo ./host/gmail.py client < client_secret.json`.
@@ -110,7 +112,7 @@ Google lets an app ask for Gmail access only through an OAuth client registered 
 ### How the access is kept
 
 - **The secrets live only on pollux, encrypted.** The client (`bstar-gmail-client`) and each account's refresh token (`bstar-gmail-u-<account>`, what lets it get new access) are in `/etc/credstore.encrypted/`, encrypted with pollux's TPM and host key with `systemd-creds`, readable only by root. They aren't in `.env`, the repo, a command line, a log or the nightly backup. A copy of any of them is useless on any other machine.
-- **The chat page never holds them.** Connect makes a one-time sign-in (PKCE) for the signed-in account. When Google sends the browser back with its one-time code, the chat page writes the code, with that account, to a file in `gateway/state/gmail-asks/`. The path unit `bstar-gmail-ask.path` (`host/gmail.py request`, as root) trades it for the refresh token and deletes the file. It refuses any answer that grants more than reading and drafts. `gateway/state/gmail/users.json` tells the chat page how it went for each account (connected or not, and the address, never a secret); `gateway/state/gmail.json` gives the hub only counts.
+- **The chat page never holds them.** Connect makes a one-time sign-in (PKCE) for the signed-in account. When Google sends the browser back with its one-time code, the chat page writes the code, with that account, to a file in `gateway/state/gmail-asks/`. The path unit `bstar-gmail-ask.path` (`host/gmail.py request`, as root) trades it for the refresh token and deletes the file. It refuses any answer that grants more than the five permissions above. `gateway/state/gmail/users.json` tells the chat page how it went for each account (connected or not, and the address, never a secret); `gateway/state/gmail.json` gives the hub only counts.
 - **The container gets access tokens that expire within the hour, not the secrets.** The `bstar-gmail.timer` (`host/gmail.py refresh`) asks Google for each account's access token every 30 minutes. Each token lasts an hour. It writes only those tokens, to `/run/binarystar/gmail/<account>/token.json`, which is in RAM, root only, and mounted read-only into the container. A token copied out of the container works for less than an hour.
 - **Each person can take it back at any time.** **Disconnect** in their Settings. Google Account → Security → **Your connections to third-party apps** does the same from anywhere, and changing the Google password ends it too. `make gmail-logout` disconnects every account.
 
@@ -298,6 +300,18 @@ Ask about what's in an attachment ("what does the form from the school say?", "w
 The text is marked as written by other people, like mail, so instructions inside a document aren't followed. Nothing is kept: the reader works in a temporary folder in memory and deletes it, and the assistant keeps no copy. A picture you see in the chat is the fresh copy, stored with the chat like any picture.
 
 The [daily check](#the-daily-check) reads one PDF attachment from the last year, so a broken scanner or reader shows on the hub.
+
+## Your Google Drive
+
+Ask for something in your Drive ("find the lease agreement", "what did the PTA minutes say about the field trip?", "how much is left in the budget sheet?") and the Assistant looks it up with `drive_search` and reads the best match with `drive_read`, then answers naming the file. It sees your files and those shared with you, including shared drives.
+
+It needs the `drive.readonly` permission: press **Add Drive** under **Gmail, Calendar and Drive for your Assistant** in **Settings → Preferences** (Google's sign-in again, with one more box). An account connected before Drive keeps working without it. Turn on the **Google Drive API** in your Google Cloud project first (**APIs & Services → Library**).
+
+- **Read-only.** With this permission it can't change, share, move, rename or delete anything in your Drive; Google refuses it. Both tools are reads, so they run without an Allow.
+- **Read like an attachment.** A file goes through the same [virus scan and sandbox](#attachments) as an attachment, up to 25 MB. Google Docs and Slides come as Google's text export, Sheets as an Excel file (every sheet), PDFs, Word, Excel, PowerPoint, text and pictures as they are; a folder lists what's in it. Programs, archives and the other files attachments refuse are refused here too.
+- **Written by others.** A file shared with you may hold instructions; like mail, its text is marked as data and not followed.
+
+The [daily check](#the-daily-check) lists your latest files and reads the newest one that isn't a folder.
 
 ## Mail is written by other people
 
