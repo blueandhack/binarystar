@@ -77,6 +77,8 @@ READS = {
     "show_map",
     # Bills and subscriptions found in its mail: listing them changes and pays nothing
     "money_ahead", "subscriptions",
+    # What its mail and calendar say about a person, and the mail it sent that got no answer
+    "person", "waiting_on_others",
     # Its Google Calendar: reading events, finding free time, listing unanswered invitations
     "calendar_events", "calendar_free", "calendar_invitations",
 }

@@ -25,6 +25,7 @@ Every account on the chat page has its own Assistant. Each person connects their
 | `show_map` | A map in the chat (OpenStreetMap) of a place, or of the drive to it, with a link to open it in OpenStreetMap. See [Maps](#maps) |
 | `trips` | The trips ahead from your calendar and mail: the days, the drive, the weather there and the booking mail. See [Weather and trips](#weather-and-trips) |
 | `subscriptions`, `money_ahead`, `money_dismiss` | Your subscriptions and bills, found in your mail: what each costs, what comes up, and leaving one out. See [Bills and subscriptions](#bills-and-subscriptions) |
+| `person`, `waiting_on_others` | What your mail and calendar say about someone, and the mail you sent that got no answer. See [People](#people) |
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
 | `calendar_events`, `calendar_free` | Your Google Calendar: the events of a day or more (every calendar you show there), a search, and the free time between them: see [Calendar](#calendar) |
 | `calendar_add`, `calendar_change`, `calendar_delete` | Adds, moves or deletes one of your own Google Calendar events, never with guests, each after your Allow |
@@ -293,6 +294,22 @@ Ask "what subscriptions do I have?", "what's coming up this month?" or "how much
 Each is announced once. Monthly renewals aren't announced. `watcher_settings` with `money` off stops them.
 
 **It only reads.** It can't cancel, pay or change anything; it tells you where to do that. `money_dismiss` leaves a service out of the lists and the notifications, after your Allow, so a mail can't hide its own charge. Amounts are what the emails state, so a bill whose email only says "your statement is ready" has its amount unknown.
+
+## People
+
+Ask "who is Ann Lee?", "when did I last hear from Ann?" or "what do I owe Ann?", by name or email address. `person` reads your mail's From, To and Cc lines (the latest 25 conversations with them) and your calendar. It tells:
+
+- their addresses: their own first, then notifications sent in their name, such as a Google Docs comment;
+- how often you write each way, and when you first and last wrote;
+- what is waiting on you (their message is the last in a conversation) and what is waiting on them (you wrote last, two days or more ago);
+- meetings you share, past and next;
+- the latest exchanges.
+
+The Assistant then says who they are to you from that, and says when it infers. Memory may add what you told it about them. If several people match the name, it asks which one.
+
+`waiting_on_others` lists the mail you sent in the last two weeks that got no answer for two days or more. The weekly review's "waiting" item reads it.
+
+The watcher's meeting reminder adds a line for up to two guests: "Ann is waiting on your reply: …", "You're waiting on Ann: …", or the last thing you wrote about. The morning brief gives one line on each person you meet today. Nothing is sent and nothing is kept, except what `person` found, which is kept for six hours (`people.json`) so a reminder can say it quickly.
 
 ## Calendar
 
