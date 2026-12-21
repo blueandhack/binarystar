@@ -493,7 +493,7 @@ services:
         # mise, which installs languages (Go, Rust, Java, other Node and Python versions) into
         # ~/.local/share/mise in the volume, so they outlive a rebuild; checked against the release's
         # SHASUMS256.txt. Its shims lead the PATH, also in login shells (/etc/profile resets PATH).
-        RUN v=2026.12.12 && cd /tmp \
+        RUN v=2026.12.14 && cd /tmp \
          && curl -fsSLO "https://github.com/jdx/mise/releases/download/v$$v/mise-v$$v-linux-x64" \
          && curl -fsSL "https://github.com/jdx/mise/releases/download/v$$v/SHASUMS256.txt" \
               | grep " ./mise-v$$v-linux-x64$$" | sha256sum -c - \
