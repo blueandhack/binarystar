@@ -953,13 +953,14 @@ main{position:relative;max-width:var(--page);margin:0 auto;padding:30px 36px 80p
 .bar .who .cur{color:var(--ink);border-bottom-color:var(--ink)}.bar .who .cur::before{background:var(--%BOX%)}
 .bar .who a::before{background:var(--%PEER%)}
 /* The pages' tabs. On a phone they leave the top bar for a tab bar fixed at the bottom of the screen,
-   in thumb's reach: five equal tabs, the current one under a heavy rule. A tab whose page has an
-   Attention item carries its mark (the hub sets data-sev). */
+   in thumb's reach: one row of equal tabs, however many pages there are, the current one under a
+   heavy rule. A tab whose page has an Attention item carries its mark (the hub sets data-sev). */
 .bar .pgs{display:contents}
 .bar .pgs a[data-sev]::after{content:"";width:6px;height:6px;margin-left:7px;flex:none;background:var(--red)}
 .bar .pgs a[data-sev=warn]::after{background:none;border:1.5px solid var(--ink);width:4px;height:4px}
+@media(max-width:860px){.bar>div{padding:0 20px;gap:16px}}
 @media(max-width:720px){.bar>div{padding:0 16px;gap:18px}
- .bar .pgs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--paper);border-top:1px solid var(--ink);padding-bottom:env(safe-area-inset-bottom)}
+ .bar .pgs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--paper);border-top:1px solid var(--ink);padding-bottom:env(safe-area-inset-bottom)}
  .bar .pgs a{justify-content:center;height:56px;min-width:0;margin:0;border:0;font-size:9.5px;letter-spacing:.04em;color:var(--mute)}
  .bar .pgs a[aria-current]{color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 var(--ink)}
  .bar .pgs a[data-sev]::after{margin-left:4px}
@@ -1145,7 +1146,7 @@ ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;ma
  table.gt,table.gt tbody,table.gt tr,table.gt td{display:block}table.gt tr:first-child{display:none}
  table.gt tr{padding:12px 0;border-bottom:1px solid var(--hair)}table.gt td{padding:2px 0!important;border:0;width:auto!important}.gctl input{width:100%}.gctl label{flex:1 1 100%}}
 </style></head><body>
-<nav class="bar cap" aria-label="Binary Star pages"><div><div class="pgs"><a href="/">Status</a><a href="/connect">Connect</a><a href="/containers">Containers</a><a href="/upkeep">Upkeep</a><a href="/models/" aria-current="page">Models</a></div><span class="who"><span class="cur" title="This page is served by %BOX%">%BOX%</span><a data-peer="%PEER%" href="/" title="The same page on %PEER%">%PEER%</a></span><a href="/logout">Sign out</a></div></nav>
+<nav class="bar cap" aria-label="Binary Star pages"><div><div class="pgs"><a href="/">Status</a><a href="/connect">Connect</a><a href="/containers">Containers</a><a href="/upkeep">Upkeep</a><a href="/assistant">Assistant</a><a href="/models/" aria-current="page">Models</a></div><span class="who"><span class="cur" title="This page is served by %BOX%">%BOX%</span><a data-peer="%PEER%" href="/" title="The same page on %PEER%">%PEER%</a></span><a href="/logout">Sign out</a></div></nav>
 <script>document.querySelectorAll('[data-peer]').forEach(a=>{const set=()=>{const m=location.hostname.match(/^(castor|pollux)(.*)$/);
  a.href=location.protocol+'//'+a.dataset.peer+(m?m[2]:'.local')+(location.port?':'+location.port:'')+location.pathname+location.search};
  set();a.addEventListener('pointerdown',set);a.addEventListener('focus',set)})</script>

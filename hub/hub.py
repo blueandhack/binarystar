@@ -1744,13 +1744,14 @@ main{position:relative;max-width:var(--page);margin:0 auto;padding:30px 36px 80p
 .bar .who a::before{background:var(--%PEER%)}
 .bar a{flex:none;white-space:nowrap}
 /* The pages' tabs. On a phone they leave the top bar for a tab bar fixed at the bottom of the screen,
-   in thumb's reach: five equal tabs, the current one under a heavy rule. A tab whose page has an
-   Attention item carries its mark (the hub sets data-sev). */
+   in thumb's reach: one row of equal tabs, however many pages there are, the current one under a
+   heavy rule. A tab whose page has an Attention item carries its mark (the hub sets data-sev). */
 .bar .pgs{display:contents}
 .bar .pgs a[data-sev]::after{content:"";width:6px;height:6px;margin-left:7px;flex:none;background:var(--red)}
 .bar .pgs a[data-sev=warn]::after{background:none;border:1.5px solid var(--ink);width:4px;height:4px}
+@media(max-width:860px){.bar>div{padding:0 20px;gap:16px}}
 @media(max-width:720px){.bar>div{padding:0 16px;gap:18px}
- .bar .pgs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--paper);border-top:1px solid var(--ink);padding-bottom:env(safe-area-inset-bottom)}
+ .bar .pgs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--paper);border-top:1px solid var(--ink);padding-bottom:env(safe-area-inset-bottom)}
  .bar .pgs a{justify-content:center;height:56px;min-width:0;margin:0;border:0;font-size:9.5px;letter-spacing:.04em;color:var(--mute)}
  .bar .pgs a[aria-current]{color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 var(--ink)}
  .bar .pgs a[data-sev]::after{margin-left:4px}
