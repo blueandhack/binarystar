@@ -1,4 +1,4 @@
-"""Wire private_chats.py, the approval judge's chat and user ids, no background memory review for the Assistant, chat_files.py, vpn_status.py, webpush.py, poses.py, references.py, progress.py, engine_reset.py, screenshot.py, web_route.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
+"""Wire private_chats.py, the approval judge's chat and user ids, no background memory review for the Assistant, chat_files.py, vpn_status.py, webpush.py, poses.py, references.py, progress.py, engine_reset.py, screenshot.py, web_route.py, tool_pictures.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
 
 Each change finds its place by an exact piece of Open WebUI's code that must occur once. When a new
 Open WebUI moves one, the build stops here with the file and the text it looked for, and the
@@ -624,3 +624,17 @@ edit("utils/memory.py",
      "        return\n")
 
 print("patch.py: the Assistant's memories only with Allow, the approval judge's browser lookups, temporary chats (and their machine), the VPN badge's route, the assistant's notifications, the picture size, poses, references, progress and songs patched")
+
+
+# Pictures from the assistant's tools that are for the person (tool_pictures.py): a map from show_map is
+# put with the message's files and shown, where Open WebUI would give it to the model alone.
+shutil.copy(HERE / "tool_pictures.py", APP / "utils" / "binarystar_tool_pictures.py")
+edit("utils/middleware.py",
+     "                                # LLM-only: add as input_image part, not frontend display output.\n"
+     "                                image_url = await store_tool_result_image(request, file_item['url'], metadata, user)\n"
+     "                                output_parts.append({'type': 'input_image', 'image_url': image_url})\n",
+     "                                # LLM-only: add as input_image part, not frontend display output.\n"
+     "                                image_url = await store_tool_result_image(request, file_item['url'], metadata, user)\n"
+     "                                output_parts.append({'type': 'input_image', 'image_url': image_url})\n"
+     "                                from open_webui.utils.binarystar_tool_pictures import show_tool_picture\n\n"
+     "                                await show_tool_picture(response_tool_calls, result, image_url, metadata, event_emitter)\n")

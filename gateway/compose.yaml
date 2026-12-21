@@ -98,7 +98,7 @@ services:
         # its ACE Music workflow (open-webui/music.py, comfyui/ace-music.json).
         # A picture model whose engine broke while loaded is unloaded and the job runs once more
         # (open-webui/engine_reset.py).
-        COPY open-webui/patch.py open-webui/private_chats.py open-webui/chat_files.py open-webui/vpn_status.py open-webui/webpush.py open-webui/poses.py open-webui/pose-editor.html open-webui/references.py open-webui/progress.py open-webui/engine_reset.py open-webui/music.py open-webui/screenshot.py open-webui/web_route.py comfyui/ace-music.json /tmp/binarystar/
+        COPY open-webui/patch.py open-webui/private_chats.py open-webui/chat_files.py open-webui/vpn_status.py open-webui/webpush.py open-webui/poses.py open-webui/pose-editor.html open-webui/references.py open-webui/progress.py open-webui/engine_reset.py open-webui/music.py open-webui/screenshot.py open-webui/web_route.py open-webui/tool_pictures.py comfyui/ace-music.json /tmp/binarystar/
         RUN python3 /tmp/binarystar/patch.py && rm -rf /tmp/binarystar
         # Binary Star's look (open-webui/brand): the hub's printed-sheet style in custom.css, which
         # Open WebUI loads on every page, the VPN badge in loader.js (loaded the same way), and the
