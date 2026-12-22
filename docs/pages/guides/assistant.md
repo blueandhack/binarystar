@@ -32,6 +32,7 @@ Every account on the chat page has its own Assistant. Each person connects their
 | `price_check`, `price_watch`, `price_watches`, `price_unwatch` | A product's price and stock now, or watched, with a notification when it drops, reaches your price or comes back. See [Price watch](#price-watch) |
 | `meeting_prep`, `meeting_recap`, `meeting_save`, `meeting_recaps`, `meeting_action_done` | A prep before a meeting, and a recap after, with its action items. See [Meeting prep and recap](#meeting-prep-and-recap) |
 | `flights`, `flight_dismiss` | Your flights from the booking mail, when check-in opens and when to leave for the airport. See [Flights](#flights) |
+| `week_plan`, `plan_add`, `plan_clear` | Your week's events and free time; time blocks for what needs doing, put on your calendar together. See [Plan my week](#plan-my-week) |
 | `cases`, `case_read`, `case_suggest`, `case_track`, `case_note`, `case_close` | Long-running matters you follow, each from its mail: where it stands and who acts next. See [Cases](#cases) |
 | `send_push` | A notification on your phone, from the chat page's app ([web push](#notifications-on-your-phone)). It's limited to 12 an hour, and tapping one opens the app |
 | `calendar_events`, `calendar_free` | Your Google Calendar: the events of a day or more (every calendar you show there), a search, and the free time between them: see [Calendar](#calendar) |
@@ -266,9 +267,20 @@ An automation runs with nobody there to press Allow, so a call that needs approv
 - the week's [weather](#weather-and-trips) at home on the days that matter, and the trips of the next two weeks;
 - the [money](#bills-and-subscriptions) of the next two weeks, and, when a month begins that week, every subscription with the total a month and a year;
 
-and ends with a push of the two or three things to get ready for. Like the brief, it only reads: it offers reminders and drafts but makes none.
+and ends with a push of the two or three things to get ready for. Like the brief, it only reads: it offers reminders and drafts but makes none. Its last line offers to [plan the week](#plan-my-week): reply "plan my week" in that chat.
 
 Each account with a Morning brief gets one, once (`WEEKLY` in `gateway/webui-models.py`; an account that connects Gmail later gets one with its brief). A change, a pause or a delete in Automations stays: Open WebUI's config keeps which accounts were given one (`binarystar.weekly_made`) and the newest prompt (`binarystar.weekly_template`).
+
+## Plan my week
+
+Say "plan my week" (or "plan tomorrow", "find time this week for the tax forms") and the Assistant turns what needs doing into time on your calendar:
+
+1. `week_plan` reads each day: its events, the free time within your working hours (09:00 to 18:00 unless you've told it yours; it offers to remember them), and the blocks it planned before.
+2. It gathers what needs your time: your open action items from [meeting recaps](#meeting-prep-and-recap), the [dates from your mail](#dates-from-your-mail), your reminders, [cases](#cases) where the next step is yours, bills, [return windows](#returns-and-warranties), mail that needs a real answer, meetings to prepare for, and anything you add.
+3. It proposes the plan day by day, one line per block, with what each is for and where it comes from. Blocks go only in free time, the hardest work early in the day, prep shortly before its meeting, a deadline's block a day or two ahead, and at most about three hours a day. Weekends stay free unless you ask. It says what didn't fit.
+4. When you agree, `plan_add` puts the whole set on your primary calendar in one call, so one Allow. Nobody is invited. A block that overlaps an event (or another block) is left out, and it says so.
+
+The blocks are ordinary events that block your time: move or delete them in Google Calendar like any other. Each carries a private mark, so the Assistant knows which ones it planned. "Re-plan Thursday" removes the planned blocks not yet started (`plan_clear`, with your Allow; never your other events) and adds new ones. Blocks start at most 15 days ahead, 20 at a time.
 
 ## The evening wrap-up
 

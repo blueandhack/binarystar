@@ -52,6 +52,8 @@
     meeting_save: ['Save a recap', '保存回顾', '儲存回顧'], meeting_recaps: ['Meeting recaps', '会议回顾列表', '會議回顧列表'],
     meeting_action_done: ['Action item done', '完成待办', '完成待辦'],
     flights: ['Flights', '航班', '航班'], flight_dismiss: ['Dismiss a flight', '忽略航班', '忽略航班'],
+    week_plan: ['Your week', '本周安排', '本週安排'], plan_add: ['Plan time blocks', '安排时间块', '安排時間塊'],
+    plan_clear: ['Clear planned blocks', '清除已安排的时间块', '清除已安排的時間塊'],
     // The lab (gateway's binarystar MCP)
     lab_status: ['Lab status', '实验室状态', '實驗室狀態'], list_models: ['Models', '模型列表', '模型列表'],
     // Open WebUI's own, and the ones Binary Star adds to it

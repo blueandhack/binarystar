@@ -88,7 +88,7 @@ READS = {
     # Prices: one look at a shop's page (through the chat page's browser), and the watch list
     "price_check", "price_watches",
     # Meetings: gathering for a prep or a recap, and the recaps kept
-    "meeting_prep", "meeting_recap", "meeting_recaps", "flights",
+    "meeting_prep", "meeting_recap", "meeting_recaps", "flights", "week_plan",
     # The cases it follows, and finding matters to offer (a model reads only the subjects)
     "cases", "case_read", "case_suggest",
     # Its Google Calendar: reading events, finding free time, listing unanswered invitations
@@ -136,6 +136,8 @@ ALWAYS_ASK = {
     # The user's Google Calendar: adding, moving or deleting their own events (never with guests). An
     # invitation is written by someone else, and it must not be able to put anything there or take it away.
     "calendar_add", "calendar_change", "calendar_delete",
+    # Planning the week: a set of blocks on their calendar, or taking the planned ones away
+    "plan_add", "plan_clear",
     # Answering an invitation: Google tells the organizer, so it is a message from the user, and an
     # invitation's text must not be able to make one
     "calendar_respond",
