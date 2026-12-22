@@ -265,7 +265,8 @@ def judge(item, cache):
     if j not in ("restart",) and repo:
         text, url = notes(repo, item.get("frm", ""), item.get("to", ""), revs, cache)
     item["notes_url"], item["repo"] = url, repo or ""
-    hits = [l[:200] for l in quotes(text)]
+    quoted = quotes(text)
+    hits = [l[:200] for l in quoted]          # shown cut short; the words are read from the whole lines
     item["hits"] = hits[:8]
     if j == "restart":
         pass
@@ -289,7 +290,7 @@ def judge(item, cache):
             worse("check", "the helper model suggests a look")
         # A word like "removed" in the notes counts only when it is about something the lab uses: a
         # line naming one of its options or keys, or the helper model's reading. Else it is noted.
-        words = ", ".join(sorted({m.group(0).lower() for l in hits for m in [WORDS.search(l)] if m}))
+        words = ", ".join(sorted({m.group(0).lower() for l in quoted for m in [WORDS.search(l)] if m}))
         near = sorted({n for l in hits for n in touches(l, used_names(use))})
         if not hits:
             pass

@@ -256,6 +256,12 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(it["verdict"], "safe")
         self.assertTrue(any("about nothing the lab uses" in w for w in it["why"]))
 
+    def test_words_past_the_cut(self):
+        """A long line's word can sit past the 200 characters shown: still named."""
+        it = self.judge({"kind": "pending", "dep": "mostlygeek/llama-swap", "frm": "1.2.0", "to": "1.3.0"},
+                        "## 1.3.0\n- " + "x" * 240 + " no longer reads the old cache\n", use="--threads 4")
+        self.assertTrue(any("the notes mention no longer, about nothing" in w for w in it["why"]), it["why"])
+
     def test_helper(self):
         it = self.judge({"kind": "pending", "dep": "ghcr.io/berriai/litellm", "frm": "1.79.0", "to": "1.80.0"}, "## 1.80.0\n- Changes",
                         {"verdict": "breaking", "affects": "The apiKeys key the lab sets is removed."})
@@ -351,6 +357,16 @@ class Merged(Scratch):
                          (["ops/compose.yaml"], "12.3.0", "12.4.0", "deploy", "https://github.com/blueandhack/binarystar/pull/7"))
         self.assertEqual((lit["files"], lit["env"], lit["frm"], lit["to"]),     # README.md isn't on a box
                          ([".env.example"], {"LITELLM_VERSION": ["v1.79.0", "v1.80.0"]}, "v1.79.0", "1.80.0"))
+
+    def test_versions_from_a_line_without_the_name(self):
+        """ARG SD_CPP_VERSION=... names no dependency, and the subject gives only part of the new version."""
+        self.commit({"llm/Dockerfile": "FROM x\nARG SD_CPP_VERSION=master-1278-f5917dd\n"}, "feat: sd")
+        self.copy_to_box("llm/Dockerfile")
+        self.commit({"llm/Dockerfile": "FROM x\nARG SD_CPP_VERSION=master-1282-96eeca1\n"},
+                    "chore(deps): update dependency leejet/stable-diffusion.cpp to v1282 (#9)", "github-actions[bot]")
+        sd = self.items()["leejet/stable-diffusion.cpp"]
+        self.assertEqual((sd["frm"], sd["to"]), ("master-1278-f5917dd", "master-1282-96eeca1"))
+        self.assertEqual(u.jump(sd["frm"], sd["to"]), "update")       # was "rebuild", with no version before
 
     def test_already_here(self):
         self.copy_to_box("ops/compose.yaml", ".env.example")

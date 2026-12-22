@@ -138,7 +138,7 @@ def deploy_item(c, head, subject, when, missing, edited, also, env_todo, env_bad
               [f"{k} in .env is not a value the repo ever had: set it by hand" for k in env_bad]
     it = {"id": "deploy:" + c[:12], "kind": "deploy", "commit": c, "head": head, "box": BOX,
           "dep": dep, "name": dep.split("/")[-1], "frm": version_before(c, subject, dep.split("/")[-1]),
-          "to": m.group(2) if m else "", "title": subject, "when": when,
+          "to": version_after(c, m.group(2) if m else ""), "title": subject, "when": when,
           "files": missing, "edited": edited, "env_bad": env_bad, "env": env_todo, "also": also, "blocked": blocked,
           "stage": "merged on GitHub, not deployed here",
           "url": f"https://github.com/{GITHUB}/pull/{pr.group(1)}" if pr else f"https://github.com/{GITHUB}/commit/{c}",
@@ -164,4 +164,21 @@ def version_before(c, subject, name):
                 v = re.search(rf"{re.escape(name)}[:=@ ]v?([\w.-]+)", line)
                 if v:
                     return v.group(1)
-    return frm
+    return frm or one_change(c)[0]
+
+
+def version_after(c, to):
+    """The version commit c moves to: the subject's, or in full from the line it added when the subject
+    gives only part of it (v1282 for ARG SD_CPP_VERSION=master-1282-96eeca1)."""
+    new = one_change(c)[1]
+    return new if to and new and to in new and to != new else to
+
+
+def one_change(c):
+    """When commit c changes a single line, the value it set there before and after (ARG X=1, RUN v=2):
+    for pins whose line doesn't name the dependency. ("", "") otherwise."""
+    lines = [l for l in git("show", "--format=", c)[1].splitlines() if l[:1] in "-+" and l[:3] not in ("---", "+++")]
+    if len(lines) != 2 or lines[0][0] != "-" or lines[1][0] != "+":
+        return "", ""
+    vals = [re.search(r"=v?([\w.-]*\d[\w.-]*)", l) for l in lines]
+    return (vals[0][1], vals[1][1]) if all(vals) else ("", "")
