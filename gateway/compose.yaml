@@ -199,6 +199,11 @@ services:
       # Signs sign-in sessions. Without it a new one is made each time the container is recreated, which
       # signs everyone out. Generated into .env on pollux: openssl rand -hex 32
       WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:-}
+      # Which other sites' pages may call the chat page's API with the user's sign-in. None does, so one
+      # harmless address (Open WebUI's default, '*', lets any page on the network read a signed-in
+      # user's chats). The page's own requests are same-origin and don't use the list. Its live
+      # connection takes any address whose host is the one the page was loaded from (open-webui/patch.py).
+      CORS_ALLOW_ORIGIN: "http://pollux:3000"
       # Web search through the searxng container below. Open WebUI reads these only on its first start;
       # on a running one, make webui-models turns search on unless an engine was already chosen.
       ENABLE_WEB_SEARCH: "true"

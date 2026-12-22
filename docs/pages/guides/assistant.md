@@ -99,6 +99,7 @@ The Assistant reaches into Open WebUI in many places: Binary Star's modules in i
 | code | Every name Binary Star's code (`gateway/open-webui/*.py`, `webui-models.py`) imports from Open WebUI is there, and each call to one still fits its signature |
 | settings | Every setting `webui-models.py` writes is one Open WebUI still reads. A renamed one would be ignored without a word, the approvals' judge among them |
 | routes | The routes Binary Star adds to Open WebUI answer |
+| origins | Another site gets no CORS answer from the API, and its live connection is refused; the page's own host is taken ([Other sites](../architecture/access.md#other-sites-and-the-chat-page)) |
 | assistant, tools, approvals | The Assistant model has its tools and prompt; Open WebUI's own MCP client lists the Assistant's and the lab's tools, as in a chat; the assistant and approvals services answer; the Morning brief, Weekly review and Evening wrap-up are scheduled (one you deleted or paused is only listed) |
 | terminal | Open Terminal takes its key and runs a command, and each route Open WebUI and the approvals call is there (each one a result of its own, so only a route that was there before counts) |
 | page | The chat page in a browser: every brand script loads without an error, Overview and Snap a letter are in the sidebar, a tool call shows by its readable name |

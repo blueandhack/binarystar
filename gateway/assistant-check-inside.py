@@ -132,6 +132,24 @@ def routes():
     note("routes: Binary Star's", not gone, ("missing: " + ", ".join(gone)) if gone else f"{len(IN['routes'])} routes")
 
 
+def origins():
+    """Other sites can't read the chat page: no CORS answer for a foreign page, and the live connection takes
+    the page's own host (any address it is opened at) but not another site."""
+    def ask(path, host, origin):
+        req = urllib.request.Request(BASE + path, headers={"Host": host, "Origin": origin})
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                return r.status, r.headers.get("Access-Control-Allow-Origin")
+        except urllib.error.HTTPError as e:
+            return e.code, e.headers.get("Access-Control-Allow-Origin")
+    socket = "/ws/socket.io/?EIO=4&transport=polling"
+    own, _ = ask(socket, "chat.check.invalid", "https://chat.check.invalid")
+    other, _ = ask(socket, "chat.check.invalid", "https://elsewhere.invalid")
+    _, acao = ask("/api/config", "chat.check.invalid", "https://elsewhere.invalid")
+    note("origins: other sites can't read the chat page", own == 200 and other != 200 and acao in (None, ""),
+         f"live connection from its own host {own}, from another site {other}; API's answer to another site: {acao or 'none'}")
+
+
 async def owner_token():
     from open_webui.models.users import Users
     from open_webui.models.auths import Auths
@@ -377,7 +395,7 @@ async def chat(owner, tok):
 
 
 async def main():
-    for step in (code, settings, routes):
+    for step in (code, settings, routes, origins):
         try:
             step()
         except Exception as e:

@@ -1,4 +1,4 @@
-"""Wire private_chats.py, the date in prompts in the account's timezone, the approval judge's chat and user ids, no background memory review for the Assistant, chat_files.py, vpn_status.py, webpush.py, poses.py, references.py, progress.py, engine_reset.py, screenshot.py, web_route.py, tool_pictures.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
+"""Wire private_chats.py, the live connection to the page's own host, the date in prompts in the account's timezone, the approval judge's chat and user ids, no background memory review for the Assistant, chat_files.py, vpn_status.py, webpush.py, poses.py, references.py, progress.py, engine_reset.py, screenshot.py, web_route.py, tool_pictures.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
 
 Each change finds its place by an exact piece of Open WebUI's code that must occur once. When a new
 Open WebUI moves one, the build stops here with the file and the text it looked for, and the
@@ -665,3 +665,21 @@ edit("utils/task.py",
      "            current_date = datetime.now(ZoneInfo(_bstar_tz)).replace(tzinfo=None)\n"
      "    except Exception:\n"
      "        pass\n")
+
+# The live connection (Socket.IO) takes the page's own host, whatever address it was opened at (the HTTPS
+# Tailscale name, pollux:3000, pollux.local:3000), and refuses other sites. Open WebUI would take only the
+# CORS_ALLOW_ORIGIN list, which then had to name every address; with '*' it took any site.
+edit("socket/main.py",
+     "SOCKETIO_CORS_ORIGINS = '*' if CORS_ALLOW_ORIGIN == ['*'] else CORS_ALLOW_ORIGIN\n",
+     "SOCKETIO_CORS_ORIGINS = '*' if CORS_ALLOW_ORIGIN == ['*'] else CORS_ALLOW_ORIGIN\n\n\n"
+     "def _bstar_same_host(origin, environ=None):\n"
+     "    from urllib.parse import urlsplit\n\n"
+     "    if not origin:\n"
+     "        return False\n"
+     "    if origin in CORS_ALLOW_ORIGIN:\n"
+     "        return True\n"
+     "    env = environ or {}\n"
+     "    hosts = {env.get('HTTP_HOST', ''), env.get('HTTP_X_FORWARDED_HOST', '').split(',')[0].strip()} - {''}\n"
+     "    return urlsplit(origin).netloc.lower() in {h.lower() for h in hosts}\n\n\n"
+     "if SOCKETIO_CORS_ORIGINS != '*':\n"
+     "    SOCKETIO_CORS_ORIGINS = _bstar_same_host\n")
