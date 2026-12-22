@@ -4933,8 +4933,6 @@ def unb64u(s):
     return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
 
 
-
-
 def vapid_key():
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import ec
@@ -5806,7 +5804,50 @@ def watcher_held(clear=False):
                        for h in held))
 
 
-# ---- Reminders and follow-ups ------------------------------------------------------------------
+WATCHER_TOOLS = [
+    {"name": "watcher_status",
+     "description": "The watcher, which looks at the user's new mail and calendar on its own and notifies their "
+                    "phone: on, paused or off, its settings, its rules, what it held for the brief, recent actions.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "watcher_pause",
+     "description": "Pause the watcher for some minutes (e.g. 60, or until a time: work out the minutes), or with no "
+                    "minutes turn it off until watcher_resume. Only when the user asks.",
+     "inputSchema": {"type": "object", "properties": {"minutes": {"type": "integer"}}}},
+    {"name": "watcher_resume", "description": "Turn the watcher back on, now.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "watcher_check_now", "description": "Have the watcher look at new mail and the calendar now.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "watcher_settings",
+     "description": "Change the watcher's settings; give only those to change. Only when the user asks.",
+     "inputSchema": {"type": "object", "properties": {
+         "interval_minutes": {"type": "integer", "description": "How often it looks at mail, 5 to 240"},
+         "quiet_hours": {"type": "string", "description": "Like 22:00-07:00, or off: mail then waits for the brief"},
+         "daily_limit": {"type": "integer", "description": "Mail notifications a day at most; more wait for the brief"},
+         "remind_minutes": {"type": "integer", "description": "How long before an event to remind"},
+         "mail": {"type": "boolean"}, "meetings": {"type": "boolean"},
+         "trips": {"type": "boolean", "description": "The evening-before notification for a trip"},
+         "money": {"type": "boolean", "description": "Notifications of trials ending, yearly renewals, price rises and bills due"},
+         "packages": {"type": "boolean", "description": "Notifications when a package is out for delivery, delivered, held up or late"},
+         "cases": {"type": "boolean", "description": "Notifications when a followed case's next step turns to the user or nears its date"},
+         "returns": {"type": "boolean", "description": "Reminders before a return window closes, and before a warranty ends"},
+         "returns_min": {"type": "integer", "description": "Remind about return windows only for items of at least this price (default 50)"},
+         "recaps": {"type": "boolean", "description": "A notification after a meeting with others, to recap it"},
+         "flights": {"type": "boolean", "description": "Notifications when a flight's check-in opens, and when to leave for the airport"},
+         "prices": {"type": "boolean", "description": "Notifications when a watched price drops, reaches the user's price, or comes back in stock"},
+         "leave": {"type": "boolean", "description": "Time-to-leave alerts for events with an address"},
+         "leave_buffer_minutes": {"type": "integer", "description": "Minutes of traffic margin on every drive; 0 for automatic (20%, 40% at rush hour, at least 10)"},
+         "model": {"type": "string", "description": "The model that sorts mail"}}}},
+    {"name": "watcher_rules",
+     "description": "Replace the rules, in plain words, by which the watcher sorts mail into notify now, keep for the "
+                    "brief, or skip. Read them with watcher_status first and keep what the user didn't ask to change; "
+                    "'default' restores the original. Only when the user asks.",
+     "inputSchema": {"type": "object", "required": ["rules"], "properties": {"rules": {"type": "string"}}}},
+    {"name": "watcher_held",
+     "description": "The mail the watcher held for the brief (quiet hours, the daily limit, or not urgent). The "
+                    "brief reads it with clear=true, which empties the list.",
+     "inputSchema": {"type": "object", "properties": {"clear": {"type": "boolean"}}}},
+]
+
 
 # ---- Dates from mail -----------------------------------------------------------------------------
 # The watcher hands each new message (not promotions or social) to this queue; a pass in the watch loop
@@ -6035,6 +6076,7 @@ DATES_TOOLS = [
 ]
 
 
+# ---- Reminders and follow-ups ------------------------------------------------------------------
 PUBLIC = pathlib.Path(os.environ.get("ASSISTANT_PUBLIC", "/public"))
 REM_MAX = 100
 REPEATS = ("daily", "weekdays", "weekly", "monthly")
@@ -6309,139 +6351,93 @@ REMINDER_TOOLS = [
 ]
 
 
-# ---- MCP ---------------------------------------------------------------------------------------
+# ---- Tools ---------------------------------------------------------------------------------------
+# Every tool the model can be offered, in the order it gets them, each group with what the account must have
+# for it: Gmail connected (mail_on), and the permissions given at Connect (drafts, calendar, Drive), or a
+# phone that takes notifications (push_on). A tool's name is its function's name here: tools/call runs it
+# with the arguments as given. approvals.py decides which calls wait for the user's Allow, webui-models.py
+# names each tool in the Assistant's prompt, and the chat page shows each by a readable name
+# (open-webui/brand/tool-names.js): test_assistant.py checks that each of them knows every tool.
 
-def tools():
-    out = []
-    if mail_on():
-        out += [
-            {"name": "mail_unread",
-             "description": "The user's new, unread email in their Gmail inbox from the last hours, newest first: id, sender, "
-                            "subject, time and a snippet. Read-only: nothing is marked as read.",
-             "inputSchema": {"type": "object", "properties": {
-                 "hours": {"type": "integer", "description": "How far back, in hours (default 24)"},
-                 "limit": {"type": "integer", "description": "At most this many messages (default 20, up to 50)"}}}},
-            {"name": "mail_search",
-             "description": "Search all of the user's email (Gmail), newest first: any email they ask about, old or new. "
-                            "Words, or Gmail's search syntax: from:name, "
-                            "subject:word, newer_than:7d, has:attachment, is:unread, in:inbox, label:name.",
-             "inputSchema": {"type": "object", "required": ["query"], "properties": {
-                 "query": {"type": "string"},
-                 "limit": {"type": "integer", "description": "At most this many messages (default 10, up to 50)"}}}},
-            {"name": "mail_waiting",
-             "description": "Conversations in the user's inbox from people (not newsletters, notifications or "
-                            "promotions) whose last message is from someone else: mail that may still be waiting on "
-                            "their answer, newest first.",
-             "inputSchema": {"type": "object", "properties": {
-                 "days": {"type": "integer", "description": "How far back, in days (default 14, up to 60)"},
-                 "limit": {"type": "integer", "description": "At most this many (default 15)"}}}},
-            {"name": "mail_read",
-             "description": "One email in full, as text, with its attachments' names. Give the id that "
-                            "mail_unread or mail_search listed it with.",
-             "inputSchema": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}}},
-            {"name": "mail_attachment",
-             "description": "Read one attachment of an email: PDF, Word, Excel, PowerPoint, text, CSV and calendar "
-                            "files as text, and pictures and scanned pages as pictures to look at. Give the email's "
-                            "id and the attachment's number from mail_read's list. Each is scanned for viruses "
-                            "first; programs, scripts, archives, files with macros and encrypted files are not "
-                            "read. Read-only: nothing is opened or run.",
-             "inputSchema": {"type": "object", "required": ["id"], "properties": {
-                 "id": {"type": "string"},
-                 "number": {"type": "integer", "description": "Which attachment, from 1 (default 1)"}}}},
-        ]
-    if drafts_on():
-        out += DRAFT_TOOLS
-    if mail_on() and calendar_on():
-        out += CAL_READ_TOOLS + PLAN_READ_TOOLS
-    if mail_on() and calendar_write_on():
-        out += CAL_WRITE_TOOLS + (PLAN_WRITE_TOOLS if calendar_on() else [])
-    if mail_on() and drive_on():
-        out += DRIVE_TOOLS
-    if push_on():
-        out.append(
-            {"name": "send_push",
-             "description": "Send a short notification to the user's own phone. Use it when they ask, and to say a "
-                            "brief or a long task is ready. Keep it to a few lines; the detail stays in the chat.",
-             "inputSchema": {"type": "object", "required": ["message"], "properties": {
-                 "message": {"type": "string"},
-                 "title": {"type": "string"},
-                 "priority": {"type": "string", "enum": ["low", "default", "high"],
-                              "description": "high only for something the user must see soon"},
-                 "link": {"type": "string", "description": "A chat page address to open when tapped"}}}})
-    out += WEATHER_TOOLS + LEAVE_TOOLS + MAP_TOOLS + PRICE_TOOLS + (TRIP_TOOLS if mail_on() and calendar_on() else []) + (MEET_TOOLS if calendar_on() else [])
-    return out + WATCHER_TOOLS + REMINDER_TOOLS + (DATES_TOOLS + MONEY_TOOLS + PEOPLE_TOOLS + PKG_TOOLS + BUY_TOOLS + CASE_TOOLS + LETTER_TOOLS + FLIGHT_TOOLS if mail_on() else [])
-
-
-WATCHER_TOOLS = [
-    {"name": "watcher_status",
-     "description": "The watcher, which looks at the user's new mail and calendar on its own and notifies their "
-                    "phone: on, paused or off, its settings, its rules, what it held for the brief, recent actions.",
-     "inputSchema": {"type": "object", "properties": {}}},
-    {"name": "watcher_pause",
-     "description": "Pause the watcher for some minutes (e.g. 60, or until a time: work out the minutes), or with no "
-                    "minutes turn it off until watcher_resume. Only when the user asks.",
-     "inputSchema": {"type": "object", "properties": {"minutes": {"type": "integer"}}}},
-    {"name": "watcher_resume", "description": "Turn the watcher back on, now.",
-     "inputSchema": {"type": "object", "properties": {}}},
-    {"name": "watcher_check_now", "description": "Have the watcher look at new mail and the calendar now.",
-     "inputSchema": {"type": "object", "properties": {}}},
-    {"name": "watcher_settings",
-     "description": "Change the watcher's settings; give only those to change. Only when the user asks.",
+MAIL_TOOLS = [
+    {"name": "mail_unread",
+     "description": "The user's new, unread email in their Gmail inbox from the last hours, newest first: id, sender, "
+                    "subject, time and a snippet. Read-only: nothing is marked as read.",
      "inputSchema": {"type": "object", "properties": {
-         "interval_minutes": {"type": "integer", "description": "How often it looks at mail, 5 to 240"},
-         "quiet_hours": {"type": "string", "description": "Like 22:00-07:00, or off: mail then waits for the brief"},
-         "daily_limit": {"type": "integer", "description": "Mail notifications a day at most; more wait for the brief"},
-         "remind_minutes": {"type": "integer", "description": "How long before an event to remind"},
-         "mail": {"type": "boolean"}, "meetings": {"type": "boolean"},
-         "trips": {"type": "boolean", "description": "The evening-before notification for a trip"},
-         "money": {"type": "boolean", "description": "Notifications of trials ending, yearly renewals, price rises and bills due"},
-         "packages": {"type": "boolean", "description": "Notifications when a package is out for delivery, delivered, held up or late"},
-         "cases": {"type": "boolean", "description": "Notifications when a followed case's next step turns to the user or nears its date"},
-         "returns": {"type": "boolean", "description": "Reminders before a return window closes, and before a warranty ends"},
-         "returns_min": {"type": "integer", "description": "Remind about return windows only for items of at least this price (default 50)"},
-         "recaps": {"type": "boolean", "description": "A notification after a meeting with others, to recap it"},
-         "flights": {"type": "boolean", "description": "Notifications when a flight's check-in opens, and when to leave for the airport"},
-         "prices": {"type": "boolean", "description": "Notifications when a watched price drops, reaches the user's price, or comes back in stock"},
-         "leave": {"type": "boolean", "description": "Time-to-leave alerts for events with an address"},
-         "leave_buffer_minutes": {"type": "integer", "description": "Minutes of traffic margin on every drive; 0 for automatic (20%, 40% at rush hour, at least 10)"},
-         "model": {"type": "string", "description": "The model that sorts mail"}}}},
-    {"name": "watcher_rules",
-     "description": "Replace the rules, in plain words, by which the watcher sorts mail into notify now, keep for the "
-                    "brief, or skip. Read them with watcher_status first and keep what the user didn't ask to change; "
-                    "'default' restores the original. Only when the user asks.",
-     "inputSchema": {"type": "object", "required": ["rules"], "properties": {"rules": {"type": "string"}}}},
-    {"name": "watcher_held",
-     "description": "The mail the watcher held for the brief (quiet hours, the daily limit, or not urgent). The "
-                    "brief reads it with clear=true, which empties the list.",
-     "inputSchema": {"type": "object", "properties": {"clear": {"type": "boolean"}}}},
+         "hours": {"type": "integer", "description": "How far back, in hours (default 24)"},
+         "limit": {"type": "integer", "description": "At most this many messages (default 20, up to 50)"}}}},
+    {"name": "mail_search",
+     "description": "Search all of the user's email (Gmail), newest first: any email they ask about, old or new. "
+                    "Words, or Gmail's search syntax: from:name, "
+                    "subject:word, newer_than:7d, has:attachment, is:unread, in:inbox, label:name.",
+     "inputSchema": {"type": "object", "required": ["query"], "properties": {
+         "query": {"type": "string"},
+         "limit": {"type": "integer", "description": "At most this many messages (default 10, up to 50)"}}}},
+    {"name": "mail_waiting",
+     "description": "Conversations in the user's inbox from people (not newsletters, notifications or "
+                    "promotions) whose last message is from someone else: mail that may still be waiting on "
+                    "their answer, newest first.",
+     "inputSchema": {"type": "object", "properties": {
+         "days": {"type": "integer", "description": "How far back, in days (default 14, up to 60)"},
+         "limit": {"type": "integer", "description": "At most this many (default 15)"}}}},
+    {"name": "mail_read",
+     "description": "One email in full, as text, with its attachments' names. Give the id that "
+                    "mail_unread or mail_search listed it with.",
+     "inputSchema": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}}},
+    {"name": "mail_attachment",
+     "description": "Read one attachment of an email: PDF, Word, Excel, PowerPoint, text, CSV and calendar "
+                    "files as text, and pictures and scanned pages as pictures to look at. Give the email's "
+                    "id and the attachment's number from mail_read's list. Each is scanned for viruses "
+                    "first; programs, scripts, archives, files with macros and encrypted files are not "
+                    "read. Read-only: nothing is opened or run.",
+     "inputSchema": {"type": "object", "required": ["id"], "properties": {
+         "id": {"type": "string"},
+         "number": {"type": "integer", "description": "Which attachment, from 1 (default 1)"}}}},
 ]
 
-FUNCTIONS = {"mail_unread": mail_unread, "mail_search": mail_search, "mail_read": mail_read, "mail_waiting": mail_waiting,
-             "mail_attachment": mail_attachment,
-             "watcher_status": watcher_status, "watcher_pause": watcher_pause, "watcher_resume": watcher_resume,
-             "watcher_check_now": watcher_check_now, "watcher_settings": watcher_settings,
-             "watcher_rules": watcher_rules, "watcher_held": watcher_held,
-             "draft_reply": draft_reply, "draft_mail": draft_mail,
-             "remind_me": remind_me, "follow_up": follow_up, "reminders": reminders, "reminder_cancel": reminder_cancel,
-             "send_push": send_push, "calendar_events": calendar_events, "calendar_free": calendar_free,
-             "calendar_invitations": calendar_invitations, "calendar_respond": calendar_respond,
-             "calendar_add": calendar_add, "calendar_change": calendar_change, "calendar_delete": calendar_delete,
-             "mail_dates": mail_dates, "mail_date_dismiss": mail_date_dismiss,
-             "drive_search": drive_search, "drive_read": drive_read,
-             "weather": weather, "weather_home": weather_home, "trips": trips, "drive_time": drive_time, "show_map": show_map,
-             "money_ahead": money_ahead, "subscriptions": subscriptions, "money_dismiss": money_dismiss,
-             "person": person, "waiting_on_others": waiting_on_others,
-             "packages": packages, "package_dismiss": package_dismiss,
-             "cases": cases, "case_read": case_read, "case_suggest": case_suggest, "case_track": case_track,
-             "case_note": case_note, "case_close": case_close,
-             "returns": returns, "warranties": warranties, "purchase_dismiss": purchase_dismiss,
-             "letter_file": letter_file, "letters": letters,
-             "price_check": price_check, "price_watch": price_watch, "price_watches": price_watches,
-             "price_unwatch": price_unwatch, "meeting_prep": meeting_prep, "meeting_recap": meeting_recap,
-             "meeting_save": meeting_save, "meeting_recaps": meeting_recaps, "meeting_action_done": meeting_action_done,
-             "flights": flights, "flight_dismiss": flight_dismiss,
-             "week_plan": week_plan, "plan_add": plan_add, "plan_clear": plan_clear}
+PUSH_TOOLS = [
+    {"name": "send_push",
+     "description": "Send a short notification to the user's own phone. Use it when they ask, and to say a "
+                    "brief or a long task is ready. Keep it to a few lines; the detail stays in the chat.",
+     "inputSchema": {"type": "object", "required": ["message"], "properties": {
+         "message": {"type": "string"},
+         "title": {"type": "string"},
+         "priority": {"type": "string", "enum": ["low", "default", "high"],
+                      "description": "high only for something the user must see soon"},
+         "link": {"type": "string", "description": "A chat page address to open when tapped"}}}}]
 
+
+def always():
+    return True
+
+
+def mail_and(*more):
+    return lambda: mail_on() and all(f() for f in more)
+
+
+TOOL_GROUPS = [
+    (mail_on, MAIL_TOOLS),
+    (drafts_on, DRAFT_TOOLS),
+    (mail_and(calendar_on), CAL_READ_TOOLS + PLAN_READ_TOOLS),
+    (mail_and(calendar_write_on), CAL_WRITE_TOOLS + PLAN_WRITE_TOOLS),
+    (mail_and(drive_on), DRIVE_TOOLS),
+    (push_on, PUSH_TOOLS),
+    (always, WEATHER_TOOLS + LEAVE_TOOLS + MAP_TOOLS + PRICE_TOOLS),
+    (mail_and(calendar_on), TRIP_TOOLS),
+    (calendar_on, MEET_TOOLS),
+    (always, WATCHER_TOOLS + REMINDER_TOOLS),
+    (mail_on, DATES_TOOLS + MONEY_TOOLS + PEOPLE_TOOLS + PKG_TOOLS + BUY_TOOLS + CASE_TOOLS + LETTER_TOOLS + FLIGHT_TOOLS),
+]
+FUNCTIONS = {t["name"]: globals()[t["name"]] for _, group in TOOL_GROUPS for t in group}
+assert all(callable(f) for f in FUNCTIONS.values())
+
+
+def tools():
+    """The tools this account has what it needs for, as tools/list gives them."""
+    return [t for on, group in TOOL_GROUPS if on() for t in group]
+
+
+# ---- MCP ---------------------------------------------------------------------------------------
 
 def mcp(msg):
     """One JSON-RPC message in, its answer out (None for a notification)."""
