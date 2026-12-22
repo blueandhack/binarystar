@@ -507,71 +507,94 @@ def deploys():
     rc, out, _ = git("log", "main", "--since=60.days", "--format=%H%x1f%an%x1f%s%x1f%ct")
     env = env_values((REPO / ".env").read_text()) if (REPO / ".env").exists() else {}
     head = git("rev-parse", "main")[1].strip()
-    out_items = []
+    items = []
     for line in out.splitlines():
         c, author, subject, when = line.split("\x1f")
         if author not in RENOVATE or not subject.startswith("chore(deps)"):
             continue
         rc, names, _ = git("diff-tree", "--no-commit-id", "--name-only", "-r", c)
-        files = [f for f in names.split() if not NOT_ON_BOX.match(f)]
-        missing, edited, also = [], [], {}
-        for f in files:
-            hist, mine = history(f), blob(f)
-            pos = next((i for i, (h, _) in enumerate(hist) if h == c), None)
-            if pos is None:
-                continue
-            at = next((i for i, (_, b) in enumerate(hist) if b == mine), None)
-            if at is not None and at <= pos:
-                continue                                  # this change, or a later one, is here
-            if at is None:
-                if not has_change(c, f):
-                    edited.append(f)                      # not a committed version: edited on the box
-            else:
-                missing.append(f)
-                for h, _ in hist[:at]:
-                    if h != c:
-                        also[h] = git("log", "-1", "--format=%s", h)[1].strip()
-        env_todo, env_bad = {}, []
-        for k, (old, new) in pins(c).items():
-            want = env_values(git("show", "main:.env.example")[1]).get(k, new)
-            order = pin_order(k)
-            if k not in env or env[k] == want or order.get(env[k], -1) >= order.get(new, len(order)):
-                continue                                  # this change, or a later one, is in .env
-            if env[k] in pin_history(k):
-                env_todo[k] = [env[k], want]
-            else:
-                env_bad.append(k)
-        if not missing and not edited and not env_todo and not env_bad:
+        missing, edited, also = files_without(c, [f for f in names.split() if not NOT_ON_BOX.match(f)])
+        env_todo, env_bad = env_without(c, env)
+        if missing or edited or env_todo or env_bad:
+            items.append(deploy_item(c, head, subject, int(when), missing, edited, also, env_todo, env_bad))
+    return items
+
+
+def files_without(c, files):
+    """Of these files, which commit c changed: those this box lacks the change in (written as on main, they
+    also bring the commits since: also), and those edited on the box, not a committed version."""
+    missing, edited, also = [], [], {}
+    for f in files:
+        hist, mine = history(f), blob(f)
+        pos = next((i for i, (h, _) in enumerate(hist) if h == c), None)
+        if pos is None:
             continue
-        m = re.search(r"update (?:dependency )?(\S+?)(?::\S+)? (?:docker tag |docker digest )?to v?(\S+?)(?:,| \(|$)", subject)
-        pr = re.search(r"\(#(\d+)\)$", subject)
-        blocked = [f"{f} was edited on this box: copy it by hand" for f in edited] + \
-                  [f"{k} in .env is not a value the repo ever had: set it by hand" for k in env_bad]
-        out_items.append({"id": "deploy:" + c[:12], "kind": "deploy", "commit": c, "head": head, "box": BOX,
-                          "dep": m.group(1) if m else subject, "name": (m.group(1) if m else subject).split("/")[-1],
-                          "frm": "", "to": m.group(2) if m else "", "title": subject, "when": int(when),
-                          "files": missing, "edited": edited, "env_bad": env_bad, "env": env_todo,
-                          "also": sorted(set(also.values())), "blocked": blocked,
-                          "stage": "merged on GitHub, not deployed here",
-                          "url": f"https://github.com/{GITHUB}/pull/{pr.group(1)}" if pr else f"https://github.com/{GITHUB}/commit/{c}",
-                          "action": None if blocked else "deploy"})
-        it = out_items[-1]
-        for k, (old, new) in pins(c).items():
-            old = old.split("@")[0]
-            it["frm"] = it["frm"] or (old.rsplit(":", 1)[-1] if ":" in old else old)
-        if "docker digest" in subject:   # a new build of the same tag: from the old digest to the new
-            it["digest"], it["tag"] = True, (re.search(r":(\S+) docker digest", subject) or [None, ""])[1]
-            old = re.search(r"^-.*@sha256:([0-9a-f]{7})", git("show", "--format=", c)[1], re.M)
-            it["frm"] = old.group(1) if old else ""
-        if not it["frm"]:          # a pin in a compose file or Dockerfile: the line the change removed
-            name = it["name"]
-            for line in git("show", "--format=", c)[1].splitlines():
-                if line.startswith("-") and not line.startswith("---") and name in line:
-                    v = re.search(rf"{re.escape(name)}[:=@ ]v?([\w.-]+)", line)
-                    if v:
-                        it["frm"] = v.group(1)
-                        break
-    return out_items
+        at = next((i for i, (_, b) in enumerate(hist) if b == mine), None)
+        if at is not None and at <= pos:
+            continue                                  # this change, or a later one, is here
+        if at is None:
+            if not has_change(c, f):
+                edited.append(f)                      # not a committed version: edited on the box
+        else:
+            missing.append(f)
+            for h, _ in hist[:at]:
+                if h != c:
+                    also[h] = git("log", "-1", "--format=%s", h)[1].strip()
+    return missing, edited, sorted(set(also.values()))
+
+
+def env_without(c, env):
+    """The pins commit c moved in .env.example that this box's .env doesn't have yet: {key: [its value, main's]},
+    and the keys whose value in .env the repo never had (set by hand, so left to the person)."""
+    todo, bad = {}, []
+    for k, (old, new) in pins(c).items():
+        want = env_values(git("show", "main:.env.example")[1]).get(k, new)
+        order = pin_order(k)
+        if k not in env or env[k] == want or order.get(env[k], -1) >= order.get(new, len(order)):
+            continue                                  # this change, or a later one, is in .env
+        if env[k] in pin_history(k):
+            todo[k] = [env[k], want]
+        else:
+            bad.append(k)
+    return todo, bad
+
+
+def deploy_item(c, head, subject, when, missing, edited, also, env_todo, env_bad):
+    """The Deploy row for commit c."""
+    m = re.search(r"update (?:dependency )?(\S+?)(?::\S+)? (?:docker tag |docker digest )?to v?(\S+?)(?:,| \(|$)", subject)
+    pr = re.search(r"\(#(\d+)\)$", subject)
+    dep = m.group(1) if m else subject
+    blocked = [f"{f} was edited on this box: copy it by hand" for f in edited] + \
+              [f"{k} in .env is not a value the repo ever had: set it by hand" for k in env_bad]
+    it = {"id": "deploy:" + c[:12], "kind": "deploy", "commit": c, "head": head, "box": BOX,
+          "dep": dep, "name": dep.split("/")[-1], "frm": version_before(c, subject, dep.split("/")[-1]),
+          "to": m.group(2) if m else "", "title": subject, "when": when,
+          "files": missing, "edited": edited, "env_bad": env_bad, "env": env_todo, "also": also, "blocked": blocked,
+          "stage": "merged on GitHub, not deployed here",
+          "url": f"https://github.com/{GITHUB}/pull/{pr.group(1)}" if pr else f"https://github.com/{GITHUB}/commit/{c}",
+          "action": None if blocked else "deploy"}
+    if "docker digest" in subject:   # a new build of the same tag
+        it["digest"], it["tag"] = True, (re.search(r":(\S+) docker digest", subject) or [None, ""])[1]
+    return it
+
+
+def version_before(c, subject, name):
+    """The version commit c moves from: its .env.example pin's old value, the old digest of a new build of
+    the same tag, or the version on the line it removed from a compose file or Dockerfile."""
+    frm = ""
+    for k, (old, new) in pins(c).items():
+        old = old.split("@")[0]
+        frm = frm or (old.rsplit(":", 1)[-1] if ":" in old else old)
+    if "docker digest" in subject:
+        old = re.search(r"^-.*@sha256:([0-9a-f]{7})", git("show", "--format=", c)[1], re.M)
+        frm = old.group(1) if old else ""
+    if not frm:
+        for line in git("show", "--format=", c)[1].splitlines():
+            if line.startswith("-") and not line.startswith("---") and name in line:
+                v = re.search(rf"{re.escape(name)}[:=@ ]v?([\w.-]+)", line)
+                if v:
+                    return v.group(1)
+    return frm
 
 
 # ------------------------------------------------------------------ what each would restart
@@ -825,22 +848,40 @@ def python_jump(item, worse, cache):
                  else "every package installed on it must support it"))
 
 
+class Verdict:
+    """The reasons for an item's verdict and the worst of them: safe, check or breaking."""
+    def __init__(self):
+        self.verdict, self.why, self.level = "safe", [], {}
+
+    def worse(self, v, reason):
+        """A reason that makes it at least v."""
+        self.why.append(reason)
+        self.level[reason] = ORDER[v]
+        if ORDER[v] > ORDER[self.verdict]:
+            self.verdict = v
+
+    def note(self, reason):
+        """A reason that changes nothing, shown with the rest."""
+        self.why.append(reason)
+
+    def reasons(self):
+        """The worst reasons first: the hub's row shows the first one, the rest on hover."""
+        return sorted(self.why, key=lambda w: -self.level.get(w, 0))
+
+
+def jump_of(item):
+    """How big a step the item is: restart (an image already on the box, not yet in use), rebuild, patch,
+    minor, major or update."""
+    if item["kind"] == "rebuild":
+        return jump(item.get("frm"), item.get("to")) if item.get("pull") else "restart"
+    return "rebuild" if item.get("digest") else jump(item.get("frm"), item.get("to"))
+
+
 def judge(item, cache):
     """Fill in the item's jump, notes link, quoted lines, the helper's reading and the verdict."""
-    why, verdict, level = [], "safe", {}
-    def worse(v, reason):
-        nonlocal verdict
-        why.append(reason)
-        level[reason] = ORDER[v]
-        if ORDER[v] > ORDER[verdict]:
-            verdict = v
-    if item["kind"] == "rebuild":
-        j = jump(item.get("frm"), item.get("to")) if item.get("pull") else "rebuild"
-        if not item.get("pull"):
-            j = "restart"
-    else:
-        j = "rebuild" if item.get("digest") else jump(item.get("frm"), item.get("to"))
-    item["jump"] = j
+    v = Verdict()
+    worse = v.worse
+    j = item["jump"] = jump_of(item)
     if j == "major":
         worse("check", "a major version" + (" (before 1.0 a minor one counts)" if ver(item.get("to"))[:1] == (0,) else "") + ": it may change behaviour")
     repo = source(item)
@@ -860,7 +901,7 @@ def judge(item, cache):
     elif not text:
         floating = item.get("tag") in FLOATING
         if j == "rebuild" and not floating:
-            why.append(f"a new build of the same {item.get('tag') or 'version'} tag (usually system package fixes)")
+            v.note(f"a new build of the same {item.get('tag') or 'version'} tag (usually system package fixes)")
         elif not floating:
             worse("check", "no release notes found" + (f" for {repo}" if repo else ""))
     if any(e in item.get("dep", "") for e in ENGINES):
@@ -891,13 +932,12 @@ def judge(item, cache):
         elif any(re.search(r"breaking", l, re.I) for l in hits) and h["verdict"] == "safe":
             worse("check", "the notes list breaking changes; the helper model reads none that touch the lab: a quick look")
         elif h["verdict"] == "safe":
-            why.append(f"the notes mention {words}, about nothing the lab uses (the lab's lines and the helper model agree)")
+            v.note(f"the notes mention {words}, about nothing the lab uses (the lab's lines and the helper model agree)")
     if item["kind"] == "deploy" and item.get("also"):
         worse("check", f"deploying also brings {len(item['also'])} other committed change(s) to these files")
     if item.get("tag") in FLOATING and j != "restart":
         worse("check", f"a floating {item['tag']} tag: whatever upstream changed since the last build")
-    # The worst reasons first: the hub's row shows the first one, the rest on hover.
-    item["verdict"], item["why"] = verdict, sorted(why, key=lambda w: -level.get(w, 0))
+    item["verdict"], item["why"] = v.verdict, v.reasons()
 
 
 # ------------------------------------------------------------------ the list
@@ -999,8 +1039,24 @@ def quiet():
 
 
 def settle(before, containers):
-    broken = autoupdate.settle(before, containers, False) if before else []
-    return broken
+    """What worked before and isn't back within autoupdate's 10 minutes; [] when nothing was checked."""
+    return autoupdate.settle(before, containers, False) if before else []
+
+
+def checked(act, undo, undone):
+    """Do act() (it returns what failed), then everything that worked before must work again: Docker, the
+    hub, llama-swap, the firewall, each container. If not, undo() and wait for it all to come back.
+    ([], None) when it went well; else what failed or broke, and what the rollback left."""
+    containers = autoupdate.restartable()
+    before = autoupdate.probes(containers, False)
+    failed = act()
+    broken = settle(before, containers)
+    if not failed and not broken:
+        return [], None
+    status(note="rolling back: " + "; ".join(failed + broken))
+    undo()
+    again = settle(before, containers)
+    return failed + broken, [undone + (f", but still broken: {'; '.join(again)}" if again else "")]
 
 
 def run_rebuild(it):
@@ -1019,18 +1075,13 @@ def run_rebuild(it):
     why = quiet()
     if why:
         return ["never quiet for 30 minutes: " + "; ".join(why)], ["pulled, not restarted"]
-    containers = autoupdate.restartable()
-    before = autoupdate.probes(containers, False)
-    failed = restart(todo)
-    broken = settle(before, containers)
-    if failed or broken:
-        status(note="rolling back: " + "; ".join(failed + broken))
+
+    def undo():
         if old and old != new:
-            sh("docker", "tag", old, it["ref"].split("@")[0])
+            sh("docker", "tag", old, it["ref"].split("@")[0])     # the old image under its tag again
         restart(todo)
-        again = settle(before, containers)
-        return failed + broken, ["rolled back to the old image" + (f", but still broken: {'; '.join(again)}" if again else "")]
-    return [], [f"restarted {', '.join(n for n, _, _ in todo)}"]
+    failed, left = checked(lambda: restart(todo), undo, "rolled back to the old image")
+    return (failed, left) if failed else ([], [f"restarted {', '.join(n for n, _, _ in todo)}"])
 
 
 def restart(todo):
@@ -1052,20 +1103,33 @@ def run_deploy(it):
     why = quiet()
     if why:
         return ["never quiet for 30 minutes: " + "; ".join(why)], ["nothing changed"]
+    stamp = backup(it)
+    def act():
+        write_files(it)
+        return run_targets(it.get("make", []))
+    def undo():
+        restore(it, stamp)
+        run_targets(it.get("make", []))
+    failed, left = checked(act, undo, "rolled back to the old files")
+    return (failed, left) if failed else ([], [f"deployed; ran make {' '.join(it.get('make') or ['(nothing needed)'])}"])
+
+
+def backup(it):
+    """Keep the files a deploy writes, and .env when it sets a pin there, in a folder of their own."""
     stamp = BACKUP / time.strftime("%Y%m%d-%H%M%S")
     stamp.mkdir(parents=True, exist_ok=True)
-    u = owner()
-    saved = []
     for f in it["files"]:
-        src = REPO / f
-        if src.exists():
+        if (REPO / f).exists():
             (stamp / f).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, stamp / f)
-        saved.append(f)
+            shutil.copy2(REPO / f, stamp / f)
     if it.get("env"):
         shutil.copy2(REPO / ".env", stamp / ".env")
-    containers = autoupdate.restartable()
-    before = autoupdate.probes(containers, False)
+    return stamp
+
+
+def write_files(it):
+    """The files as they are on main now (as the box's owner, with git's mode), and the pins in .env."""
+    u = owner()
     status(note=f"writing {', '.join(it['files'] + (['.env'] if it.get('env') else []))}")
     for f in it["files"]:
         rc, data, _ = sh("git", "--git-dir", str(MIRROR), "show", f"{it['head']}:{f}")
@@ -1083,21 +1147,17 @@ def run_deploy(it):
         for k, (old, new) in it["env"].items():
             text = re.sub(rf"(?m)^{re.escape(k)}={re.escape(old)}$", f"{k}={new}", text)
         (REPO / ".env").write_text(text)
-    failed = run_targets(it.get("make", []))
-    broken = settle(before, containers)
-    if failed or broken:
-        status(note="rolling back: " + "; ".join(failed + broken))
-        for f in saved:
-            if (stamp / f).exists():
-                shutil.copy2(stamp / f, REPO / f)
-            else:
-                (REPO / f).unlink(missing_ok=True)
-        if it.get("env"):
-            shutil.copy2(stamp / ".env", REPO / ".env")
-        run_targets(it.get("make", []))
-        again = settle(before, containers)
-        return failed + broken, ["rolled back to the old files" + (f", but still broken: {'; '.join(again)}" if again else "")]
-    return [], [f"deployed; ran make {' '.join(it.get('make') or ['(nothing needed)'])}"]
+
+
+def restore(it, stamp):
+    """The files backup() kept, back in place; a file that wasn't there before goes again."""
+    for f in it["files"]:
+        if (stamp / f).exists():
+            shutil.copy2(stamp / f, REPO / f)
+        else:
+            (REPO / f).unlink(missing_ok=True)
+    if it.get("env"):
+        shutil.copy2(stamp / ".env", REPO / ".env")
 
 
 def run_approve(it):
