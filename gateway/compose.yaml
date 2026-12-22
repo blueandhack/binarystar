@@ -482,7 +482,7 @@ services:
          && rm -rf $$d && mkdir $$d && tar -xzf /tmp/tar-*.tgz -C $$d --strip-components=1 \
          && rm -rf /tmp/tar-*.tgz /root/.npm && npm --version
         # Pi, the coding agent, pinned; --ignore-scripts as its docs advise (it needs no install scripts).
-        RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.10.0 && rm -rf /root/.npm
+        RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.11.0 && rm -rf /root/.npm
         # Tools for the models' work (gateway/terminal-tools.md tells them what is here): debuggers,
         # search and lint helpers, database clients, and Postgres, MariaDB and Redis, which `db`
         # starts on demand with their data in ~/db. No main Postgres cluster, and nothing started
