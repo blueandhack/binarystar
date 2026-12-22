@@ -388,5 +388,216 @@ class OtherFiles(unittest.TestCase):
                 self.assertRegex(js, rf"\b{name}\s*:\s*\['[^']+', '[^']+', '[^']+'\]")
 
 
+OTHER_USER = "00000000-0000-4000-8000-000000000002"
+
+
+class Accounts(AssistantTest):
+    """Each account keeps to its own folder; a call that names none gets nothing."""
+
+    def test_each_account_its_own_reminders(self):
+        find("remind_me")("water the plants", in_minutes=30)
+        tok = find("ACCOUNT").set(OTHER_USER)
+        try:
+            self.assertEqual(find("reminders")(), "No reminders or follow-ups are set.")
+            find("remind_me")("call the bank", in_minutes=60)
+            self.assertIn("call the bank", find("reminders")())
+            self.assertNotIn("water the plants", find("reminders")())
+        finally:
+            find("ACCOUNT").reset(tok)
+        mine = find("reminders")()
+        self.assertIn("water the plants", mine)
+        self.assertNotIn("call the bank", mine)
+        theirs = pathlib.Path(DATA) / "users" / OTHER_USER / "reminders.json"
+        self.assertEqual(oct(theirs.stat().st_mode & 0o777), "0o600")
+        self.assertEqual(oct(theirs.parent.stat().st_mode & 0o777), "0o700")
+
+    def test_no_account_no_folder(self):
+        for name in ("", "../etc", "00000000-0000-4000-8000-00000000000Z"):
+            tok = find("ACCOUNT").set(name)
+            try:
+                with self.assertRaises(ValueError, msg=name):
+                    find("home")()
+            finally:
+                find("ACCOUNT").reset(tok)
+
+
+class Reminders(AssistantTest):
+    """Reminders go off once at their time (and again at the next, when they repeat); follow-ups go quiet when
+    an answer comes, and say so when none has by their time."""
+
+    def setUp(self):
+        super().setUp()
+        self.sent = []
+        mod = sys.modules[find("reminders_once").__module__]
+        def send_push(text, title="", priority="", link=None, **kw):
+            if self.push_fails:
+                raise OSError("no phone answered")
+            self.sent.append((title, text))
+        self.push_fails = False
+        p = patch.object(mod, "send_push", send_push)
+        p.start()
+        self.addCleanup(p.stop)
+        w = find("WATCHER").load()
+        w["quiet"] = ""                             # these tests mustn't depend on the hour they run at
+        find("WATCHER").save(w)
+
+    def add(self, **item):
+        store = find("REMINDERS")
+        r = store.load()
+        r["items"].append({"id": f"{len(r['items']):04x}", "created": int(time.time()), **item})
+        store.save(r)
+
+    def test_times(self):
+        parse = find("parse_time")
+        now = time.time()
+        self.assertAlmostEqual(parse(in_minutes=10), now + 600, delta=2)
+        later = datetime.now().astimezone() + timedelta(days=3)
+        t = parse(later.strftime("%Y-%m-%dT%H:%M:00Z"))     # what a model may send: seconds and a zone, read as local
+        self.assertEqual(datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M"), later.strftime("%Y-%m-%d %H:%M"))
+        self.assertEqual(datetime.fromtimestamp(parse(later.strftime("%Y-%m-%d"))).hour, 9)   # a day alone: 09:00
+        for bad in (dict(at="2020-01-01 10:00"), dict(at=(later + timedelta(days=400)).strftime("%Y-%m-%d %H:%M")),
+                    dict(at="next tuesday"), dict()):
+            with self.assertRaises(ValueError, msg=bad):
+                parse(**bad)
+
+    def test_repeats(self):
+        nxt = find("next_time")
+        t = datetime(2025, 1, 31, 9, 0).timestamp()          # a Friday, the 31st, long past
+        for repeat in ("daily", "weekdays", "weekly", "monthly"):
+            d = datetime.fromtimestamp(nxt(t, repeat, 31))
+            with self.subTest(repeat=repeat):
+                self.assertGreater(d.timestamp(), time.time())
+                self.assertLessEqual(d.timestamp(), time.time() + 32 * 86400)
+                self.assertEqual((d.hour, d.minute), (9, 0))      # the same wall-clock time, across daylight saving
+                if repeat == "weekdays":
+                    self.assertLess(d.weekday(), 5)
+                if repeat == "weekly":
+                    self.assertEqual(d.weekday(), 4)
+                if repeat == "monthly":
+                    import calendar
+                    self.assertEqual(d.day, min(31, calendar.monthrange(d.year, d.month)[1]))
+
+    def test_a_reminder_goes_off_once(self):
+        self.add(kind="remind", text="take the medicine", at=int(time.time()) - 5, repeat=None)
+        find("reminders_once")()
+        find("reminders_once")()
+        self.assertEqual(self.sent, [("Reminder", "take the medicine")])
+        r = find("REMINDERS").load()
+        self.assertEqual((r["items"], r["done"][0]["result"]), ([], "sent"))
+
+    def test_a_repeating_one_moves_on(self):
+        self.add(kind="remind", text="stand up", at=int(time.time()) - 5, repeat="daily")
+        find("reminders_once")()
+        r = find("REMINDERS").load()
+        self.assertEqual(len(self.sent), 1)
+        self.assertGreater(r["items"][0]["at"], time.time())
+        self.assertEqual(r["done"], [])
+
+    def test_a_failed_push_is_tried_for_ten_minutes(self):
+        self.push_fails = True
+        self.add(kind="remind", text="recent", at=int(time.time()) - 5, repeat=None)
+        self.add(kind="remind", text="old", at=int(time.time()) - 700, repeat=None)
+        find("reminders_once")()
+        r = find("REMINDERS").load()
+        self.assertEqual([x["text"] for x in r["items"]], ["recent"])          # tried again on the next pass
+        self.assertEqual(r["done"][0]["result"], "not sent: no phone answered")
+
+    def test_a_follow_up_goes_quiet_when_answered(self):
+        self.add(kind="follow", text="waiting: no mail from the landlord has come", at=int(time.time()) + 86400,
+                 checked=0, query="landlord@example.com", since=int(time.time()) - 60, subject="", who="the landlord")
+        self.net.mail["m1"] = ("The Landlord <landlord@example.com>", "Re: the heater", "Fixed tomorrow.", time.time())
+        find("reminders_once")()
+        r = find("REMINDERS").load()
+        self.assertEqual((r["items"], r["done"][0]["result"], self.sent), ([], "answered", []))
+        self.assertTrue(any("from:(landlord@example.com)" in q for q in self.net.queries))
+
+    def test_a_follow_up_says_when_none_came(self):
+        self.add(kind="follow", text="waiting: no mail from the landlord has come", at=int(time.time()) - 5,
+                 checked=0, query="landlord@example.com", since=int(time.time()) - 86400, subject="", who="the landlord")
+        find("reminders_once")()
+        self.assertEqual(self.sent, [("No answer from the landlord", "waiting: no mail from the landlord has come")])
+        self.assertEqual(find("REMINDERS").load()["done"][0]["result"], "no answer: sent")
+
+
+class Words(unittest.TestCase):
+    def test_scrub_keeps_last_four(self):
+        scrub = find("scrub")
+        self.assertEqual(scrub("Card 4111 1111 1111 1234 was charged"), "Card …1234 was charged")
+        self.assertEqual(scrub("SSN 123-45-6789."), "SSN …6789.")
+        self.assertEqual(scrub("Account 000123456789 closes"), "Account …6789 closes")
+        # at the end of a sentence too
+        self.assertEqual(scrub("Card 4111 1111 1111 1234."), "Card …1234.")
+        self.assertEqual(scrub("Account 000123456789, due soon"), "Account …6789, due soon")
+        self.assertEqual(scrub("ID 987654321."), "ID …4321.")
+        self.assertEqual(scrub("total 12345678.90"), "total 12345678.90")        # an amount, not an account
+        kept = "Due 2026-12-20, call 555-123-4567, total 1,234.56, ref 1234567"
+        self.assertEqual(scrub(kept), kept)
+        self.assertEqual(scrub("a\n\n  b", 300), "a b")
+        self.assertEqual(len(scrub("x" * 500)), 300)
+
+    def test_quiet_hours(self):
+        quiet = find("quiet_now")
+        at = lambda h, m=0: datetime.now().astimezone().replace(hour=h, minute=m, second=0).timestamp()
+        night = {"quiet": "22:00-07:00"}
+        self.assertTrue(quiet(night, at(23)))
+        self.assertTrue(quiet(night, at(6, 59)))
+        self.assertFalse(quiet(night, at(7)))
+        self.assertFalse(quiet(night, at(12)))
+        self.assertTrue(quiet({"quiet": "09:00-17:00"}, at(12)))
+        self.assertFalse(quiet({"quiet": ""}, at(23)))
+        self.assertFalse(quiet({"quiet": "late"}, at(23)))
+
+
+class Server(AssistantTest):
+    """The HTTP server: Open WebUI's key, the account it names, and nothing without both."""
+
+    def setUp(self):
+        super().setUp()
+        from http.server import ThreadingHTTPServer
+        import threading
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), find("Handler"))
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+
+    def call(self, method, path, body=None, key="test", user=USER):
+        import http.client
+        c = http.client.HTTPConnection("127.0.0.1", self.srv.server_address[1], timeout=10)
+        h = {"Content-Type": "application/json"}
+        if key is not None:
+            h["Authorization"] = f"Bearer {key}"
+        if user is not None:
+            h["X-Binarystar-User"] = user
+        c.request(method, path, body=json.dumps(body) if body is not None else None, headers=h)
+        r = c.getresponse()
+        data = r.read()
+        c.close()
+        return r.status, json.loads(data) if data else None
+
+    def test_health_names_no_account(self):
+        code, out = self.call("GET", "/health", key=None, user=None)
+        self.assertEqual((code, set(out)), (200, {"ok", "accounts"}))
+
+    def test_key_and_account(self):
+        ping = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+        self.assertEqual(self.call("POST", "/mcp", ping, key=None)[0], 401)
+        self.assertEqual(self.call("POST", "/mcp", ping, key="wrong")[0], 401)
+        self.assertEqual(self.call("POST", "/mcp", ping, user=None)[0], 400)
+        self.assertEqual(self.call("POST", "/mcp", ping, user="someone")[0], 400)
+        self.assertEqual(self.call("POST", "/mcp", ping), (200, {"jsonrpc": "2.0", "id": 1, "result": {}}))
+        self.assertEqual(self.call("POST", "/push/test", {}, key=None)[0], 401)
+        self.assertEqual(self.call("POST", "/elsewhere", {})[0], 404)
+
+    def test_tools_by_http(self):
+        code, out = self.call("POST", "/mcp", {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+        self.assertIn("mail_search", [t["name"] for t in out["result"]["tools"]])
+        code, out = self.call("POST", "/mcp", {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                                               "params": {"name": "send_mail", "arguments": {}}})
+        self.assertEqual(out["error"]["message"], "no tool send_mail")      # there is no sending, by any name
+        code, out = self.call("POST", "/mcp", [{"jsonrpc": "2.0", "id": 4, "method": "ping"},
+                                               {"jsonrpc": "2.0", "method": "notifications/initialized"}])
+        self.assertEqual(out, [{"jsonrpc": "2.0", "id": 4, "result": {}}])
+
+
 if __name__ == "__main__":
     unittest.main()

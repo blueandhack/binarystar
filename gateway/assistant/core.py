@@ -142,9 +142,10 @@ def scrub(text, n=300):
     3-2-4, or a card's groups of four keep their last 4. Dates and phone numbers stay."""
     text = re.sub(r"\s+", " ", str(text or "")).strip()
     last4 = lambda m: "…" + re.sub(r"\D", "", m.group())[-4:]
-    text = re.sub(r"(?<![\w.,-])\d{4}(?:[ -]\d{4}){2,}(?:[ -]\d{1,4})?(?![\w.,-])", last4, text)
-    text = re.sub(r"(?<![\w.,-])\d{3}-\d{2}-\d{4}(?![\w.,-])", last4, text)
-    text = re.sub(r"(?<![\d.,])\d{8,}(?![\d.,])", last4, text)
+    # a full stop or comma may end the number (the end of a sentence), but not go on with digits (1,234.56)
+    text = re.sub(r"(?<![\w.,-])\d{4}(?:[ -]\d{4}){2,}(?:[ -]\d{1,4})?(?![\w-]|[.,]\d)", last4, text)
+    text = re.sub(r"(?<![\w.,-])\d{3}-\d{2}-\d{4}(?![\w-]|[.,]\d)", last4, text)
+    text = re.sub(r"(?<![\d.,])\d{8,}(?!\d|[.,]\d)", last4, text)
     return text[:n]
 
 
