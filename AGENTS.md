@@ -98,7 +98,7 @@ in the running container, import the package with `ASSISTANT_DATA` set to a scra
 
 ## Tests
 
-`make test` runs the offline tests: the Assistant's (on pollux), the hub's, the Models page's and `host/upgrades.py`'s. On a Mac, run
+`make test` runs the offline tests: the Assistant's (on pollux), the hub's, the Models page's, `host/upgrades.py`'s and `host/vpn.py`'s. On a Mac, run
 the lines of the Makefile's `test` target from `~/binarystar`. They also run on the boxes, beside the real
 llama-swap, hubs and Docker. So a test must never reach anything real: fake the network (refuse every URL you don't
 fake) and the commands (docker, systemctl, make), and use scratch folders. A new feature's tests go in the
