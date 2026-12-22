@@ -14,6 +14,66 @@ import videos
 H3 = "minimax-h3-nsfw"
 
 
+@unittest.skipUnless(shutil.which("node"), "browser attachment test needs Node")
+class TemporaryVideo(unittest.TestCase):
+    def test_video_is_tool_input_and_never_document_text(self):
+        # Mimic the browser's FileReader and the temporary composer, including
+        # the second copy of each file that Open WebUI keeps on later turns.
+        script = Path(__file__).parent / "open-webui/brand/temporary-chat.js"
+        subprocess.run(["node", "-e", r"""
+const assert = require('node:assert/strict');
+const {File, Blob} = require('node:buffer');
+global.File = File;
+global.crypto ??= require('node:crypto').webcrypto;
+global.FileReader = class {
+  async readAsText(file) { this.result = await file.text(); this.onload(); }
+  async readAsDataURL(file) {
+    this.result = 'data:' + file.type + ';base64,' + Buffer.from(await file.arrayBuffer()).toString('base64');
+    this.onload();
+  }
+};
+let hook;
+global.window = {fetch: async () => {}, bstarFetch: {use: fn => {hook = fn;}}};
+global.document = {documentElement: {classList: {toggle() {}}}, getElementById: () => true, addEventListener() {}};
+global.MutationObserver = class {observe() {}};
+global.addEventListener = global.setTimeout = global.setInterval = () => {};
+require(process.argv[1]);
+function attach(name, bytes) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({type:'text', name, file:'', url:'', id:'local', content:reader.result});
+    reader.onerror = reject;
+    reader.readAsText(new File([bytes], name));
+  });
+}
+function send(body) {
+  const req = {body: JSON.stringify(body)};
+  return JSON.parse((hook('/api/chat/completions', req) || req).body);
+}
+(async () => {
+  const bytes = Buffer.alloc(8000000, 0xff);
+  const clip = await attach('test.MP4', bytes);
+  const doc = await attach('notes.txt', 'waves');
+  assert.equal(doc.content, 'waves');
+  assert.ok(clip.content.length < 100);
+  const body = {chat_id:'temporary:test', files:[clip, doc], user_message:{files:[clip, doc]},
+    features:{video_generation:{model:'binarystar-wan:wan-2.2-v2v'}}};
+  const result = send(body);
+  assert.deepEqual(result.files, [doc]);
+  const [source, note] = result.user_message.files;
+  assert.equal(source.type, 'video');
+  assert.equal(source.id, undefined);
+  assert.ok(source.url.startsWith('data:video/mp4;base64,'));
+  assert.ok(Buffer.from(source.url.split(',')[1], 'base64').equals(bytes));
+  assert.deepEqual(note, doc);
+  assert.deepEqual(send({...body, user_message:{}}).files, [doc]);
+  assert.deepEqual(send({...body, features:{}}).user_message.files, [doc]);
+  const saved = {...body, chat_id:'saved'};
+  assert.deepEqual(send(saved), saved);
+})().catch(e => { console.error(e.message.slice(0, 200)); process.exitCode = 1; });
+""", str(script.resolve())], check=True, timeout=20)
+
+
 class VideoJobs(unittest.TestCase):
     def setUp(self):
         self.addCleanup(videos.JOBS.clear)

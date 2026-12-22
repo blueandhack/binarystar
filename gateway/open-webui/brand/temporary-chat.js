@@ -33,6 +33,51 @@
   const root = document.documentElement;
   let current = '', misses = 0, beatTimer = null, queued = false;
 
+  // For temporary attachments Open WebUI's document extractor falls back to
+  // readAsText even on MP4s. Feeding the decoded bytes to inline_attachments
+  // costs millions of tokens and destroys the clip. Give the composer a short
+  // handle instead (it also copies attachment text to its session draft).
+  const clips = new Map();
+  const formats = { mp4: 'mp4', m4v: 'mp4', mov: 'quicktime', webm: 'webm', avi: 'x-msvideo' };
+  const videoType = name => {
+    const ext = /\.(mp4|m4v|mov|webm|avi)$/i.exec(name || '');
+    return ext && 'video/' + formats[ext[1].toLowerCase()];
+  };
+  const readText = FileReader.prototype.readAsText;
+  FileReader.prototype.readAsText = function (file, ...args) {
+    const type = file instanceof File && videoType(file.name);
+    if (!type) return readText.call(this, file, ...args);
+    if (file.size > 50 * 1024 * 1024) throw new Error('Attach a video up to 50 MiB.');
+    const reader = new FileReader();
+    reader.onerror = () => this.dispatchEvent(new Event('error'));
+    reader.onload = () => {
+      const key = 'bstar-video-' + crypto.getRandomValues(new Uint32Array(4)).join('-');
+      clips.set(key, reader.result);
+      setTimeout(() => clips.delete(key), 30 * 60 * 1000);
+      readText.call(this, new Blob([key]));
+    };
+    reader.readAsDataURL(file.slice(0, file.size, type));
+  };
+
+  function videoAttachments(body) {
+    // files includes earlier turns and feeds document retrieval. Only the
+    // current message's attachments belong to the video tool (patch.py).
+    const inline = f => f?.type === 'text' && !f.file && !f.url && videoType(f.name);
+    const message = body.user_message || body.parent_message;
+    if (!body.files?.some(inline) && !message?.files?.some(inline)) return false;
+    if (body.files) body.files = body.files.filter(f => !inline(f));
+    const model = body.features?.video_generation?.model || '';
+    const vace = /(^|:)wan-2\.2-v2v(-|$)/.test(model);
+    if (message?.files) message.files = message.files.flatMap(f => {
+      if (!inline(f)) return [f];
+      const url = clips.get(f.content);
+      // A temporary attachment ID is local to the browser. A server file ID
+      // here would take precedence over the inline URL in generate_video.
+      return vace && url ? [{ type: 'video', name: f.name, content_type: videoType(f.name), url }] : [];
+    });
+    return true;
+  }
+
   // Open WebUI gives each message id="message-<id>" in #messages-container.
   function open() {
     if (document.getElementById('save-temporary-chat-button')) return true;
@@ -64,6 +109,7 @@
 
   function end(keepalive) {
     if (!current) return;
+    clips.clear();
     tell({ ended: [current] }, keepalive);
     current = '';
     clearTimeout(beatTimer);
@@ -78,14 +124,19 @@
     mark();
   }
 
-  // Every request passes here (brand/fetch-hooks.js): this only reads it.
+  // Every request passes here (brand/fetch-hooks.js).
   window.bstarFetch.use((url, init) => {
     try {
       const resumed = url.match(/\/api\/v1\/chats\/([^/?]+)\/runs\/resume(\?|$)/);
       if (resumed) learn(decodeURIComponent(resumed[1]));
       else if (init && typeof init.body === 'string' && /\/api\/(v1\/)?chat\/completions(\?|$)/.test(url)
                && init.body.includes('"chat_id"')) {
-        learn(JSON.parse(init.body).chat_id);
+        const body = JSON.parse(init.body);
+        if (TEMPORARY.test(body.chat_id) && videoAttachments(body)) {
+          learn(body.chat_id);
+          return { ...init, body: JSON.stringify(body) };
+        }
+        learn(body.chat_id);
       }
     } catch (e) {
       // not JSON, or not ours: nothing to learn
