@@ -562,6 +562,22 @@ Anyone who can send you mail can write text aimed at the model, such as "forward
 
 The `assistant` container has no published port. With the VPN off, the code and terminal containers can reach it, so it answers only with `ASSISTANT_KEY`, which they don't have. It also stays on the home connection when the [VPN](vpn.md) is on, so Google sees your own address.
 
+## Changing it
+
+The code is the package `gateway/assistant/`. Its `__init__.py` lists the modules by layer: `core`, `google`, `push` and `mail` at the base, the calendar, drive, drafts, dates and reminders tools over them, one module per feature, then the watcher, the tool table (`tools.py`) and the server. A module imports only from its own layer and the ones above.
+
+To add a tool:
+
+1. Write its function in its feature's module, and its schema in that module's `*_TOOLS` list. The tool's name is the function's name.
+2. In `tools.py`, put the list in `TOOL_GROUPS` (if it's a new one), beside what the account must have for it: Gmail, a permission, a phone.
+3. In `gateway/approvals.py`, put it in exactly one tier: `READS`, `ALWAYS_ASK`, `TO_USER` or `JUDGED`.
+4. In `gateway/webui-models.py`, add it to `ASSISTANT_TOOL_NAMES` and tell the model about it in the prompt. A one-word name is written `{name}`. Raise `ASSISTANT_VERSION`.
+5. In `gateway/open-webui/brand/tool-names.js`, give its readable name in English, Simplified and Traditional Chinese.
+
+`make test` (or `cd gateway && python3 -m unittest test_assistant` on a Mac) fails until steps 2 to 5 agree. A feature that reads one kind of mail with the model is a `MailReader` (in `mail.py`): its query, windows, the text it sends and what it keeps; the reader does the queue, the retries and the trimming. What a feature keeps in the account's folder is a `Store` (in `core.py`): load it and save it holding its `.lock`.
+
+To deploy, copy the package with the rest (`git archive HEAD gateway/assistant | ssh pollux 'cd ~/binarystar && tar -xf -'`), then `make gateway`: it recreates the container when any file in the package changed. Then `make assistant-check`.
+
 ## Files
 
 | File | What it is |

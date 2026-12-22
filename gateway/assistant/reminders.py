@@ -1,4 +1,10 @@
 """Reminders and follow-ups.
+
+The watcher's thread checks them every 30 seconds, whether the watcher is on or not (the person asked for
+each one). A reminder goes off at its time, quiet hours or not; a follow-up looks at the thread every 15
+minutes and goes quiet once an answer comes, and at its time says nobody answered, after quiet hours.
+Setting or cancelling one waits for the person's Allow (gateway/approvals.py), so a mail can't plant one.
+They stay in the account's reminders.json.
 """
 import re, secrets, time
 from datetime import datetime, timedelta

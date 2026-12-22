@@ -1,4 +1,15 @@
-"""The watcher.
+"""The watcher: a thread that looks after every account in turn (watch_loop).
+
+While it's on, it looks every few minutes (watcher_settings) for new unread mail in the inbox and has a model
+sort it by the person's rules, in plain words: now (a notification, which opens a chat about that mail when
+tapped), brief (held for the next brief) or skip. Every minute it looks at the calendar and reminds the
+person before each event. Quiet hours and a daily limit hold mail for the brief instead. Each pass also runs
+the features' own passes (packages, returns, money, flights, cases, prices, trips, time to leave, meeting
+recaps, dates from mail), and reminders, which go off whether the watcher is on or not.
+
+Its settings, rules and what it has seen stay in the account's watcher.json (core.WATCHER), with the
+switches of the features that notify. Pausing it, or changing its settings or rules, waits for the person's
+Allow (gateway/approvals.py): mail is written by other people, and a message must not be able to silence it.
 """
 import html, re, time
 from datetime import datetime, timedelta

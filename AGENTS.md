@@ -88,6 +88,14 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
   `castor.local`) and that the pages still open over Tailscale. For a risky change, first schedule
   an undo: `sudo systemd-run --on-active=180 nft delete table inet bstar_fw`.
 
+## The Assistant's code
+
+`gateway/assistant/` is a package; [Changing it](docs/pages/guides/assistant.md#changing-it) says where a new tool goes
+(its module, `tools.py`, `approvals.py`, `webui-models.py`, `tool-names.js`). Run `make test` (on a Mac:
+`cd gateway && python3 -m unittest test_assistant`) before deploying it: it fails when those disagree. To try code
+in the running container, import the package with `ASSISTANT_DATA` set to a scratch folder, not by patching
+`home()` in one module: each module has its own copy of the names it imports.
+
 ## Model capabilities
 
 Each model's `capabilities` in `llm/config/castor.yaml` and `pollux.yaml` (`context`, `in`, `tools`)

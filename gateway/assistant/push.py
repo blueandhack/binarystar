@@ -1,4 +1,12 @@
 """Notifications on the person's phone: web push to the chat page's app (RFC 8030, 8291, 8292).
+
+The chat page's home-screen app (and a browser) takes notifications of its own, which open the app when
+tapped; an iPhone opens another app's notification links in Safari. Settings > Preferences on the chat page
+(brand/push.js) subscribes a device through Open WebUI (open-webui/webpush.py, for its own account), which
+passes it here on /push. Each push goes to the device's push service (Apple's, Google's, Mozilla's or
+Microsoft's; no other host), encrypted for that device (RFC 8291): the service can't read it. This server's
+VAPID key, which signs each push, stays in /data (the assistant volume); each account's devices in its own
+folder there. send_push caps them per hour, and links only to the chat page.
 """
 import base64, hashlib, hmac, json, os, re, secrets, threading, time, urllib.error, urllib.parse, urllib.request
 
