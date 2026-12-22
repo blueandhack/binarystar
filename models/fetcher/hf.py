@@ -112,6 +112,7 @@ def check(link):
         info = hf_json(f"/api/models/{repo}")
         files = repo_files(repo)
     except urllib.error.HTTPError as e:
+        e.close()                   # the error raised below would keep it open
         if e.code in (401, 403):
             raise ValueError(f"{repo} is gated or private. Accept its license on huggingface.co with the account "
                              "whose token is on the boxes, then check again.")

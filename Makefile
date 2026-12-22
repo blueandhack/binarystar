@@ -107,11 +107,16 @@ assistant-check: ## on pollux: does the Assistant still work with this Open WebU
 	python3 gateway/assistant-check.py --chat
 
 test:          ## offline tests: the assistant, videos, the hub, the Models page, upgrades, the VPN, cluster mode. On a Mac, run these lines from ~/binarystar
-	@if [ -f gateway/test_assistant.py ]; then cd gateway && python3 -m unittest test_assistant test_videos; \
-	else echo "no Assistant on $(NODE): its tests are pollux's"; fi
-	python3 -m unittest hub.test_hub
-	cd models && python3 -m unittest test_fetcher
-	cd host && python3 -m unittest test_upgrades test_vpn test_cluster
+# -b: what a test prints (logs of failures it causes on purpose) is shown only when that test fails
+	@if [ ! -f gateway/test_assistant.py ]; then echo "no Assistant on $(NODE): its tests are pollux's"; \
+	else cd gateway && python3 -m unittest -b test_assistant && \
+	if docker image inspect binarystar/videos >/dev/null 2>&1; then \
+	  echo "test_videos in the videos image (its Python and ffmpeg), without a network:"; \
+	  docker run --rm --network none -e PYTHONDONTWRITEBYTECODE=1 -v "$$PWD:/t:ro" -w /t binarystar/videos python3 -m unittest -b test_videos; \
+	else python3 -m unittest -b test_videos; fi; fi
+	python3 -m unittest -b hub.test_hub
+	cd models && python3 -m unittest -b test_fetcher
+	cd host && python3 -m unittest -b test_upgrades test_vpn test_cluster
 
 monitor:       ## Phase 4, on pollux: Prometheus (:9090) and Grafana (:3001)
 	$(OPS) --profile monitor up -d --build

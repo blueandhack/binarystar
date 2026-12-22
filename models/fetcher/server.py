@@ -104,7 +104,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             with urllib.request.urlopen(req, timeout=5 if quick else 60) as r:
                 self.send(r.status, r.read())
         except urllib.error.HTTPError as e:
-            self.send(e.code, e.read())
+            with e:                 # its answer is an open response too: closed once passed on
+                self.send(e.code, e.read())
         except Exception as e:
             self.send(502, {"error": f"{box} did not answer: {e}"})
 

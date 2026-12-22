@@ -66,10 +66,11 @@ def to_peer(path, body):
         with urllib.request.urlopen(req, timeout=10) as r:
             out = r.status, json.load(r)
     except urllib.error.HTTPError as e:
-        try:
-            out = e.code, json.load(e)
-        except ValueError:
-            out = e.code, {"error": f"{OTHER} said {e.code} {e.reason}"}
+        with e:                     # its answer is an open response too: closed once read
+            try:
+                out = e.code, json.load(e)
+            except ValueError:
+                out = e.code, {"error": f"{OTHER} said {e.code} {e.reason}"}
     try:
         SNAP["peer"], SNAP["peer_t"] = get_json(PEER_URL + "/api/local", 6), time.time()
     except Exception:

@@ -93,7 +93,7 @@ def px_name(site):
     """A site as the list keeps it (example.com), or ValueError saying why not."""
     s = (site or "").strip().lower()
     s = re.sub(r"^[a-z][a-z0-9+.-]*://", "", s)
-    s = re.split(r"[/?#]", s, 1)[0].rsplit("@", 1)[-1]
+    s = re.split(r"[/?#]", s, maxsplit=1)[0].rsplit("@", 1)[-1]
     s = re.sub(r":\d+$", "", s).strip(".")
     s = re.sub(r"^(\*\.|www\.)", "", s)
     try:

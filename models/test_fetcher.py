@@ -13,6 +13,7 @@ import hashlib
 import http.client
 import http.server
 import importlib
+import io
 import json
 import os
 import pathlib
@@ -149,9 +150,9 @@ class FakeHF:
         if parts[:2] == ["api", "models"]:
             repo = "/".join(parts[2:4])
             if repo in self.errors:
-                raise urllib.error.HTTPError(url, self.errors[repo], "no", {}, None)
+                raise urllib.error.HTTPError(url, self.errors[repo], "no", {}, io.BytesIO(b"{}"))
             if repo not in self.repos:
-                raise urllib.error.HTTPError(url, 404, "not found", {}, None)
+                raise urllib.error.HTTPError(url, 404, "not found", {}, io.BytesIO(b"{}"))
             r = self.repos[repo]
             if parts[4:6] == ["tree", "main"]:
                 tree = [{"type": "file", "path": p, "size": len(b), "lfs": {"oid": sha(b)}} for p, b in r["files"].items()]
@@ -160,7 +161,7 @@ class FakeHF:
             return Answer(json.dumps(r["info"]).encode())
         repo = "/".join(parts[:2])
         if repo not in self.repos:
-            raise urllib.error.HTTPError(url, 404, "not found", {}, None)
+            raise urllib.error.HTTPError(url, 404, "not found", {}, io.BytesIO(b"{}"))
         r = self.repos[repo]
         if parts[2:4] == ["resolve", "main"]:
             data = r["files"]["/".join(parts[4:])]

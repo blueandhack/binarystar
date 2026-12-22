@@ -97,6 +97,7 @@ def hf_card(hf_repo):
     try:
         info = hf_json(f"/api/models/{hf_repo}")
     except urllib.error.HTTPError as e:
+        e.close()                   # the error raised below would keep it open
         raise ValueError(f"Hugging Face has no {hf_repo} ({e.code}).")
     except OSError as e:
         raise ValueError(f"Hugging Face did not answer: {e}")
