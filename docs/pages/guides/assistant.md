@@ -277,6 +277,8 @@ Each account with a Morning brief gets one, once (`WEEKLY` in `gateway/webui-mod
 - **loose ends**: follow-ups that passed with no answer, today's reminders, and meeting action items due today or tomorrow;
 - **tomorrow**: the first event and anything to prepare tonight, when to leave for one at an address, unanswered invitations, the weather when it changes what you wear or how you go, a [flight](#flights) with its check-in, and dates from your mail, packages, money, return windows and cases due tomorrow. A part with nothing in it is left out.
 
+Today and tomorrow are your timezone's (Settings, General): an automation has no browser to send its local time, and Open WebUI used the server's, UTC, already tomorrow at 21:00 in the Americas. `gateway/open-webui/patch.py` makes the date in every prompt the account's own, and the Assistant's check looks at it.
+
 It ends with a push of the one to three things to do tonight or first thing tomorrow, or "Nothing for tomorrow". Like the brief, it only reads: it offers reminders, recaps and drafts but makes none.
 
 Each account with a Morning brief gets one, once (`WRAPUP` in `gateway/webui-models.py`), the way the Weekly review is given (`binarystar.wrapup_made`, `binarystar.wrapup_template`). Change its time, pause it or delete it in Automations, and that stays.

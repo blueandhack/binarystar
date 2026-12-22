@@ -183,6 +183,15 @@ async def assistant(owner):
     st, _, body = http("http://assistant:8000/health")
     note("assistant: the service", st == 200, body[:120].decode(errors="replace"))
 
+    # an automation has no browser to send its local time: the prompt's date must be the account's own
+    if owner.timezone:
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        from open_webui.utils.task import prompt_template
+        got = await prompt_template("{{CURRENT_DATE}}", owner)
+        want = datetime.now(ZoneInfo(owner.timezone)).strftime("%Y-%m-%d")
+        note("prompts: today's date in the account's zone", got == want, f"{got} ({owner.timezone}: {want})")
+
     now = time.time()
     autos = {(a.meta or {}).get("binarystar"): a for a in await Automations.get_active_by_user(owner.id) or []}
     for kind in ("morning-brief", "weekly-review", "evening-wrapup"):

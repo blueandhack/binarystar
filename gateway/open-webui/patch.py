@@ -1,4 +1,4 @@
-"""Wire private_chats.py, the approval judge's chat and user ids, no background memory review for the Assistant, chat_files.py, vpn_status.py, webpush.py, poses.py, references.py, progress.py, engine_reset.py, screenshot.py, web_route.py, tool_pictures.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
+"""Wire private_chats.py, the date in prompts in the account's timezone, the approval judge's chat and user ids, no background memory review for the Assistant, chat_files.py, vpn_status.py, webpush.py, poses.py, references.py, progress.py, engine_reset.py, screenshot.py, web_route.py, tool_pictures.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
 
 Each change finds its place by an exact piece of Open WebUI's code that must occur once. When a new
 Open WebUI moves one, the build stops here with the file and the text it looked for, and the
@@ -648,3 +648,20 @@ edit("utils/middleware.py",
      "                                    output_parts.append({'type': 'input_image', 'image_url': file_item['url']})\n"
      "                                    from open_webui.utils.binarystar_tool_pictures import show_tool_picture\n\n"
      "                                    await show_tool_picture(response_tool_calls, result, file_item['url'], metadata, event_emitter)\n")
+
+# {{CURRENT_DATE}}, {{CURRENT_DATETIME}} and {{CURRENT_WEEKDAY}} in the account's own timezone (Settings >
+# General, the one its automations are scheduled in), not the server's (UTC). A chat in the browser sends
+# its local time anyway; an automation has no browser, so the Evening wrap-up at 21:00 Pacific, already the
+# next day in UTC, wrote about the wrong "today" and "tomorrow".
+edit("utils/task.py",
+     "    # Get the current date\n"
+     "    current_date = datetime.now()\n",
+     "    # Get the current date\n"
+     "    current_date = datetime.now()\n"
+     "    try:\n"
+     "        from zoneinfo import ZoneInfo\n\n"
+     "        _bstar_tz = user.get('timezone') if isinstance(user, dict) else None\n"
+     "        if _bstar_tz:\n"
+     "            current_date = datetime.now(ZoneInfo(_bstar_tz)).replace(tzinfo=None)\n"
+     "    except Exception:\n"
+     "        pass\n")
