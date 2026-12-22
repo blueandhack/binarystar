@@ -49,7 +49,8 @@ SOURCES = {"prom/prometheus": "prometheus/prometheus", "ghcr.io/gufo-org/toolbox
            "mcr.microsoft.com/playwright": "microsoft/playwright", "playwright": "microsoft/playwright",
            "grafana/grafana": "grafana/grafana", "qmcgaw/gluetun": "qdm12/gluetun",
            "quay.io/prometheus/node-exporter": "prometheus/node_exporter",
-           "quay.io/docling-project/docling-serve-cpu": "docling-project/docling-serve"}
+           "quay.io/docling-project/docling-serve-cpu": "docling-project/docling-serve",
+           "@earendil-works/pi-coding-agent": "earendil-works/pi"}
 # Words that find the lines of this repo using a dependency, beside its own name.
 TERMS = {"stable-diffusion.cpp": ["sd-server", "sd-cli"], "halogen-flash-server": ["HALOGEN_", "halogen-run"],
          "amd-strix-halo-toolboxes": ["llama-server", "LLM_IMAGE"], "gufo-runtime": ["GUFO_", "gufo"],

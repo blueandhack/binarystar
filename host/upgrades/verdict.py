@@ -14,7 +14,8 @@ def source(item):
         m = re.search(r"github\.com/([\w.-]+/[\w.-]+)", item["source"])
         if m:
             return m.group(1).removesuffix(".git")
-    base = dep.split("@")[0].rsplit(":", 1)[0] if ":" in dep.split("/")[-1] else dep.split("@")[0]
+    scope, name = ("@", dep[1:]) if dep.startswith("@") else ("", dep)      # npm's @scope/name: the @ is part of it
+    base = scope + (name.split("@")[0].rsplit(":", 1)[0] if ":" in name.split("/")[-1] else name.split("@")[0])
     if base in SOURCES:
         return SOURCES[base]
     if base.startswith("ghcr.io/"):

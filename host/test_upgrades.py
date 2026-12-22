@@ -128,6 +128,9 @@ class NotesReading(unittest.TestCase):
         self.assertEqual(u.source({"dep": "ghcr.io/berriai/litellm:main-stable"}), "berriai/litellm")
         self.assertEqual(u.source({"dep": "prom/prometheus"}), "prometheus/prometheus")
         self.assertEqual(u.source({"dep": "x", "source": "https://github.com/owner/repo.git"}), "owner/repo")
+        self.assertEqual(u.source({"dep": "@earendil-works/pi-coding-agent"}), "earendil-works/pi")     # npm's scoped names
+        self.assertEqual(u.source({"dep": "@earendil-works/pi-coding-agent@1.10.0"}), "earendil-works/pi")
+        self.assertIsNone(u.source({"dep": "@someone/unknown"}))
         self.assertEqual(u.source({"dep": "docker.io/library/python"}), "library/python")
         self.assertIsNone(u.source({"dep": "python"}))
 
