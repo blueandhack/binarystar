@@ -5393,18 +5393,18 @@ def adopt_single_account():
     print(f"accounts: moved the single-account watcher, reminders and devices to the owner's folder", flush=True)
 
 
-PEOPLE = {"t": 0, "list": []}    # the chat page's accounts (names, briefs), asked for every 5 minutes
+CHAT_ACCOUNTS = {"t": 0, "list": []}    # the chat page's accounts (names, briefs), asked for every 5 minutes
 
 
-def people():
-    if time.time() - PEOPLE["t"] > 300:
+def chat_page_accounts():
+    if time.time() - CHAT_ACCOUNTS["t"] > 300:
         try:
-            PEOPLE["list"] = from_chat_page_plain("accounts").get("people") or []
-            PEOPLE["t"] = time.time()
+            CHAT_ACCOUNTS["list"] = from_chat_page_plain("accounts").get("people") or []
+            CHAT_ACCOUNTS["t"] = time.time()
         except Exception as e:
             print(f"accounts: the chat page's list failed: {e!r}", flush=True)
-            PEOPLE["t"] = time.time() - 240      # try again in a minute
-    return PEOPLE["list"]
+            CHAT_ACCOUNTS["t"] = time.time() - 240      # try again in a minute
+    return CHAT_ACCOUNTS["list"]
 
 
 def publish_public():
@@ -5417,7 +5417,7 @@ def publish_public():
              "memory_changed": 0}
     mine, rows = [], {}
     now = time.time()
-    for p in people():
+    for p in chat_page_accounts():
         if ACCOUNT_ID.fullmatch(str(p.get("id") or "")):
             rows[p["id"]] = {"id": p["id"], "name": str(p.get("name") or "")[:60], "role": p.get("role") or "",
                              "owner": bool(p.get("owner")), "active": int(p.get("active") or 0),
