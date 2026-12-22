@@ -17,7 +17,8 @@
 #   ./models/pull.sh ltx         # LTX-2.5, the second video model, also with sound (~47GB down, ~38GB kept)
 #   ./models/pull.sh wan         # Wan 2.2 TI2V 5B, silent video from text or a starting picture (~13GB)
 #   ./models/pull.sh wan-v2v     # Wan 2.2 VACE-Fun A14B, video to video
-#   ./models/pull.sh wan-loras   # all Wan models and the admin-only presets
+#   ./models/pull.sh wan-animate # Wan 2.2 Animate 14B with SDPose, character image + motion clip
+#   ./models/pull.sh wan-loras   # Wan A14B and 5B presets for admins
 #   ./models/pull.sh cluster     # the two-box models for Phase 3 (~340GB)
 #   ./models/pull.sh reap        # or one of them: reap (148GB) | qwen397 (190GB)
 #   ./models/pull.sh deepseek    # DeepSeek V4.1 Flash for cluster mode on hyukudan's engine (421GB, on each box)
@@ -377,6 +378,22 @@ wan_v2v() {
     [[ "$file" -ef "$dest/${file##*/}" ]] || ln -f "$file" "$dest/"
   done
 }
+# Character animation with ComfyUI's native Wan Animate and SDPose nodes.
+animate_weight() {
+  local dest="$dir/binarystar/wan-animate/$4" path="$dir/$1/$2"
+  get "$1" "$2" "$3"
+  # Share the decoder with VACE and expose just the files in this workflow.
+  mkdir -p "$dest"
+  [[ "$path" -ef "$dest/${path##*/}" ]] || ln -f "$path" "$dest/"
+}
+wan_animate() {
+  animate_weight Comfy-Org/Wan_2.2_ComfyUI_Repackaged 'split_files/diffusion_models/wan2.2_animate_14B_int8_convrot.safetensors' 5df3a4a3ed0628002308022198249dbbbd045d09 diffusion_models
+  animate_weight Comfy-Org/Wan_2.2_ComfyUI_Repackaged 'split_files/text_encoders/umt5_xxl_int8_convrot.safetensors' 5df3a4a3ed0628002308022198249dbbbd045d09 text_encoders
+  animate_weight Comfy-Org/Wan_2.1_ComfyUI_repackaged 'split_files/clip_vision/clip_vision_h.safetensors' d6258323e18f14c60d37899da97ca555f3118259 clip_vision
+  animate_weight QuantStack/Wan2.2-T2V-A14B-GGUF 'VAE/Wan2.1_VAE.safetensors' 73eafba53a1a8f29254e4c77f92e74ea27d7cd6f vae
+  animate_weight Comfy-Org/SDPose 'checkpoints/sdpose_wholebody_fp16.safetensors' acb43fbe8142b54d9ebd52b720b81dd4e14c8d81 checkpoints
+  animate_weight Kijai/WanVideo_comfy 'Lightx2v/lightx2v_T2V_14B_cfg_step_distill_v2_lora_rank64_bf16.safetensors' 8260d429d19fd7a72304cad059160b95d843913f loras
+}
 wan_loras() {
   local dest="$dir/binarystar/wan-2.2" file
   wan
@@ -460,6 +477,7 @@ case "${1:-}" in
   ltx)     ltx ;;
   wan)     wan ;;
   wan-v2v) wan_v2v ;;
+  wan-animate) wan_animate ;;
   wan-loras) wan_loras ;;
   cluster) reap; qwen397 ;;
   reap)    reap ;;

@@ -3,6 +3,7 @@
 binarystar:
   base_path: /models
   checkpoints: checkpoints
+  clip_vision: clip_vision
   diffusion_models: diffusion_models
   text_encoders: text_encoders
   vae: vae
