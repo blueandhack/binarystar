@@ -1,13 +1,13 @@
 """The assistant's notifications in the chat page's own app (web push), and each account's Gmail Connect,
 for Settings > Preferences (gateway/open-webui/brand/push.js).
 
-Every account has its own assistant (gateway/assistant.py): its own Gmail, watcher, reminders and
+Every account has its own assistant (gateway/assistant/): its own Gmail, watcher, reminders and
 phones. These routes act for the signed-in account only, and name it to the assistant in
 X-Binarystar-User; Open WebUI's connection to the assistant's tools does the same ({{USER_ID}},
 gateway/webui-models.py).
 
 A home-screen app on an iPhone gets notifications only from its own site, and only those open it when
-tapped (another app's open Safari). The assistant container (gateway/assistant.py) sends them and keeps each
+tapped (another app's open Safari). The assistant container (gateway/assistant/) sends them and keeps each
 account's devices; these routes pass a device's subscription to it with ASSISTANT_KEY.
 
 GET  /api/binarystar/push         the assistant's public key and this account's devices

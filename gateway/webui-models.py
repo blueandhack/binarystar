@@ -23,7 +23,7 @@ README, "Temporary chats") and Response Export's Word, Excel, CSV, PDF and e-mai
 (gateway/open-webui/response_export.py), on for every model the first time and afterwards only kept
 up to date. It also connects the open-terminal container as a machine (TERMINAL) that admins can
 pick in a chat, keeping its key in step with OPEN_TERMINAL_API_KEY on every run. And it sets up the
-personal assistant (docs, "Assistant"): the assistant container's tools (gateway/assistant.py: mail
+personal assistant (docs, "Assistant"): the assistant container's tools (gateway/assistant/: mail
 and the push to your phone) as a tool server for admins only, with its key kept in step with
 ASSISTANT_KEY; the Assistant model, Everyday's Qwen4 with those tools, the lab tools and a system
 prompt (ASSISTANT); and once, the Morning brief automation (BRIEF), which a delete or an edit in
@@ -81,7 +81,7 @@ LAB_TOOLS = {"type": "mcp", "url": "http://host.docker.internal/mcp", "path": ""
                         "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]},
              "info": {"id": "binarystar", "name": "Binary Star lab",
                       "description": "What each box has loaded, GPU memory, disk, services and every model."}}
-# The personal assistant (docs, "Assistant"). Its tools: the assistant container (gateway/assistant.py)
+# The personal assistant (docs, "Assistant"). Its tools: the assistant container (gateway/assistant/)
 # as an MCP tool server for every account. Each call names the signed-in account (X-Binarystar-User,
 # filled in by Open WebUI from its session), and the assistant keeps each account's Gmail, watcher,
 # reminders and phones apart. Added once and kept in step on every run: its key, from the container's

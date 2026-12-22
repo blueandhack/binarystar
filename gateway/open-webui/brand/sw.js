@@ -10,7 +10,7 @@
    site, and writes offline.html's hash into OFFLINE: a new offline page is a new worker, which
    fetches it again. touch.js registers it.
 
-   It also shows the assistant's notifications (web push: gateway/assistant.py sends them, push.js turns
+   It also shows the assistant's notifications (web push: gateway/assistant/push.py sends them, push.js turns
    them on under Settings > Preferences). Tapping one opens this app, on the page the push names, never
    another site's. A push from the watcher names a new chat with a question (?models=assistant&q=...):
    this worker remembers the tap for a minute, and push.js sends the question only when the page asks
@@ -59,9 +59,9 @@ self.addEventListener('fetch', e => {
 });
 
 
-// The assistant's notifications: {title, body, url}, encrypted for this device by gateway/assistant.py.
+// The assistant's notifications: {title, body, url}, encrypted for this device by gateway/assistant/push.py.
 // The assistant's own fixed words (the test from Settings > Preferences) come in English: with the page
-// in Chinese they show in Chinese. A model's words are shown as written. Change both with assistant.py.
+// in Chinese they show in Chinese. A model's words are shown as written. Change both with gateway/assistant/.
 const SAID = {
   'Notifications from the assistant arrive here. Tap one to open the chat.':
     ['助理的通知会发到这里。点一下就会打开聊天页。', '助理的通知會傳到這裡。點一下就會開啟聊天頁。'],

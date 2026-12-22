@@ -19,7 +19,7 @@
 (() => {
   // name: [English, Simplified Chinese, Traditional Chinese (optional: Simplified otherwise)]
   const TOOLS = {
-    // The Assistant (gateway/assistant.py)
+    // The Assistant (gateway/assistant/tools.py)
     mail_unread: ['Unread mail', '未读邮件', '未讀郵件'], mail_search: ['Mail search', '搜索邮件', '搜尋郵件'],
     mail_read: ['Read mail', '读邮件', '讀郵件'], mail_attachment: ['Mail attachment', '邮件附件', '郵件附件'],
     draft_reply: ['Reply draft', '回复草稿', '回覆草稿'], draft_mail: ['Mail draft', '邮件草稿', '郵件草稿'],

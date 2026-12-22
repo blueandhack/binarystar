@@ -497,7 +497,7 @@ Without Google Calendar, the calendar tools are Open WebUI's own, on every model
 Ask for a reply ("draft a reply to Sam saying Thursday works") or a new mail, and the Assistant saves it as a draft in your Gmail. A reply goes into its thread, addressed to the sender (or everyone, if you say "reply all"), with "Re:" and the quoted message. The chat shows the text and a link to your Drafts. Open Gmail, check it, change what you like and press **Send**. A follow-up notification's chat drafts its nudge the same way.
 
 - **Each draft waits for your Allow**, even on Auto, so a mail can't have one written ("reply to this address with …").
-- **It never sends.** Google has no permission for drafts alone: `gmail.compose` also allows sending. The assistant's code never uses that. Its one write to Gmail is creating a draft (`save_draft` in `gateway/assistant.py`), and the draft tools exist only for that.
+- **It never sends.** Google has no permission for drafts alone: `gmail.compose` also allows sending. The assistant's code never uses that. Its one write to Gmail is creating a draft (`save_draft` in `gateway/assistant/drafts.py`), and the draft tools exist only for that.
 - **Connected before drafts existed?** Settings → Preferences says **read-only** and offers **Add drafts**: it is Connect again, with the second permission. Without it, the Assistant writes replies in the chat for you to copy.
 
 ## Memory
@@ -566,7 +566,8 @@ The `assistant` container has no published port. With the VPN off, the code and 
 
 | File | What it is |
 | --- | --- |
-| `gateway/assistant.py` | The mail and push tools, an MCP server, the web push sender (`cryptography`; its key and devices in the `assistant` volume), the watcher, dates from mail, and reminders and follow-ups |
+| `gateway/assistant/` | The Assistant's tools, an MCP server (`python3 -m assistant`): one module per feature over a base of `core` (accounts, stores, settings, the model), `google`, `mail` and `push` (web push with `cryptography`; its key and devices in the `assistant` volume), and the `watcher`. Its `__init__.py` lists the modules by layer |
+| `gateway/test_assistant.py` | Its offline tests (`make test`): the mail readers, the stores, and each tool against approvals, the prompt and the chat page's names |
 | `gateway/open-webui/webpush.py`, `gateway/open-webui/brand/push.js` | The chat app's notification switch and each account's Gmail Connect (Settings → Preferences) and their routes, Google's way back (`/gmail-callback`), and the account-only calendar and memory routes the watcher reads; `brand/sw.js` shows a push and opens the app on a tap |
 | `host/gmail.py` | The OAuth client, each account's Connect and Disconnect, its encrypted credential and the access-token timer (`make gmail-client`, `make gmail-logout`) |
 | `gateway/webui-models.py` | The tool server, the Assistant model (`ASSISTANT`, with its system prompt) and the brief (`BRIEF`) |

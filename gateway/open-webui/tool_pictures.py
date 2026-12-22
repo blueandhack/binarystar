@@ -1,7 +1,7 @@
 """Pictures from the assistant's tools that are for the person, not only the model (patch.py).
 
 Open WebUI gives a picture in an MCP tool's result to the model alone: it stores it and adds it to the
-model's next turn, and the page doesn't show it. A map from show_map (gateway/assistant.py) is made to be
+model's next turn, and the page doesn't show it. A map from show_map (gateway/assistant/maps.py) is made to be
 seen, so it is also put with the message's files, like a screenshot (screenshot.py), and the page is told.
 """
 SHOWN = ("show_map",)       # the tools whose pictures the person sees; the rest stay the model's

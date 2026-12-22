@@ -15,6 +15,7 @@ import re
 import sys
 import tempfile
 import time
+import types
 import unittest
 import urllib.error
 import urllib.parse
@@ -25,7 +26,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 DATA, GMAIL_DIR = tempfile.mkdtemp(), tempfile.mkdtemp()
 os.environ.update(ASSISTANT_DATA=DATA, GMAIL_DIR=GMAIL_DIR, ASSISTANT_KEY="test")
 sys.path.insert(0, str(HERE))
-assistant = importlib.import_module("assistant")
+assistant = importlib.import_module("assistant.server")     # which imports every module of the package
 
 USER = "00000000-0000-4000-8000-000000000001"
 SCOPES = {
@@ -45,8 +46,9 @@ def modules():
 def find(name):
     """A function or value of the assistant's, wherever it lives."""
     for m in modules():
-        if name in vars(m):
-            return vars(m)[name]
+        v = vars(m).get(name)
+        if v is not None and not isinstance(v, types.ModuleType):     # the package also names its modules
+            return v
     raise AttributeError(name)
 
 

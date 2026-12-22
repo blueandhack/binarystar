@@ -296,14 +296,14 @@ services:
       - ./approvals.py:/app/approvals.py:ro
     mem_limit: 64m
 
-  # The personal assistant's tools (gateway/assistant.py; docs, "Assistant"): each account's Gmail (read,
+  # The personal assistant's tools (gateway/assistant/, a package; docs, "Assistant"): each account's Gmail (read,
   # and drafts) and a push to its phone. An MCP server that Open WebUI uses with ASSISTANT_KEY, for every
   # account, which Open WebUI names on each call (webui-models.py); each account's data stays apart. No
   # published port, but with the VPN off the code and terminal containers can reach it too, so the key is
   # its wall. Gmail: only hour-long access tokens, which host/gmail.py renews into
   # /run/binarystar/gmail/<account> (RAM) every 30 minutes; the refresh tokens stay encrypted on the host
   # (Connect in the chat page's Settings). The folder, not the file, is mounted, so each renewal shows. It stays on the home connection with the VPN on. The box's timezone, so mail times
-  # are local. make gateway puts the script's hash here, so a changed script recreates it.
+  # are local. make gateway puts the package's hash here, so a change to any of its files recreates it.
   # Web push, the chat page's own notifications (brand/push.js turns them on, open-webui/webpush.py
   # passes a device here): cryptography encrypts each for its device and signs it with the key this
   # makes in the assistant volume, beside the devices that turned them on.
@@ -319,7 +319,8 @@ services:
     image: binarystar/assistant
     container_name: assistant
     restart: unless-stopped
-    command: ["python3", "-u", "/app/assistant.py"]
+    command: ["python3", "-u", "-m", "assistant"]
+    working_dir: /app
     labels:
       binarystar.config-sha: ${ASSISTANT_SHA:-}
     environment:
@@ -335,7 +336,7 @@ services:
       FILEREADER_URL: http://filereader:8001
     networks: [default, files, scan]
     volumes:
-      - ./assistant.py:/app/assistant.py:ro
+      - ./assistant:/app/assistant:ro
       - assistant:/data
       - /run/binarystar/gmail:/gmail:ro
       - /etc/localtime:/etc/localtime:ro

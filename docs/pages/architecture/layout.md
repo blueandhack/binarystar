@@ -33,7 +33,8 @@ description: "Find the code and configuration for llama-swap, LiteLLM, Open WebU
 | `gateway/assistant-check.py` | [Does the Assistant still work](../guides/assistant.md#upgrades-of-open-webui-and-open-terminal) with this Open WebUI and Open Terminal; upgrades run it before and after (`make assistant-check`) | pollux |
 | `gateway/comfyui/` and `llm/comfyui/` | [Image workflows](../guides/images.md) and the engine that runs them | pollux |
 | `gateway/videos.py` | [Video jobs](../guides/video.md) and MP4 conversion | pollux |
-| `gateway/assistant.py` | The [assistant's](../guides/assistant.md) mail and push tools, and the push to the chat page's app | pollux |
+| `gateway/assistant/` | The [Assistant's](../guides/assistant.md) tools (a package: a module per feature; its `__init__.py` lists them by layer), its watcher, and the push to the chat page's app | pollux |
+| `gateway/test_assistant.py` | The Assistant's offline tests (`make test`) | pollux |
 | `gateway/filereader.py` | Reads an email attachment as text or fresh pictures for the assistant, in a container with no network, after ClamAV has scanned it ([Attachments](../guides/assistant.md#attachments)) | pollux |
 | `host/gmail.py` | Each account's [Gmail access](../guides/assistant.md#connect-gmail) for its Assistant, to read and to save drafts (Connect, Disconnect in the chat page's Settings), kept encrypted with the TPM, and the token timer | pollux |
 | `cluster/` | [Phase 3](../start/cluster.md): one huge model split across both boxes over llama.cpp RPC, on castor `:8081` | both |

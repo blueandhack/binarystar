@@ -6,7 +6,7 @@
    Screen. A notification the chat page's own app takes opens the app. So this switch subscribes the
    device to web push: the browser asks its push service (Apple's, Google's, Mozilla's) for an
    address, Open WebUI passes it to the assistant (gateway/open-webui/webpush.py, then
-   gateway/assistant.py), and the assistant's pushes go there encrypted for this device; sw.js shows
+   gateway/assistant/push.py), and the assistant's pushes go there encrypted for this device; sw.js shows
    them and opens the app on a tap. An iPhone or iPad offers it only in the app added to the Home
    Screen, and asks for permission only after a tap, here.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Binary Star Gmail: the assistant's access to each account's Gmail, to read it and save drafts (pollux; docs, "Assistant").
 
-The assistant (gateway/assistant.py) reads Gmail through Google's Gmail API with the gmail.readonly
+The assistant (gateway/assistant/) reads Gmail through Google's Gmail API with the gmail.readonly
 permission: list, search and read. Connect also asks for gmail.compose, for drafts: Google has no
 permission for drafts alone, so it could also send, but the assistant's code only ever saves a
 draft, and the user sends it from Gmail. Someone who unticks that box at Google stays read-only

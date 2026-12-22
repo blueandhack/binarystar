@@ -1,0 +1,117 @@
+"""The HTTP server: MCP for Open WebUI (each call names its account in X-Binarystar-User), and the
+key-only routes the chat page passes on (notifications, the Overview, Home's suggestions).
+"""
+import hmac, json, time
+from http.server import BaseHTTPRequestHandler
+
+from .core import ACCOUNT, ACCOUNT_ID, KEY, accounts
+from .maps import home_route, suggest_places
+from .overview import overview_route
+from .push import device_add, device_id, device_remove, push_state, send_push
+from .tools import FUNCTIONS, tools
+
+
+def mcp(msg):
+    """One JSON-RPC message in, its answer out (None for a notification)."""
+    method, mid, params = msg.get("method"), msg.get("id"), msg.get("params") or {}
+    if mid is None:
+        return None
+    if method == "initialize":
+        result = {"protocolVersion": params.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}},
+                  "serverInfo": {"name": "binarystar-assistant", "title": "Binary Star assistant", "version": "1"}}
+    elif method == "ping":
+        result = {}
+    elif method == "tools/list":
+        result = {"tools": tools()}
+    elif method == "tools/call":
+        name = params.get("name")
+        if name not in {t["name"] for t in tools()}:
+            return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": f"no tool {name}"}}
+        started = time.monotonic()
+        try:
+            text, error = FUNCTIONS[name](**(params.get("arguments") or {})), False
+        except TypeError as e:
+            text, error = f"wrong arguments: {e}", True
+        except (OSError, ValueError) as e:
+            text, error = f"failed: {e}", True
+        print(f"{name} {'error' if error else 'ok'} {time.monotonic() - started:.2f}s", flush=True)
+        content = text if isinstance(text, list) else [{"type": "text", "text": text}]    # pictures come as a list
+        result = {"content": content, "isError": error}
+    else:
+        return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"no method {method}"}}
+    return {"jsonrpc": "2.0", "id": mid, "result": result}
+
+
+PUSH_ROUTES = {
+    "/overview": overview_route,
+    "/home": home_route,
+    "/places": lambda r: {"places": suggest_places(r.get("q"))},
+    "/push/add": lambda r: {"id": device_add(r.get("subscription"), r.get("device")), **push_state()},
+    "/push/remove": lambda r: {"removed": device_remove((r.get("subscription") or {}).get("endpoint")), **push_state()},
+    # its words show in Chinese on a page in Chinese (open-webui/brand/sw.js, SAID): change both together
+    "/push/test": lambda r: {"result": send_push(
+        "Notifications from the assistant arrive here. Tap one to open the chat.", "Binary Star",
+        only=device_id(str((r.get("subscription") or {}).get("endpoint") or "")))},
+}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def send(self, code, payload):
+        data = json.dumps(payload).encode() if payload is not None else b""
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def authorized(self):
+        """The key, and the account Open WebUI names (it alone has the key, so the name is its word)."""
+        got = self.headers.get("Authorization") or ""
+        if not (KEY and hmac.compare_digest(got.encode(), f"Bearer {KEY}".encode())):
+            return False
+        ACCOUNT.set((self.headers.get("X-Binarystar-User") or "").strip().lower())
+        return True
+
+    def do_GET(self):
+        if self.path == "/health":
+            # no account here: how many there are, not one account's mail or phones
+            return self.send(200, {"ok": True, "accounts": len(accounts())})
+        if self.path == "/push":
+            if not self.authorized():
+                return self.send(401, {"error": "wrong or missing key"})
+            try:
+                return self.send(200, push_state())
+            except ValueError as e:
+                return self.send(400, {"error": str(e)})
+        self.send(405, {"error": "use POST /mcp"})
+
+    def do_DELETE(self):    # a client ending its session: there is none to end
+        self.send(405, {"error": "no sessions"})
+
+    def do_POST(self):
+        path = self.path.split("?")[0]
+        if path in PUSH_ROUTES or path == "/mcp":
+            if not self.authorized():
+                return self.send(401, {"error": "wrong or missing key"})
+            if not ACCOUNT_ID.fullmatch(ACCOUNT.get()):
+                return self.send(400, {"error": "no account named: Open WebUI sends X-Binarystar-User"})
+        if path in PUSH_ROUTES:
+            try:
+                req = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 8192)) or b"{}")
+                return self.send(200, PUSH_ROUTES[path](req if isinstance(req, dict) else {}))
+            except (OSError, ValueError) as e:
+                print(f"{path} error", flush=True)
+                return self.send(400, {"error": str(e)})
+        if path != "/mcp":
+            return self.send(404, {"error": "not found"})
+        try:
+            msg = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"null")
+            out = [r for r in map(mcp, msg) if r] if isinstance(msg, list) else mcp(msg)
+        except Exception as e:
+            out = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": str(e)}}
+        if not out:
+            return self.send(202, None)
+        self.send(200, out)

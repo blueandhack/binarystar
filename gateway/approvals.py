@@ -56,7 +56,7 @@ READS = {
     "browser_screenshot", "desktop_screenshot",
     # The lab's MCP tools (hub/hub.py)
     "lab_status", "list_models", "private_exit_sites",
-    # The assistant's mail tools (gateway/assistant.py): Gmail with a read-only permission; an attachment
+    # The assistant's mail tools (gateway/assistant/): Gmail with a read-only permission; an attachment
     # is virus-scanned and read as data in a sandbox, never opened or run
     "mail_unread", "mail_search", "mail_read", "mail_attachment",
     # the dates its watcher found in that mail (reading them changes nothing)
@@ -94,7 +94,7 @@ READS = {
     # Its Google Calendar: reading events, finding free time, listing unanswered invitations
     "calendar_events", "calendar_free", "calendar_invitations",
 }
-# Messages only the user receives: a notification on their own phone (gateway/assistant.py's
+# Messages only the user receives: a notification on their own phone (gateway/assistant/push.py's
 # send_push, which caps them per hour and links only to the chat page). A scheduled brief has nobody
 # there to press Allow, so asking would only drop it.
 TO_USER = {"send_push"}

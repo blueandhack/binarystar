@@ -96,7 +96,7 @@ PENDING = {}    # model -> when its Load was pressed: "loading" before llama-swa
 # Settings (open-webui/webpush.py); the hub shows only how many have, from gmail.json.
 GMAIL_PUBLIC = pathlib.Path("/vpn-state/gmail.json")
 # Counts across the assistant's accounts, and one line per account for the Assistant page
-# (gateway/assistant.py): what each has set up, never what it holds
+# (gateway/assistant/public.py): what each has set up, never what it holds
 ACCOUNTS_PUBLIC = pathlib.Path("/vpn-state/assistant/accounts.json")
 CHECK_NOW = pathlib.Path("/vpn-state/assistant/check-now")    # Check now: the assistant runs its checks
 # Each account's Gmail as host/gmail.py keeps it (connected, the address, drafts, a refusal), and where the
@@ -104,7 +104,7 @@ CHECK_NOW = pathlib.Path("/vpn-state/assistant/check-now")    # Check now: the a
 GMAIL_USERS = pathlib.Path("/vpn-state/gmail/users.json")
 GMAIL_ASKS = pathlib.Path("/vpn-state/gmail-asks")
 ACCOUNT_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
-# The chat page owner's reminders and follow-ups (gateway/assistant.py writes what and when, nothing more)
+# The chat page owner's reminders and follow-ups (gateway/assistant/public.py writes what and when, nothing more)
 REMINDERS_PUBLIC = pathlib.Path("/vpn-state/assistant/reminders.json")
 # What the chat page remembers for its accounts: how many memories and when one last changed, never what they say
 MEMORY_PUBLIC = pathlib.Path("/vpn-state/assistant/memory.json")
@@ -2678,7 +2678,7 @@ function gmailRow(n){const b=B(n),g=b.gmail,none=t=>`<div class="one m mute">${t
   :`<span class="ink">${pl(g.accounts,'account')}</span><span class="mute"> · ${g.drafts===g.accounts?'read · drafts':g.drafts?g.drafts+' with drafts':'read-only'}</span>`+
    (g.errors?`<span class="red"> · ${g.errors} refused</span>`:'');
  return `<div class="one m ell" title="${tip}">${txt}</div><div class="x b"><a class="act" href="/assistant" data-nav="assistant" title="Each account's Assistant: Gmail, phones, reminders, watcher, brief">Accounts</a></div>`}
-// The chat page owner's reminders and follow-ups (gateway/assistant.py, pollux), set and cancelled by asking the
+// The chat page owner's reminders and follow-ups (gateway/assistant/public.py, pollux), set and cancelled by asking the
 // Assistant in a chat: how many, and the next one; the rest in the tooltip. Other accounts' stay theirs.
 function whenAt(t){const d=new Date(t*1000),n=new Date(),day=(new Date(d).setHours(0,0,0,0)-new Date(n).setHours(0,0,0,0))/864e5;
  const hm=d.toTimeString().slice(0,5);return (day===0?'today':day===1?'tomorrow':d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}))+' '+hm}
@@ -2690,7 +2690,7 @@ function remindersRow(n){const b=B(n),r=b.reminders,none=t=>`<div class="one m m
  return `<div class="one m ell" title="${esc(r.map(line).join('\n'))}"><span class="ink">${esc(line(r[0]))}</span></div>`+
   `<div class="x cap m mute">${r.length} set</div>`}
 // What the chat page remembers for the assistant's accounts (Settings > Personalization > Memory), counted by
-// the assistant (gateway/assistant.py, pollux): how many, how many are about the person, when one last
+// the assistant (gateway/assistant/public.py, pollux): how many, how many are about the person, when one last
 // changed. What they say stays on the chat page.
 function memoryRow(n){const b=B(n),m=b.memory,none=t=>`<div class="one m mute">${t}</div><div class="x"></div>`;
  if(b.down)return none('—');
@@ -2994,7 +2994,7 @@ const CMDS=[["./host/status.py","Everything at a glance: boxes, downloads, NAS c
  ["./models/nas.sh list","What is on this box and on the NAS; push and pull copy models.","either box"],
  ["./host/updates.py status","What the last update check and vulnerability scan found.","either box"],
  ["sudo ./host/firewall.sh status","Firewall on or off, and how much it dropped.","either box"]];
-// ---- The Assistant page (pollux's assistant, gateway/assistant.py) ----------------------------------
+// ---- The Assistant page (pollux's assistant, gateway/assistant/) ----------------------------------
 // One line per chat page account: its Gmail (host/gmail.py), the phones that take its notifications, its
 // reminders, its watcher, its memories and its Morning brief. States and counts only: no mail, and never
 // what a reminder or memory says. Each person changes their own on the chat page; Disconnect here revokes

@@ -25,7 +25,7 @@ HUB     = docker compose -f hub/compose.yaml --env-file .env
 GATEWAY_SHAS = LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16) \
 	VIDEOS_SHA=$$(sha256sum gateway/videos.py | cut -c1-16) \
 	APPROVALS_SHA=$$(sha256sum gateway/approvals.py | cut -c1-16) \
-	ASSISTANT_SHA=$$(sha256sum gateway/assistant.py | cut -c1-16) \
+	ASSISTANT_SHA=$$(sha256sum gateway/assistant/*.py | sha256sum | cut -c1-16) \
 	FILEREADER_SHA=$$(sha256sum gateway/filereader.py | cut -c1-16)
 
 .PHONY: help up down restart logs status webui gateway webui-models assistant-check test gmail-client gmail-logout monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply private-exit cluster-switch pi-terminal desktop-terminal terminal-tools strix
