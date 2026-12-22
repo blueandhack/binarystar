@@ -107,7 +107,8 @@ assistant-check: ## on pollux: does the Assistant still work with this Open WebU
 	python3 gateway/assistant-check.py --chat
 
 test:          ## offline tests: the assistant, videos, the hub, upgrades. On a Mac, run these lines from ~/binarystar
-	cd gateway && python3 -m unittest test_assistant test_videos
+	@if [ -f gateway/test_assistant.py ]; then cd gateway && python3 -m unittest test_assistant test_videos; \
+	else echo "no Assistant on $(NODE): its tests are pollux's"; fi
 	python3 -m unittest hub.test_hub
 	cd host && python3 -m unittest test_upgrades
 
