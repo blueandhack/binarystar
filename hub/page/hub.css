@@ -1,0 +1,384 @@
+/* A printed operations sheet: paper, carbon ink, 1px rules, square corners. Red marks faults and
+   nothing else; amber and blue only identify pollux and castor. Every row holding a live value has
+   a fixed height and updates change text in place, so nothing moves when a value changes. */
+:root{--paper:#F2F1EC;--paper2:#E8E6DF;--ink:#111110;--ink2:#2E2E2B;--mute:#6B6963;--faint:#A19E96;--hair:rgba(17,17,16,.14);--red:#D3241A;
+--pollux:#D9821A;--castor:#2E74C2;
+--grot:"Helvetica Neue","Neue Haas Grotesk Text","Arial Nova",Helvetica,Arial,sans-serif;
+--mono:"JetBrains Mono","IBM Plex Mono","SF Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;scrollbar-gutter:stable;background:var(--paper)}
+html:not(.drawn) main{visibility:hidden}
+/* The page's views (Pages, in the script): only the current one's sections show. */
+html[data-page=status] [data-pg]:not([data-pg=status]),html[data-page=connect] [data-pg]:not([data-pg=connect]),
+html[data-page=containers] [data-pg]:not([data-pg=containers]),html[data-page=upkeep] [data-pg]:not([data-pg=upkeep]),
+html[data-page=assistant] [data-pg]:not([data-pg=assistant]){display:none}
+body{margin:0;background:var(--paper);color:var(--ink2);font:14px/1.45 var(--grot);font-variant-numeric:tabular-nums}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.55;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .07 0 0 0 0 .07 0 0 0 0 .06 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* The page's width, shared with the Models page (models/fetcher.py) so the bar and the columns line up
+   on both: 1320 px; 1760 px on a large screen, where sections pair up side by side; 2200 px on a very
+   wide one. */
+:root{--page:1320px}@media(min-width:1800px){:root{--page:1760px}}@media(min-width:2400px){:root{--page:2200px}}
+main{position:relative;max-width:var(--page);margin:0 auto;padding:30px 36px 80px}
+/* The bar shared with the Models page (models/fetcher.py): which page, which box, sign out. Full
+   width, its links at the same place on both pages (their columns differ). */
+.bar{position:relative;z-index:2;border-bottom:1px solid var(--hair)}
+.bar>div{display:flex;align-items:stretch;gap:24px;height:40px;max-width:var(--page);margin:0 auto;padding:0 36px}
+.bar a{display:flex;align-items:center;color:var(--mute);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.bar a:hover{color:var(--ink)}.bar a[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
+/* The two boxes, right of the tabs: this one in ink, the other a link to the same page on it. */
+.bar .who{margin-left:auto;display:flex;align-items:stretch;gap:18px}
+.bar .who>*{display:flex;align-items:center;gap:7px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.bar .who>*::before{content:"";width:7px;height:7px;flex:none}
+.bar .who .cur{color:var(--ink);border-bottom-color:var(--ink)}.bar .who .cur::before{background:var(--%BOX%)}
+.bar .who a::before{background:var(--%PEER%)}
+.bar a{flex:none;white-space:nowrap}
+/* The pages' tabs. On a phone they leave the top bar for a tab bar fixed at the bottom of the screen,
+   in thumb's reach: one row of equal tabs, however many pages there are, the current one under a
+   heavy rule. A tab whose page has an Attention item carries its mark (the hub sets data-sev). */
+.bar .pgs{display:contents}
+.bar .pgs a[data-sev]::after{content:"";width:6px;height:6px;margin-left:7px;flex:none;background:var(--red)}
+.bar .pgs a[data-sev=warn]::after{background:none;border:1.5px solid var(--ink);width:4px;height:4px}
+@media(max-width:860px){.bar>div{padding:0 20px;gap:16px}}
+@media(max-width:720px){.bar>div{padding:0 16px;gap:18px}
+ .bar .pgs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--paper);border-top:1px solid var(--ink);padding-bottom:env(safe-area-inset-bottom)}
+ .bar .pgs a{justify-content:center;height:56px;min-width:0;margin:0;border:0;font-size:9.5px;letter-spacing:.04em;color:var(--mute)}
+ .bar .pgs a[aria-current]{color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 var(--ink)}
+ .bar .pgs a[data-sev]::after{margin-left:4px}
+ body{padding-bottom:calc(57px + env(safe-area-inset-bottom))}}
+@media(max-width:360px){.bar .pgs a{font-size:8.5px;letter-spacing:.02em}}
+a.flag{text-decoration:none}a.flag:hover{text-decoration:underline;text-underline-offset:3px}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.m{font-family:var(--mono);font-size:12px;letter-spacing:.01em}
+.cap{font:500 10.5px/1.2 var(--mono);letter-spacing:.09em;text-transform:uppercase}
+.mute{color:var(--mute)}.faint{color:var(--faint)}.red{color:var(--red)}.ink{color:var(--ink)}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+
+/* Masthead */
+.mast{display:grid;grid-template-columns:auto 1fr auto;align-items:end;gap:28px;padding-bottom:16px;border-bottom:3px solid var(--ink)}
+.word{display:flex;align-items:center;gap:16px}
+.word h1{margin:0;font:800 46px/.9 var(--grot);letter-spacing:-.045em;color:var(--ink);text-transform:uppercase;white-space:nowrap}
+.spec{align-self:end;color:var(--mute);padding-bottom:3px}
+.spec b{color:var(--ink);font-weight:500}
+.verdict{text-align:right;white-space:nowrap}
+.verdict .v{font:800 30px/1 var(--grot);letter-spacing:-.035em;text-transform:uppercase;color:var(--ink);display:block;height:30px}
+.verdict.bad .v{color:var(--red)}
+.verdict .t{display:block;margin-top:7px;color:var(--mute);height:13px}
+.attn{height:38px;display:flex;align-items:center;gap:22px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;border-bottom:1px solid var(--ink)}
+.attn::-webkit-scrollbar{display:none}
+.attn .lbl{color:var(--ink);font-weight:700;flex:none}
+.flag{display:inline-flex;align-items:center;gap:8px;flex:none;color:var(--ink)}
+.flag::before{content:"";width:8px;height:8px;background:currentColor;flex:none}
+.flag.crit{color:var(--red)}.flag.warn::before{background:none;border:1.5px solid currentColor}.flag.info{color:var(--mute)}
+.flag.ok{color:var(--mute)}.flag.ok::before{background:none;border:1.5px solid var(--ink);border-radius:50%}
+
+/* Numbered sections, like a manual */
+.sec{margin-top:46px}
+.sh{display:grid;grid-template-columns:40px auto minmax(0,1fr);align-items:baseline;gap:0 14px;padding-bottom:9px;border-bottom:2px solid var(--ink);height:38px}
+.sh .no{font:500 12px var(--mono);color:var(--mute)}
+.sh h2{margin:0;font:800 22px/1 var(--grot);letter-spacing:-.03em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
+.sh .note{justify-self:end;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+/* Readouts: one ruled strip, the rules drawn by a 1px gap over ink */
+.strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--ink);border-bottom:1px solid var(--ink)}
+.cell{background:var(--paper);height:150px;padding:14px 16px 12px;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.cell:first-child{padding-left:0}
+.cell .num{font:800 46px/1 var(--grot);letter-spacing:-.05em;color:var(--ink);margin-top:12px;height:46px;white-space:nowrap}
+.cell .num small{font:500 12px var(--mono);letter-spacing:.02em;color:var(--mute);margin-left:6px}
+.cell .num.red{color:var(--red)}
+.cell .sub{margin-top:8px;color:var(--mute);height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell .viz{margin-top:auto;height:30px}
+.cell .viz svg{display:block;width:100%;height:30px}
+.duo{display:grid;grid-template-columns:48px minmax(0,1fr) 54px;gap:8px;align-items:center;height:13px;color:var(--mute)}
+
+/* Meters: an ink outline with quarter ticks */
+.meter{position:relative;height:9px;border:1px solid var(--ink);background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),var(--hair) calc(25% - 1px) 25%)}
+.meter i{position:absolute;left:0;top:0;bottom:0;background:var(--ink);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.meter.hot i{background:var(--red)}
+.meter.thin{height:7px}
+.spark path{fill:none;stroke-width:1.4;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.spark .castor{stroke:var(--castor)}.spark .pollux{stroke:var(--pollux)}
+.spark .base{stroke:var(--hair);stroke-width:1}
+.spark .none{stroke:var(--faint);stroke-dasharray:2 3}
+
+/* Diagram */
+.dgw{overflow-x:auto;border-bottom:1px solid var(--ink)}
+/* The diagram is drawn at least at its own size (viewBox 1200 × 1172), so its labels stay readable on
+   a desktop, and as tall as the window allows beyond that; Full screen fits the whole of it. */
+:root{--dgh:max(1172px,calc(100vh - 72px))}
+/* The whole drawing in one screen: no taller than the window (less room for the section's heading), so
+   it shrinks with a short window, but never below 844 px (0.72 of its size), where its smallest labels
+   are still 7 px. Drawn from the left edge; a short window leaves room on its right. */
+.dgw svg{display:block;width:100%;min-width:940px;height:auto;max-height:var(--dgh);max-width:calc(var(--dgh) * 300 / 293)}
+/* Full screen (fullDiagram): the live diagram over the whole page, fitted to the screen; on a phone,
+   the full-size wide diagram to pan and pinch. The page under it keeps its place (a spacer). */
+#dgsec.full{position:fixed;inset:0;z-index:60;margin:0;padding:18px 28px calc(18px + env(safe-area-inset-bottom));background:var(--paper);display:flex;flex-direction:column}
+#dgsec.full .dgw{flex:1;min-height:0;overflow:auto;border-bottom:0;margin-top:12px}
+#dgsec.full .dgw svg{width:100%;height:100%;min-width:0;max-width:none;max-height:none}
+@media(max-width:980px){#dgsec.full{padding:12px 14px calc(12px + env(safe-area-inset-bottom))}#dgsec.full .dgw svg{width:940px;height:auto}}
+.dg text{font-family:var(--grot)}
+.dg .lane{fill:none;stroke:var(--ink);stroke-width:1}
+.dg .lanetab.pollux{fill:var(--pollux)}.dg .lanetab.castor{fill:var(--castor)}
+.dg .ln{font-weight:800;font-size:17px;letter-spacing:-.02em;fill:var(--ink);text-transform:uppercase}
+.dg .lr{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;fill:var(--mute);text-transform:uppercase}
+.dg .halo{paint-order:stroke;stroke:var(--paper);stroke-width:8px;stroke-linejoin:round}
+.dg .n rect.box{fill:var(--paper);stroke:var(--ink);stroke-width:1}
+.dg .n .t{font-weight:700;font-size:13.5px;letter-spacing:-.01em;fill:var(--ink)}
+.dg .n .s{font-family:var(--mono);font-size:10px;letter-spacing:.03em;fill:var(--mute)}
+.dg .n rect.st{fill:var(--ink)}
+.dg .n[data-st=down] rect.box{stroke:var(--red);stroke-width:2}
+.dg .n[data-st=down] rect.st{fill:var(--red)}.dg .n[data-st=down] .t{fill:var(--red)}
+.dg .n[data-st=off] rect.box{fill:url(#hatch)}.dg .n[data-st=off] rect.st{fill:none;stroke:var(--mute)}
+.dg .n[data-st=off] .t,.dg .n[data-st=off] .s{fill:var(--mute)}
+.dg .n[data-st=ext] rect.box{fill:none;stroke-dasharray:3 3}.dg .n[data-st=ext] rect.st{display:none}
+.dg a:hover rect.box{stroke-width:2}
+.dg .e{fill:none;stroke:var(--ink);stroke-width:1;marker-end:url(#arw)}
+.dg .e.scrape{stroke:var(--mute);stroke-dasharray:1 3;marker-end:url(#arwm)}
+.dg .e.on{stroke-width:2.5;stroke-dasharray:6 4;animation:flow .7s linear infinite;marker-end:url(#arwo)}
+@keyframes flow{to{stroke-dashoffset:-10}}
+@media(prefers-reduced-motion:reduce){.dg .e.on{animation:none}}
+.dg .wire{stroke:var(--ink);stroke-width:1}
+.dg .net{fill:none;stroke:var(--mute);stroke-dasharray:4 3}
+.dg .netl{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;fill:var(--mute)}
+.dg .e.bus{marker-end:none}.dg .e.dim{stroke:var(--faint);stroke-dasharray:3 3;marker-end:url(#arwm)}.dg .eu{fill:none;stroke:var(--paper);stroke-width:7}
+.dg .tool rect{fill:var(--paper);stroke:var(--ink)}.dg .tool text{font-family:var(--mono);font-size:11px;fill:var(--ink)}
+.dg .tool[data-st=down] rect{stroke:var(--red);stroke-width:2}.dg .tool[data-st=down] text{fill:var(--red)}
+.dg .n[data-st=idle] rect.st{fill:none;stroke:var(--ink)}
+.dg .tun .tsq{fill:var(--ink)}.dg .tun[data-st=down] .tsq{fill:var(--red)}.dg .tun[data-st=off] .tsq{fill:none;stroke:var(--mute)}
+.dg .tun text{font-family:var(--mono);font-size:11px}.dg .tnm{fill:var(--ink)}.dg .tus{fill:var(--ink2)}
+.dg .tun[data-st=down] text{fill:var(--red)}.dg .tun[data-st=off] text{fill:var(--mute)}
+.dg .n .lv{font-family:var(--mono);font-size:11px;fill:var(--ink2)}
+.dg .wirel{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;fill:var(--ink);text-transform:uppercase}
+.dg .d1{font-weight:800;font-size:14px;letter-spacing:-.01em;text-transform:uppercase;fill:var(--ink)}
+.dg .d1.bad{fill:var(--red)}.dg .d1.idle{fill:var(--mute)}
+.dg .d2{font-family:var(--mono);font-size:11px;fill:var(--ink2)}
+.dg .mh{font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;fill:var(--ink)}
+.dg .mhr{font-family:var(--mono);font-size:11px;fill:var(--mute)}
+.dg .mid{font-family:var(--mono);font-size:12px;fill:var(--ink)}
+.dg .meng{font-size:12px;fill:var(--mute)}.dg .mwt{font-family:var(--mono);font-size:11.5px;fill:var(--ink)}
+.dg .mspd{font-family:var(--mono);font-size:11.5px;fill:var(--mute)}.dg .mspd.wr{fill:var(--ink);font-weight:700}
+.dg .mgb{font-family:var(--mono);font-size:11.5px;fill:var(--ink)}.dg .mid.oth{fill:var(--mute)}
+.dg .n .ram{font-family:var(--mono);font-size:10px;letter-spacing:.03em;fill:var(--mute)}
+/* a service's version, a revision mark on its box's top edge (and on a tool's, in the tunnel rows),
+   on a paper patch that stops the lines it crosses */
+.dg .ver,.dg .tool .ver{font-family:var(--mono);font-size:9px;letter-spacing:.04em;fill:var(--ink2)}
+.dg .verbg,.dg .tool .verbg{fill:var(--paper);stroke:none}
+.dg .mk.pollux{fill:var(--pollux)}.dg .mk.castor{fill:var(--castor)}
+.dg .rule{stroke:var(--ink);stroke-width:1}.dg .hair{stroke:var(--hair)}
+.dg .lg text{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;fill:var(--mute)}
+
+/* Boxes */
+.boxes{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}
+.boxes>*,.cols>*{min-width:0}
+.bxh{display:flex;align-items:center;justify-content:space-between;gap:14px;height:62px;border-bottom:1px solid var(--ink)}
+.bxh .id{display:flex;align-items:center;gap:12px;min-width:0}
+.bxh h3{margin:0;font:800 26px/1 var(--grot);letter-spacing:-.04em;text-transform:uppercase;color:var(--ink)}
+.bxh .role{color:var(--mute)}
+.bxh .rt{display:flex;align-items:center;gap:16px;white-space:nowrap}
+.kv{display:grid;grid-template-columns:104px minmax(0,1fr) 120px;gap:16px;align-items:center;height:50px;border-bottom:1px solid var(--hair)}
+.kv .k{color:var(--mute)}
+.kv .top{display:flex;justify-content:space-between;gap:12px;white-space:nowrap;margin-bottom:6px}
+.kv .top span:first-child{color:var(--ink)}
+.kv .x svg{display:block;width:120px;height:28px}
+.kv .one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.kv.svc{cursor:pointer}.kv.svc.open{height:auto;min-height:50px;padding:8px 0}.kv.svc.open .two{-webkit-line-clamp:unset;max-height:none}
+.kv .two{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:17px;max-height:34px;color:var(--ink)}
+.kv .flags{display:flex;gap:16px;white-space:nowrap;overflow:hidden}
+.kv .x.cap{text-align:right}
+.kv .x.b{display:flex;justify-content:flex-end}
+.kv .x.b button.act,.kv .x.b a.act{width:96px}
+.kv .nps{display:flex;gap:18px;overflow:hidden;white-space:nowrap}
+.kv .np{flex:none}.kv .np .h{display:block;margin-bottom:3px}.kv .np .sp{text-transform:none;letter-spacing:0}.kv .np .m{color:var(--ink)}
+.mk{flex:none}.mk.pollux{color:var(--pollux)}.mk.castor{color:var(--castor)}.mk.idle{opacity:.4}.mk.down{color:var(--faint)}
+
+/* Ruled tables from fixed-height grid rows */
+.tbl{overflow-x:auto}
+.tr{display:grid;align-items:center;gap:16px;border-bottom:1px solid var(--hair);min-width:900px}
+.tr.th{height:34px;border-bottom:1px solid var(--ink);color:var(--mute)}
+.models .tr{grid-template-columns:10px minmax(0,2.2fr) minmax(0,1.8fr) 78px 62px 62px 96px 74px;padding-left:0;transition:background .15s}
+.models .tr:not(.th){height:48px;cursor:pointer}
+/* the kinds of model above the list (drawModels): one kind at a time */
+.kt{display:flex;gap:26px;height:40px;align-items:stretch;border-bottom:1px solid var(--hair);overflow-x:auto;scrollbar-width:none}.kt::-webkit-scrollbar{display:none}
+.kt button{flex:none;font:inherit;letter-spacing:inherit;text-transform:inherit;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:0;color:var(--mute);cursor:pointer}
+.kt button:hover{color:var(--ink)}.kt button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}.kt button i{font-style:normal;color:var(--faint);margin-left:7px}
+.models .tr:not(.th):hover{background:rgba(17,17,16,.035)}
+.models .tr.sel{background:var(--paper2);box-shadow:inset 3px 0 0 var(--ink)}
+.sq{width:8px;height:8px;border:1.5px solid var(--faint);margin-left:1px}
+.sq.on{background:var(--ink);border-color:var(--ink)}.sq.ld{border-color:var(--ink);background:linear-gradient(90deg,var(--ink) 50%,transparent 50%)}.sq.down{background:var(--red);border-color:var(--red)}
+.models .tr.sel .sq{margin-left:7px}
+.nm2{min-width:0}
+.nm2 b{display:block;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm2 b em{font:500 10px var(--mono);font-style:normal;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-left:10px}
+.nm2 span{display:block;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.idc{display:flex;align-items:center;gap:10px;min-width:0}
+.idc code{font:12px var(--mono);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.boxc{display:flex;align-items:center;gap:7px}
+.r{text-align:right}
+.state{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.state.on{color:var(--ink);font-weight:700}.state.bad{color:var(--red)}
+button.lnk{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);background:none;border:0;padding:2px 0;cursor:pointer;white-space:nowrap;border-bottom:1px solid transparent;transition:color .15s,border-color .15s}
+button.lnk:hover{color:var(--ink);border-bottom-color:var(--ink)}
+button.act,a.act{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box;font:600 10.5px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink);background:transparent;border:1px solid var(--ink);height:26px;width:74px;cursor:pointer;transition:background .15s,color .15s}
+button.act:hover,a.act:hover{background:var(--ink);color:var(--paper)}button.act:active{transform:translateY(1px)}
+button.act:disabled{color:var(--faint);border-color:var(--faint);background:transparent;cursor:default;transform:none}
+/* The private exit's sites: a dialog over the page (pxDraw) */
+dialog.pxd{width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:1px solid var(--ink);background:var(--paper);color:var(--ink);overflow:hidden;flex-direction:column}
+dialog.pxd[open]{display:flex}dialog.pxd::backdrop{background:rgba(17,17,16,.32)}
+.pxd .pxh{display:flex;justify-content:space-between;align-items:center;gap:12px;flex:none;height:56px;padding:0 20px;border-bottom:1px solid var(--ink)}
+.pxd h4{margin:0;font:800 20px/1 var(--grot);letter-spacing:-.03em;text-transform:uppercase}
+.pxd .pxs{flex:none;margin:0;padding:14px 20px;line-height:1.55;color:var(--ink2);border-bottom:1px solid var(--hair)}
+.pxd .pxl{flex:1 1 auto;min-height:46px;overflow:auto}
+.pxd .pr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;min-height:46px;padding:7px 20px;border-bottom:1px solid var(--hair)}
+.pxd .w{overflow-wrap:anywhere;line-height:1.5}
+.pxd .pxa{display:flex;gap:10px;flex:none;padding:14px 20px 6px}
+.pxd input{flex:1;min-width:0;height:26px;padding:0 10px;font:12px var(--mono);color:var(--ink);background:transparent;border:1px solid var(--ink);border-radius:0}
+.pxd input:focus{outline:2px solid var(--ink);outline-offset:-2px}
+.pxd .pxe{flex:none;margin:0;padding:0 20px 14px;min-height:18px}
+.call{display:grid;grid-template-columns:300px minmax(0,1fr);height:220px;border-bottom:1px solid var(--ink)}
+/* under the chosen model's row (drawModels moves it there): one piece with it */
+.models .call{min-width:900px;background:var(--paper2);box-shadow:inset 3px 0 0 var(--ink);padding-left:21px;border-bottom:1px solid var(--hair)}
+.call>*{min-width:0;overflow:hidden}
+.ci{padding:16px 22px 0 0;border-right:1px solid var(--ink);font-size:13px;color:var(--ink2)}
+.ci b{display:block;font:800 17px/1.1 var(--grot);letter-spacing:-.02em;color:var(--ink);margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci p{margin:0 0 8px;text-wrap:pretty}
+.ci code{font:11.5px var(--mono);color:var(--ink);background:var(--paper2);padding:1px 4px}
+.tabs{display:flex;height:38px;align-items:stretch;border-bottom:1px solid var(--hair);margin-left:22px}
+.tabs button{font:500 10.5px var(--mono);letter-spacing:.09em;text-transform:uppercase;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:0;margin-right:24px;color:var(--mute);cursor:pointer}
+.tabs button:hover{color:var(--ink)}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--ink)}
+.tabs .sp{flex:1}
+.tabs button.cp{margin-right:0}
+pre.code{margin:0 0 0 22px;height:180px;overflow:auto;padding:12px 0 14px;font:12.5px/1.65 var(--mono);color:var(--ink);white-space:pre}
+.eps .tr{grid-template-columns:10px minmax(0,1fr) minmax(0,1.9fr) 78px minmax(0,1.5fr) 180px 72px 48px}
+.eps .tr:not(.th){height:46px}
+.eps a{font-weight:700;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--hair)}.eps a:hover{border-bottom-color:var(--ink)}
+.ctrs .tr{grid-template-columns:10px minmax(0,1.3fr) minmax(0,1.7fr) minmax(0,1fr) 92px 62px 58px 72px minmax(0,1.3fr)}
+.ctrs .tr:not(.th):not(.grp){height:38px}.ctrs .tr:not(.th)>:nth-child(5){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctrs .tr>div{min-width:0}.ctrs .l{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:17px}
+.ctrs .l2{font-size:12px;color:var(--mute)}.ctrs .l2.cap{font-size:10.5px}.ctrs .l>.l2{margin-left:8px}
+.ups .tr{grid-template-columns:10px minmax(0,1.5fr) 92px minmax(0,1.3fr) minmax(0,2fr) minmax(0,1.6fr) 88px}
+.ups .tr:not(.th){height:46px}
+/* the upgrades that need nothing from you, folded into one row (drawUpgrades) */
+.ups .tr.more{cursor:pointer;transition:background .15s}.ups .tr.more:hover{background:rgba(17,17,16,.035)}.ups .tr.more .act{pointer-events:none}
+.ups .tr>div{min-width:0}.ups .l{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:17px}
+.ups .l2{font-size:12px;color:var(--mute)}.ups .l2.cap{font-size:10.5px}.ups .r{text-align:right}
+.ups .two{font-size:12px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:17px}
+.ctrs code{font:12px var(--mono);color:var(--ink)}
+.ctrs .tr .flags{display:flex;gap:8px;white-space:nowrap;overflow:hidden}.ctrs .tr .flags .flag{flex:none}
+.ctrs .grp{display:flex;align-items:center;gap:9px;height:40px;border-bottom:1px solid var(--ink);min-width:900px}
+.ctrs .grp b{font:800 15px var(--grot);letter-spacing:-.02em;text-transform:uppercase;color:var(--ink)}
+.auth{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.auth.none{color:var(--ink);font-weight:700}
+
+/* Upkeep, versions, runbook */
+.cols{display:grid;grid-template-columns:1.15fr 1fr;gap:0 40px}
+.hy .tr,.vs .tr{min-width:0;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);height:38px}
+.hy .tr.th,.vs .tr.th{height:34px}
+.hy .tr>div,.vs .tr>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr .ph{display:none}
+.hy .tr>div:first-child,.vs .tr>div:first-child{color:var(--mute)}
+.hy .bad{color:var(--red);font-weight:600}.hy .hm{color:var(--ink);font-weight:700}.hy .good{color:var(--mute)}
+.vs .diff{color:var(--red)}
+/* The Assistant page: one line per chat page account, then the setup and its commands */
+.accts .tr{grid-template-columns:10px minmax(0,1.3fr) minmax(0,1.8fr) 56px minmax(0,1fr) minmax(0,1.2fr) 74px minmax(0,1fr) minmax(0,1fr) 118px}
+.accts .tr:not(.th){height:50px}.accts .tr>div{min-width:0}
+.accts .l{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:18px}
+.accts .l2{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:16px;color:var(--mute)}
+.accts .l2.cap{font-size:10.5px}.accts .red{color:var(--red)}.accts div.act{justify-self:end}.accts button.act{width:108px}
+.aset .tr{min-width:0;grid-template-columns:minmax(0,.8fr) minmax(0,2fr);height:38px}
+.aset .tr>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aset .tr>div:first-child{color:var(--mute)}
+.aset .bad{color:var(--red);font-weight:600}.aset .good{color:var(--mute)}
+.acmds .tr{grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr)}
+.cmds .tr{min-width:0;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) 96px;min-height:44px;padding:7px 0}
+@media(min-width:1800px){.cmds{display:grid;grid-template-columns:1fr 1fr;column-gap:56px}}
+.cmds kbd{font:12.5px var(--mono);color:var(--ink);cursor:pointer;border-bottom:1px solid var(--hair);padding-bottom:1px;transition:border-color .15s}
+.cmds kbd:hover{border-bottom-color:var(--ink)}
+.cmds kbd::before{content:"$ ";color:var(--faint)}
+footer{margin-top:48px;padding-top:12px;border-top:3px solid var(--ink);display:flex;justify-content:space-between;gap:20px;color:var(--mute)}
+
+/* The mark plays the start of the intro (assets/logo/animated/intro-on-light.svg) once. It starts
+   visible (no fade-in), each part's own style is the last frame, and after 5 s (at once with reduced
+   motion) the script after the mark swaps the animated parts for a still drawing of that frame. iPhone
+   Safari lost the mark on a real phone, never in the simulator: whatever its animation engine does,
+   nothing animated is left to lose. */
+/* The logo's intro, the same as assets/logo/animated: pollux's disc fades in, castor's ring draws round
+   it from 12 o'clock, then slides right into place, its mask cutting the disc as it goes. 1.65 s, inside
+   the mark's own box, once per tab (the bar's links don't replay it), and not at all with reduced motion. */
+.bsl{overflow:hidden;flex:none}
+.bsl-play .disc{animation:bsl-in .4s cubic-bezier(.2,0,0,1) .1s backwards}
+.bsl-play .mv{animation:bsl-draw .6s cubic-bezier(.45,0,.15,1) .2s backwards,bsl-slide .8s cubic-bezier(.7,0,.3,1) .85s backwards}
+@keyframes bsl-in{from{opacity:0}}@keyframes bsl-draw{from{stroke-dasharray:0 101}to{stroke-dasharray:101 0}}
+@keyframes bsl-slide{from{transform:translate(-44px,0)}}
+@media(prefers-reduced-motion:reduce){.bsl *{animation:none!important}}
+
+/* Below 1180 px each container is three lines instead of a table row:
+     ■ name  project ............ state  health
+       image  tag
+       uptime · restarts · cpu · ram ........ updates */
+@media(max-width:1180px){.tbl.ctrs{overflow-x:visible}.ctrs .tr,.ctrs .grp{min-width:0}.ctrs .tr.th{display:none}
+ .ctrs .tr:not(.th):not(.grp){display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 0;height:auto;padding:10px 0 11px}
+ .ctrs .tr>*{order:3;flex:none}
+ .ctrs .tr>.sq{order:0;align-self:flex-start;margin:5px 14px 0 0}
+ .ctrs .tr>:nth-child(2){order:0;flex:1 1 0}
+ .ctrs .tr>:nth-child(4){order:1;margin-left:14px;text-align:right}
+ .ctrs .tr>:nth-child(3){order:2;flex:0 0 100%;padding-left:24px}
+ .ctrs .tr>:nth-child(5){padding-left:24px}
+ .ctrs .l{display:inline}.ctrs .l2{margin-left:8px}
+ .ctrs .tr>.r{text-align:left}.ctrs .tr>.z{display:none}   /* no restarts: left out, so the line fits a phone */
+ .ctrs .tr>:nth-child(n+6):not(.flags)::before{content:"·";color:var(--faint);margin:0 7px}
+ .ctrs .tr>:nth-child(6)::after{content:" restarts"}.ctrs .tr>:nth-child(7)::after{content:" cpu"}.ctrs .tr>:nth-child(8)::after{content:" ram"}
+ .ctrs .tr>:nth-child(6)::after,.ctrs .tr>:nth-child(7)::after,.ctrs .tr>:nth-child(8)::after{color:var(--mute)}
+ .ctrs .tr .flags{margin-left:auto;padding-left:14px;max-height:none;justify-content:flex-end}}
+/* Large screens: the containers in two halves. */
+@media(min-width:1800px){
+ .ctrs.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 48px;align-items:start;overflow-x:visible}
+ .ctrs.two .tr,.ctrs.two .grp{min-width:0}
+ .ctrs.two .tr{grid-template-columns:10px minmax(0,1.25fr) minmax(0,1.6fr) 66px 90px 50px 46px 62px minmax(0,1.1fr);gap:12px}}
+/* Very large screens: the diagram, at its own size or larger, and the two boxes beside it, one above
+   the other. Narrower, the boxes go under the diagram, which then keeps its size. */
+@media(min-width:2400px){
+ .pair{display:grid;grid-template-columns:minmax(0,calc(var(--dgh) * 300 / 293)) minmax(604px,1fr);gap:0 48px;align-items:start}
+ .pair>*{min-width:0}.pair .boxes{grid-template-columns:1fr;row-gap:30px}
+ .pair .bxh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:34px 28px;column-gap:12px;height:auto;padding:10px 0 8px}
+ .pair .bxh .id{display:contents}.pair .bxh .role{grid-area:2/1/3/4;align-self:start;white-space:normal;line-height:13px;max-height:26px}}
+@media(max-width:1180px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.cell:nth-child(3n+1){padding-left:0}.mast{grid-template-columns:auto 1fr;row-gap:12px}.spec{grid-column:1/-1;grid-row:2;padding-bottom:0}}
+@media(max-width:980px){.bxh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:34px 28px;column-gap:12px;height:auto;padding:10px 0 8px} .bxh .id{display:contents}.bxh .role{grid-area:2/1/3/4;align-self:start;white-space:normal;line-height:13px;max-height:26px}
+ .boxes,.cols{grid-template-columns:1fr}.cols{row-gap:46px}.call{grid-template-columns:1fr;height:auto}.ci{border-right:0;border-bottom:1px solid var(--hair);height:150px}.tabs,pre.code{margin-left:0}
+ .dgw svg{min-width:0;max-width:440px;max-height:none}
+ .sh{grid-template-columns:40px minmax(0,1fr);grid-template-rows:24px auto;row-gap:6px;height:auto}
+ .sh .note{grid-column:1/-1;justify-self:start;white-space:normal;line-height:13px}
+ .models .call{min-width:0;padding-left:14px}
+ .kt{gap:18px}
+ .tbl.models,.tbl.eps{overflow-x:visible}.models .tr,.eps .tr{min-width:0}.models .tr.th,.eps .tr.th{display:none}
+ .models .tr:not(.th){height:auto;grid-template-columns:10px auto auto minmax(0,1fr) auto;gap:5px 14px;padding:12px 0;align-items:center}
+ .models .tr>.sq{grid-area:1/1;align-self:start;margin-top:5px}.models .tr>.nm2{grid-area:1/2/3/5}
+ .models .tr>:nth-child(7){grid-area:1/5;justify-self:end;align-self:start}.models .tr>:nth-child(8){grid-area:2/5;align-self:end}
+ .models .tr>.idc{grid-area:3/2/4/6}.models .tr>.boxc{grid-area:4/2}.models .tr>:nth-child(5){grid-area:4/3;text-align:left}.models .tr>:nth-child(6){grid-area:4/4;text-align:left}
+ .models .tr>:nth-child(5)::after{content:" ctx"}.models .tr>:nth-child(6)::after{content:" tok/s"}.models .tr>:nth-child(5)::after,.models .tr>:nth-child(6)::after{color:var(--mute)}
+ .nm2 b{white-space:normal}.nm2 b em{display:inline-block;margin-left:8px}
+ .nm2 span{white-space:normal;line-height:16px}
+ .eps .tr:not(.th){height:auto;grid-template-columns:10px minmax(0,1fr) auto;gap:5px 14px;padding:12px 0}
+ .eps .tr>.sq{grid-area:1/1}.eps .tr>:nth-child(2){grid-area:1/2}.eps .tr>:nth-child(4){grid-area:1/3}
+ .eps .tr>:nth-child(3){grid-area:2/2/3/4;white-space:normal}.eps .tr>:nth-child(5){grid-area:3/2;white-space:normal;overflow-wrap:anywhere}.eps .tr>:nth-child(8){grid-area:3/3}
+ .eps .tr>:nth-child(6){grid-area:4/2}.eps .tr>:nth-child(7){grid-area:4/3;justify-self:end}
+ .eps .tr>:nth-child(6)::before{content:"from "}.eps .tr>:nth-child(7) .auth::before{content:"auth: ";font-weight:500;color:var(--mute)}}
+@media(max-width:720px){main{padding:18px 16px 56px}.mast{grid-template-columns:1fr;gap:12px}.verdict{text-align:left}.word h1{font-size:34px}
+ .strip{grid-template-columns:repeat(2,minmax(0,1fr))}.cell:nth-child(n){padding-left:12px}.cell:nth-child(2n+1){padding-left:0}.cell .num{font-size:36px}
+ .mast{grid-template-columns:1fr}.spec{grid-row:3}
+ .attn{height:70px;align-items:flex-start;align-content:flex-start;flex-wrap:wrap;gap:6px 16px;padding:9px 0;white-space:normal;overflow-x:hidden;overflow-y:auto}
+ .attn .flag{flex:0 1 auto;align-items:flex-start}.attn .flag::before{margin-top:2px}
+ #mmeta{height:26px}
+ .cell{height:156px}.cell .num{margin-top:8px}.cell .sub{height:30px;line-height:15px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+ .kv{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:26px 36px;gap:2px 12px;height:78px;align-content:center}
+ .kv>.k{grid-area:1/1}.kv>.x{grid-area:1/2;justify-self:end}.kv>:nth-child(2){grid-area:2/1/3/3;align-self:start}
+ .kv .x svg{width:96px;height:22px}.kv .one{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:17px;max-height:34px}
+ .kv .flags{flex-wrap:wrap;row-gap:4px;white-space:normal;max-height:34px}
+ .kv.svc{grid-template-rows:26px 68px;height:110px}.kv .two{-webkit-line-clamp:4;max-height:68px}.kv.svc.open{grid-template-rows:26px auto;height:auto}
+ .ci{height:190px;padding-right:0} pre.code{height:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+ footer{flex-direction:column}
+ .hy .tr,.vs .tr,.hy .tr.th,.vs .tr.th{grid-template-columns:minmax(0,112px) minmax(0,1fr);grid-template-rows:20px 20px;gap:2px 12px;align-content:center;height:58px}
+ .hy .tr>div:first-child,.vs .tr>div:first-child,.hy .tr.th>span:first-child,.vs .tr.th>span:first-child{grid-row:1/3;white-space:normal;line-height:1.25}
+ .hy .tr>div,.vs .tr>div{display:flex;align-items:center;gap:7px}.hy .tr>div.m,.vs .tr>div.m{display:block}.tr .ph{display:inline;vertical-align:-1px;margin-right:7px}
+ .cmds .tr{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:11px 0}.cmds .tr>div:nth-child(2){grid-row:2;grid-column:1/-1}
+ .cmds kbd{overflow-wrap:anywhere}}

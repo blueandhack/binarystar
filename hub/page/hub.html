@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Binary Star</title>
+<!-- Chrome: paint nothing until the script below has drawn every section (no half-drawn first frame). -->
+<link rel="expect" href="#drawn" blocking="render">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+/* hub.css */</style></head><body>
+<nav class="bar cap" aria-label="Binary Star pages"><div><div class="pgs"><a href="/" data-nav="status">Status</a><a href="/connect" data-nav="connect">Connect</a><a href="/containers" data-nav="containers">Containers</a><a href="/upkeep" data-nav="upkeep">Upkeep</a><a href="/assistant" data-nav="assistant">Assistant</a><a href="/models/">Models</a></div><span class="who"><span class="cur" title="This page is served by %BOX%">%BOX%</span><a data-peer="%PEER%" href="/" title="The same page on %PEER%">%PEER%</a></span><a href="/logout">Sign out</a></div></nav>
+<script>document.querySelectorAll('[data-peer]').forEach(a=>{const set=()=>{const m=location.hostname.match(/^(castor|pollux)(.*)$/);
+ a.href=location.protocol+'//'+a.dataset.peer+(m?m[2]:'.local')+(location.port?':'+location.port:'')+location.pathname+location.search};
+ set();a.addEventListener('pointerdown',set);a.addEventListener('focus',set)})</script>
+<main>
+<header class="mast">
+ <div class="word"><svg class="bsl" viewBox="26 4 150 112" width="58" height="43" aria-hidden="true"><mask id="bsl-cut" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112"><rect x="26" y="4" width="150" height="112" fill="#fff"/><path class="mv" d="M122 16a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z" fill="none" stroke="#000" stroke-width="14" pathLength="100"/></mask><g mask="url(#bsl-cut)"><circle class="disc" cx="78" cy="60" r="46" fill="#D9821A"/></g><path class="mv" d="M122 16a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z" fill="none" stroke="#2E74C2" stroke-width="6" pathLength="100"/></svg><script>{const s=document.currentScript.previousElementSibling;try{if(!sessionStorage.getItem('bsl')){sessionStorage.setItem('bsl','1');requestAnimationFrame(()=>s.classList.add('bsl-play'))}}catch(e){}}</script><h1>Binary Star</h1></div>
+ <div class="spec cap"><b>pollux + castor</b> · two Ryzen AI Max+ 395 boxes · 2 × 128 GB unified memory · one API</div>
+ <div class="verdict" id="verdict"><span class="v" id="verdict-t">All clear</span><span class="t cap" id="age">checking</span></div>
+</header>
+<div class="attn cap" id="attn"></div>
+
+<section class="sec" data-pg="status"><div class="sh"><span class="no">01</span><h2>Readouts</h2><span class="note cap" id="clock"></span></div>
+ <div class="strip" id="kpis"></div></section>
+
+<div class="pair" data-pg="status">
+<section class="sec" id="dgsec"><div class="sh"><span class="no">02</span><h2>How it connects</h2><span class="note cap">every container, by network · a line moves while traffic crosses it · <button class="lnk" type="button" data-full="1" id="dgfull" title="Show the diagram on the whole screen (Esc closes it)">Full screen</button></span></div>
+ <div class="dgw" id="diagram"></div></section>
+
+<section class="sec"><div class="sh"><span class="no">03</span><h2>Boxes</h2><span class="note cap">the GPU may use 114 GiB of each box's 128 GB</span></div>
+ <div class="boxes" id="boxes"></div></section>
+</div>
+<dialog class="pxd" id="pxd" aria-labelledby="pxt"><div class="pxh"><h4 id="pxt">Private exit</h4><button class="act" type="button" data-pxc="1">Close</button></div>
+ <p class="pxs m" id="pxs"></p><div class="pxl" id="pxl"></div>
+ <form class="pxa" id="pxa"><input id="pxi" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="example.com" aria-label="A site to send through the private exit"><button class="act">Add</button></form>
+ <p class="pxe m red" id="pxe"></p></dialog>
+
+<section class="sec" data-pg="containers"><div class="sh"><span class="no">01</span><h2>Containers</h2><span class="note cap" id="cmeta"></span></div>
+ <div class="tbl ctrs" id="ctrs"></div></section>
+
+<section class="sec" data-pg="connect"><div class="sh"><span class="no">01</span><h2>Models</h2><span class="note cap" id="mmeta"></span></div>
+ <div class="kt cap" id="ktabs" role="tablist" aria-label="Kind of model"></div>
+ <div class="tbl models" id="models"></div>
+ <div class="call" id="call"><div class="ci" id="callinfo"></div><div><div class="tabs" id="tabs"></div><pre class="code" id="code"></pre></div></div></section>
+
+<section class="sec" data-pg="connect"><div class="sh"><span class="no">02</span><h2>Endpoints</h2><span class="note cap">home network: pages with a login, the hub, ssh · the rest: Tailscale and the link</span></div>
+ <div class="tbl eps" id="eps"></div></section>
+
+<section class="sec cols" data-pg="upkeep">
+ <div><div class="sh"><span class="no">01</span><h2>Upkeep</h2><span class="note cap" id="hymeta"></span></div><div class="tbl hy" id="hygiene"></div></div>
+ <div><div class="sh"><span class="no">02</span><h2>Versions</h2><span class="note cap">red: the boxes differ</span></div><div class="tbl vs" id="versions"></div></div>
+</section>
+
+<section class="sec" data-pg="upkeep"><div class="sh"><span class="no">03</span><h2>Upgrades</h2><span class="note cap" id="upmeta"></span></div>
+ <div class="tbl ups" id="upgs"></div></section>
+
+<section class="sec" data-pg="upkeep"><div class="sh"><span class="no">04</span><h2>Runbook</h2><span class="note cap">click a command to copy it</span></div><div class="tbl cmds" id="cmds"></div></section>
+
+<section class="sec" data-pg="assistant"><div class="sh"><span class="no">01</span><h2>Accounts</h2><span class="note cap" id="ameta"></span></div>
+ <div class="tbl accts" id="accts"></div></section>
+
+<section class="sec cols" data-pg="assistant">
+ <div><div class="sh"><span class="no">02</span><h2>Setup</h2><span class="note cap">pollux</span></div><div class="tbl aset" id="asetup"></div></div>
+ <div><div class="sh"><span class="no">03</span><h2>Commands</h2><span class="note cap">on pollux · click one to copy it</span></div><div class="tbl cmds acmds" id="acmds"></div></div>
+</section>
+
+<footer class="cap"><span>Never forward these ports to the internet. From outside, use Tailscale.</span><span id="foot"></span></footer>
+</main>
+<noscript><style>main{visibility:visible!important}</style></noscript>
+<script>
+// hub.js
+</script><div id="drawn"></div></body></html>

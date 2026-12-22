@@ -18,6 +18,7 @@ services:
       HUB_PASSWORD_HASH: ${HUB_PASSWORD_HASH:-}
     volumes:
       - ./hub.py:/app/hub.py:ro
+      - ./page:/app/page:ro               # the page: html, css, js and the sign-in page
       - ../assets/logo/favicon.svg:/assets/logo/favicon.svg:ro
       - ${MODELS_DIR}:/host-models:ro
       - ../ops/textfile:/textfile:ro     # host/updates.py's findings, for the Updates line
