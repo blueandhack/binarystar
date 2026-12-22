@@ -3,8 +3,9 @@ on to the other box's hub, and the server itself on a free port (pages, sign-in,
 
     python3 -m unittest hub.test_hub        # from ~/binarystar (make test)
 
-Nothing here needs a box: the other box's hub is a fake one on another free port, and every reading of
-this box (llama-swap, /vpn-state, Prometheus) finds nothing, as on a box that runs none of it.
+Nothing here needs a box, and nothing here touches one: the other box's hub is a fake one on another free
+port, every other URL is refused (so llama-swap, Prometheus and the real hubs are out of reach, even on a
+box), and /vpn-state is replaced by scratch folders where a test needs it.
 """
 import hashlib
 import http.client
@@ -21,6 +22,9 @@ import tempfile
 import threading
 import types
 import unittest
+import urllib.error
+import urllib.parse
+import urllib.request
 
 
 def _serve(handler):
@@ -56,6 +60,20 @@ class FakePeer(http.server.BaseHTTPRequestHandler):
 
 
 PEER = _serve(FakePeer)
+
+# The tests run on the boxes too (make test), beside a real llama-swap, Prometheus and hubs: whatever the hub
+# asks by URL goes to the fake other hub or nowhere, so no test can load a model or press a real button.
+_urlopen = urllib.request.urlopen
+
+
+def _only_the_fake(url, *a, **kw):
+    full = url.full_url if isinstance(url, urllib.request.Request) else url
+    if urllib.parse.urlsplit(full).netloc != f"127.0.0.1:{PEER.server_port}":
+        raise urllib.error.URLError(f"not from a test: {full}")
+    return _urlopen(url, *a, **kw)
+
+
+urllib.request.urlopen = _only_the_fake
 SALT = bytes(16)
 PASSWORD = "correct horse battery"
 os.environ.update(BOX="castor", PEER=f"pollux=http://127.0.0.1:{PEER.server_port}", PROM="", NAS_HOST="",
@@ -321,6 +339,11 @@ class PassedOn(unittest.TestCase):
             self.assertEqual(find("cluster_switch")("off")[0], 502)
             with self.assertRaises(OSError):
                 find("vpn_switch")("on")
+
+    def test_nothing_real(self):
+        # what this box serves (llama-swap here) is out of the tests' reach
+        with self.assertRaises(urllib.error.URLError):
+            find("get_json")("http://127.0.0.1:8080/running")
 
     def test_refused_here(self):
         self.assertEqual(find("vpn_switch")("maybe")[0], 400)
