@@ -10,7 +10,7 @@ page at /mcp (an MCP server). Its only controls are the Load and Unload buttons 
 music models, the switch for the chat tools' VPN (host/vpn.py) and the private exit's list, the switch for
 DeepSeek cluster mode (host/cluster.py), the Upgrade, Deploy and Approve buttons of the Upgrades list
 (host/upgrades.py), and the Assistant page's Disconnect and Check now. It also serves the Models page
-(models/fetcher.py) at /models/, and asks one password for both (make password; signin.py).
+(models/fetcher/) at /models/, and asks one password for both (make password; signin.py).
 
 Runs on both boxes ("hub" in hub/compose.yaml: python3 -m hub); each checks its own services and asks the
 other box's hub over the cable. Standard library only.

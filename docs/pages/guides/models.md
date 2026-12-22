@@ -38,6 +38,24 @@ The fetcher edits the box’s local copy. Compare it with your committed config 
 
 ## Model and agent guide
 
-Its **Guide** says which served model to use for what, what makes a model worth downloading (memory, active parameters, quantization, tool calls), and how to connect a coding agent: copyable settings for pi, OpenCode, Claude Code, Codex CLI, Aider, Continue and Cline, filled in for the model picked. The gateway answers OpenAI's Chat Completions and Responses APIs and Anthropic's Messages API, so all of them connect directly. The model list in the guide (`GM` in `fetcher.py`) is kept by hand, like the advice beside it.
+Its **Guide** says which served model to use for what, what makes a model worth downloading (memory, active parameters, quantization, tool calls), and how to connect a coding agent: copyable settings for pi, OpenCode, Claude Code, Codex CLI, Aider, Continue and Cline, filled in for the model picked. The gateway answers OpenAI's Chat Completions and Responses APIs and Anthropic's Messages API, so all of them connect directly. The model list in the guide (`GM` in `models/fetcher/page/models.js`) is kept by hand, like the advice beside it.
 
 See [NAS storage](../operations/storage.md) and [client setup](clients.md).
+
+## Changing the Models page
+
+The Models page is the package `models/fetcher/`, run as `python3 -m fetcher` on both boxes. Its `__init__.py` lists the modules, each using only those above it:
+
+- `base`: this box and the other, the drives, small helpers.
+- `files`: which files make a version.
+- `hf`: Hugging Face links and versions.
+- `serving`: the llama-swap config.
+- `jobs`: the downloads as the page sees them.
+- `worker`: the one download or copy running.
+- `library`: the models and their cards.
+- `server`: the page and its API.
+
+The page itself is in `page/`: `models.html` with `models.css` and `models.js`, inlined when it starts.
+
+`make test` runs its tests (on a Mac: `cd models && python3 -m unittest test_fetcher`). They use a fake Hugging Face, a fake fetcher for the other box and scratch folders, and refuse every other URL. To deploy, copy the folder (`git archive HEAD models/fetcher | ssh <box> 'cd ~/binarystar && tar -xf -'`), then run `make fetcher` on each box. A download running then stops, and starts again where it stopped.
+

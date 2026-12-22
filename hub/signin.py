@@ -1,6 +1,6 @@
 """Sign-in.
 
-The hub and the Models page behind it (/models/, models/fetcher.py on 127.0.0.1:8090) ask for one
+The hub and the Models page behind it (/models/, models/fetcher/ on 127.0.0.1:8090) ask for one
 password per box. make password stores only its PBKDF2 hash, as HUB_PASSWORD_HASH in .env. A signed-in
 browser holds a cookie signed with a key made from that hash, so a new password signs every browser
 out. With no hash set, nobody gets in: the sign-in page says how to set one. Machines get in without

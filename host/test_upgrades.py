@@ -416,7 +416,7 @@ class Rebuild(unittest.TestCase):
 class Targets(unittest.TestCase):
     def test_targets(self):
         with patch(here=lambda project: project != "ops"):
-            t = dict(u.targets(["llm/config/castor.yaml", "gateway/compose.yaml", "hub/server.py", "models/fetcher.py",
+            t = dict(u.targets(["llm/config/castor.yaml", "gateway/compose.yaml", "hub/server.py", "models/fetcher/jobs.py",
                                 "ops/compose.yaml", ".env.example"]))
         self.assertEqual(list(t), ["up", "gateway", "hub", "fetcher"])      # ops isn't run on this box
         with patch(here=lambda project: False):

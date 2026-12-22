@@ -1,4 +1,4 @@
-# The model fetcher (models/fetcher.py): a web page on :8090 to download any GGUF model from
+# The model fetcher (models/fetcher/, run as python3 -m fetcher): a web page on :8090 to download any GGUF model from
 # Hugging Face, or copy one from the NAS, to either box. Runs on both boxes; started by make up.
 services:
   fetcher:
@@ -7,13 +7,14 @@ services:
     restart: unless-stopped
     network_mode: host                 # internet, plus the other box's fetcher over the private link
     user: "1000:1000"                  # files belong to the login user, like pull.sh's
-    command: ["python3", "-u", "/app/fetcher.py"]
+    command: ["python3", "-u", "-m", "fetcher"]
+    working_dir: /app
     environment:
       BOX: ${NODE}
       NAS: ${NAS_MODELS_DIR:-/mnt/nas/models}
       PEERS: castor=http://${CASTOR_LINK_IP}:8090,pollux=http://${POLLUX_LINK_IP}:8090
     volumes:
-      - ./fetcher.py:/app/fetcher.py:ro
+      - ./fetcher:/app/fetcher:ro
       - ./published.json:/app/published.json:ro    # local/ models and the repos they were published to
       - ${MODELS_DIR}:/models
       # The folder that holds the NAS mount, not the mount itself, at the same path as on the

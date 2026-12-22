@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Models · Binary Star</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+/* models.css */</style></head><body>
+<nav class="bar cap" aria-label="Binary Star pages"><div><div class="pgs"><a href="/">Status</a><a href="/connect">Connect</a><a href="/containers">Containers</a><a href="/upkeep">Upkeep</a><a href="/assistant">Assistant</a><a href="/models/" aria-current="page">Models</a></div><span class="who"><span class="cur" title="This page is served by %BOX%">%BOX%</span><a data-peer="%PEER%" href="/" title="The same page on %PEER%">%PEER%</a></span><a href="/logout">Sign out</a></div></nav>
+<script>document.querySelectorAll('[data-peer]').forEach(a=>{const set=()=>{const m=location.hostname.match(/^(castor|pollux)(.*)$/);
+ a.href=location.protocol+'//'+a.dataset.peer+(m?m[2]:'.local')+(location.port?':'+location.port:'')+location.pathname+location.search};
+ set();a.addEventListener('pointerdown',set);a.addEventListener('focus',set)})</script>
+<main>
+<header class="mast">
+ <h1><svg class="bsl mark" viewBox="26 4 150 112" width="58" height="43" aria-hidden="true"><mask id="bsl-cut" maskUnits="userSpaceOnUse" x="26" y="4" width="150" height="112"><rect x="26" y="4" width="150" height="112" fill="#fff"/><path class="mv" d="M122 16a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z" fill="none" stroke="#000" stroke-width="14" pathLength="100"/></mask><g mask="url(#bsl-cut)"><circle class="disc" cx="78" cy="60" r="46" fill="#D9821A"/></g><path class="mv" d="M122 16a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z" fill="none" stroke="#2E74C2" stroke-width="6" pathLength="100"/></svg><script>{const s=document.currentScript.previousElementSibling;try{if(!sessionStorage.getItem('bsl')){sessionStorage.setItem('bsl','1');requestAnimationFrame(()=>s.classList.add('bsl-play'))}}catch(e){}}</script>Models</h1>
+ <div class="where cap">Hugging Face → box drive → NAS · GGUF only · one download at a time per box</div>
+ <nav><span class="cap" id="updated"></span></nav>
+</header>
+<p class="lede">Every model on the NAS and on both boxes, with its model card. Paste a Hugging Face link to get a new one: the page lists every GGUF version with its size and whether it fits, then downloads the one you pick. The guide says which model to use for what, what makes a model worth downloading, and how to connect a coding agent.</p>
+
+<div class="flow"><div class="ca">
+<section class="sec" id="s-dl"><div class="sh"><span class="no">01</span><h2>Download</h2><span class="note cap">paste a repo link, pick a version</span></div>
+<div class="card">
+ <div class="row"><input type="text" id="url" placeholder="https://huggingface.co/unsloth/Qwen3-Coder-Next-GGUF" autofocus spellcheck="false">
+ <button id="checkBtn" onclick="doCheck()">Check</button></div>
+ <div class="controls"><span>Download to<span class="seg" id="boxSeg"></span></span>
+ <label class="chk"><input type="checkbox" id="pushNas" checked> Copy to the NAS when done</label></div>
+ <div id="result"></div>
+</div></section>
+
+<section class="sec" id="s-lib"><div class="sh"><span class="no">03</span><h2>Library</h2><span class="note cap">click a model for its card and versions</span></div>
+<div class="card"><div class="libhead"><input type="text" id="q" placeholder="Filter by name, maker or architecture" spellcheck="false">
+ <span class="meta" id="libsum"></span></div><div id="libnote"></div><div class="lib" id="lib"><div class="empty">Reading the NAS and both boxes</div></div></div></section>
+</div><div class="cb">
+
+<section class="sec" id="guide"><div class="sh"><span class="no">02</span><h2>Guide</h2><span class="note cap">what to use · what to get · how to connect</span></div>
+<div class="card"><div class="gtabs" id="gTabs"><button class="on" data-t="g-use" onclick="gTab('g-use')">Which model to use</button><button data-t="g-new" onclick="gTab('g-new')">Downloading a new one</button><button data-t="g-agent" onclick="gTab('g-agent')">Connect an agent</button></div>
+<div class="gpane" id="g-use">
+ <p class="gintro">Every model below is already served. Apps reach them all through the gateway with one key; the model id picks which one answers. Each box keeps as many models loaded as fit in its memory: two Qwen4s, or a Qwen4 beside Qwen3-Coder-Next, stay loaded together on castor, while Flash-Next and MiniMax take it alone. Asking for a model that doesn't fit unloads an idle one, and the request waits while it loads (10–60 s).</p>
+ <table class="gt">
+  <tr><th>For</th><th>Model id</th><th>Box</th><th>Why</th></tr>
+  <tr><td>Agents, coding, everyday chat</td><td><code>qwen4-35b-a3b</code></td><td>castor</td><td>The first choice. ~160 tok/s, answers start at once, 1M context, reads images, reliable tool calls.</td></tr>
+  <tr><td>Everyday, with shorter thinking (on trial)</td><td><code>qwen4-35b-thinkingcap</code></td><td>castor</td><td>The same Qwen4 tuned to stop thinking sooner on hard questions: as accurate as <code>qwen4-35b-a3b</code> in our tests, with about half the thinking on the hardest. ~165 tok/s, 1M context, reads images. Built here; published as <a href="https://huggingface.co/blueandhack/halogen-thinkingcap-qwen4-35b-a3b" target="_blank" rel="noopener">halogen-thinkingcap-qwen4-35b-a3b</a>.</td></tr>
+  <tr><td>Careful answers on castor alone</td><td><code>nemochonk-nano-95b</code></td><td>castor</td><td>Mistral 5 Nano 95B: as accurate as DeepSeek in our tests, at ~43 tok/s. Always thinks a little and longer than <code>qwen4-35b-a3b</code>; <code>reasoning_effort</code> takes only <code>low</code>, <code>high</code> or <code>max</code>. 256k context, reads images.</td></tr>
+  <tr><td>Hard problems</td><td><code>qwen3.8-flash-next</code></td><td>castor</td><td>A bigger, smarter model at ~100 tok/s. Takes all of castor; the first request waits ~45 s.</td></tr>
+  <tr><td>A whole codebase or book in one prompt</td><td><code>qwen3.8-flash-next-1m</code></td><td>castor</td><td>Flash-Next stretched to 1M tokens. Slightly worse on short prompts, so use it only for long ones. <code>qwen4-35b-a3b</code> also takes 1M and reads faster.</td></tr>
+  <tr><td>Chat while castor is busy</td><td><code>qwen4-35b-a3b-pollux</code></td><td>pollux</td><td>The same Qwen4, always on pollux. <code>qwen4-35b-a3b</code> already moves here by itself while castor's copy is answering; use this id to keep an agent on pollux.</td></tr>
+  <tr><td>Step-by-step reasoning</td><td><code>gpt-oss-120b</code></td><td>pollux</td><td>Thinks before answering. ~50 tok/s, 128k context.</td></tr>
+  <tr><td>No refusals, fast</td><td><code>qwen4-35b</code></td><td>castor</td><td>Qwen4 with the refusals removed, as fast as the original. 1M context, reads images. Built here; published as <a href="https://huggingface.co/blueandhack/Qwen4-35B-A3B-abliterated-hgn" target="_blank" rel="noopener">Qwen4-35B-A3B-abliterated-hgn</a>.</td></tr>
+  <tr><td>No refusals, while castor is busy</td><td><code>qwen4-35b-pollux</code></td><td>pollux</td><td>The same uncensored Qwen4, always on pollux; <code>qwen4-35b</code> moves here by itself while castor's copy is answering. It and <code>qwen4-35b-a3b-pollux</code> don't fit together, so one unloads the other.</td></tr>
+  <tr><td>No refusals, harder questions</td><td><code>qwen3.8-flash-next-uncensored</code></td><td>pollux</td><td>Smarter, but slow to read long prompts (~550 tok/s). Keep prompts short.</td></tr>
+  <tr><td>Authorized security work</td><td><code>qwen4-35b-cyber</code></td><td>castor</td><td>Qwen4 tuned for red-teaming, exploits and threat intel, with fewer refusals there. ~150 tok/s, 1M context, reads images. Built here; published as <a href="https://huggingface.co/blueandhack/Qwen4-35B-A3B-Cyber-Halogen" target="_blank" rel="noopener">Qwen4-35B-A3B-Cyber-Halogen</a>.</td></tr>
+  <tr><td>The Pi coding agent</td><td><code>qwen4-35b-pi</code></td><td>castor</td><td>Qwen4 tuned for Pi's tools: solved as many tasks as <code>qwen4-35b-a3b</code> with ~12% fewer tokens. ~150 tok/s, 1M context, reads images. Built here.</td></tr>
+  <tr><td>The Pi coding agent, no refusals</td><td><code>qwen4-35b-pi-uncensored</code></td><td>castor</td><td>The same Pi-tuned Qwen4 with the refusals removed as in <code>qwen4-35b</code>. ~145 tok/s, 1M context, reads images. Built here.</td></tr>
+  <tr><td>The Pi coding agent, while castor is busy</td><td><code>qwen4-35b-pi-pollux</code>, <code>qwen4-35b-pi-uncensored-pollux</code></td><td>pollux</td><td>The same two Pi-tuned Qwen4s on pollux. Only one Qwen4 fits on pollux at a time, so one unloads the other.</td></tr>
+  <tr><td>Search and RAG</td><td><code>qwen3-embedding-0.6b</code></td><td>pollux</td><td>Embeddings only (<code>/v1/embeddings</code>). Always loaded.</td></tr>
+ </table>
+ <p class="gnote">Most models think briefly before answering (<code>qwen4-35b</code> does not unless the request sends <code>"enable_thinking": true</code>). Sending <code>"reasoning_effort": "none"</code> turns thinking off on every model here but <code>nemochonk-nano-95b</code> (which still thinks a little), and is fastest for routine edits; <code>"high"</code> asks for more. Speeds are for one request at a time; the hub's Models section shows what is loaded right now.</p>
+</div>
+<div class="gpane" id="g-new" hidden>
+ <p class="gintro">Paste a Hugging Face link above and the page tags each version as fitting one box, needing cluster mode, or too big. What else decides whether a model is worth the download:</p>
+ <ol class="gl">
+  <li><b>Memory.</b> One box gives the GPU about 114 GiB. Weights up to ~104 GiB fit with room for context; a model marked <i>tight</i> needs a shorter context. Up to ~200 GiB runs across both boxes in cluster mode, at a fraction of the speed.</li>
+  <li><b>Speed is memory bandwidth.</b> Each new token reads every active weight once, at ~256 GB/s. Roughly: tok/s ≈ 180 ÷ GB of active weights. Mixture-of-experts models with few active parameters are fast (35B-A3B at Q4: ~1.8 GB active, ~100 tok/s); dense models are slow (a dense 70B at Q4: ~40 GB, ~5 tok/s). Look for <code>A3B</code>, <code>A10B</code> and similar in the name.</li>
+  <li><b>Quantization.</b> Start with <code>Q4_K_M</code> or Unsloth's <code>UD-Q4_K_XL</code>: near full quality at a quarter of the size. Use <code>Q8_0</code> only when it still fits and speed matters less; below Q3 quality drops quickly. Unsloth, bartowski and ggml-org publish reliable files.</li>
+  <li><b>Agents need tool calls.</b> Pick instruct or coder models whose card shows a chat template with tools; check the model card for "tool calling" or "function calling". Base models and most role-play fine-tunes are not for agents.</li>
+  <li><b>Faster versions.</b> A model with a built-in guessing layer (MTP, <code>nextn</code>) or a matching small draft model writes 1.5–2× faster. Models that Halogen, Loom or Gufo can run read prompts 2–3× faster than llama.cpp (README, Engines).</li>
+  <li><b>Context.</b> The model's native length is on its card. A longer window costs memory only as it fills, but models get worse past their native length unless the card says otherwise.</li>
+ </ol>
+ <p class="gnote">After the download, <b>Serve on castor/pollux</b> adds it to that box's llama-swap. To reach it through the gateway, add it to <code>gateway/litellm.yaml</code> and run <code>make gateway</code> on pollux.</p>
+</div>
+<div class="gpane" id="g-agent" hidden>
+ <ol class="gl">
+  <li><b>Get a key.</b> One per person or app, so the gateway logs usage separately. Whoever runs the boxes makes it on pollux with <code>make key APP=&lt;name&gt;</code>. Treat it like a password.</li>
+  <li><b>Addresses.</b> Apps that speak OpenAI's API use <code id="gwOpenai">http://pollux:4000/v1</code>; Claude Code uses <code id="gwAnth">http://pollux:4000</code> (no <code>/v1</code>). Without Tailscale, from the home network, the host is <code>pollux.local</code>.</li>
+  <li><b>Pick a model and your agent</b>, then copy the settings. Paste your key below to put it into the settings; it stays in this page and is never sent anywhere.</li>
+ </ol>
+ <div class="gctl"><label>Model <select id="gModel" onchange="drawAgent()"></select></label>
+  <label>Key <input type="password" id="gKey" placeholder="optional" autocomplete="off" spellcheck="false" oninput="drawAgent()"></label></div>
+ <div class="gseg" id="gHar" role="tablist"></div>
+ <div id="gSnip"></div>
+</div>
+</div></section>
+
+
+
+<section class="sec" id="s-jobs"><div class="sh"><span class="no">04</span><h2>Downloads</h2><span class="note cap">they keep going if you close this page</span></div>
+<div class="card" id="jobs"><div class="empty">Loading</div></div></section>
+
+<section class="sec" id="s-boxes"><div class="sh"><span class="no">05</span><h2>Boxes</h2><span class="note cap">model drives</span></div>
+<div class="boxes" id="boxes"></div></section>
+</div></div>
+
+<p class="foot">Models run from each box's own drive; the NAS keeps a copy of each so it is downloaded from the internet once.
+Model cards come from Hugging Face and are kept for a week. Each box downloads or copies one model at a time over a single connection, so the home network stays usable. Files resume after a dropped
+connection and are checked against their SHA-256. Downloads continue if you close this page. Progress also appears in Grafana.</p>
+</main><script>
+// models.js
+</script></body></html>

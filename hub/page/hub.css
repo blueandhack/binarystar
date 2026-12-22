@@ -15,12 +15,12 @@ html[data-page=assistant] [data-pg]:not([data-pg=assistant]){display:none}
 body{margin:0;background:var(--paper);color:var(--ink2);font:14px/1.45 var(--grot);font-variant-numeric:tabular-nums}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.55;
  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .07 0 0 0 0 .07 0 0 0 0 .06 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
-/* The page's width, shared with the Models page (models/fetcher.py) so the bar and the columns line up
+/* The page's width, shared with the Models page (models/fetcher/) so the bar and the columns line up
    on both: 1320 px; 1760 px on a large screen, where sections pair up side by side; 2200 px on a very
    wide one. */
 :root{--page:1320px}@media(min-width:1800px){:root{--page:1760px}}@media(min-width:2400px){:root{--page:2200px}}
 main{position:relative;max-width:var(--page);margin:0 auto;padding:30px 36px 80px}
-/* The bar shared with the Models page (models/fetcher.py): which page, which box, sign out. Full
+/* The bar shared with the Models page (models/fetcher/): which page, which box, sign out. Full
    width, its links at the same place on both pages (their columns differ). */
 .bar{position:relative;z-index:2;border-bottom:1px solid var(--hair)}
 .bar>div{display:flex;align-items:stretch;gap:24px;height:40px;max-width:var(--page);margin:0 auto;padding:0 36px}

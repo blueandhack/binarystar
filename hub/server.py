@@ -157,7 +157,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.redirect(nxt, session_cookie())
 
     def proxy(self, path):
-        """The Models page (models/fetcher.py) at /models/: the request goes to it on this box
+        """The Models page (models/fetcher/) at /models/: the request goes to it on this box
         unchanged but for the path, with the browser's Host and Origin, which its own checks read."""
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0)) if self.command == "POST" else None
         hdr = {k: self.headers[k] for k in ("Host", "Origin", "Content-Type", "Accept-Encoding", "If-None-Match")
