@@ -46,6 +46,8 @@ On pollux the pool is 90 GiB: with the always-on embedder, reranker and `qwen3.5
 
 Measured on 2026-12-11: `qwen4-35b-a3b-pollux` 54 (on Halogen, as on castor; it replaced Qwen3.6, 33, that day), `qwen4-35b-pollux`, `qwen4-35b-pi-pollux` and `qwen4-35b-pi-uncensored-pollux` 54 each (the last two measured 2026-12-13), `gpt-oss-120b` 67, `qwen3.8-flash-next-uncensored` 73, and the image and video models at their peak while working, since `sd-server` and ComfyUI load their weights at the first job and need more while making one: `z-image-turbo` 14, `chroma-uncanny` 22, `ideogram-4.6` 22 (a 1536x1024 picture on ComfyUI; measured 2026-12-14), `qwen-image-2.1` 34 (on ComfyUI with its bf16 uncensored encoder, combining two pictures; measured 2026-12-12), `qwen-image-2.1-nsfw` 30, `qwen-image-edit` 34, `qwen-rapid-sfw` and `qwen-rapid-nsfw` 34 each, `minimax-h3` 46 (a 10 s video), `minimax-h3-nsfw` 55 ([30 s at 480x480](../knowledge/video-tests.md#longer-h3-clips), measured 2026-12-17), `ltx-2.5` 44 (a 10 s video; measured 2026-12-14), `ace-music` 28 (a 4-minute song's 15 steps, on ComfyUI; [measured 2026-12-16](../knowledge/ace-music.md#memory)).
 
+[Wan 2.2 measurements](../knowledge/video-tests.md#wan-22-on-pollux) on 2026-12-22 set the reservations at 31 GiB for `wan-2.2`, 45 for `wan-2.2-v2v`, and 41 each for `wan-2.2-t2v` and `wan-2.2-i2v`. Only the 5B model fits alongside Qwen4.
+
 ## Which models fit together
 
 On pollux, Qwen4 fits beside any one image model. It also fits with Z-Image and either UnCanny or Ideogram (54 + 14 + 22 = 90 GiB). With gpt-oss, choose one of those three smaller image models.

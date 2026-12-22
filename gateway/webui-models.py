@@ -33,6 +33,7 @@ SETTINGS below is applied once, the first time this runs, and again only after S
 goes up; a change made later in the admin page stays until then.
 """
 import base64, json, os, pathlib, re, subprocess, sys, urllib.request
+from videos import WAN, VIDEO, IMAGE, TEXT, WAN_ADMIN
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 ICONS = REPO / "gateway" / "open-webui" / "brand" / "model-icons"
@@ -246,7 +247,7 @@ COMFYUI = REPO / "gateway" / "comfyui"
 COMFYUI_NODES = [{"type": "prompt", "key": "prompt", "node_ids": ["5"]},
                  {"type": "seed", "key": "noise_seed", "node_ids": ["8"]}]
 IMAGE_MODELS = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "qwen-image-2.1-nsfw", "ideogram-4.6", "chroma-uncanny", "minimax-h3", "minimax-h3-nsfw", "ltx-2.5",
-                "ace-music"}    # minimax-h3, -nsfw and ltx-2.5 make video; ace-music songs (open-webui/music.py), no connection
+                WAN, VIDEO, IMAGE, TEXT, "ace-music"}    # Media engines stay out of the chat model list.
 IMAGE_CONNECTIONS = [
     # The Image menu (+ -> Image) lists these in this order, under their names as headings (Everyday,
     # Photo looks, Older, Adults only), each model by its model_names entry (patch.py; else its id).
@@ -348,7 +349,7 @@ IMAGE_CONNECTIONS = [
                 "capabilities": {"image_generation": True, "image_edit": True},
                 "access_grants": []}},
 ]
-# Video (README, "Video"): MiniMax H3 and LTX-2.5 on pollux, reached through the videos container
+# Video (README, "Video"): MiniMax H3, LTX-2.5 and Wan 2.2 on pollux, reached through the videos container
 # (gateway/videos.py), which speaks OpenAI's video API and turns sd-server's AVI into MP4. 5 s at 640x352
 # by default (H3 Flash about 2.5 min, LTX about 100 s); a chat can ask for up to 10 s, or with Flash 5 s at up to
 # 864x480. + -> Video's Size row (brand/image-size.js) picks the shape: square, 3:2, 2:3, 16:9 or 9:16.
@@ -366,6 +367,17 @@ VIDEO_CONNECTIONS = [
      "config": {"enable": True, "model_ids": ["minimax-h3-nsfw"], "auth_type": "none",
                 "model_names": {"minimax-h3-nsfw": "MiniMax H3 NSFW (HMNSFW V3, up to 30 s)"},
                 "size": "640x352", "seconds": 5, "access_grants": []}},
+    {"id": "binarystar-wan", "name": "Wan 2.2 · silent", "type": "openai",
+     "url": "http://videos:8000/v1", "key": "",
+     "config": {"enable": True, "model_ids": [VIDEO, WAN], "auth_type": "none",
+                "model_names": {VIDEO: "Wan 2.2 14B · Video to video (VACE)",
+                                WAN: "Wan 2.2 5B · Text or image to video"},
+                "size": "640x352", "seconds": 5,
+                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
+    {"id": "binarystar-wan-loras", "name": "Wan 2.2 · admins only", "type": "openai",
+     "url": "http://videos:8000/v1", "key": "",
+     "config": {"enable": True, "model_ids": list(WAN_ADMIN), "auth_type": "none",
+                "model_names": WAN_ADMIN, "size": "640x352", "seconds": 5, "access_grants": []}},
 ]
 # Blind comparison: a router model that answers each turn with a random model from ROUTES and hides which
 # one until you rate the answer. Rate with the thumbs; Admin -> Evaluations ranks the models from the
@@ -596,6 +608,14 @@ async def main():
         settings["ui.default_models"] = req["default"]
     if not await Config.get("web.search.engine"):
         settings.update(req["web_search"])
+    # Install the two new connections once without resetting existing grants or defaults.
+    if not await Config.get("binarystar.wan_installed"):
+        if not upgrade:
+            videos = await Config.get("videos.connections") or []
+            existing = {c["id"] for c in videos}
+            settings["videos.connections"] = videos + [
+                c for c in req["video_connections"] if c["id"].startswith("binarystar-wan") and c["id"] not in existing]
+        settings["binarystar.wan_installed"] = True
     if upgrade:
         settings.update(req["settings"], **{"binarystar.settings_version": req["settings_version"]})
         servers = settings.get("tool_server.connections") or await Config.get("tool_server.connections") or []

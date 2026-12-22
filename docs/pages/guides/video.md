@@ -1,18 +1,28 @@
 ---
-title: "Generate local video with MiniMax H3 and LTX-2.5"
-description: "Make videos with sound in Open WebUI. Compare MiniMax H3 Flash and LTX-2.5, set the frame size and duration, or start with an image."
-keywords: ["MiniMax H3 Flash", "LTX-2.5", "Open WebUI", "local video generation"]
+title: "Generate local video with Wan 2.2, MiniMax H3 and LTX-2.5"
+description: "Remake a clip with Wan 2.2 VACE or make videos with sound in Open WebUI. Compare MiniMax H3 Flash and LTX-2.5, set the frame size and duration, or start with an image."
+keywords: ["Wan 2.2 VACE", "MiniMax H3 Flash", "LTX-2.5", "Open WebUI", "local video generation"]
 ---
 
-# Generate video with MiniMax H3 and LTX-2.5 {#video}
+# Generate video with Wan 2.2, MiniMax H3 and LTX-2.5 {#video}
 
-Turn on **Video** in the **+** menu beside the chat box, choose a model and ask for a video. MiniMax H3 Flash is the default. You can also pick LTX-2.5, and admins can pick **MiniMax H3 NSFW (HMNSFW V3, up to 30 s)**. All three run on pollux with `sd-server` and make video with sound. An attached starting picture becomes the first frame.
+Turn on **Video** in the **+** menu beside the chat box, choose a model and ask for a video. MiniMax H3 Flash is the default. You can also pick LTX-2.5, and admins can pick **MiniMax H3 NSFW (HMNSFW V3, up to 30 s)**. These three make video with sound. For a silent clip, choose [Wan 2.2](#wan-22) and start with text, an image or a source video. All run on pollux with `sd-server`.
 
 The default is 5 s at 640x352. H3 Flash and LTX-2.5 can make up to 10 s. H3 Flash can also go up to 864x480 for clips of 5 s or less. Full H3 with HMNSFW V3 can make [up to 30 s](#minimax-h3-with-hmnsfw-v3) at any of the five sizes below.
 
-The **Size** row under **Video** (shown while Video is on) picks the shape, for all three models: Square 1:1 (480x480), Landscape 3:2 (576x384), Portrait 2:3 (384x576), Wide 16:9 (640x352, what the models make otherwise) or Tall 9:16 (352x640). Each is about the same area, so each takes about as long as 640x352. The browser remembers it (`gateway/open-webui/brand/image-size.js`, which also holds the picture sizes, adds it to the Video feature of each message), and the server takes only these five sizes (`gateway/open-webui/patch.py`), whatever size the chat model asks for. With Wide chosen, a size the chat model asks for still counts, so H3 Flash can still make 864x480. A starting picture of another shape is cropped from its middle to the chosen shape. Expect about 2.5 minutes for 5 s with H3 Flash and about 100 s with LTX-2.5; the message shows the percent and the time left while it runs ([Progress and time left](images.md#progress-and-time-left)). Make one video at a time. Unloading a model while it is generating a clip loses the job.
+The **Size** row under **Video** (shown while Video is on) picks the shape, for all models: Square 1:1 (480x480), Landscape 3:2 (576x384), Portrait 2:3 (384x576), Wide 16:9 (640x352, what the models make otherwise) or Tall 9:16 (352x640). Each is about the same area, so each takes about as long as 640x352. The browser remembers it (`gateway/open-webui/brand/image-size.js`, which also holds the picture sizes, adds it to the Video feature of each message), and the server takes only these five sizes (`gateway/open-webui/patch.py`), whatever size the chat model asks for. With Wide chosen, a size the chat model asks for still counts, so H3 Flash can still make 864x480. A starting picture of another shape is cropped from its middle to the chosen shape. Expect about 2.5 minutes for 5 s with H3 Flash and about 100 s with LTX-2.5; the message shows the percent and the time left while it runs ([Progress and time left](images.md#progress-and-time-left)). Make one video at a time. Unloading a model while it is generating a clip loses the job.
 
-Each video model combined with Qwen4 exceeds pollux's [90 GiB pool](../architecture/memory.md#pollux), so expect a reload when switching between video and chat on pollux.
+Except for Wan 2.2 5B, each video model combined with Qwen4 exceeds pollux's [90 GiB pool](../architecture/memory.md#pollux), so expect a reload when switching between video and chat on pollux.
+
+## Wan 2.2 {#wan-22}
+
+To change an existing clip, select **+ → Video → Wan 2.2 14B · Video to video (VACE)**. Attach one MP4, MOV, WebM or AVI up to 50 MiB to that message. Choose a size close to the clip’s shape and describe the result. For example, “Remake this clip as a watercolor animation of waves rolling onto a beach. Keep the movement of the waves.”
+
+VACE uses the sequence of frames to guide the new video. It can change details, colors and timing. The gateway takes up to the first five seconds, center-crops to the chosen shape, samples 16 frames per second and holds the last frame to the next whole second. The result is a silent MP4. A missing or unreadable source stops the job. To start with a still image or text instead, pick **Wan 2.2 5B · Text or image to video** (24 fps, also up to five seconds).
+
+On pollux, run `./models/pull.sh wan-v2v` for VACE or `./models/pull.sh wan` for 5B. Run `./models/pull.sh wan-loras` for both, the two additional 14B engines and the [adapter collection](../reference/model-credits.md#video-and-music). Then run `make gateway`. The hub has one Load and Unload pair per engine.
+
+The **Wan 2.2 · admins only** connection has no access grants. Its **Video** choices use VACE and require a clip. **Text** uses the 14B text model and **Image** requires a starting picture. The two **5B** adapters work with text or a starting picture. The 14B engines apply Lightning to both noise stages, plus the chosen adapter on the stages available in the collection. The Video presets reuse adapters for the text backbone on VACE. Their effect can vary. Selecting an unavailable model gives an error instead of switching to the default.
 
 ## Watching
 
@@ -21,7 +31,7 @@ A video in a reply plays in Binary Star's player rather than the browser's bare 
 - Tap or click the picture to play and pause. With a finger, drag sideways across it to scrub (the width is the whole clip, at most 10 s of a longer one).
 - The ruler under it has a tick each second: tap or drag it to seek. The time shows to a tenth of a second.
 - **Loop** (on by default), speed (1×, 0.5×, 0.25×, 2×), sound, **Save** and full screen. The browser remembers loop, sound and speed. On a phone, **Save** opens the share sheet, where **Save Video** puts it in Photos; elsewhere it downloads a file named after the chat (`fox-on-green-hill-video-01.mp4`). Full screen keeps these controls and turns a phone sideways for a wide video; an iPhone, which has no full screen for a web page, uses its own player.
-- On a computer: previous and next frame (24 a second), a double click for full screen, and keys while the player has focus: Space or K play and pause, left and right go a second, comma and period a frame, Home and End, M sound, F full screen, L loop.
+- On a computer: previous and next frame (16 a second on Wan 14B, 24 on the others), a double click for full screen, and keys while the player has focus: Space or K play and pause, left and right go a second, comma and period a frame, Home and End, M sound, F full screen, L loop.
 - One video plays at a time, and a video scrolled out of view pauses.
 
 ## MiniMax H3 with HMNSFW V3
@@ -49,11 +59,11 @@ Check where you are before running `pull.sh video` or `pull.sh video-nsfw`. Orga
 - `minimax-h3`: HyperFlow H3 Flash (VideoRebirthAI), H3 pruned to 14B and distilled to 4 steps, at Q8_0, with H3's own text encoder (Qwen3-VL 32B cut to 50 layers, Q4_K_M from leejet), the Sol video decoder (faster than H3's own) and H3's audio decoder. It makes picture and stereo sound together at 24 fps. Files: `./models/pull.sh video` (~37 GB). It holds about 33 GiB while loaded (the text encoder stays loaded between videos), needs 46 GiB at its peak ([Sharing memory](../architecture/memory.md)), unloads after 15 idle minutes, and has **Load** and **Unload** buttons on the hub.
 - `ltx-2.5`: LTX-2.5 Distilled (Lightricks), 22B distilled to 8 steps, at Q8_0 (unsloth's copy of Lightricks' release), with LTX's own Gemma 4 12B text encoder (its text projection built in; `pull.sh` converts it to Q8_0), the "conv" video decoder (the default one is a diffusion decoder `sd-server` doesn't run) and the audio decoder. It also makes picture and stereo sound together at 24 fps (48 kHz). Files: `./models/pull.sh ltx` (~47 GB down, ~38 GB kept). It needs 44 GiB at its peak, and has the same timeout and hub buttons. It decodes the video a few frames at a time (`--temporal-tiling`), which LTX models cannot do without on pollux (see the [video tests](../knowledge/video-tests.md)), and stays at about 640x352's area (up to 480x480, the Size row's square). It replaced LTX-2.3 on 2026-12-14: as fast, and it follows the prompt more closely.
 
-Open WebUI's video button speaks OpenAI's video API (create a job, check it, download the MP4), which `sd-server` does not: it has its own job API and makes AVI (MJPEG with uncompressed sound), and this build has no FFmpeg for MP4. `gateway/videos.py`, the `videos` container started by `make gateway`, sits between them: it starts the job on `sd-server` through llama-swap, reports its progress, and turns the AVI into MP4 (H.264 and AAC) with the sound evened out (`loudnorm`; H3 makes quiet scenes very quiet and loud ones clip).
+Open WebUI's video button speaks OpenAI's video API (create a job, check it, download the MP4), which `sd-server` does not: it has its own job API and makes AVI (MJPEG, with uncompressed sound on H3 and LTX), and this build has no FFmpeg for MP4. `gateway/videos.py`, the `videos` container started by `make gateway`, sits between them: it starts the job on `sd-server` through llama-swap, reports its progress, and turns the AVI into MP4 (H.264, with AAC when present) with the sound evened out (`loudnorm`; H3 makes quiet scenes very quiet and loud ones clip).
 
 It also keeps each model's limits (size, and frame counts: LTX needs 8n+1), and before asking about a job it checks with llama-swap that the job's model is still loaded; otherwise asking would load that model again and end the other model's video. Only Open WebUI reaches it (no published port).
 
-Users other than admins also need Open WebUI's Video permission (Admin → Users → Groups), off by default because one video takes pollux for minutes. The chat model is not told that the video has sound and may say it is silent; it is not.
+Users other than admins also need Open WebUI's Video permission (Admin → Users → Groups), off by default because one video takes pollux for minutes. Wan makes silent video. H3 and LTX include sound.
 
 ## Long videos
 

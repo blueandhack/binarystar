@@ -440,6 +440,75 @@ models:
       --temporal-tiling --sampling-method euler --steps 8 --cfg-scale 1.0
       -W 640 -H 352 --video-frames 121 --fps 24
 
+  # Wan 2.2: 5B and three A14B expert pairs. The gateway supplies Lightning and any
+  # selected LoRAs per job. Reserve room for optional adapters above the 480x480 peak.
+  wan-2.2:
+    name: "Video: Wan 2.2 5B"
+    description: "Silent video from text or a starting picture. Up to 5 s at 24 fps."
+    ttl: 900
+    checkEndpoint: /v1/models
+    capacities: {mem: 31}     # 29.50 GiB peak, 5 s
+    evict_cost: 5
+    cmd: |
+      ${sd}
+      --diffusion-model /models/QuantStack/Wan2.2-TI2V-5B-GGUF/Wan2.2-TI2V-5B-Q8_0.gguf
+      --t5xxl /models/city96/umt5-xxl-encoder-gguf/umt5-xxl-encoder-Q8_0.gguf
+      --vae /models/QuantStack/Wan2.2-TI2V-5B-GGUF/VAE/Wan2.2_VAE.safetensors
+      --lora-model-dir /models/binarystar/wan-2.2
+      --temporal-tiling --sampling-method euler --steps 20 --flow-shift 3 --cfg-scale 6
+      -W 640 -H 352 --video-frames 121 --fps 24
+
+  wan-2.2-v2v:
+    name: "Video: Wan 2.2 14B VACE"
+    description: "Remakes a source video using its frames and a prompt. Up to 5 s at 16 fps, silent."
+    ttl: 900
+    checkEndpoint: /v1/models
+    capacities: {mem: 45}     # 42.55 GiB peak, 5 s
+    evict_cost: 5
+    cmd: |
+      ${sd}
+      --diffusion-model /models/QuantStack/Wan2.2-VACE-Fun-A14B-GGUF/LowNoise/Wan2.2-VACE-Fun-A14B-low-noise-Q4_K_M.gguf
+      --high-noise-diffusion-model /models/QuantStack/Wan2.2-VACE-Fun-A14B-GGUF/HighNoise/Wan2.2-VACE-Fun-A14B-high-noise-Q4_K_M.gguf
+      --t5xxl /models/city96/umt5-xxl-encoder-gguf/umt5-xxl-encoder-Q8_0.gguf
+      --vae /models/QuantStack/Wan2.2-T2V-A14B-GGUF/VAE/Wan2.1_VAE.safetensors
+      --lora-model-dir /models/binarystar/wan-2.2
+      --temporal-tiling --sampling-method euler --high-noise-steps 2 --steps 2 --cfg-scale 1 --flow-shift 5
+      -W 640 -H 352 --video-frames 81 --fps 16
+
+  wan-2.2-t2v:
+    name: "Video: Wan 2.2 14B text to video"
+    description: "Silent video from text with Lightning. Up to 5 s at 16 fps."
+    ttl: 900
+    checkEndpoint: /v1/models
+    capacities: {mem: 41}     # 38.76 GiB peak, 5 s
+    evict_cost: 5
+    cmd: |
+      ${sd}
+      --diffusion-model /models/QuantStack/Wan2.2-T2V-A14B-GGUF/LowNoise/Wan2.2-T2V-A14B-LowNoise-Q4_K_M.gguf
+      --high-noise-diffusion-model /models/QuantStack/Wan2.2-T2V-A14B-GGUF/HighNoise/Wan2.2-T2V-A14B-HighNoise-Q4_K_M.gguf
+      --t5xxl /models/city96/umt5-xxl-encoder-gguf/umt5-xxl-encoder-Q8_0.gguf
+      --vae /models/QuantStack/Wan2.2-T2V-A14B-GGUF/VAE/Wan2.1_VAE.safetensors
+      --lora-model-dir /models/binarystar/wan-2.2
+      --temporal-tiling --sampling-method euler --high-noise-steps 2 --steps 2 --cfg-scale 1 --flow-shift 5
+      -W 640 -H 352 --video-frames 81 --fps 16
+
+  wan-2.2-i2v:
+    name: "Video: Wan 2.2 14B image to video"
+    description: "Silent video from a starting picture with Lightning. Up to 5 s at 16 fps."
+    ttl: 900
+    checkEndpoint: /v1/models
+    capacities: {mem: 41}     # 38.86 GiB peak, 5 s
+    evict_cost: 5
+    cmd: |
+      ${sd}
+      --diffusion-model /models/QuantStack/Wan2.2-I2V-A14B-GGUF/LowNoise/Wan2.2-I2V-A14B-LowNoise-Q4_K_M.gguf
+      --high-noise-diffusion-model /models/QuantStack/Wan2.2-I2V-A14B-GGUF/HighNoise/Wan2.2-I2V-A14B-HighNoise-Q4_K_M.gguf
+      --t5xxl /models/city96/umt5-xxl-encoder-gguf/umt5-xxl-encoder-Q8_0.gguf
+      --vae /models/QuantStack/Wan2.2-T2V-A14B-GGUF/VAE/Wan2.1_VAE.safetensors
+      --lora-model-dir /models/binarystar/wan-2.2
+      --temporal-tiling --sampling-method euler --high-noise-steps 2 --steps 2 --cfg-scale 1 --flow-shift 5
+      -W 640 -H 352 --video-frames 81 --fps 16
+
   # Songs for the chat page (docs/pages/guides/music.md): ACE Music V1 Flash (ACE Music's community
   # licence) on ComfyUI since 2026-12-16, Comfy-Org's int8 checkpoint (models/pull.sh music). Its language
   # model plans the song and writes its music tokens, then the diffusion model makes the sound in 15

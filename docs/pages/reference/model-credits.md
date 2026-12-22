@@ -61,6 +61,10 @@ See [image generation and editing](../guides/images.md) for the controls, adapte
 | `minimax-h3` | [MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) · [VideoRebirthAI’s HyperFlow H3 Flash](https://huggingface.co/VideoRebirthAI/hyperflow-h3-flash) · [Comfy-Org’s decoders](https://huggingface.co/Comfy-Org/MiniMax-H3) |
 | `minimax-h3-nsfw` | [leejet’s full H3 GGUF](https://huggingface.co/leejet/MiniMax-H3-GGUF) with [Sentinel7’s adapter](https://huggingface.co/Sentinel7/h3) |
 | `ltx-2.5` | [Lightricks’ LTX-2.5](https://huggingface.co/Lightricks/LTX-2.5) · [Unsloth’s distilled GGUF](https://huggingface.co/unsloth/LTX-2.5-GGUF) |
+| `wan-2.2` | [Wan TI2V 5B](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B) · [QuantStack GGUF and VAE](https://huggingface.co/QuantStack/Wan2.2-TI2V-5B-GGUF) · [UMT5 encoder](https://huggingface.co/city96/umt5-xxl-encoder-gguf) |
+| `wan-2.2-v2v` | [Wan 2.2 VACE-Fun A14B](https://huggingface.co/alibaba-pai/Wan2.2-VACE-Fun-A14B) · [QuantStack GGUF](https://huggingface.co/QuantStack/Wan2.2-VACE-Fun-A14B-GGUF) |
+| `wan-2.2-t2v`, `wan-2.2-i2v` | QuantStack [text model and shared 14B decoder](https://huggingface.co/QuantStack/Wan2.2-T2V-A14B-GGUF) · [image model](https://huggingface.co/QuantStack/Wan2.2-I2V-A14B-GGUF) |
+| Wan adapters | [Lightning T2V](https://huggingface.co/Kijai/WanVideo_comfy/tree/8260d429d19fd7a72304cad059160b95d843913f/LoRAs/Wan22-Lightning/old) · [Admin collection including Lightning I2V](https://huggingface.co/rahul7star/wan2.2Lora/tree/b8fcf2bd8e190dc2e369b108e1dbd4836f1da7d4/wan2.2) |
 | `ace-music` | [ACE Music](https://acemusic.ai/) · [ACE Music V1 Flash model card](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash) · [Comfy-Org’s int8 checkpoint](https://huggingface.co/Comfy-Org/ACE-Music-V1-Flash) |
 
 Review the [video model licenses](../guides/video.md#models-and-licenses) and [ACE Music terms](../guides/music.md#license) before downloading the files.

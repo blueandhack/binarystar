@@ -10,7 +10,8 @@ from .base import PEER_URL, SNAP, refresh, to_peer
 # The models the page's Load and Unload buttons may switch: pollux's image, video and music models
 # (README, "Images" and "Video"; docs, "Music"), which hold up to ~53 GiB while loaded. Nothing else,
 # even signed in. A button on the other box's hub is passed on to this box's over the cable.
-CONTROL = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "qwen-image-2.1-nsfw", "ideogram-4.6", "chroma-uncanny", "minimax-h3", "minimax-h3-nsfw", "ltx-2.5", "ace-music"}
+CONTROL = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "qwen-image-2.1-nsfw", "ideogram-4.6", "chroma-uncanny", "minimax-h3", "minimax-h3-nsfw", "ltx-2.5",
+           "wan-2.2", "wan-2.2-v2v", "wan-2.2-t2v", "wan-2.2-i2v", "ace-music"}
 PENDING = {}    # model -> when its Load was pressed: "loading" before llama-swap lists it as starting
 
 

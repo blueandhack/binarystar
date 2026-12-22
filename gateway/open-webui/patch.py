@@ -204,6 +204,55 @@ edit("tools/builtin.py",
      "from open_webui.utils.videos.connections import get_requested_video_model\n",
      "from open_webui.utils.videos.connections import get_requested_video_model, get_requested_video_size\n")
 
+# A chat's explicit pick must pass the same access check as the direct API. A
+# missing model must not spend minutes generating a clip with the default.
+edit("routers/videos.py",
+     "    connection, model = await resolve_video_model(request, user, form_data.model, strict=strict)\n",
+     "    connection, model = await resolve_video_model(request, user, form_data.model, strict=strict or bool(form_data.model))\n")
+
+# Use the clip attached to this turn even if the chat model left video_urls out.
+# Keep the normal machine-file resolver for explicit video_urls. The provider
+# reads uploaded file IDs through Open WebUI's authenticated file loader.
+edit("tools/builtin.py",
+     "        videos = await video_generations(\n",
+     """        selected = get_requested_video_model(__metadata__)
+        if (selected or '').split(':')[-1].startswith('wan-2.2-v2v'):
+            message = (__metadata__ or {}).get('user_message') or {}
+            files = message.get('files', (__metadata__ or {}).get('files')) or []
+            clips = []
+            for item in files:
+                if not isinstance(item, dict):
+                    continue
+                upload = item.get('file') if isinstance(item.get('file'), dict) else {}
+                meta = item.get('meta') or upload.get('meta') or {}
+                mime = item.get('content_type') or meta.get('content_type') or ''
+                if item.get('type') == 'video' or mime.startswith('video/'):
+                    file_id = item.get('id') or upload.get('id')
+                    if file_id:
+                        clips.append(f"/api/v1/files/{file_id}/content")
+                    elif (item.get('url') or '').startswith(('/api/v1/files/', 'data:video/')):
+                        clips.append(item['url'])
+            if clips:
+                video_urls = clips
+
+        videos = await video_generations(
+""")
+edit("tools/builtin.py",
+     "                model=get_requested_video_model(__metadata__),\n",
+     "                model=selected,\n")
+edit("routers/videos.py",
+     "            for key, value in params.items():\n",
+     """            if connection['id'] in ('binarystar-wan', 'binarystar-wan-loras'):
+                clips = [form_data.video] if isinstance(form_data.video, str) else form_data.video or []
+                if len(clips) > 1:
+                    raise HTTPException(status_code=400, detail='Attach just one source video.')
+                if clips:
+                    clip = await load_url_image(clips[0], user)
+                    name, (filename, file, content_type) = get_image_file_item(clip, 'input_video')
+                    form.add_field(name, file, filename=filename, content_type=content_type)
+            for key, value in params.items():
+""")
+
 # The Pose picker (poses.py; its + menu row is brand/image-pose.js): its routes, beside the VPN's.
 shutil.copy(HERE / "poses.py", APP / "utils" / "binarystar_poses.py")
 shutil.copy(HERE / "pose-editor.html", APP / "utils" / "binarystar_pose_editor.html")   # its pose editor

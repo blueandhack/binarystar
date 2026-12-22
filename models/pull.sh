@@ -15,6 +15,9 @@
 #   ./models/pull.sh video       # MiniMax H3, video with sound (~37GB; see its license, README "Video")
 #   ./models/pull.sh video-nsfw  # full MiniMax H3 with HMNSFW V3, admins only (~22GB extra; same H3 license)
 #   ./models/pull.sh ltx         # LTX-2.5, the second video model, also with sound (~47GB down, ~38GB kept)
+#   ./models/pull.sh wan         # Wan 2.2 TI2V 5B, silent video from text or a starting picture (~13GB)
+#   ./models/pull.sh wan-v2v     # Wan 2.2 VACE-Fun A14B, video to video
+#   ./models/pull.sh wan-loras   # all Wan models and the admin-only presets
 #   ./models/pull.sh cluster     # the two-box models for Phase 3 (~340GB)
 #   ./models/pull.sh reap        # or one of them: reap (148GB) | qwen397 (190GB)
 #   ./models/pull.sh deepseek    # DeepSeek V4.1 Flash for cluster mode on hyukudan's engine (421GB, on each box)
@@ -42,7 +45,7 @@ curl_get() {  # repo file: one big file with curl (resumes after a drop), then c
   local repo="$1" file="$2" out="$dir/$1/$2" url info want_sha want_size hdr auth=()
   [[ -f "$out" ]] && { echo "    already have $file"; return 0; }
   local parent; parent="$(dirname "$file")"; [[ "$parent" == . ]] && parent=""
-  info="$(curl -fsSL "https://huggingface.co/api/models/$repo/tree/main${parent:+/$parent}" | python3 -c '
+  info="$(curl -fsSL "https://huggingface.co/api/models/$repo/tree/${3:-main}${parent:+/$parent}" | python3 -c '
 import json, sys
 f = {e["path"]: e for e in json.load(sys.stdin)}.get(sys.argv[1], {})
 print((f.get("lfs") or {}).get("oid", ""), f.get("size", ""))' "$file")" || return 1
@@ -54,7 +57,7 @@ print((f.get("lfs") or {}).get("oid", ""), f.get("size", ""))' "$file")" || retu
     printf 'Authorization: Bearer %s\n' "$(cat "$HOME/.cache/huggingface/token")" > "$hdr"
     auth=(-H "@$hdr")
   fi
-  url="https://huggingface.co/$repo/resolve/main/$file"
+  url="https://huggingface.co/$repo/resolve/${3:-main}/$file"
   mkdir -p "$(dirname "$out")"
   echo "    curl: $file ($(( want_size / 1073741824 )) GiB), resumes from $out.part"
   curl -fL "${auth[@]}" -C - --retry 20 --retry-delay 30 --retry-all-errors \
@@ -72,7 +75,7 @@ print((f.get("lfs") or {}).get("oid", ""), f.get("size", ""))' "$file")" || retu
 note_size() {  # repo pattern: record the expected size, so Grafana can show progress
   local f="$dir/.downloads/${1//\//__}.json"
   mkdir -p "$dir/.downloads"
-  curl -fsSL "https://huggingface.co/api/models/$1/tree/main?recursive=true" | python3 -c '
+  curl -fsSL "https://huggingface.co/api/models/$1/tree/${3:-main}?recursive=true" | python3 -c '
 import fnmatch, json, sys, time
 repo, pat = sys.argv[1:3]
 total = sum(e.get("size", 0) for e in json.load(sys.stdin)
@@ -100,14 +103,14 @@ PY
 fetching=()
 trap '[[ ${#fetching[@]} -gt 0 ]] && mark "${fetching[0]}" "${fetching[1]}" failed "pull.sh stopped before it finished"' EXIT
 
-get() {  # repo include-pattern; retries, since a long download over home internet can drop
+get() {  # repo include-pattern [revision]; retries, since a long download over home internet can drop
   local try log; log="$(mktemp)"
-  note_size "$1" "$2" || true
+  note_size "$1" "$2" "${3:-main}" || true
   fetching=("$1" "$2")
   export HF_HUB_DISABLE_XET="$xet_default"
   for try in 1 2 3 4 5 6; do
     echo "==> $1 ($2) attempt $try"
-    if hf download "$1" --include "$2" --local-dir "$dir/$1" 2>&1 | tee "$log"; then
+    if hf download "$1" --revision "${3:-main}" --include "$2" --local-dir "$dir/$1" 2>&1 | tee "$log"; then
       rm -f "$log"; mark "$1" "$2" done; fetching=(); return 0
     fi
     # hf refuses plain downloads of files over 50GB, and Xet (its alternative) opened ~70
@@ -115,7 +118,7 @@ get() {  # repo include-pattern; retries, since a long download over home intern
     # through curl instead; a pattern (several files) falls back to Xet.
     if grep -q "too large to be downloaded using the regular" "$log"; then
       if [[ "$2" != *[*?[]* ]]; then
-        curl_get "$1" "$2" && { rm -f "$log"; mark "$1" "$2" done; fetching=(); return 0; }
+        curl_get "$1" "$2" "${3:-main}" && { rm -f "$log"; mark "$1" "$2" done; fetching=(); return 0; }
       else
         echo "    file over 50GB in a pattern: switching to Xet"
         export HF_HUB_DISABLE_XET=0
@@ -355,6 +358,36 @@ video_nsfw() {
     [[ "$file" -ef "$dest/${file##*/}" ]] || ln -f "$file" "$dest/"
   done
 }
+# Wan 2.2 TI2V uses its own VAE and the same UMT5 encoder as the larger video models.
+wan() {
+  get QuantStack/Wan2.2-TI2V-5B-GGUF 'Wan2.2-TI2V-5B-Q8_0.gguf'
+  get QuantStack/Wan2.2-TI2V-5B-GGUF 'VAE/Wan2.2_VAE.safetensors'
+  get city96/umt5-xxl-encoder-gguf 'umt5-xxl-encoder-Q8_0.gguf'
+}
+# VACE and the two A14B models use Wan 2.1's decoder. VACE takes the text model's
+# Lightning pair. Each expert needs its own LoRA (gateway/videos.py).
+wan_v2v() {
+  local dest="$dir/binarystar/wan-2.2" file
+  get city96/umt5-xxl-encoder-gguf 'umt5-xxl-encoder-Q8_0.gguf'
+  get QuantStack/Wan2.2-T2V-A14B-GGUF 'VAE/Wan2.1_VAE.safetensors' 73eafba53a1a8f29254e4c77f92e74ea27d7cd6f
+  get QuantStack/Wan2.2-VACE-Fun-A14B-GGUF '*-Q4_K_M.gguf' 93b339260b1d819e2c171dd7ca9e66a761d4a84d
+  get Kijai/WanVideo_comfy 'LoRAs/Wan22-Lightning/old/Wan2.2-Lightning_T2V-v1.1-A14B-4steps-lora_*_fp16.safetensors' 8260d429d19fd7a72304cad059160b95d843913f
+  mkdir -p "$dest"
+  for file in "$dir"/Kijai/WanVideo_comfy/LoRAs/Wan22-Lightning/old/Wan2.2-Lightning_T2V-v1.1-A14B-4steps-lora_*_fp16.safetensors; do
+    [[ "$file" -ef "$dest/${file##*/}" ]] || ln -f "$file" "$dest/"
+  done
+}
+wan_loras() {
+  local dest="$dir/binarystar/wan-2.2" file
+  wan
+  wan_v2v
+  get QuantStack/Wan2.2-T2V-A14B-GGUF '*-Q4_K_M.gguf' 73eafba53a1a8f29254e4c77f92e74ea27d7cd6f
+  get QuantStack/Wan2.2-I2V-A14B-GGUF '*-Q4_K_M.gguf' 6c6717459277b9cd1f72579d78a0fd62a79e57dc
+  get rahul7star/wan2.2Lora 'wan2.2/*.safetensors' b8fcf2bd8e190dc2e369b108e1dbd4836f1da7d4
+  for file in "$dir"/rahul7star/wan2.2Lora/wan2.2/*.safetensors; do
+    [[ "$file" -ef "$dest/${file##*/}" ]] || ln -f "$file" "$dest/"
+  done
+}
 # The second video model: LTX-2.5 Distilled (Lightricks), 8 steps, with sound, from unsloth's copy (not
 # gated; Lightricks' own repo is). Its text encoder is LTX's Gemma 4 12B with the text projection built in,
 # converted here to Q8_0 (as sd-server's docs do), and its decoders are the "conv" video one and audio.
@@ -425,6 +458,9 @@ case "${1:-}" in
   video)   video ;;
   video-nsfw) video_nsfw ;;
   ltx)     ltx ;;
+  wan)     wan ;;
+  wan-v2v) wan_v2v ;;
+  wan-loras) wan_loras ;;
   cluster) reap; qwen397 ;;
   reap)    reap ;;
   qwen397) qwen397 ;;
@@ -433,6 +469,6 @@ case "${1:-}" in
   loom-qwen4) qwen4_loom ;;
   halogen) halogen_qwen4; halogen_flash ;;
   note)    note_size "$2" "$3"; exit ;;   # record a download's size without fetching it
-  *) sed -n '2,24p' "$0"; exit 1 ;;
+  *) sed -n '4,/^#$/p' "$0"; exit 1 ;;
 esac
 df -h "$dir"

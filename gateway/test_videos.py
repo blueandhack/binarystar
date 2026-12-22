@@ -1,6 +1,7 @@
 """Run with python3 -m unittest discover -s gateway. Only the encoding test needs ffmpeg."""
 import base64
 import json
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -44,6 +45,7 @@ class VideoJobs(unittest.TestCase):
             ("minimax-h3", "640x352", 30, 10, 240),
             ("minimax-h3", "864x480", 30, 5, 120),
             ("ltx-2.5", "480x480", 30, 10, 241),
+            ("wan-2.2", "480x480", 30, 5, 121),
             (H3, "480x480", None, 5, 120),
             (H3, "640x352", 60, 30, 124),
         ]:
@@ -52,6 +54,68 @@ class VideoJobs(unittest.TestCase):
             body = self.requests[-1][1]
             self.assertEqual(body["video_frames"], frames)
             self.assertEqual("lora" in body, model == H3)
+
+    def test_wan_input_is_required_and_never_silently_dropped(self):
+        for model, params in [
+            (videos.VIDEO, {}), (videos.IMAGE, {}), (videos.TEXT, {"input_reference": b"image"}),
+            (videos.VIDEO, {"input_reference": b"image", "input_video": b"clip"}),
+            (videos.WAN, {"input_video": b"clip"}), (videos.WAN, {"prompt": "<lora:other:1>"}),
+        ]:
+            code, _ = videos.create({"model": model, "prompt": "waves", **params})
+            self.assertEqual(code, 400)
+        self.assertFalse(self.requests)
+
+    def test_wan_model_and_grants(self):
+        page = runpy.run_path(str(Path(__file__).with_name("webui-models.py")))
+        connections = {c["id"]: c["config"] for c in page["VIDEO_CONNECTIONS"]}
+        self.assertEqual(set(connections["binarystar-wan"]["model_ids"]), {videos.WAN, videos.VIDEO})
+        self.assertEqual(set(connections["binarystar-wan-loras"]["model_ids"]), set(videos.WAN_ADMIN))
+        for config in connections.values():
+            if config["access_grants"]:
+                self.assertTrue(set(config["model_ids"]).isdisjoint(videos.WAN_ADMIN))
+        for model in videos.WAN_ADMIN:
+            self.assertIn(videos.MODELS[model]["engine"], page["IMAGE_MODELS"])
+        self.start(model=videos.WAN, input_reference=b"image", lora=[{"path": "other"}])
+        engine, body = self.requests[0]
+        self.assertEqual(engine, videos.WAN)
+        self.assertIn("init_image", body)
+        self.assertNotIn("lora", body)
+
+    @patch.object(videos, "control_frames", return_value=["frame"] * 33)
+    def test_vace_preset_and_job_use_the_same_engine(self, decode):
+        model = "wan-2.2-v2v-body"
+        job = self.start(model=model, size="480x480", seconds=30, input_video=b"movie")
+        decode.assert_called_once_with(b"movie", 480, 480, 5)
+        engine, body = self.requests[0]
+        self.assertEqual(engine, videos.VIDEO)
+        self.assertEqual((body["fps"], body["video_frames"], job["seconds"]), (16, 33, "2"))
+        self.assertEqual(body["control_frames"], decode.return_value)
+        self.assertNotIn("init_image", body)
+        self.assertEqual([a["is_high_noise"] for a in body["lora"]], [True, False] * 2)
+        self.assertIn("Lightning_T2V", body["lora"][0]["path"])
+        self.assertIn("Body Shots - LOW", body["lora"][-1]["path"])
+        _, done = videos.check(job["id"])
+        self.assertEqual((done["model"], done["status"]), (model, "completed"))
+        videos.loaded.assert_called_once_with(videos.VIDEO)
+        videos.sd.assert_called_with(videos.VIDEO, "/sdcpp/v1/jobs/job_1")
+
+    def test_wan_experts(self):
+        self.start(model="wan-2.2-i2v", input_reference=b"frame")
+        self.start(model="wan-2.2-t2v-nsfw")
+        self.start(model="wan-2.2-t2v-innie")
+        image, high, low = [body["lora"] for _, body in self.requests]
+        self.assertEqual(len(image), 2)
+        self.assertTrue(all("Lightning_I2V" in a["path"] for a in image))
+        self.assertEqual((len(high), len(low)), (3, 3))
+        self.assertTrue(high[-1]["is_high_noise"])
+        self.assertFalse(low[-1]["is_high_noise"])
+
+    def test_wan_progress_across_experts(self):
+        job = self.start(model=videos.TEXT)
+        for stage, n, expected in (("sampling", 1, 1), ("loading", 100, 2), ("sampling", 1, 3)):
+            self.result = {"status": "generating", "progress": {"stage": stage, "completed": n}}
+            _, status = videos.check(job["id"])
+            self.assertEqual((status["step"], status["steps"]), (expected, 4))
 
     def test_continuation(self):
         job = self.start(model=H3, seconds="30", input_reference=b"start")
@@ -106,6 +170,22 @@ class VideoJobs(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg and ffprobe")
 class Encoding(unittest.TestCase):
+    def test_video_to_video(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = Path(d) / "source.mp4", Path(d) / "out.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=128x96:r=24",
+                            "-t", "2", "-an", "-c:v", "libx264", src], check=True)
+            frames = videos.control_frames(src.read_bytes(), 96, 96, 1)
+            self.assertEqual(len(frames), 17)
+            self.assertGreater(len(set(frames)), 10)
+            self.assertEqual(frames[-1], frames[-2])
+            self.assertTrue(frames[0].startswith("data:image/jpeg;base64,"))
+            dst.write_bytes(videos.to_mp4([src.read_bytes()], [1], silent=True))
+            streams = json.loads(subprocess.check_output(
+                ["ffprobe", "-v", "error", "-of", "json", "-show_streams", dst]))["streams"]
+            self.assertEqual([s["codec_name"] for s in streams], ["h264"])
+            self.assertEqual(float(streams[0]["duration"]), 1)
+
     def test_duration(self):
         with tempfile.TemporaryDirectory() as d:
             avi, mp4 = Path(d) / "test.avi", Path(d) / "out.mp4"

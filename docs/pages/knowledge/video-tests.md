@@ -34,7 +34,20 @@ At 768x512 it still hangs unless the tiles are 2 frames (`--extra-tiling-args te
 
 Wan 2.2 TI2V 5B (Alibaba, Apache 2.0) has no sound, needs 20 steps with guidance (two passes each), and was slower than H3: 430 s at 640x352, where the fox only showed in a corner for the last second; at its own 1280x704 it sampled for 35 minutes and then hung the GPU in decoding.
 
-Its files are kept on the NAS only (`QuantStack/Wan2.2-TI2V-5B-GGUF` and `city96/umt5-xxl-encoder-gguf`; `./models/nas.sh pull` brings one back). Kandinsky 6 Video is not in this `sd-server` build (only Kandinsky's image upscaler is).
+Kandinsky 6 Video is not in this `sd-server` build (only Kandinsky's image upscaler is).
+
+## Wan 2.2 on pollux
+
+On 2026-12-22, each Wan engine ran alone beside the always-on models in an isolated copy of pollux’s serving image. The [Video menu](../guides/video.md#wan-22) limits Wan to five seconds and five shapes. The largest by area is 480x480. All four runs below used that size, temporal tiling and a cold load. The times include loading and decoding. Memory is the peak rise in `mem_info_gtt_used`.
+
+| Input and model | Frames | Time | Peak GiB | Reserved GiB |
+| --- | ---: | ---: | ---: | ---: |
+| Starting image, TI2V 5B Q8_0 | 121 | 317 s | 29.50 | 31 |
+| Source clip, VACE-Fun A14B Q4_K_M | 81 | 300 s | 42.55 | 45 |
+| Text, T2V A14B Q4_K_M | 81 | 217 s | 38.76 | 41 |
+| Starting image, I2V A14B Q4_K_M | 81 | 244 s | 38.86 | 41 |
+
+The VACE input was a five-second MP4 with a moving square. The gateway supplied 80 different frames and repeated the last frame once. The engine logged 81 control frames. Each 14B run applied both Lightning files (1,200 of 1,200 tensors per expert). The pool leaves an extra GiB above the rounded peak for a 5B adapter and two for a 14B pair. These runs did not measure the effect of each optional preset.
 
 ## LTX-2.5
 

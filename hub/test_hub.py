@@ -321,8 +321,9 @@ class PassedOn(unittest.TestCase):
         self.assertEqual(find("SNAP")["peer"]["box"], "pollux")       # the other box's row, read again at once
         self.setUp()
         self.check(find("px_api")("add", "example.com"), "/api/private-exit", {"action": "add", "site": "example.com"})
-        self.setUp()
-        self.check(find("control")("load", "ltx-2.5"), "/api/model", {"action": "load", "model": "ltx-2.5"})
+        for model in ("ltx-2.5", "wan-2.2", "wan-2.2-v2v", "wan-2.2-t2v", "wan-2.2-i2v"):
+            self.setUp()
+            self.check(find("control")("load", model), "/api/model", {"action": "load", "model": model})
         self.setUp()
         self.check(find("upgrade")("pollux", "rebuild:x"), "/api/upgrade", {"box": "pollux", "id": "rebuild:x"}, 400)
         self.setUp()

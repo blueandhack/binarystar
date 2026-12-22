@@ -3,9 +3,9 @@
 
 Open WebUI's video button (+ -> Video) speaks OpenAI's video API: create a job with POST /v1/videos,
 check GET /v1/videos/{id} until it is done, then download GET /v1/videos/{id}/content. pollux's model
-server runs MiniMax H3 Flash, full H3 with HMNSFW V3, and LTX-2.5 with sd-server (llm/config/pollux.yaml,
+server runs MiniMax H3 Flash, full H3 with HMNSFW V3, LTX-2.5 and Wan 2.2 with sd-server (llm/config/pollux.yaml,
 README "Video"). sd-server has its own job API (/sdcpp/v1/vid_gen) and makes
-AVI with uncompressed sound. This turns one into the other and makes the AVI an MP4 that browsers
+AVI with uncompressed sound (silent on Wan). This turns one into the other and makes the AVI an MP4 that browsers
 play, with the sound evened out (H3 makes quiet scenes very quiet and loud ones clip).
 
 Runs as "videos" in gateway/compose.yaml, reached only by Open WebUI (no published port). Standard
@@ -25,6 +25,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 LLM = os.environ.get("LLM_URL", "http://host.docker.internal:8080").rstrip("/")
 PORT = int(os.environ.get("PORT", "8000"))
@@ -52,6 +53,61 @@ DEFAULT_MODEL = "minimax-h3"
 DEFAULT_SIZE, DEFAULT_SECONDS = (640, 352), 5
 MAX_SECONDS, MAX_SECONDS_LARGE = 10, 5
 FPS = 24
+
+# Wan 2.2: the 5B checkpoint accepts text or a first frame. A14B has separate
+# checkpoints for text, a first frame and a control video, each with two experts.
+WAN = "wan-2.2"
+TEXT, IMAGE, VIDEO = (f"{WAN}-{mode}" for mode in ("t2v", "i2v", "v2v"))
+WAN_SIZES = {(640, 352), (352, 640), (480, 480), (576, 384), (384, 576)}
+WAN_ADMIN = {}
+
+
+def adapters(high=None, low=None):
+    return [{"path": name + ".safetensors", "multiplier": 1.0, "is_high_noise": stage}
+            for name, stage in ((high, True), (low, False)) if name]
+
+
+def wan_model(model, engine, label=None, extra=()):
+    fps = 24 if engine == WAN else 16
+    config = {"engine": engine, "max_area": SMALL_AREA, "max_seconds": 5,
+              "fps": fps, "frames": lambda s: s * fps + 1}
+    if engine != WAN:
+        variant = "I2V" if engine == IMAGE else "T2V-v1.1"
+        stem = f"Wan2.2-Lightning_{variant}-A14B-4steps-lora_"
+        config["lora"] = adapters(stem + "HIGH_fp16", stem + "LOW_fp16")
+    if extra:
+        config.setdefault("lora", []).extend(extra)
+    MODELS[model] = config
+    if label:
+        WAN_ADMIN[model] = f"Wan 2.2 {'5B' if engine == WAN else '14B'} · {label}"
+
+
+wan_model(WAN, WAN)
+wan_model(VIDEO, VIDEO)
+wan_model(TEXT, TEXT, "Text · Lightning")
+wan_model(IMAGE, IMAGE, "Image · Lightning")
+wan_model(WAN + "-cowgirl", WAN, "Cowgirl", adapters(low="c0wg1rl.2_wan22"))
+wan_model(WAN + "-oral", WAN, "Oral", adapters(low="wan2.2_bl0wj0b"))
+wan_model(IMAGE + "-oral", IMAGE, "Image · Oral insertion",
+          adapters("wan2.2-i2v-high-oral-insertion-v1.0", "wan2.2-i2v-low-oral-insertion-v1.0"))
+
+
+def wan_pair(slug, name, high=None, low=None):
+    # VACE-Fun extends the 14B text backbone. Keep text and video inputs
+    # separate so a missing attachment never starts a text-only render.
+    for engine, kind in ((VIDEO, "Video"), (TEXT, "Text")):
+        wan_model(f"{engine}-{slug}", engine, f"{kind} · {name}", adapters(high, low))
+
+
+wan_pair("nsfw", "NSFW", high="NSFW-22-H-e8")
+wan_pair("innie", "Innie", low="Wan2.2-T2V-INNIE-LOW")
+wan_pair("cumshot", "Cumshot", "wan2.2_highnoise_cumshot_v.1.0", "wan2.2_lownoise_cumshot_v1.0")
+for slug, name in (("body", "Body Shots"), ("body-v2", "Body Shots v2"), ("doggy", "Doggy Style"),
+                   ("hand", "Hand in Panties"), ("orgasm", "Orgasm")):
+    version = " v2" if slug == "body-v2" else ""
+    stem = f"Wan2.2{version} - T2V - {name.removesuffix(' v2')} "
+    # The high-noise filename in this pair has two spaces before the dash.
+    wan_pair(slug, name, stem + (" " if slug == "doggy" else "") + "- HIGH 14B", stem + "- LOW 14B")
 
 JOBS = {}         # our id -> {"sd": sd-server job id, "created", "seconds", "size", "mp4", "error"}
 LOCK = threading.Lock()
@@ -125,7 +181,31 @@ def next_frame(avi, seconds):
     return "data:image/png;base64," + base64.b64encode(png).decode()
 
 
-def to_mp4(clips, lengths):
+def control_frames(source, w, h, seconds):
+    """Sample a bounded sequence for VACE. Keep seekable MP4 input and JPEGs on tmpfs."""
+    if not isinstance(source, bytes) or not source or len(source) > 50 * 1024 * 1024:
+        raise ValueError("Attach one video up to 50 MiB for Wan 2.2 video to video.")
+    with tempfile.TemporaryDirectory() as d:
+        src = Path(d) / "input"
+        src.write_bytes(source)
+        try:
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "file",
+                            "-format_whitelist", "mov,matroska,webm,avi", "-i", str(src), "-map", "0:V:0",
+                            "-vf", f"fps=16,scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}",
+                            "-frames:v", str(seconds * 16), "-q:v", "3", f"{d}/%03d.jpg"],
+                           check=True, timeout=60)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
+            raise ValueError("Cannot read the video. Attach an MP4, MOV, WebM or AVI clip.") from e
+        frames = ["data:image/jpeg;base64," + base64.b64encode(f.read_bytes()).decode()
+                  for f in sorted(Path(d).glob("*.jpg"))]
+    if len(frames) < 2:
+        raise ValueError("Attach a video with at least two frames.")
+    # Wan takes 4n+1 frames. Hold the last frame for the fractional second.
+    count = math.ceil(len(frames) / 16) * 16 + 1
+    return frames + [frames[-1]] * (count - len(frames))
+
+
+def to_mp4(clips, lengths, silent=False):
     """Join H3 clips on exact frame boundaries and smooth the sound across each cut."""
     with tempfile.TemporaryDirectory() as d:
         dst = os.path.join(d, "out.mp4")
@@ -147,6 +227,8 @@ def to_mp4(clips, lengths):
             filters.append("".join(f"[a{i}]" for i in range(count)) +
                            f"acrossfade=n={count}:d=0.1,{normalize}[a]")
             inputs.extend(["-filter_complex", ";".join(filters), "-map", "[v]", "-map", "[a]"])
+        elif silent:
+            inputs.extend(["-an", "-t", str(lengths[0])])
         else:
             inputs.extend(["-af", normalize])
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *inputs,
@@ -182,25 +264,45 @@ def create(form):
         return 400, {"error": {"message": "prompt is required"}}
     model = str(form.get("model") or DEFAULT_MODEL)
     if model not in MODELS:
-        return 400, {"error": {"message": f"unknown video model {model}; this offers {', '.join(MODELS)}"}}
+        return 400, {"error": {"message": f"unknown video model {model}"}}
     config = MODELS[model]
+    engine = config.get("engine", model)
+    image = form.get("input_reference")
+    source = form.get("input_video")
+    if engine.startswith(WAN) and "<lora:" in prompt.lower():
+        return 400, {"error": {"message": "Choose the adapter in the Video menu."}}
+    if source and engine != VIDEO:
+        return 400, {"error": {"message": "Choose Wan 2.2 video to video to use a source clip."}}
+    if engine == IMAGE and not (isinstance(image, bytes) and image):
+        return 400, {"error": {"message": "Attach a starting image for this Wan 2.2 model."}}
+    if image and engine in (TEXT, VIDEO):
+        return 400, {"error": {"message": "This Wan 2.2 model does not take a starting image."}}
     w, h = size_of(form.get("size"), config["max_area"])
+    if engine.startswith(WAN) and (w, h) not in WAN_SIZES:
+        w, h = DEFAULT_SIZE
     seconds = seconds_of(form.get("seconds"), (w, h), config.get("max_seconds", MAX_SECONDS))
+    if engine == VIDEO:
+        try:
+            frames = control_frames(source, w, h, seconds)
+        except ValueError as e:
+            return 400, {"error": {"message": str(e)}}
+        seconds = (len(frames) - 1) // 16
     lengths = clip_lengths(seconds, config.get("clip_seconds", seconds))
     body = {"prompt": prompt, "width": w, "height": h, "video_frames": config["frames"](lengths[0]),
-            "fps": FPS, "seed": -1, "output_format": "avi"}
+            "fps": config.get("fps", FPS), "seed": -1, "output_format": "avi"}
+    if engine == VIDEO:
+        body.update(control_frames=frames, vace_strength=1.0)
     if len(lengths) > 1:
         body["video_frames"] += OVERHANG
     if "lora" in config:
         body["lora"] = config["lora"]
-    image = form.get("input_reference")
     if isinstance(image, (bytes, bytearray)) and image:     # a starting picture: image to video
         body["init_image"] = f"data:{form.get('input_reference_type') or 'image/png'};base64," + \
             base64.b64encode(image).decode()
-    job = sd(model, "/sdcpp/v1/vid_gen", body, timeout=300)  # waits while llama-swap loads the model
+    job = sd(engine, "/sdcpp/v1/vid_gen", body, timeout=300)  # waits while llama-swap loads the model
     vid = "video_" + job["id"].removeprefix("job_")
     with LOCK:
-        JOBS[vid] = {"sd": job["id"], "model": model, "created": int(time.time()), "seconds": seconds,
+        JOBS[vid] = {"sd": job["id"], "model": model, "engine": engine, "created": int(time.time()), "seconds": seconds,
                      "lengths": lengths, "clips": [], "body": body if len(lengths) > 1 else None,
                      "lock": threading.Lock(), "last": time.monotonic(),
                      "size": f"{w}x{h}", "mp4": None, "error": None}
@@ -241,11 +343,11 @@ def poll_clip(vid, j):
     if j["error"]:
         return 200, describe(vid, "failed", 100, j["error"])
     index, count = len(j["clips"]), len(j["lengths"])
-    if not loaded(j["model"]):
+    if not loaded(j["engine"]):
         j["error"] = (f"{j['model']} was unloaded before the video was done: another video or picture "
                       "model took its place on pollux. Make one video at a time.")
         return 200, describe(vid, "failed", 100, j["error"])
-    job = sd(j["model"], f"/sdcpp/v1/jobs/{j['sd']}")
+    job = sd(j["engine"], f"/sdcpp/v1/jobs/{j['sd']}")
     status = job.get("status")
     if status == "completed":
         try:
@@ -255,9 +357,9 @@ def poll_clip(vid, j):
                 body = j["body"]
                 body["init_image"] = next_frame(avi, j["lengths"][index])
                 body["video_frames"] = j["lengths"][index + 1] * FPS + OVERHANG
-                j["sd"] = sd(j["model"], "/sdcpp/v1/vid_gen", body, timeout=300)["id"]
+                j["sd"] = sd(j["engine"], "/sdcpp/v1/vid_gen", body, timeout=300)["id"]
                 return clip_progress(vid, index + 1, count, 0)
-            j["mp4"] = to_mp4(j["clips"], j["lengths"])
+            j["mp4"] = to_mp4(j["clips"], j["lengths"], silent=j["engine"].startswith(WAN))
             return 200, describe(vid, "completed", 100)
         except Exception as e:
             j["error"] = f"could not process video clip {index + 1} of {count}: {e}"
@@ -269,6 +371,15 @@ def poll_clip(vid, j):
     # Progress: sampling is most of the time; count it as 0-90%, and the decoding after it as the rest.
     p = job.get("progress") or {}
     stage, done, total = p.get("stage"), p.get("completed"), p.get("total")
+    # A14B reports two two-step samplers, with the low-noise model loading
+    # between them. Keep the first two steps when that second sampler starts.
+    if j["engine"] in (VIDEO, IMAGE, TEXT):
+        if stage == "loading" and j.get("sampled"):
+            j["second_expert"] = True
+            stage, done = "sampling", 0
+        if stage == "sampling":
+            j["sampled"] = True
+            done, total = (done or 0) + (2 if j.get("second_expert") else 0), 4
     if count > 1:
         # Keep the chat's time estimate running across the intermediate decodes and loads.
         if stage not in ("vae_decode", "audio_decode", "encoding"):

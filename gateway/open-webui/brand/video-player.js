@@ -26,7 +26,6 @@
 (() => {
   const TOUCH = matchMedia('(pointer: coarse)').matches;
   const B = TOUCH ? 44 : 30;                        // button height
-  const FPS = 24;                                   // LTX-2.5 and H3 both make 24 frames a second
   const RATES = [1, 0.5, 0.25, 2];
   const T = (en, hans, hant) => (window.bstarT ? window.bstarT(en, hans, hant) : en);   // lang.js
   const SHAPES = 'bstar-video-shapes';
@@ -322,7 +321,7 @@ div:has(>video.bvp-src){flex:1 1 100%;min-width:0}
       if (dragging && v.fastSeek) v.fastSeek(t); else v.currentTime = t;
       paint();
     };
-    const frame = n => { v.pause(); seek((v.currentTime || 0) + n / FPS); };
+    const frame = n => { v.pause(); seek((v.currentTime || 0) + n / (made.startsWith('Wan 2.2 14B') ? 16 : 24)); };
     const isFull = () => (document.fullscreenElement || document.webkitFullscreenElement) === root;
     function full() {
       if (isFull()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
