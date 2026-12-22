@@ -61,7 +61,7 @@ It checks every 30 s for up to 30 minutes, and the row says `waiting…` meanwhi
 
 If not, it **rolls back**: the old image under its tag, or the old files and `.env` lines (kept in `/var/lib/bstar-upgrades/backup/`), and the same `make` targets. The row then says why. Each box keeps a read-only copy of the repo's history from the public GitHub repo (`/var/lib/bstar-upgrades/repo.git`) to tell committed versions from local edits; `~/binarystar` stays a plain copy.
 
-`./host/upgrades.py` prints the list with every reason; `journalctl -u bstar-upgrades` shows each run.
+`./host/upgrades.py` prints the list with every reason; `journalctl -u bstar-upgrades` shows each run. Its offline tests (`host/test_upgrades.py`, run by `make test`) cover the verdicts, Renovate's dashboard, the merged changes a box lacks (on a scratch git repository) and the Deploy and Upgrade runs with their rollback. Docker, systemctl and make are fakes there.
 
 ## The GitHub token for Approve
 

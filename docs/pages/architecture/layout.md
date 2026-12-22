@@ -21,6 +21,7 @@ description: "Find the code and configuration for llama-swap, LiteLLM, Open WebU
 | `host/zram.sh` | Swap in compressed RAM (zram) instead of a swap file on disk | both |
 | `host/updates.py` | Hourly check for Ubuntu, firmware and image updates and version drift, weekly Trivy vulnerability scan; Grafana and the hub show the results (`make updates`) | both |
 | `host/upgrades.py` | The hub's Upgrades list: every upgrade waiting (newer image builds, Renovate's version updates, merged changes not deployed), a verdict from the release notes and the local helper model, and the Upgrade and Deploy buttons, which roll back by themselves (`make upgrades`) | both |
+| `host/test_upgrades.py` | `host/upgrades.py`'s offline tests (`make test`) | both |
 | `host/autoupdate.py` | [Nightly Docker and Tailscale updates](../operations/updates.md#docker-and-tailscale) when both hosts are idle | both |
 | `host/vpn.py` | [VPN switching and tunnel rotation](../guides/vpn.md) for chat tools | pollux |
 | `host/cluster.py` | The hub's Cluster row: [DeepSeek cluster mode](../start/cluster.md#deepseek-v41-flash) on or off, and the boxes' own models after a reboot | both |

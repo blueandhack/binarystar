@@ -96,6 +96,14 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
 in the running container, import the package with `ASSISTANT_DATA` set to a scratch folder, not by patching
 `home()` in one module: each module has its own copy of the names it imports.
 
+## Tests
+
+`make test` runs the offline tests: the Assistant's (on pollux), the hub's and `host/upgrades.py`'s. On a Mac, run
+the lines of the Makefile's `test` target from `~/binarystar`. They also run on the boxes, beside the real
+llama-swap, hubs and Docker. So a test must never reach anything real: fake the network (refuse every URL you don't
+fake) and the commands (docker, systemctl, make), and use scratch folders. A new feature's tests go in the
+same files. The hub's guide ([Changing it](docs/pages/guides/hub.md#changing-it)) says where a new button goes.
+
 ## Model capabilities
 
 Each model's `capabilities` in `llm/config/castor.yaml` and `pollux.yaml` (`context`, `in`, `tools`)

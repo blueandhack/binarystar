@@ -50,3 +50,20 @@ On a large screen (1800 px and wider) the page widens to 1760 px (2200 px from 2
 ## Services
 
 The hub combines live readings with [Prometheus on pollux](../operations/monitoring.md). Run [`make memory`](../operations/status.md#what-each-model-and-service-costs-in-memory) on each box for container details and network activity. The hub on pollux also exposes [read-only chat tools](chat.md#lab-tools) at `/mcp`. A bar at the top switches between this status page and the Models page (`/models/`, see [Getting more models](models.md)), which the hub serves too, and both ask for the box's password (see [Signing in](../architecture/access.md#signing-in)). The hub (`hub/`, a package; its page in `hub/page/`) runs on port 80 on both boxes and starts with `make up`; `make hub` restarts it.
+
+## Changing it
+
+The hub is the package `hub/`, run as `python3 -m hub`. Its `__init__.py` lists the modules in layers: `base` (this box and the other, the snapshot, `to_peer()`), `signin`, `live`, then one module per feature with its button (`models`, `vpn`, `assistant`, `cluster`, `upgrades`), then `prom`, `box` (this box's facts and the status the page draws), `mcp`, `pages` and `server`. A module imports only from the layers above it.
+
+The page itself is `hub/page/`: `hub.html` with its style (`hub.css`) and script (`hub.js`), which the hub inlines when it starts, so the page still comes in one request with the status already in it. `login.html` is the sign-in page.
+
+To add a button:
+
+1. Write its function in its feature's module. When the other box has the thing it changes, pass the click on with `to_peer()`. After a change on this box, call `refresh()` so the page's next status shows it.
+2. Add a line to `BUTTONS` in `server.py`.
+3. Add a test in `hub/test_hub.py`.
+
+`make test` runs the hub's tests (on a Mac: `python3 -m unittest hub.test_hub` from `~/binarystar`). They start the hub's server on a free port, with a fake hub for the other box, and refuse every other URL, so they never touch a box's real services even when run on one.
+
+To deploy, copy the folder (`git archive HEAD hub | ssh castor 'cd ~/binarystar && tar -xf -'`, then the same for pollux), then run `make hub` on each box.
+
