@@ -1,4 +1,4 @@
-# The hub (hub/hub.py): one page on port 80 listing every service, with live status.
+# The hub (hub/, a package run as python3 -m hub): one page on port 80 listing every service, with live status.
 # Runs on both boxes: http://castor.local and http://pollux.local. Started by make up.
 services:
   hub:
@@ -6,7 +6,8 @@ services:
     container_name: hub
     restart: unless-stopped
     network_mode: host               # port 80, and the other box's hub over the private link
-    command: ["python3", "-u", "/app/hub.py"]
+    command: ["python3", "-u", "-m", "hub"]
+    working_dir: /app
     environment:
       BOX: ${NODE}
       PEER: ${HUB_PEER}
@@ -17,9 +18,8 @@ services:
       # Empty: nobody can sign in.
       HUB_PASSWORD_HASH: ${HUB_PASSWORD_HASH:-}
     volumes:
-      - ./hub.py:/app/hub.py:ro
-      - ./page:/app/page:ro               # the page: html, css, js and the sign-in page
-      - ../assets/logo/favicon.svg:/assets/logo/favicon.svg:ro
+      - .:/app/hub:ro                    # the hub: a package (hub/__init__.py), and its page in hub/page/
+      - ../assets/logo/favicon.svg:/app/assets/logo/favicon.svg:ro
       - ${MODELS_DIR}:/host-models:ro
       - ../ops/textfile:/textfile:ro     # host/updates.py's findings, for the Updates line
       # The VPN switch: the hub writes on or off, host/vpn.py applies it. Also hub-key, which Open

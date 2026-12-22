@@ -160,7 +160,7 @@ hub:           ## (re)start the hub page on port 80
 	$(HUB) up -d --force-recreate
 
 password:      ## set the password for this box's hub and Models page (asks for it), then restart the hub
-	@python3 hub/hub.py password
+	@python3 -m hub password
 	$(HUB) up -d --force-recreate
 
 fetcher:       ## (re)start the model fetcher (the Models page, served by the hub at /models/)

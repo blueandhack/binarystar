@@ -4,7 +4,7 @@
 #
 # It carries only the sites on its list, gateway/state/private-exit/sites: the chat page's models add a
 # site there when it walls them off, or before signing in or ordering (the hub's use_private_exit tool,
-# hub/hub.py), and the hub's Private exit row shows and edits it. Each tool's network (vpn-net.sh) looks
+# hub/vpn.py), and the hub's Private exit row shows and edits it. Each tool's network (vpn-net.sh) looks
 # those sites' names up through this tunnel and sends every new connection to their addresses through
 # it, from search, page reading and the models' terminal and browser alike, so a site always sees the
 # one address. Everything else keeps the rotating NordVPN tunnels. It never moves (host/vpn.py leaves

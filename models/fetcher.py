@@ -11,7 +11,7 @@ it to the NAS, and can add it to the box's llama-swap config.
 
 Runs on both boxes ("fetcher" in models/compose.yaml). Either box's page shows both: requests
 for the other box go to its fetcher over the private link. People open it through the hub, at
-http://<box>/models/, which asks for the hub's password and passes each request on (hub/hub.py).
+http://<box>/models/, which asks for the hub's password and passes each request on (hub/server.py).
 So :8090 itself answers only this box (the hub) and the other box's fetcher over the link; a browser
 that opens it directly is sent to /models/ on the hub.
 
@@ -929,7 +929,7 @@ html{-webkit-font-smoothing:antialiased;scrollbar-gutter:stable;background:var(-
 body{margin:0;background:var(--paper);color:var(--ink2);font:14.5px/1.55 var(--grot);font-variant-numeric:tabular-nums}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.55;
  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .07 0 0 0 0 .07 0 0 0 0 .06 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
-/* The page's width, the same as the hub's (hub/hub.py), so the bar and the columns line up on both:
+/* The page's width, the same as the hub's (hub/page/hub.css), so the bar and the columns line up on both:
    1320 px; 1760 px on a large screen, where the sections go in two columns; 2200 px on a very wide one. */
 :root{--page:1320px}@media(min-width:1800px){:root{--page:1760px}}@media(min-width:2400px){:root{--page:2200px}}
 main{position:relative;max-width:var(--page);margin:0 auto;padding:30px 36px 80px}
@@ -939,7 +939,7 @@ main{position:relative;max-width:var(--page);margin:0 auto;padding:30px 36px 80p
 #s-dl{order:1}#guide{order:2}#s-lib{order:3}#s-jobs{order:4}#s-boxes{order:5}
 @media(min-width:1800px){.flow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 56px;align-items:start}
  .flow>.ca,.flow>.cb{display:block;min-width:0}}
-/* The bar shared with the hub (hub/hub.py), which serves this page at /models/. Full width, its
+/* The bar shared with the hub (hub/page/hub.css), which serves this page at /models/. Full width, its
    links at the same place on both pages (the hub's column is wider). */
 .bar{position:relative;z-index:2;border-bottom:1px solid var(--hair)}
 .bar>div{display:flex;align-items:stretch;gap:24px;height:40px;max-width:var(--page);margin:0 auto;padding:0 36px}
@@ -1120,7 +1120,7 @@ button.copy:hover{color:var(--ink);background:none;border-bottom-color:var(--ink
 ul.gnotes{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:13.5px;max-width:86ch}ul.gnotes li{margin:0 0 6px}
 
 /* The header mark plays the start of the intro (assets/logo/animated/intro-on-light.svg): pollux and castor orbit and lock into the Eclipse, once.
-   Then the script after it swaps in a still drawing of the last frame, as on the hub (see hub.py). */
+   Then the script after it swaps in a still drawing of the last frame, as on the hub (see hub/page/hub.js). */
 /* The logo's intro, the same as assets/logo/animated: pollux's disc fades in, castor's ring draws round
    it from 12 o'clock, then slides right into place, its mask cutting the disc as it goes. 1.65 s, inside
    the mark's own box, once per tab (the bar's links don't replay it), and not at all with reduced motion. */

@@ -15,7 +15,7 @@ models are hidden from the chat menu; apps still reach them through the API.
 It also turns on web search through the searxng container (gateway/compose.yaml), unless a search
 engine was already chosen in the admin page (Admin -> Settings -> Web Search), marks which models
 read images, sets when each model's long chats are summarised (context compaction), and connects
-the hub's lab tools (hub/hub.py, /mcp) to every chat model, and connects the image models on pollux
+the hub's lab tools (hub/mcp.py, /mcp) to every chat model, and connects the image models on pollux
 (llm/config/pollux.yaml, "Images") to the chat page's image buttons, connects MiniMax H3 (through
 gateway/videos.py) to its video button, adds the blind comparison model (ARENA), and installs the
 buttons under each reply (ACTIONS): "Clear temporary files" (gateway/open-webui/clear_button.py;
@@ -59,7 +59,7 @@ TAGS = {"qwen4-35b-a3b": "Everyday", "qwen4-35b-thinkingcap": "Everyday", "qwen3
         "qwen4-35b": "No refusals", "qwen3.8-flash-next-uncensored": "No refusals", "qwen4-35b-pollux": "No refusals",
         "qwen4-35b-cyber": "Specialists", "qwen4-35b-pi": "Specialists", "qwen4-35b-pi-uncensored": "Specialists",
         "qwen4-35b-pi-pollux": "Specialists", "qwen4-35b-pi-uncensored-pollux": "Specialists", "minimax-m2.5": "Specialists"}
-# The chat menu's order: the usual first choice first. The hub lists models in the same order (hub/hub.py, ORDER),
+# The chat menu's order: the usual first choice first. The hub lists models in the same order (hub/page/hub.js, ORDER),
 # with the image models (IMAGE_MODELS) before the hidden ones.
 ORDER = ["qwen4-35b-a3b", "assistant", "qwen4-35b-thinkingcap", "qwen3.8-flash-next", "nemochonk-nano-95b", "gpt-oss-120b", "qwen4-35b", "qwen3.8-flash-next-uncensored",
          "qwen4-35b-cyber", "arena",
@@ -74,7 +74,7 @@ WEB_SEARCH = {"web.search.enable": True, "web.search.engine": "searxng",
 # its model's context.
 CONTEXT = {"cluster": 65536}
 COMPACT_AT = 0.75
-# The hub on pollux as an MCP tool server: lab status and the model list (hub/hub.py, TOOLS). Added
+# The hub on pollux as an MCP tool server: lab status and the model list (hub/mcp.py, TOOLS). Added
 # with SETTINGS, and to each chat model when it is first named or SETTINGS is applied.
 LAB_TOOLS = {"type": "mcp", "url": "http://host.docker.internal/mcp", "path": "", "auth_type": "none", "key": "",
              "config": {"enable": True,

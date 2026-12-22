@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Binary Star VPN: turns NordVPN for the chat page's tools on or off, and moves its tunnels (pollux).
 
-The switch. The hub's VPN row (hub/hub.py) writes on or off to gateway/state/vpn; a systemd path unit
+The switch. The hub's VPN row (hub/vpn.py) writes on or off to gateway/state/vpn; a systemd path unit
 sees the change and runs `apply`, which starts the gateway with or without gateway/compose.vpn.yaml
 (make vpn-apply). The hub gets no Docker socket for it: it only writes one word to one file.
 

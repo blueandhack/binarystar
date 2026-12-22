@@ -12,7 +12,8 @@ description: "Find the code and configuration for llama-swap, LiteLLM, Open WebU
 | `llm/halogen/` | `halogen-ctl`, which starts Halogen, Gufo and ComfyUI containers for llama-swap (see [Engines](../knowledge/engines.md)) | both |
 | `llm/config/` | Which models each box serves: `phase1.yaml`, `castor.yaml`, `pollux.yaml` | both |
 | `models/pull.sh` | [Download presets](../start/two-nodes.md#model-downloads) for starter models, engines and media | both |
-| `hub/hub.py` | The hub on port 80: every service, its address and status; serves the Models page at `/models/`, behind one password per box (`make password`) | both |
+| `hub/` | The hub on port 80 (a package, `python3 -m hub`: its `__init__.py` lists the modules; the page in `hub/page/`): every service, its address and status; serves the Models page at `/models/`, behind one password per box (`make password`) | both |
+| `hub/test_hub.py` | The hub's offline tests (`make test`) | both |
 | `models/fetcher.py` | The Models page, which the hub serves at `/models/`: the model library (NAS and both boxes, with model cards), downloads from any Hugging Face link, and on each box's card what its models are doing this second (writing, with the speed and tokens so far, or reading a prompt), from the hub's `/api/live`. It runs on `:8090`, which answers only the hub and the other box | both |
 | `models/nas.sh` | Copies models to and from the Synology NAS | both |
 | `host/uplink.sh` | Finds which port has the link and which the router, on any port, and shares a router cable between the boxes (`make uplink`) | both |

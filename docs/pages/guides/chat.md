@@ -85,7 +85,7 @@ Memory is on: ask the model to remember something and it saves it, and every 10t
 
 ## Lab tools
 
-Every chat model also gets the **Binary Star lab** tools, served by the hub on pollux at `/mcp` (an MCP server, `hub/hub.py`): `lab_status` (what each box has loaded, GPU memory, disk, cluster mode, downloads, which services are up) and `list_models` (every model, what it is for and whether it is loaded), so you can ask the chat which models are loaded or whether castor is busy. Turn them off for a chat in the tools menu beside the message box.
+Every chat model also gets the **Binary Star lab** tools, served by the hub on pollux at `/mcp` (an MCP server, `hub/mcp.py`): `lab_status` (what each box has loaded, GPU memory, disk, cluster mode, downloads, which services are up) and `list_models` (every model, what it is for and whether it is loaded), so you can ask the chat which models are loaded or whether castor is busy. Turn them off for a chat in the tools menu beside the message box.
 
 ## Compare models
 

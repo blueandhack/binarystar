@@ -37,7 +37,7 @@ Some sites wall off every NordVPN address: a CAPTCHA on each page, a Cloudflare 
 
 It carries only the sites on its list, `gateway/state/private-exit/sites` on pollux, and each one with all its subdomains. Every tool's network reads the list every 5 s (`gateway/vpn-net.sh`): it looks those sites up through the private tunnel, and its dnsmasq puts the addresses it answers into an ipset. Each new connection to one of those addresses takes the private tunnel's mark instead of the NordVPN tunnel's. So search, page reading, and the models' terminal and browser all reach a listed site from the one address, and everything else still leaves through the rotating NordVPN exits. A change to the list restarts dnsmasq and looks each site up at once through both exits, so a browser that still has the old answer cached goes the new way too. Connections already open finish where they started.
 
-The models change the list themselves, with three tools from the hub's lab tools (`hub/hub.py`):
+The models change the list themselves, with three tools from the hub's lab tools (`hub/vpn.py`):
 
 - `use_private_exit(site, reason)` adds a site. Its description tells the model to call it when a site walls it off (a CAPTCHA, a bot check, 403 or 429, "unusual activity", a new-device check) and before it signs in, orders, books or pays on a site, so the account always sees one steady address. Not for searching.
 - `stop_private_exit(site)` takes a site off.

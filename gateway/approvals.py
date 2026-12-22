@@ -54,7 +54,7 @@ READS = {
     "read_file", "list_files", "glob_search", "grep_search", "search_files", "match_files",
     "list_processes", "get_process_status", "read_user_terminal", "browser_tabs", "browser_snapshot",
     "browser_screenshot", "desktop_screenshot",
-    # The lab's MCP tools (hub/hub.py)
+    # The lab's MCP tools (hub/mcp.py)
     "lab_status", "list_models", "private_exit_sites",
     # The assistant's mail tools (gateway/assistant/): Gmail with a read-only permission; an attachment
     # is virus-scanned and read as data in a sandbox, never opened or run

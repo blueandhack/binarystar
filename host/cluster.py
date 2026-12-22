@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Binary Star cluster switch: DeepSeek mode on or off from the hub (both boxes).
 
-The hub's Cluster row (hub/hub.py) writes deepseek or off to gateway/state/cluster on both boxes: the
+The hub's Cluster row (hub/cluster.py) writes deepseek or off to gateway/state/cluster on both boxes: the
 box where it is clicked passes it on to the other box's hub over the link. A systemd path unit sees
 the change and runs `apply` as root, which runs this box's half of cluster mode:
 

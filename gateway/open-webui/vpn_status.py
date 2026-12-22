@@ -42,7 +42,7 @@ from open_webui.utils.auth import get_admin_user, get_verified_user
 router = APIRouter()
 STATE = pathlib.Path("/binarystar-state/vpn")
 TUNNELS = [("search", "10.77.10.53"), ("page reading", "10.77.10.54"), ("code", "10.77.10.55")]
-HUB = "http://host.docker.internal"     # this box's hub (hub/hub.py, port 80)
+HUB = "http://host.docker.internal"     # this box's hub (hub/, port 80)
 KEY = pathlib.Path("/binarystar-state/hub-key")
 PRIVATE = "10.77.10.60"                 # tunnel-private's control server (gateway/compose.private.yaml)
 SITES = pathlib.Path("/binarystar-state/private-exit/sites")    # written by the hub: site, time, by, why

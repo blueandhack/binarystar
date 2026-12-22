@@ -335,7 +335,7 @@ const QUIET={'vpn-search':8e3,'vpn-read':8e3,'vpn-code':8e3,'tunnel-1':8e3,'tunn
 const DIRECT=/\/v1\/images\/|^\/upstream\//;
 const TR=(box,c)=>{const v=((B(box).traffic||{})[c])||0;return v>(QUIET[c]??3e3)?v:0};
 const LIVE=n=>B(n).inflight;
-// Writing speed now, from the box's live token counts (hub.py, collect_live: each busy model's slots,
+// Writing speed now, from the box's live token counts (live.py, collect_live: each busy model's slots,
 // read every second). Prometheus' average, a minute long and late, only where there is no count:
 // cluster mode, which bypasses llama-swap, a request whose model has no slots yet (or never: images
 // and video), or a hub too old to send one.
@@ -603,7 +603,7 @@ const CLUSTER={id:'cluster',ctx:65536,name:'Cluster: one huge model on both boxe
 // Same order as the chat menu (gateway/webui-models.py, ORDER): the usual first choice first.
 const ORDER=['qwen4-35b-a3b','qwen4-35b-thinkingcap','qwen3.8-flash-next','nemochonk-nano-95b','gpt-oss-120b','qwen4-35b','qwen3.8-flash-next-uncensored','qwen4-35b-cyber','qwen4-35b-a3b-pollux','qwen4-35b-pollux','qwen4-35b-pi','qwen4-35b-pi-uncensored','qwen4-35b-pi-pollux','qwen4-35b-pi-uncensored-pollux','qwen3.8-flash-next-1m','minimax-m2.5','cluster','qwen-image-edit','qwen-rapid-sfw','qwen-rapid-nsfw','z-image-turbo','qwen-image-2.1','qwen-image-2.1-nsfw','ideogram-4.6','chroma-uncanny','minimax-h3','minimax-h3-nsfw','ltx-2.5','ace-music','qwen3-embedding-0.6b','qwen3-reranker-0.6b','qwen3.5-4b'];
 const rank=id=>{const i=ORDER.indexOf(id);return i<0?ORDER.length:i};
-// Load and Unload buttons for the image, video and music models (CONTROL in hub.py).
+// Load and Unload buttons for the image, video and music models (CONTROL in models.py).
 const CONTROL=['qwen-image-edit','qwen-rapid-sfw','qwen-rapid-nsfw','z-image-turbo','qwen-image-2.1','qwen-image-2.1-nsfw','ideogram-4.6','chroma-uncanny','minimax-h3','minimax-h3-nsfw','ltx-2.5','ace-music'];
 const kind=id=>/embedding/.test(id)?'embed':/rerank/.test(id)?'rerank':/image|chroma|rapid|ideogram/.test(id)?'image':/minimax-h3|ltx/.test(id)?'video':'chat';
 let SEL=null,TAB='curl';
@@ -936,7 +936,7 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-copy],[d
   const r=$('models').querySelector(`:scope>.tr[data-sel="${CSS.escape(SEL)}"]`);if(r)scrollBy(0,r.getBoundingClientRect().top-y)}
  if(t.dataset.svc){SVC[t.dataset.svc]=!SVC[t.dataset.svc];drawBoxes()}});
 
-// ---- Pages: five views of this one page (VIEWS in hub.py), one status feed ----------------
+// ---- Pages: five views of this one page (VIEWS in pages.py), one status feed ----------------
 // Only the current view is drawn: the others are hidden, and some parts measure their text to fit
 // it (the diagram, the upgrades' height), which a hidden part would measure as nothing. A switch
 // draws the new view at once from the status already here, with no reload; the address, the tab,
