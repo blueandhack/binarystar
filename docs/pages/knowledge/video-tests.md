@@ -47,6 +47,8 @@ On 2026-12-22, each Wan engine ran alone beside the always-on models in an isola
 | Text, T2V A14B Q4_K_M | 81 | 217 s | 38.76 | 41 |
 | Starting image, I2V A14B Q4_K_M | 81 | 244 s | 38.86 | 41 |
 
+The separate Wan 2.2 Animate 14B test on 2026-12-22 used ComfyUI on pollux with the always-on models beside it. A character PNG and a five-second motion clip of a waving robot produced a 480x480 silent H.264 MP4 with 80 frames at 16 fps. SDPose processed 81 frames, including the repeated last frame. The int8 Animate checkpoint ran four Euler steps with LightX2V T2V v2 rank 64, CFG 1 and shift 5. The first job took 248 s from submission through MP4 conversion. The peak rise in `mem_info_gtt_used` was 33.37 GiB, with 36 GiB reserved. The robot test verified body motion. It did not evaluate facial expressions.
+
 The VACE input was a five-second MP4 with a moving square. The gateway supplied 80 different frames and repeated the last frame once. The engine logged 81 control frames. Each 14B run applied both Lightning files (1,200 of 1,200 tensors per expert). The pool leaves an extra GiB above the rounded peak for a 5B adapter and two for a 14B pair. These runs did not measure the effect of each optional preset.
 
 ## LTX-2.5

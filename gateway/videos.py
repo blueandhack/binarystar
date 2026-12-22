@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Video for the chat page: OpenAI's video API (/v1/videos) in front of stable-diffusion.cpp.
+"""Video for the chat page: OpenAI's video API (/v1/videos) for stable-diffusion.cpp and ComfyUI.
 
 Open WebUI's video button (+ -> Video) speaks OpenAI's video API: create a job with POST /v1/videos,
 check GET /v1/videos/{id} until it is done, then download GET /v1/videos/{id}/content. pollux's model
@@ -8,6 +8,7 @@ README "Video"). sd-server has its own job API (/sdcpp/v1/vid_gen) and makes
 AVI with uncompressed sound (silent on Wan). This turns one into the other and makes the AVI an MP4 that browsers
 play, with the sound evened out (H3 makes quiet scenes very quiet and loud ones clip).
 
+Wan Animate uses ComfyUI with SDPose on the same box.
 Runs as "videos" in gateway/compose.yaml, reached only by Open WebUI (no published port). Standard
 library and ffmpeg only.
 """
@@ -18,12 +19,14 @@ import http.server
 import json
 import math
 import os
+import secrets
 import socketserver
 import subprocess
 import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -59,7 +62,12 @@ FPS = 24
 WAN = "wan-2.2"
 TEXT, IMAGE, VIDEO = (f"{WAN}-{mode}" for mode in ("t2v", "i2v", "v2v"))
 WAN_SIZES = {(640, 352), (352, 640), (480, 480), (576, 384), (384, 576)}
-WAN_ADMIN = {}
+ANIMATE = "wan-2.2-animate"
+# The picker's v2v prefix tells Open WebUI to forward the attached clip.
+ANIMATE_PICK = VIDEO + "-animate"
+WAN_ADMIN = {ANIMATE_PICK: "Wan 2.2 14B · Animate (image + motion video)"}
+MODELS[ANIMATE_PICK] = {"engine": ANIMATE, "max_area": SMALL_AREA, "max_seconds": 5,
+                        "fps": 16, "frames": lambda seconds: seconds * 16 + 1}
 
 
 def adapters(high=None, low=None):
@@ -116,7 +124,7 @@ OVERHANG = 4      # spare frames for the next starting frame and 100 ms of audio
 
 
 def sd(model, path, body=None, timeout=60):
-    """A request to sd-server through llama-swap, which starts the model first if it isn't loaded.
+    """A JSON request through llama-swap, which starts the model first if it isn't loaded.
     sd-server refuses requests whose Host is not localhost, so say localhost."""
     req = urllib.request.Request(f"{LLM}/upstream/{model}{path}", headers={"Host": "localhost"},
                                  data=json.dumps(body).encode() if body is not None else None)
@@ -181,8 +189,8 @@ def next_frame(avi, seconds):
     return "data:image/png;base64," + base64.b64encode(png).decode()
 
 
-def control_frames(source, w, h, seconds):
-    """Sample a bounded sequence for VACE. Keep seekable MP4 input and JPEGs on tmpfs."""
+def control_frames(source, w, h, seconds, *, raw=False):
+    """Sample a bounded sequence for VACE or Animate. Keep seekable input and JPEGs on tmpfs."""
     if not isinstance(source, bytes) or not source or len(source) > 50 * 1024 * 1024:
         raise ValueError("Attach one video up to 50 MiB for Wan 2.2 video to video.")
     with tempfile.TemporaryDirectory() as d:
@@ -196,8 +204,9 @@ def control_frames(source, w, h, seconds):
                            check=True, timeout=60)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
             raise ValueError("Cannot read the video. Attach an MP4, MOV, WebM or AVI clip.") from e
-        frames = ["data:image/jpeg;base64," + base64.b64encode(f.read_bytes()).decode()
-                  for f in sorted(Path(d).glob("*.jpg"))]
+        frames = [f.read_bytes() for f in sorted(Path(d).glob("*.jpg"))]
+    if not raw:
+        frames = ["data:image/jpeg;base64," + base64.b64encode(frame).decode() for frame in frames]
     if len(frames) < 2:
         raise ValueError("Attach a video with at least two frames.")
     # Wan takes 4n+1 frames. Hold the last frame for the fractional second.
@@ -239,6 +248,101 @@ def to_mp4(clips, lengths, silent=False):
             return f.read()
 
 
+def animate_workflow(prompt, picture, motion, w, h, length):
+    """Wan Animate uses the motion clip's skeleton and cropped face, and the still's appearance."""
+    def node(kind, **inputs):
+        return {"class_type": kind, "inputs": inputs}
+
+    return {
+        "picture": node("LoadImage", image=picture),
+        "motion": node("LoadVideo", file=motion),
+        "frames": node("GetVideoComponents", video=["motion", 0]),
+        "pose": node("CheckpointLoaderSimple", ckpt_name="sdpose_wholebody_fp16.safetensors"),
+        "points": node("SDPoseKeypointExtractor", model=["pose", 0], vae=["pose", 2],
+                       image=["frames", 0], batch_size=4),
+        "body": node("SDPoseDrawKeypoints", keypoints=["points", 0], draw_body=True, draw_hands=True,
+                     draw_face=False, draw_feet=False, draw_head=True, stick_width=3,
+                     face_point_size=2, score_threshold=0.3),
+        "boxes": node("SDPoseFaceBBoxes", keypoints=["points", 0], scale=1.5, force_square=True),
+        "faces": node("CropByBBoxes", image=["frames", 0], bboxes=["boxes", 0], output_width=512,
+                      output_height=512, padding=0, keep_aspect="pad"),
+        "vision": node("CLIPVisionLoader", clip_name="clip_vision_h.safetensors"),
+        "appearance": node("CLIPVisionEncode", clip_vision=["vision", 0], image=["picture", 0], crop="center"),
+        "text": node("CLIPLoader", clip_name="umt5_xxl_int8_convrot.safetensors", type="wan"),
+        "positive": node("CLIPTextEncode", clip=["text", 0], text=prompt),
+        "negative": node("ConditioningZeroOut", conditioning=["positive", 0]),
+        "vae": node("VAELoader", vae_name="Wan2.1_VAE.safetensors"),
+        "animate": node("WanAnimateToVideo", positive=["positive", 0], negative=["negative", 0],
+                        vae=["vae", 0], reference_image=["picture", 0], clip_vision_output=["appearance", 0],
+                        pose_video=["body", 0], face_video=["faces", 0], width=w, height=h, length=length,
+                        batch_size=1, continue_motion_max_frames=5, video_frame_offset=0),
+        "wan": node("UNETLoader", unet_name="wan2.2_animate_14B_int8_convrot.safetensors", weight_dtype="default"),
+        "distill": node("LoraLoaderModelOnly", model=["wan", 0], strength_model=1.0,
+                        lora_name="lightx2v_T2V_14B_cfg_step_distill_v2_lora_rank64_bf16.safetensors"),
+        "shift": node("ModelSamplingSD3", model=["distill", 0], shift=5.0),
+        "sample": node("KSampler", model=["shift", 0], positive=["animate", 0], negative=["animate", 1],
+                       latent_image=["animate", 2], seed=secrets.randbits(48), steps=4, cfg=1.0,
+                       sampler_name="euler", scheduler="simple", denoise=1.0),
+        "trim": node("TrimVideoLatent", samples=["sample", 0], trim_amount=["animate", 3]),
+        "decode": node("VAEDecodeTiled", samples=["trim", 0], vae=["vae", 0], tile_size=512,
+                       overlap=64, temporal_size=32, temporal_overlap=8),
+        "movie": node("CreateVideo", images=["decode", 0], fps=16.0),
+        "save": node("SaveVideo", video=["movie", 0], filename_prefix=secrets.token_hex(16), format="mp4", codec="auto"),
+    }
+
+
+def animate_upload(data, suffix):
+    """Give each job private, unpredictable filenames in the engine's RAM-backed input folder."""
+    name = secrets.token_hex(16) + suffix
+    boundary = secrets.token_hex(16)
+    head = (f'--{boundary}\r\nContent-Disposition: form-data; name="image"; filename="{name}"\r\n'
+            'Content-Type: application/octet-stream\r\n\r\n').encode()
+    req = urllib.request.Request(f"{LLM}/upstream/{ANIMATE}/upload/image",
+                                 data=head + data + f"\r\n--{boundary}--\r\n".encode(),
+                                 headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        return json.load(r)["name"]
+
+
+def animate_start(prompt, image, frames, w, h):
+    # Normalize the still and strip metadata. Only the bounded, resampled frames
+    # go to ComfyUI. Never let LoadVideo decode an unbounded user upload.
+    try:
+        picture = subprocess.run(["ffmpeg", "-loglevel", "error", "-protocol_whitelist", "pipe",
+                                  "-f", "image2pipe", "-i", "pipe:0", "-vf",
+                                  f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}",
+                                  "-frames:v", "1", "-c:v", "png", "-f", "image2pipe", "pipe:1"],
+                                 input=image, stdout=subprocess.PIPE, check=True, timeout=60).stdout
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
+        raise ValueError("Cannot read the character image. Attach a PNG or JPEG.") from e
+    if not picture:
+        raise ValueError("Attach a readable character image.")
+    movie = subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "mjpeg", "-r", "16", "-i", "pipe:0",
+                            "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p",
+                            "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"],
+                           input=b"".join(frames), stdout=subprocess.PIPE, check=True, timeout=60).stdout
+    graph = animate_workflow(prompt, animate_upload(picture, ".png"), animate_upload(movie, ".mp4"), w, h, len(frames))
+    return sd(ANIMATE, "/prompt", {"prompt": graph}, timeout=300)["prompt_id"]
+
+
+def animate_poll(vid, job):
+    key = job["sd"]
+    result = sd(ANIMATE, f"/history/{key}").get(key)
+    if not result:
+        return 200, describe(vid, "in_progress", 0, stage="animating")
+    try:
+        if result["status"]["status_str"] != "success":
+            raise ValueError("Wan Animate failed. Check the character image and motion clip.")
+        item = result["outputs"]["save"]["images"][0]
+        query = urllib.parse.urlencode({"filename": item["filename"], "subfolder": item["subfolder"], "type": "output"})
+        with urllib.request.urlopen(f"{LLM}/upstream/{ANIMATE}/view?{query}", timeout=90) as response:
+            job["mp4"] = to_mp4([response.read()], job["lengths"], silent=True)
+        return 200, describe(vid, "completed", 100)
+    except Exception as e:
+        job["error"] = f"Could not finish the animation. {e}"
+        return 200, describe(vid, "failed", 100, job["error"])
+
+
 def parse_form(headers, body):
     """multipart/form-data (what Open WebUI sends) or JSON -> {name: str or bytes}."""
     ctype = headers.get("Content-Type") or ""
@@ -271,38 +375,49 @@ def create(form):
     source = form.get("input_video")
     if engine.startswith(WAN) and "<lora:" in prompt.lower():
         return 400, {"error": {"message": "Choose the adapter in the Video menu."}}
-    if source and engine != VIDEO:
+    if source and engine not in (VIDEO, ANIMATE):
         return 400, {"error": {"message": "Choose Wan 2.2 video to video to use a source clip."}}
-    if engine == IMAGE and not (isinstance(image, bytes) and image):
-        return 400, {"error": {"message": "Attach a starting image for this Wan 2.2 model."}}
+    if engine in (IMAGE, ANIMATE) and not (isinstance(image, bytes) and image):
+        message = ("Attach one character picture and one motion video for Wan Animate." if engine == ANIMATE
+                   else "Attach a starting image for this Wan 2.2 model.")
+        return 400, {"error": {"message": message}}
     if image and engine in (TEXT, VIDEO):
         return 400, {"error": {"message": "This Wan 2.2 model does not take a starting image."}}
     w, h = size_of(form.get("size"), config["max_area"])
     if engine.startswith(WAN) and (w, h) not in WAN_SIZES:
         w, h = DEFAULT_SIZE
     seconds = seconds_of(form.get("seconds"), (w, h), config.get("max_seconds", MAX_SECONDS))
-    if engine == VIDEO:
+    frames = None
+    if engine in (VIDEO, ANIMATE):
         try:
-            frames = control_frames(source, w, h, seconds)
+            frames = control_frames(source, w, h, seconds, raw=engine == ANIMATE)
         except ValueError as e:
             return 400, {"error": {"message": str(e)}}
         seconds = (len(frames) - 1) // 16
     lengths = clip_lengths(seconds, config.get("clip_seconds", seconds))
-    body = {"prompt": prompt, "width": w, "height": h, "video_frames": config["frames"](lengths[0]),
-            "fps": config.get("fps", FPS), "seed": -1, "output_format": "avi"}
-    if engine == VIDEO:
-        body.update(control_frames=frames, vace_strength=1.0)
-    if len(lengths) > 1:
-        body["video_frames"] += OVERHANG
-    if "lora" in config:
-        body["lora"] = config["lora"]
-    if isinstance(image, (bytes, bytearray)) and image:     # a starting picture: image to video
-        body["init_image"] = f"data:{form.get('input_reference_type') or 'image/png'};base64," + \
-            base64.b64encode(image).decode()
-    job = sd(engine, "/sdcpp/v1/vid_gen", body, timeout=300)  # waits while llama-swap loads the model
-    vid = "video_" + job["id"].removeprefix("job_")
+    body = None
+    if engine == ANIMATE:
+        try:
+            job_id = animate_start(prompt, image, frames, w, h)
+        except ValueError as e:
+            return 400, {"error": {"message": str(e)}}
+    else:
+        body = {"prompt": prompt, "width": w, "height": h, "video_frames": config["frames"](lengths[0]),
+                "fps": config.get("fps", FPS), "seed": -1, "output_format": "avi"}
+        if engine == VIDEO:
+            body.update(control_frames=frames, vace_strength=1.0)
+        if len(lengths) > 1:
+            body["video_frames"] += OVERHANG
+        if "lora" in config:
+            body["lora"] = config["lora"]
+        if isinstance(image, (bytes, bytearray)) and image:     # a starting picture: image to video
+            body["init_image"] = f"data:{form.get('input_reference_type') or 'image/png'};base64," + \
+                base64.b64encode(image).decode()
+        job = sd(engine, "/sdcpp/v1/vid_gen", body, timeout=300)  # waits while llama-swap loads the model
+        job_id = job["id"]
+    vid = "video_" + job_id.removeprefix("job_")
     with LOCK:
-        JOBS[vid] = {"sd": job["id"], "model": model, "engine": engine, "created": int(time.time()), "seconds": seconds,
+        JOBS[vid] = {"sd": job_id, "model": model, "engine": engine, "created": int(time.time()), "seconds": seconds,
                      "lengths": lengths, "clips": [], "body": body if len(lengths) > 1 else None,
                      "lock": threading.Lock(), "last": time.monotonic(),
                      "size": f"{w}x{h}", "mp4": None, "error": None}
@@ -347,6 +462,8 @@ def poll_clip(vid, j):
         j["error"] = (f"{j['model']} was unloaded before the video was done: another video or picture "
                       "model took its place on pollux. Make one video at a time.")
         return 200, describe(vid, "failed", 100, j["error"])
+    if j["engine"] == ANIMATE:
+        return animate_poll(vid, j)
     job = sd(j["engine"], f"/sdcpp/v1/jobs/{j['sd']}")
     status = job.get("status")
     if status == "completed":

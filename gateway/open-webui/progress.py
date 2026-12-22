@@ -86,7 +86,7 @@ class Job:
         self.id, self.kind, self.key = uuid.uuid4().hex[:12], kind, key
         self.emit, self.user, self.message = chat
         self.start = time.monotonic()
-        self.stage = "starting"           # starting, sampling, finishing
+        self.stage = "starting"           # starting, sampling, animating, finishing
         self.step = self.steps = 0
         self.first = None                 # (time, step) when the first step of this pass was seen
         self.seen = None                  # when the latest step was seen
@@ -270,6 +270,9 @@ def video_job(job_json):
         stage = job_json.get("stage")
         if stage == "sampling":
             job.update("sampling", job_json.get("step"), job_json.get("steps"))
+        elif stage == "animating":
+            # ComfyUI's history reports completion without intermediate steps.
+            job.stage = "animating"
         elif stage in ("vae_decode", "audio_decode", "encoding"):
             job.update("finishing")
 

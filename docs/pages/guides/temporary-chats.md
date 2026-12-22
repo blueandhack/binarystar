@@ -27,7 +27,7 @@ Which user owns which open temporary chat is the one thing written to disk: `dat
 ## Attachments and tools
 
 - With the default upload setting, the browser sends document text in full and pictures inline with the message. Open WebUI skips the file library and search index for those attachments. A machine configured with `chat_uploads: filesystem` can still receive uploads on its disk.
-- For [Wan 2.2 video to video](video.md#wan-22), attach the source clip to the message that requests the edit. The browser holds the clip in memory for up to 30 minutes and sends it directly to the video tool on that turn. Its bytes stay out of the chat model’s text and later turns. Attach the original again for another edit.
+- For [Wan 2.2 video to video](video.md#wan-22) or [Animate](video.md#wan-animate), attach the source clip to the message that requests the edit. The browser holds the clip in memory for up to 30 minutes and sends it directly to the video tool on that turn. Its bytes stay out of the chat model’s text and later turns. Attach the original again for another edit.
 - The model can read memories, notes and chats. It cannot save a memory or note, schedule a task, or change a skill, tool or model. New built-in tools stay unavailable until added to `TEMPORARY_CHAT_TOOLS`.
 - The [models’ terminal](terminal.md) stays disconnected even if selected. Code run in Jupyter can still write files in its container.
 - [Web search](chat.md#web-search-in-the-chat-page) sends queries to external engines. Retrieved pages go to the model without being stored in the vector database.

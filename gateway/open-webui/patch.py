@@ -234,6 +234,8 @@ edit("tools/builtin.py",
                         clips.append(item['url'])
             if clips:
                 video_urls = clips
+            if selected.split(':')[-1] == 'wan-2.2-v2v-animate':
+                image_urls = uploaded_images({'user_message': message}) or await given_images(image_urls, __metadata__)
 
         videos = await video_generations(
 """)
@@ -243,6 +245,8 @@ edit("tools/builtin.py",
 edit("routers/videos.py",
      "            for key, value in params.items():\n",
      """            if connection['id'] in ('binarystar-wan', 'binarystar-wan-loras'):
+                if model == 'wan-2.2-v2v-animate' and len(images) != 1:
+                    raise HTTPException(status_code=400, detail='Attach one character image for Wan Animate.')
                 clips = [form_data.video] if isinstance(form_data.video, str) else form_data.video or []
                 if len(clips) > 1:
                     raise HTTPException(status_code=400, detail='Attach just one source video.')
@@ -279,7 +283,7 @@ edit("tools/builtin.py",
      "from open_webui.routers.images import (\n    CreateImageForm,\n    EditImageForm,\n"
      "    get_image_data_url,\n    image_edits,\n    image_generations,\n)\n",
      "from open_webui.routers.images import get_image_data_url\n"
-     "from open_webui.utils.binarystar_references import given_images\n")
+     "from open_webui.utils.binarystar_references import given_images, uploaded_images\n")
 edit("utils/middleware.py",
      "from open_webui.routers.images import (\n    CreateImageForm,\n    EditImageForm,\n"
      "    image_edits,\n    image_generations,\n)\n",

@@ -33,7 +33,7 @@ SETTINGS below is applied once, the first time this runs, and again only after S
 goes up; a change made later in the admin page stays until then.
 """
 import base64, json, os, pathlib, re, subprocess, sys, urllib.request
-from videos import WAN, VIDEO, IMAGE, TEXT, WAN_ADMIN
+from videos import WAN, VIDEO, IMAGE, TEXT, ANIMATE, ANIMATE_PICK, WAN_ADMIN
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 ICONS = REPO / "gateway" / "open-webui" / "brand" / "model-icons"
@@ -247,7 +247,7 @@ COMFYUI = REPO / "gateway" / "comfyui"
 COMFYUI_NODES = [{"type": "prompt", "key": "prompt", "node_ids": ["5"]},
                  {"type": "seed", "key": "noise_seed", "node_ids": ["8"]}]
 IMAGE_MODELS = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "qwen-image-2.1-nsfw", "ideogram-4.6", "chroma-uncanny", "minimax-h3", "minimax-h3-nsfw", "ltx-2.5",
-                WAN, VIDEO, IMAGE, TEXT, "ace-music"}    # Media engines stay out of the chat model list.
+                WAN, VIDEO, IMAGE, TEXT, ANIMATE, "ace-music"}    # Media engines stay out of the chat model list.
 IMAGE_CONNECTIONS = [
     # The Image menu (+ -> Image) lists these in this order, under their names as headings (Everyday,
     # Photo looks, Older, Adults only), each model by its model_names entry (patch.py; else its id).
@@ -616,6 +616,21 @@ async def main():
             settings["videos.connections"] = videos + [
                 c for c in req["video_connections"] if c["id"].startswith("binarystar-wan") and c["id"] not in existing]
         settings["binarystar.wan_installed"] = True
+    # Add Animate once, leaving an existing connection's permissions, defaults
+    # and custom labels alone. A deleted connection stays deleted.
+    if not await Config.get("binarystar.animate_installed"):
+        if not upgrade:
+            videos = settings.get("videos.connections") or await Config.get("videos.connections") or []
+            for connection in videos:
+                if connection["id"] != "binarystar-wan-loras":
+                    continue
+                config = connection["config"]
+                choice = req["animate_pick"]
+                if not config.get("access_grants") and choice not in config["model_ids"]:
+                    config["model_ids"].append(choice)
+                    config.setdefault("model_names", {})[choice] = req["animate_name"]
+                    settings["videos.connections"] = videos
+        settings["binarystar.animate_installed"] = True
     if upgrade:
         settings.update(req["settings"], **{"binarystar.settings_version": req["settings_version"]})
         servers = settings.get("tool_server.connections") or await Config.get("tool_server.connections") or []
@@ -771,6 +786,7 @@ def main():
                                      "settings": SETTINGS, "settings_version": SETTINGS_VERSION, "menu_version": MENU_VERSION,
                                      "lab_tools": LAB_TOOLS, "image_connections": IMAGE_CONNECTIONS,
                                      "video_connections": VIDEO_CONNECTIONS,
+                                     "animate_pick": ANIMATE_PICK, "animate_name": WAN_ADMIN[ANIMATE_PICK],
                                      "arena": arena, "actions": ACTIONS, "terminal": TERMINAL,
                                      "assistant": {**ASSISTANT, "icon": icon("castor"), "builtin_off": ASSISTANT_BUILTIN_OFF},
                                      "assistant_tools": ASSISTANT_TOOLS,

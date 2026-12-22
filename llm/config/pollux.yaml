@@ -475,6 +475,18 @@ models:
       --temporal-tiling --sampling-method euler --high-noise-steps 2 --steps 2 --cfg-scale 1 --flow-shift 5
       -W 640 -H 352 --video-frames 81 --fps 16
 
+  # Character animation. The gateway sends a still and a clip to ComfyUI,
+  # where SDPose extracts pose and face inputs for WanAnimateToVideo.
+  wan-2.2-animate:
+    name: "Video: Wan 2.2 Animate 14B"
+    description: "Animates a character picture with the motion of one video. Up to 5 s at 16 fps, silent."
+    ttl: 900
+    capacities: {mem: 36}     # 33.37 GiB peak, 480x480 for 5 s including SDPose and tiled decoding
+    evict_cost: 5
+    cmd: comfyui-run ${MODEL_ID} ${PORT} /models/binarystar/wan-animate
+    checkEndpoint: /system_stats
+    unloadTimeout: 60
+
   wan-2.2-t2v:
     name: "Video: Wan 2.2 14B text to video"
     description: "Silent video from text with Lightning. Up to 5 s at 16 fps."
@@ -529,8 +541,8 @@ models:
 # Which models share pollux is decided by memory (llama-swap's capacity router; README, "Sharing
 # memory"). Each model declares its size in GiB (capacities.mem); any set whose sizes add up to at most
 # the pool stays loaded together: Qwen4 beside any one image model (up to 88) or beside Z-Image and
-# UnCanny (90) or ACE Music (82), but not beside a video model (98-109) or ACE Music and an image model
-# (96-116); gpt-oss-120b beside UnCanny (89) or Z-Image (81). A model that doesn't fit unloads the cheapest
+# UnCanny (90), ACE Music (82), Wan 5B (85) or Wan Animate (90). Other video models exceed the pool
+# with Qwen4. gpt-oss-120b fits beside UnCanny (89) or Z-Image (81). A model that doesn't fit unloads the cheapest
 # set of idle models (lowest summed evict_cost, then the fewest); a request waits rather than unload
 # one that is still answering. A video model looks idle to llama-swap while it works (gateway/videos.py
 # only checks on the job now and then), so it costs the most to unload.

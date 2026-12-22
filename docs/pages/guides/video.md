@@ -1,7 +1,7 @@
 ---
 title: "Generate local video with Wan 2.2, MiniMax H3 and LTX-2.5"
 description: "Remake a clip with Wan 2.2 VACE or make videos with sound in Open WebUI. Compare MiniMax H3 Flash and LTX-2.5, set the frame size and duration, or start with an image."
-keywords: ["Wan 2.2 VACE", "MiniMax H3 Flash", "LTX-2.5", "Open WebUI", "local video generation"]
+keywords: ["Wan 2.2 Animate 14B", "Wan 2.2 VACE", "MiniMax H3 Flash", "LTX-2.5", "Open WebUI", "local video generation"]
 ---
 
 # Generate video with Wan 2.2, MiniMax H3 and LTX-2.5 {#video}
@@ -12,7 +12,7 @@ The default is 5 s at 640x352. H3 Flash and LTX-2.5 can make up to 10 s. H3 Flas
 
 The **Size** row under **Video** (shown while Video is on) picks the shape, for all models: Square 1:1 (480x480), Landscape 3:2 (576x384), Portrait 2:3 (384x576), Wide 16:9 (640x352, what the models make otherwise) or Tall 9:16 (352x640). Each is about the same area, so each takes about as long as 640x352. The browser remembers it (`gateway/open-webui/brand/image-size.js`, which also holds the picture sizes, adds it to the Video feature of each message), and the server takes only these five sizes (`gateway/open-webui/patch.py`), whatever size the chat model asks for. With Wide chosen, a size the chat model asks for still counts, so H3 Flash can still make 864x480. A starting picture of another shape is cropped from its middle to the chosen shape. Expect about 2.5 minutes for 5 s with H3 Flash and about 100 s with LTX-2.5; the message shows the percent and the time left while it runs ([Progress and time left](images.md#progress-and-time-left)). Make one video at a time. Unloading a model while it is generating a clip loses the job.
 
-Except for Wan 2.2 5B, each video model combined with Qwen4 exceeds pollux's [90 GiB pool](../architecture/memory.md#pollux), so expect a reload when switching between video and chat on pollux.
+Except for Wan 2.2 5B and Animate 14B, each video model combined with Qwen4 exceeds pollux's [90 GiB pool](../architecture/memory.md#pollux), so expect a reload when switching between video and chat on pollux.
 
 ## Wan 2.2 {#wan-22}
 
@@ -22,7 +22,19 @@ VACE uses the sequence of frames to guide the new video. It can change details, 
 
 On pollux, run `./models/pull.sh wan-v2v` for VACE or `./models/pull.sh wan` for 5B. Run `./models/pull.sh wan-loras` for both, the two additional 14B engines and the [adapter collection](../reference/model-credits.md#video-and-music). Then run `make gateway`. The hub has one Load and Unload pair per engine.
 
-The **Wan 2.2 · admins only** connection has no access grants. Its **Video** choices use VACE and require a clip. **Text** uses the 14B text model and **Image** requires a starting picture. The two **5B** adapters work with text or a starting picture. The 14B engines apply Lightning to both noise stages, plus the chosen adapter on the stages available in the collection. The Video presets reuse adapters for the text backbone on VACE. Their effect can vary. Selecting an unavailable model gives an error instead of switching to the default.
+The **Wan 2.2 · admins only** connection has no access grants. Its **Video ·** presets use VACE and require a clip. **Text** uses the 14B text model and **Image** requires a starting picture. The two **5B** adapters work with text or a starting picture. The 14B engines apply Lightning to both noise stages, plus the chosen adapter on the stages available in the collection. The Video presets reuse adapters for the text backbone on VACE. Their effect can vary. Selecting an unavailable model gives an error instead of switching to the default.
+
+### Wan 2.2 Animate 14B {#wan-animate}
+
+In an admin chat, choose **+ → Video → Wan 2.2 14B · Animate (image + motion video)**. Attach both files to the same message.
+
+- Use a PNG or JPEG of the character. Pick a frame shape that keeps the character visible after a center crop.
+- Add one MP4, MOV, WebM or AVI up to 50 MiB showing the motion. Choose a clip with one clearly visible person and a similar framing to the picture.
+- Describe the animation. For example, “Animate the robot from the picture. Follow the wave in the clip and keep the camera still.”
+
+SDPose finds the body and hand positions and crops the face from the motion clip. Wan Animate uses those signals to animate the character. The scene may change. This mode does not replace a person in the original background. Output is a silent MP4 at 16 fps, up to five seconds. A five-second [test on pollux](../knowledge/video-tests.md#wan-22-on-pollux) took about four minutes. As with VACE, the last frame of a short clip is held to the next whole second.
+
+On pollux, run `./models/pull.sh wan-animate`, `make up` and `make gateway`. The [model files](../reference/model-credits.md) include an int8 checkpoint and a four-step LightX2V adapter. The hub lists Animate separately from VACE.
 
 ## Watching
 

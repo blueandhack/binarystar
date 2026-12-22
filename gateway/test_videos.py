@@ -66,6 +66,11 @@ function send(body) {
   assert.ok(source.url.startsWith('data:video/mp4;base64,'));
   assert.ok(Buffer.from(source.url.split(',')[1], 'base64').equals(bytes));
   assert.deepEqual(note, doc);
+  const picture = {type:'image', url:'data:image/png;base64,YQ=='};
+  const animation = send({...body, user_message:{files:[picture, clip]},
+    features:{video_generation:{model:'binarystar-wan-loras:wan-2.2-v2v-animate'}}});
+  assert.deepEqual(animation.files, [doc]);
+  assert.deepEqual(animation.user_message.files, [picture, source]);
   assert.deepEqual(send({...body, user_message:{}}).files, [doc]);
   assert.deepEqual(send({...body, features:{}}).user_message.files, [doc]);
   const saved = {...body, chat_id:'saved'};
@@ -117,6 +122,8 @@ class VideoJobs(unittest.TestCase):
 
     def test_wan_input_is_required_and_never_silently_dropped(self):
         for model, params in [
+            (videos.ANIMATE_PICK, {"input_reference": b"picture"}),
+            (videos.ANIMATE_PICK, {"input_video": b"clip"}),
             (videos.VIDEO, {}), (videos.IMAGE, {}), (videos.TEXT, {"input_reference": b"image"}),
             (videos.VIDEO, {"input_reference": b"image", "input_video": b"clip"}),
             (videos.WAN, {"input_video": b"clip"}), (videos.WAN, {"prompt": "<lora:other:1>"}),
@@ -145,7 +152,7 @@ class VideoJobs(unittest.TestCase):
     def test_vace_preset_and_job_use_the_same_engine(self, decode):
         model = "wan-2.2-v2v-body"
         job = self.start(model=model, size="480x480", seconds=30, input_video=b"movie")
-        decode.assert_called_once_with(b"movie", 480, 480, 5)
+        decode.assert_called_once_with(b"movie", 480, 480, 5, raw=False)
         engine, body = self.requests[0]
         self.assertEqual(engine, videos.VIDEO)
         self.assertEqual((body["fps"], body["video_frames"], job["seconds"]), (16, 33, "2"))
@@ -158,6 +165,28 @@ class VideoJobs(unittest.TestCase):
         self.assertEqual((done["model"], done["status"]), (model, "completed"))
         videos.loaded.assert_called_once_with(videos.VIDEO)
         videos.sd.assert_called_with(videos.VIDEO, "/sdcpp/v1/jobs/job_1")
+
+    @patch.object(videos, "control_frames", return_value=[b"frame"] * 33)
+    @patch.object(videos, "animate_start", return_value="abc")
+    def test_animate_is_a_separate_engine(self, start, decode):
+        vid = self.start(model=videos.ANIMATE_PICK, input_reference=b"picture", input_video=b"clip",
+                         seconds=30, size="480x480")["id"]
+        decode.assert_called_once_with(b"clip", 480, 480, 5, raw=True)
+        start.assert_called_once_with("waves", b"picture", decode.return_value, 480, 480)
+        self.assertFalse(self.requests)
+        self.assertIn(videos.ANIMATE_PICK, videos.WAN_ADMIN)
+        done = {"status": {"status_str": "success"},
+                "outputs": {"save": {"images": [{"filename": "movie.mp4", "subfolder": ""}]}}}
+        with patch.object(videos, "sd", side_effect=[{}, {"abc": done}]) as comfy, \
+                patch.object(videos.urllib.request, "urlopen") as fetch:
+            fetch.return_value.__enter__.return_value.read.return_value = b"movie"
+            self.assertEqual(videos.check(vid)[1]["status"], "in_progress")
+            status = videos.check(vid)[1]
+            self.assertEqual((status["status"], status["seconds"]), ("completed", "2"))
+            comfy.assert_called_with(videos.ANIMATE, "/history/abc")
+            self.assertIn("/upstream/wan-2.2-animate/view?", fetch.call_args.args[0])
+            videos.to_mp4.assert_called_once_with([b"movie"], [2], silent=True)
+            self.assertEqual(videos.check(vid)[1], status)
 
     def test_wan_experts(self):
         self.start(model="wan-2.2-i2v", input_reference=b"frame")
@@ -240,6 +269,20 @@ class Encoding(unittest.TestCase):
             self.assertGreater(len(set(frames)), 10)
             self.assertEqual(frames[-1], frames[-2])
             self.assertTrue(frames[0].startswith("data:image/jpeg;base64,"))
+            raw = videos.control_frames(src.read_bytes(), 96, 96, 1, raw=True)
+            with patch.object(videos, "animate_upload", side_effect=["actor.png", "motion.mp4"]) as upload, \
+                    patch.object(videos, "sd", return_value={"prompt_id": "abc"}) as comfy:
+                self.assertEqual(videos.animate_start("wave", raw[0], raw, 96, 96), "abc")
+                self.assertEqual([c.args[1] for c in upload.call_args_list], [".png", ".mp4"])
+                model, endpoint, payload = comfy.call_args.args
+                self.assertEqual((model, endpoint), (videos.ANIMATE, "/prompt"))
+                graph = payload["prompt"]
+                self.assertEqual(graph["animate"]["class_type"], "WanAnimateToVideo")
+                self.assertEqual(graph["animate"]["inputs"]["length"], 17)
+                self.assertEqual(graph["picture"]["inputs"]["image"], "actor.png")
+                self.assertEqual(graph["motion"]["inputs"]["file"], "motion.mp4")
+                self.assertEqual(graph["animate"]["inputs"]["pose_video"], ["body", 0])
+                self.assertEqual(graph["animate"]["inputs"]["face_video"], ["faces", 0])
             dst.write_bytes(videos.to_mp4([src.read_bytes()], [1], silent=True))
             streams = json.loads(subprocess.check_output(
                 ["ffprobe", "-v", "error", "-of", "json", "-show_streams", dst]))["streams"]

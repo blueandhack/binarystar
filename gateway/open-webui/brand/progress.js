@@ -42,6 +42,7 @@
     // a song's first pass is its music tokens (thousands), the second its 15 steps (music.py)
     if (job.stage === 'sampling' && job.steps > 100) out.push(T(`token ${job.step} of ${job.steps}`, `词元 ${job.step}/${job.steps}`, `詞元 ${job.step}/${job.steps}`));
     else if (job.stage === 'sampling' && job.steps) out.push(T(`step ${job.step} of ${job.steps}`, `第 ${job.step}/${job.steps} 步`, `第 ${job.step}/${job.steps} 步`));
+    else if (job.stage === 'animating') out.push(T('animating', '制作动画中', '製作動畫中'));
     else if (job.stage === 'finishing') out.push(T('finishing', '收尾中', '收尾中'));
     else if (job.stage === 'starting') out.push(T('loading', '加载中', '載入中'));
     out.push(T(`${clock(job.elapsed)} so far`, `已用 ${clock(job.elapsed)}`, `已用 ${clock(job.elapsed)}`));
