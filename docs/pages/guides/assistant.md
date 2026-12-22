@@ -99,7 +99,7 @@ The Assistant reaches into Open WebUI in many places: Binary Star's modules in i
 | code | Every name Binary Star's code (`gateway/open-webui/*.py`, `webui-models.py`) imports from Open WebUI is there, and each call to one still fits its signature |
 | settings | Every setting `webui-models.py` writes is one Open WebUI still reads. A renamed one would be ignored without a word, the approvals' judge among them |
 | routes | The routes Binary Star adds to Open WebUI answer |
-| assistant, tools, approvals | The Assistant model has its tools and prompt; Open WebUI's own MCP client lists the Assistant's and the lab's tools, as in a chat; the assistant and approvals services answer; the Morning brief and Weekly review are scheduled |
+| assistant, tools, approvals | The Assistant model has its tools and prompt; Open WebUI's own MCP client lists the Assistant's and the lab's tools, as in a chat; the assistant and approvals services answer; the Morning brief, Weekly review and Evening wrap-up are scheduled (one you deleted or paused is only listed) |
 | terminal | Open Terminal takes its key and runs a command, and each route Open WebUI and the approvals call is there (each one a result of its own, so only a route that was there before counts) |
 | page | The chat page in a browser: every brand script loads without an error, Overview and Snap a letter are in the sidebar, a tool call shows by its readable name |
 | chat | (`make assistant-check` only) a question the Assistant answers with its own tool: how many unread emails |
@@ -268,6 +268,18 @@ An automation runs with nobody there to press Allow, so a call that needs approv
 and ends with a push of the two or three things to get ready for. Like the brief, it only reads: it offers reminders and drafts but makes none.
 
 Each account with a Morning brief gets one, once (`WEEKLY` in `gateway/webui-models.py`; an account that connects Gmail later gets one with its brief). A change, a pause or a delete in Automations stays: Open WebUI's config keeps which accounts were given one (`binarystar.weekly_made`) and the newest prompt (`binarystar.weekly_template`).
+
+## The evening wrap-up
+
+**Evening wrap-up**, also in Automations, runs the Assistant every day at 21:00 in your timezone, before the usual quiet hours, in a new chat. It is a short look back at today and at what tomorrow needs from you tonight:
+
+- **today**: your meetings with other people that have no [recap](#meeting-prep-and-recap) yet (it offers one), and today's mail still waiting on your answer;
+- **loose ends**: follow-ups that passed with no answer, today's reminders, and meeting action items due today or tomorrow;
+- **tomorrow**: the first event and anything to prepare tonight, when to leave for one at an address, unanswered invitations, the weather when it changes what you wear or how you go, a [flight](#flights) with its check-in, and dates from your mail, packages, money, return windows and cases due tomorrow. A part with nothing in it is left out.
+
+It ends with a push of the one to three things to do tonight or first thing tomorrow, or "Nothing for tomorrow". Like the brief, it only reads: it offers reminders, recaps and drafts but makes none.
+
+Each account with a Morning brief gets one, once (`WRAPUP` in `gateway/webui-models.py`), the way the Weekly review is given (`binarystar.wrapup_made`, `binarystar.wrapup_template`). Change its time, pause it or delete it in Automations, and that stays.
 
 ## Weather and trips
 

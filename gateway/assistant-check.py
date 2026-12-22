@@ -19,7 +19,7 @@ that passed before and fails after for 10 minutes rolls the upgrade back. The ch
   routes    the routes Binary Star adds to Open WebUI answer
   assistant the Assistant model has its tools and prompt; Open WebUI's own MCP client lists the
             Assistant's and the lab's tools, as in a chat; the assistant and approvals services answer;
-            the Morning brief and Weekly review are scheduled
+            the Morning brief, Weekly review and Evening wrap-up are scheduled
   terminal  Open Terminal takes its key, has every route Open WebUI and the approvals call, runs a command
   page      the chat page in a browser (a throwaway one from the playwright image, on the gateway's own
             network, removed after): every brand script loads without an error, Overview and Snap a
@@ -123,6 +123,9 @@ def main():
         print(json.dumps(res))
     else:
         shown = [r for r in res if not r.get("quiet")]
+        for r in res:
+            if r.get("quiet") and not r["ok"] and not r["check"].startswith("terminal route: "):
+                print(f"note    {r['check']}: {r['why']}")
         for r in shown:
             if r["check"].startswith("terminal route: "):
                 continue

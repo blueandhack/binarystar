@@ -185,13 +185,15 @@ async def assistant(owner):
 
     now = time.time()
     autos = {(a.meta or {}).get("binarystar"): a for a in await Automations.get_active_by_user(owner.id) or []}
-    for kind in ("morning-brief", "weekly-review"):
+    for kind in ("morning-brief", "weekly-review", "evening-wrapup"):
         a = autos.get(kind)
         nxt = float(getattr(a, "next_run_at", 0) or 0)
         while nxt > 1e11:
             nxt /= 1000
+        # one the owner deleted or paused is their choice: listed, never a failure
         note(f"automation: {kind}", a and nxt > now - 3600,
-             "not there or paused" if not a else f"next run in {(nxt - now) / 3600:.1f} h")
+             "not there or paused (Automations in the sidebar)" if not a else f"next run in {(nxt - now) / 3600:.1f} h",
+             quiet=not a)
 
 
 async def terminal():

@@ -209,6 +209,23 @@ WEEKLY = {
 Keep it to one screen, the busiest and most urgent first. Then send_push with the title "Weekly review" and the two or three things to get ready for.""",
 }
 WEEKLY["prompt"] = full_names(WEEKLY["prompt"])
+
+# The Evening wrap-up: every day at 21:00, before the usual quiet hours, a short look back at today and at
+# what tomorrow needs tonight, in a new chat, ending with a push. Every account with a Morning brief gets
+# one, once (binarystar.wrapup_made), as the Weekly review; Automations changes its time, pauses it or
+# deletes it, and that stays so.
+WRAPUP = {
+    "name": "Evening wrap-up", "rrule": "FREQ=DAILY;BYHOUR=21;BYMINUTE=0;BYSECOND=0",
+    "prompt": """Write my evening wrap-up: today, and what tomorrow needs from me tonight. Short: it is read in the evening.
+
+1. Today: my meetings with other people today (calendar_events for today) beside the recaps saved today (meeting_recaps with days 1). One line each for a meeting not yet recapped: offer to recap it now. Then mail from today still waiting on my answer (mail_waiting with days 1): one line each, only those that need an answer soon (who, what about). Don't write drafts: nobody is there to allow one.
+2. Loose ends: follow-ups whose time has passed with no answer, and today's reminders ({reminders}); open action items from meeting recaps due today or tomorrow (meeting_recaps with open_only, 14 days). Nothing when there are none.
+3. Tomorrow: calendar_events for tomorrow, the first event and its time, and any I must prepare for tonight; for one at an address away from home, when to leave (drive_time with arrive). Invitations for tomorrow I haven't answered (calendar_invitations for 2 days; never answer them here). {weather} for tomorrow at home in one line, only when it changes what I wear or how I go (rain, snow, cold, heat). Flights tomorrow ({flights} with days 2): the departure, the confirmation code, whether check-in is open, when to leave. Dates from my mail due tomorrow (mail_dates with days 2). Packages expected tomorrow ({packages}). Money due tomorrow (money_ahead with days 2). A return window closing tomorrow ({returns} with days 2). A case whose next step is on me by tomorrow ({cases}). Leave out every part with nothing in it.
+4. Offer reminders for tomorrow morning where one would help, but don't set any: nobody is there to allow it.
+
+Keep it to half a screen. If today and tomorrow have nothing worth saying, say so in one line. Then send_push with the title "Evening wrap-up" and the one to three things to do tonight or first thing tomorrow (or "Nothing for tomorrow" when that is so).""",
+}
+WRAPUP["prompt"] = full_names(WRAPUP["prompt"])
 # The image models on pollux (stable-diffusion.cpp, or ComfyUI, under llama-swap, README "Images"). They are left out
 # of the chat model list and connected as image models instead, one connection each, so each has its own
 # capabilities: Qwen-Image 2.1 Turbo, Qwen-Image-Edit and Phr00t's two Rapid AIO merges of it make and
@@ -526,31 +543,34 @@ async def main():
         assistant_notes.append(f"automation {brief['name']!r} made, daily at 07:00 in the owner's timezone"
                                if owner.timezone else f"automation {brief['name']!r} made, daily at 07:00 (no timezone "
                                "set in Settings -> General: the server's)")
-    # The Weekly review (WEEKLY): each account with a Morning brief gets one, once; a delete stays.
-    weekly = req["weekly"]
-    settings["binarystar.weekly_template"] = {"name": weekly["name"], "rrule": weekly["rrule"],
-                                              "prompt": weekly["prompt"], "model_id": am["id"]}
+    # The Weekly review (WEEKLY) and the Evening wrap-up (WRAPUP): each account with a Morning brief gets
+    # each, once; a delete stays.
     from open_webui.models.automations import Automations, AutomationForm
     from open_webui.utils.automations import schedule_next_run
-    made = list(await Config.get("binarystar.weekly_made") or [])
     found = await Users.get_users(filter={"archived": False}, limit=500)
-    for u in (found.get("users") if isinstance(found, dict) else found) or []:
-        if u.id in made:
-            continue
-        mine = await Automations.get_active_by_user(u.id) or []
-        kinds = {(a.meta or {}).get("binarystar") for a in mine}
-        if "morning-brief" not in kinds:
-            continue
-        if "weekly-review" not in kinds:
-            form = AutomationForm(name=weekly["name"], meta={"binarystar": "weekly-review"}, data={
-                "triggers": [{"type": "schedule", "rrule": weekly["rrule"]}],
-                "action": {"type": "prompt", "prompt": weekly["prompt"], "model_id": am["id"],
-                           "target": {"type": "chat", "new_chat": True}}})
-            await Automations.insert(u.id, form, await schedule_next_run(form.data.model_dump(), tz=u.timezone))
-            assistant_notes.append(f"automation {weekly['name']!r} made for {u.id[:8]}, Sundays at 18:00"
-                                   + ("" if u.timezone else " (no timezone set: the server's)"))
-        made.append(u.id)
-    settings["binarystar.weekly_made"] = made
+    people = (found.get("users") if isinstance(found, dict) else found) or []
+    for tpl, kind, key, when in ((req["weekly"], "weekly-review", "weekly", "Sundays at 18:00"),
+                                 (req["wrapup"], "evening-wrapup", "wrapup", "daily at 21:00")):
+        settings[f"binarystar.{key}_template"] = {"name": tpl["name"], "rrule": tpl["rrule"],
+                                                  "prompt": tpl["prompt"], "model_id": am["id"]}
+        made = list(await Config.get(f"binarystar.{key}_made") or [])
+        for u in people:
+            if u.id in made:
+                continue
+            mine = await Automations.get_active_by_user(u.id) or []
+            kinds = {(a.meta or {}).get("binarystar") for a in mine}
+            if "morning-brief" not in kinds:
+                continue
+            if kind not in kinds:
+                form = AutomationForm(name=tpl["name"], meta={"binarystar": kind}, data={
+                    "triggers": [{"type": "schedule", "rrule": tpl["rrule"]}],
+                    "action": {"type": "prompt", "prompt": tpl["prompt"], "model_id": am["id"],
+                               "target": {"type": "chat", "new_chat": True}}})
+                await Automations.insert(u.id, form, await schedule_next_run(form.data.model_dump(), tz=u.timezone))
+                assistant_notes.append(f"automation {tpl['name']!r} made for {u.id[:8]}, {when}"
+                                       + ("" if u.timezone else " (no timezone set: the server's)"))
+            made.append(u.id)
+        settings[f"binarystar.{key}_made"] = made
     settings["binarystar.assistant_version"] = req["assistant_version"]
     ids = {m["id"] for m in data} | {am["id"]}
     settings = {**settings, "ui.model_order_list": [i for i in req["order"] if i in ids] + sorted(ids - set(req["order"]))}
@@ -718,7 +738,7 @@ def main():
                                      "arena": arena, "actions": ACTIONS, "terminal": TERMINAL,
                                      "assistant": {**ASSISTANT, "icon": icon("castor"), "builtin_off": ASSISTANT_BUILTIN_OFF},
                                      "assistant_tools": ASSISTANT_TOOLS,
-                                     "assistant_version": ASSISTANT_VERSION, "brief": BRIEF, "weekly": WEEKLY,
+                                     "assistant_version": ASSISTANT_VERSION, "brief": BRIEF, "weekly": WEEKLY, "wrapup": WRAPUP,
                                      "approval_policy": (REPO / "gateway" / "approvals-policy.txt").read_text()}).encode(),
                    check=True)
 

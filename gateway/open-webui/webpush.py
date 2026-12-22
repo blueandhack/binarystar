@@ -320,8 +320,10 @@ async def gmail_state(user=Depends(get_verified_user)):
 async def _brief_for(user):
     """Each account that connects Gmail gets its own Morning brief, made the way webui-models.py made the
     owner's (binarystar.brief_template), unless it has one: Automations in the sidebar changes or deletes it.
-    And once, a Weekly review (binarystar.weekly_template), which a delete leaves deleted."""
-    await _weekly_for(user)
+    And once each, a Weekly review and an Evening wrap-up (binarystar.weekly_template, wrapup_template),
+    which a delete leaves deleted."""
+    await _once_for(user, "weekly", "weekly-review")
+    await _once_for(user, "wrapup", "evening-wrapup")
     try:
         from open_webui.config import Config
         from open_webui.models.automations import AutomationForm, Automations
@@ -343,27 +345,28 @@ async def _brief_for(user):
         print(f"binarystar gmail: no Morning brief made ({e!r})", flush=True)
 
 
-async def _weekly_for(user):
+async def _once_for(user, key, kind):
+    """The automation binarystar.<key>_template describes, made once for this account (<key>_made)."""
     try:
         from open_webui.config import Config
         from open_webui.models.automations import AutomationForm, Automations
         from open_webui.utils.automations import schedule_next_run
 
-        tpl = await Config.get("binarystar.weekly_template")
-        made = list(await Config.get("binarystar.weekly_made") or [])
+        tpl = await Config.get(f"binarystar.{key}_template")
+        made = list(await Config.get(f"binarystar.{key}_made") or [])
         if not tpl or user.id in made:
             return
         mine = await Automations.get_active_by_user(user.id) or []
-        if not any(((a.meta or {}).get("binarystar") == "weekly-review") for a in mine):
-            form = AutomationForm(name=tpl["name"], meta={"binarystar": "weekly-review"}, data={
+        if not any(((a.meta or {}).get("binarystar") == kind) for a in mine):
+            form = AutomationForm(name=tpl["name"], meta={"binarystar": kind}, data={
                 "triggers": [{"type": "schedule", "rrule": tpl["rrule"]}],
                 "action": {"type": "prompt", "prompt": tpl["prompt"], "model_id": tpl["model_id"],
                            "target": {"type": "chat", "new_chat": True}}})
             await Automations.insert(user.id, form, await schedule_next_run(form.data.model_dump(), tz=user.timezone))
-            print(f"binarystar gmail: a Weekly review made for {user.id[:8]}", flush=True)
-        await Config.upsert({"binarystar.weekly_made": made + [user.id]})
+            print(f"binarystar gmail: {tpl['name']} made for {user.id[:8]}", flush=True)
+        await Config.upsert({f"binarystar.{key}_made": made + [user.id]})
     except Exception as e:
-        print(f"binarystar gmail: no Weekly review made ({e!r})", flush=True)
+        print(f"binarystar gmail: no {kind} made ({e!r})", flush=True)
 
 
 @router.post("/api/binarystar/gmail/{action}")
