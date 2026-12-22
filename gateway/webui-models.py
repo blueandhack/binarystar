@@ -264,12 +264,25 @@ IMAGE_CONNECTIONS = [
     # VNCCS Pose Studio LoRA and a fixed prompt; picture 1 is the chosen pose's mannequin, picture 2 the
     # character. Never in the Image menu: patch.py hides it there and switches an edit to it only when a
     # pose is chosen. The everyday model, so for everyone.
+    # Its model_names entry is the name the picture's closing line gives ("Picture changed by ...").
     {"id": "binarystar-qwen-image-21-pose", "name": "Qwen-Image 2.1 pose (pollux)", "type": "comfyui",
      "url": "http://host.docker.internal:8080/upstream/qwen-image-2.1", "key": "",
-     "config": {"enable": True, "model_ids": ["qwen-image-2.1"], "auth_type": "none",
+     "config": {"enable": True, "model_ids": ["qwen-image-2.1"], "model_names": {"qwen-image-2.1": "Qwen-Image 2.1 (pose)"}, "auth_type": "none",
                 "edit_workflow": (COMFYUI / "qwen-image-2.1-pose.json").read_text(),
                 "edit_nodes": [{"type": "seed", "key": "noise_seed", "node_ids": ["8"]},
                                {"type": "image", "key": "image", "node_ids": ["20", "21"]}],
+                "capabilities": {"image_generation": False, "image_edit": True},
+                "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
+    # A new picture made only from references (the References sheet, open-webui/references.py) at the size
+    # chosen in the + menu: the everyday edit, but drawn at that size (node 6) where the edit takes the
+    # shape of picture 1, the first reference. Never in the Image menu (patch.py hides it, as the pose one).
+    {"id": "binarystar-qwen-image-21-refs", "name": "Qwen-Image 2.1 references at a size (pollux)", "type": "comfyui",
+     "url": "http://host.docker.internal:8080/upstream/qwen-image-2.1", "key": "",
+     "config": {"enable": True, "model_ids": ["qwen-image-2.1"], "model_names": {"qwen-image-2.1": "Qwen-Image 2.1 (default)"}, "auth_type": "none",
+                "edit_workflow": (COMFYUI / "qwen-image-2.1-refs.json").read_text(),
+                "edit_nodes": COMFYUI_NODES + [{"type": "image", "key": "image", "node_ids": ["20", "21", "22", "23"]},
+                                               {"type": "width", "key": "width", "node_ids": ["6"]},
+                                               {"type": "height", "key": "height", "node_ids": ["6"]}],
                 "capabilities": {"image_generation": False, "image_edit": True},
                 "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
     # Ideogram 4.6 dev on ComfyUI (llm/config/pollux.yaml): the prompt as written (no Magic Prompt) into

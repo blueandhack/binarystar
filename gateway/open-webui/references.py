@@ -52,6 +52,8 @@ TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
 MAX_BYTES = 20 * 1024 * 1024
 MAX_REFERENCES = 3
 EVERYDAY = "binarystar-qwen-image-21:qwen-image-2.1"   # gateway/webui-models.py
+# The everyday edit drawn at a chosen size: a new picture from references only (reference_form).
+SIZED = "binarystar-qwen-image-21-refs:qwen-image-2.1"
 _lists: dict = {}
 
 
@@ -331,10 +333,23 @@ NO_PICTURE = ("No picture in this chat has that address. Pass the address writte
               "message, leave image_urls out.")
 
 
+# A chip's words as the chat model reads them (chips_for_model, brand/image-chips.js): the new message's
+# "[reference 1: outfit "..."]" and "[the chosen pose "..."]", an earlier one's "[Outfit · ...]", or the
+# chip itself. The model sometimes passes one as a picture's address; the tool adds the references itself.
+CHIP_WORDS = re.compile(r'^\s*(?:<@(?:ref|pose):|\[?\s*(?:reference \d+\s*:|the chosen pose\b|[^\[\]<>/:]{1,40} · ))', re.I)
+
+
+def is_chip(url) -> bool:
+    return isinstance(url, str) and bool(CHIP_WORDS.match(url))
+
+
 async def given_images(image_urls, metadata: dict | None) -> list | None:
     """The pictures for the image tool: those the chat model passed that can be real (_real_picture),
     or else the message's uploads. With neither, the tool answers with NO_PICTURE, so the model can
-    try again, rather than drawing a new picture or sending the image model a broken address."""
+    try again, rather than drawing a new picture or sending the image model a broken address. A chip's
+    words passed as an address are left out first, as no picture given: the references they name come
+    with the edit anyway (reference_images), so the model needn't try again."""
+    image_urls = [u for u in image_urls or [] if not is_chip(u)]
     kept = [u for u in [await _real_picture(x, metadata) for x in image_urls or []] if u]
     if kept or not image_urls:
         return kept or uploaded_images(metadata) or None
@@ -386,8 +401,10 @@ def _data_url(path: str) -> str:
 
 
 class Refs(list):
-    """The references' full pictures (data URLs), with each one's kind ("outfit", "pose", ...)."""
+    """The references' full pictures (data URLs), with each one's kind ("outfit", "pose", ...), and the
+    size chosen in the + menu (a WxH it allows) or None."""
     kinds: list = []
+    size = None
 
 
 async def reference_images(metadata: dict | None) -> list:
@@ -402,6 +419,10 @@ async def reference_images(metadata: dict | None) -> list:
         except HTTPException:
             continue
     out.kinds = out_kinds
+    if out:
+        from open_webui.utils.images.connections import get_requested_image_size
+
+        out.size = get_requested_image_size(metadata)
     return out
 
 
@@ -505,12 +526,23 @@ STYLE = ("\nKeep the art style of picture 1 (its line work, shading and colours)
 
 def reference_form(prompt: str, images: list, refs: list):
     """The edit with the references after the pictures given (four pictures at most), on the everyday model.
-    With a picture given, the prompt asks for the references in its art style (outfits are photos)."""
+    With a picture given, the prompt asks for the references in its art style (outfits are photos), and the
+    result keeps that picture's shape. Without one it is a new picture: at the size chosen in the + menu
+    (SIZED), else in the shape of the first reference, as the edit draws it."""
     from open_webui.routers.images import EditImageForm
 
     first, _ = _split(refs)
     given = images[: 4 - len(first)]
-    return EditImageForm(prompt=(prompt or "") + (STYLE if given else ""), image=given + first, model=EVERYDAY)
+    size = None if given else getattr(refs, "size", None)
+    return EditImageForm(prompt=(prompt or "") + (STYLE if given else ""), image=given + first,
+                         model=SIZED if size else EVERYDAY, size=size)
+
+
+def is_hidden_connection(model: dict) -> bool:
+    """A connection no one picks in the Image menu: the pose transfer, and the references at a size."""
+    from open_webui.utils.binarystar_poses import is_pose_connection
+
+    return is_pose_connection(model) or model.get("connection_id") == SIZED.split(":")[0]
 
 
 def reference_pose_form(image: str, refs: list):

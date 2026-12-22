@@ -449,13 +449,14 @@ for made in ("edited", "generated"):
          "your reply. You do not need a tool for it and cannot open it: answer in a sentence or two, "
          "saying what was made from the request.</context>'\n")
 
-# The transfer is no model to pick: kept out of the Image menu, and the admin's list says what it is.
+# The transfer, and the references drawn at a chosen size, are no models to pick: kept out of the Image
+# menu, and the admin's list says what they are.
 edit("routers/images.py",
      "        for model in await get_image_models(request, user)\n    ]",
-     "        for model in await get_image_models(request, user)\n        if not is_pose_connection(model)\n    ]")
+     "        for model in await get_image_models(request, user)\n        if not is_hidden_connection(model)\n    ]")
 edit("routers/images.py",
      "\n@router.get('/models')\n",
-     "\nfrom open_webui.utils.binarystar_poses import is_pose_connection\n\n\n@router.get('/models')\n")
+     "\nfrom open_webui.utils.binarystar_references import is_hidden_connection\n\n\n@router.get('/models')\n")
 
 
 # A llama-swap picture model whose engine broke while loaded (every job a 500 at once) is unloaded and
