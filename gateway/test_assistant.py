@@ -153,17 +153,17 @@ def failing(system, user):
 
 TODAY = datetime.now().astimezone().date()
 READERS = {      # one feature that reads a kind of mail with the model, and what it keeps
-    "packages": dict(run="pkg_once", file="packages.json", items="events", per_pass="PKG_PER_PASS", backfill="PKG_BACKFILL",
+    "packages": dict(run="PACKAGE_MAIL", file="packages.json", items="events", per_pass="PKG_PER_PASS", backfill="PKG_BACKFILL",
                      rescan="PKG_SCAN", answer=per_message("items", lambda m: {"status": "shipped", "merchant": "Shop",
                                                                                "item": "Kettle", "tracking": "1Z999AA10123456784"})),
-    "purchases": dict(run="buy_once", file="purchases.json", items="items", per_pass="BUY_PER_PASS", backfill="BUY_BACKFILL",
+    "purchases": dict(run="PURCHASE_MAIL", file="purchases.json", items="items", per_pass="BUY_PER_PASS", backfill="BUY_BACKFILL",
                       rescan="BUY_SCAN", answer=per_message("items", lambda m: {"kind": "purchase", "item": "Kettle",
                                                                                 "shop": "Shop", "price": 30})),
-    "flights": dict(run="flights_scan", file="flights.json", items="flights", per_pass="FLIGHT_PER_PASS",
+    "flights": dict(run="FLIGHT_MAIL", file="flights.json", items="flights", per_pass="FLIGHT_PER_PASS",
                     backfill="FLIGHT_BACKFILL", rescan="FLIGHT_SCAN",
                     answer=per_message("flights", lambda m: {"code": "UA", "number": "100", "from": "SFO", "to": "LAX",
                                                              "depart": f"{TODAY + timedelta(days=9)} 10:00"})),
-    "money": dict(run="money_once", file="money.json", items="items", per_pass="MONEY_PER_PASS", backfill="MONEY_BACKFILL",
+    "money": dict(run="MONEY_MAIL", file="money.json", items="items", per_pass="MONEY_PER_PASS", backfill="MONEY_BACKFILL",
                   rescan=None, answer=per_message("items", lambda m: {"kind": "charge", "service": "Streaming",
                                                                       "amount": 15.49, "date": TODAY.isoformat()})),
 }
@@ -177,7 +177,7 @@ class MailReaders(AssistantTest):
         for name, r in READERS.items():
             with self.subTest(reader=name):
                 self.setUp()
-                yield name, r, find(r["run"]), find(r["per_pass"])
+                yield name, r, find(r["run"]).run, find(r["per_pass"])
 
     def test_first_pass_queues_the_backfill_and_reads_a_few(self):
         for name, r, run, per in self.each():
@@ -272,32 +272,33 @@ class DatesFromMail(AssistantTest):
 
 
 class Stores(AssistantTest):
-    files = {"watch_load": "watcher.json", "dates_load": "dates.json", "flights_load": "flights.json",
-             "pkg_load": "packages.json", "buy_load": "purchases.json", "money_load": "money.json",
-             "cases_load": "cases.json", "meetings_load": "meetings.json", "prices_load": "prices.json",
-             "rem_load": "reminders.json", "places_load": "places.json", "letters_load": "letters.json"}
+    files = {"WATCHER": "watcher.json", "DATES": "dates.json", "FLIGHTS": "flights.json", "PACKAGES": "packages.json",
+             "PURCHASES": "purchases.json", "MONEY": "money.json", "CASES": "cases.json", "MEETINGS": "meetings.json",
+             "PRICES": "prices.json", "REMINDERS": "reminders.json", "PLACES": "places.json", "LETTERS": "letters.json",
+             "DAILY_CHECK": "check.json"}
 
     def test_missing_or_broken_files_load_as_empty(self):
         for fn, name in self.files.items():
             with self.subTest(store=name):
                 (self.home / name).unlink(missing_ok=True)
-                empty = find(fn)()
+                self.assertEqual(find(fn).name, name)
+                empty = find(fn).load()
                 self.assertIsInstance(empty, dict)
                 (self.home / name).write_text("{not json")
-                self.assertEqual(find(fn)(), empty)
+                self.assertEqual(find(fn).load(), empty)
                 (self.home / name).unlink()
 
     def test_each_load_is_its_own_copy(self):
         for fn in self.files:
             with self.subTest(store=fn):
-                first = find(fn)()
-                before = json.dumps(find(fn)(), sort_keys=True)
+                first = find(fn).load()
+                before = json.dumps(find(fn).load(), sort_keys=True)
                 for v in first.values():
                     if isinstance(v, list):
                         v.append("changed")
                     elif isinstance(v, dict):
                         v["changed"] = 1
-                self.assertEqual(json.dumps(find(fn)(), sort_keys=True), before)
+                self.assertEqual(json.dumps(find(fn).load(), sort_keys=True), before)
 
     def test_saved_files_are_private(self):
         find("write_private")(self.home / "x.json", b"{}")
