@@ -733,7 +733,7 @@ function drawEndpoints(){put('eps',`<div class="tr th cap"><span></span><span>Se
 
 // ---- Upkeep and versions -------------------------------------------------------------------
 // ---- Upgrades ------------------------------------------------------------------------------
-// host/upgrades.py on each box: every upgrade waiting, how big a step it is, what its release notes
+// host/upgrades on each box: every upgrade waiting, how big a step it is, what its release notes
 // say (quoted, and read by the helper model against how the lab uses it), and what it restarts. A
 // version update from Renovate is merged on GitHub (Review), then deployed here (Deploy); a newer
 // build of an image's tag is pulled here (Upgrade). Either rolls itself back if something that

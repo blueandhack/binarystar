@@ -77,8 +77,8 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
   image change. LiteLLM reads `gateway/litellm.yaml` only when it starts; `make gateway` restarts
   it when that file has changed and leaves it running when it hasn't.
 - `host/updates.py`, `host/autoupdate.py`, `host/memory.py` and `host/cleanup.py` run from `~/binarystar` by systemd timers, and
-  `host/vpn.py` by a path unit and a timer on pollux, `host/gmail.py` by a timer on pollux, `host/cluster.py` by a path unit and a boot unit (the hub's Cluster row), and `host/upgrades.py` by a path unit and timers (the hub's Upgrades list), so a copied file takes effect at its next run; rerun
-  `sudo ./host/<script>.py install` only when its `UNITS` change. The hub's Deploy button (`host/upgrades.py`) deploys
+  `host/vpn.py` by a path unit and a timer on pollux, `host/gmail.py` by a timer on pollux, `host/cluster.py` by a path unit and a boot unit (the hub's Cluster row), and the package `host/upgrades/` by a path unit and timers (the hub's Upgrades list), so a copied file takes effect at its next run; rerun
+  `sudo ./host/<script>.py install` (`sudo python3 host/upgrades install`) only when its `UNITS` change. The hub's Deploy button (`host/upgrades`) deploys
   merged Renovate changes the same way, and refuses a file that isn't a committed version. When a Renovate pull request changes a pin in `.env.example`, set the same value in each
   box's `.env` before rebuilding, or the Grafana row of `.env` pins that differ will list it.
 - `host/uplink.sh` and `host/firewall.sh` run as services from a copy in `/usr/local/sbin`.
@@ -98,7 +98,7 @@ in the running container, import the package with `ASSISTANT_DATA` set to a scra
 
 ## Tests
 
-`make test` runs the offline tests: the Assistant's (on pollux), the hub's, the Models page's, `host/upgrades.py`'s, `host/vpn.py`'s and `host/cluster.py`'s. On a Mac, run
+`make test` runs the offline tests: the Assistant's (on pollux), the hub's, the Models page's, `host/upgrades/`'s, `host/vpn.py`'s and `host/cluster.py`'s. On a Mac, run
 the lines of the Makefile's `test` target from `~/binarystar`. They also run on the boxes, beside the real
 llama-swap, hubs and Docker. So a test must never reach anything real: fake the network (refuse every URL you don't
 fake) and the commands (docker, systemctl, make), and use scratch folders. A new feature's tests go in the

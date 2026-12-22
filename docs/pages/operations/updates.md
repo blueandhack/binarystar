@@ -37,7 +37,7 @@ Each pins its base by version or digest, so Renovate still proposes every upstre
 
 The hub's **Upgrades** section lists every upgrade waiting for either box, one row each: what it is, the version it goes from and to, how big a step that is, a verdict (**safe**, **check** or **breaking**), and what it restarts. Hover over a row for every reason, the lines of the release notes it quotes, and what else a deploy would bring.
 
-`host/upgrades.py` makes the list on each box every 6 hours, after each run, and within 5 minutes of a Renovate change merged on GitHub (a git request every 5 minutes sees `main` move; timers and a path unit, which `make upgrades` installs once per box before printing the list). There are three kinds:
+`host/upgrades` makes the list on each box every 6 hours, after each run, and within 5 minutes of a Renovate change merged on GitHub (a git request every 5 minutes sees `main` move; timers and a path unit, which `make upgrades` installs once per box before printing the list). There are three kinds:
 
 - **A newer build of an image's tag** (from the hourly check, as above), or a container still on an older image than the box has. **Upgrade** pulls it and restarts what uses it. Images pinned by digest, the model server and containers compose didn't start are left to their own way.
 - **A version update from Renovate** (its Dependency Dashboard issue on GitHub): waiting for approval, for its Monday schedule, or open as a pull request. A pull request already merged leaves the list at once, though the dashboard lists it until Renovate's next run. When one name is pinned at several versions (Python is `3.15-alpine` in the compose files and `3.12-slim` for ComfyUI), the row shows the place the update moves. On a box with a GitHub token (below), **Approve** (or **Get now**, for one waiting for Monday) is a button: the box ticks it on the dashboard and runs Renovate's workflow, so the pull request opens within minutes, and the row says **Approved** until it does. Without a token, the same words link to the dashboard to tick it yourself; Renovate then opens the pull request at its next daily run. **Review** opens the pull request to merge. Nothing on the boxes changes yet.
@@ -61,7 +61,7 @@ It checks every 30 s for up to 30 minutes, and the row says `waiting…` meanwhi
 
 If not, it **rolls back**: the old image under its tag, or the old files and `.env` lines (kept in `/var/lib/bstar-upgrades/backup/`), and the same `make` targets. The row then says why. Each box keeps a read-only copy of the repo's history from the public GitHub repo (`/var/lib/bstar-upgrades/repo.git`) to tell committed versions from local edits; `~/binarystar` stays a plain copy.
 
-`./host/upgrades.py` prints the list with every reason; `journalctl -u bstar-upgrades` shows each run. Its offline tests (`host/test_upgrades.py`, run by `make test`) cover the verdicts, Renovate's dashboard, the merged changes a box lacks (on a scratch git repository) and the Deploy and Upgrade runs with their rollback. Docker, systemctl and make are fakes there.
+`python3 host/upgrades` (from `~/binarystar`) prints the list with every reason; `journalctl -u bstar-upgrades` shows each run. Its offline tests (`host/test_upgrades.py`, run by `make test`) cover the verdicts, Renovate's dashboard, the merged changes a box lacks (on a scratch git repository) and the Deploy and Upgrade runs with their rollback. Docker, systemctl and make are fakes there.
 
 ## The GitHub token for Approve
 
@@ -69,7 +69,7 @@ A fine-grained token for this repository alone, with two permissions: Issues (to
 
 Then on each box, `make github-token` asks for it without showing it, checks it with GitHub, and keeps it with `systemd-creds` in `/etc/credstore.encrypted/bstar-github-token`: readable by root alone, and encrypted with the box's TPM and its host key, so a copy of the file (a backup, a disk taken out) is useless on any other machine.
 
-It never goes into `.env`, the repo, a command line or a log, and the hub never sees it: the hub only writes the request, as for the other buttons, and systemd hands the token to `host/upgrades.py`'s own services (`ImportCredential`) while they run. With it, the box's GitHub lookups also get 5,000 an hour instead of 60.
+It never goes into `.env`, the repo, a command line or a log, and the hub never sees it: the hub only writes the request, as for the other buttons, and systemd hands the token to `host/upgrades`' own services (`ImportCredential`) while they run. With it, the box's GitHub lookups also get 5,000 an hour instead of 60.
 
 When it expires, or to replace it, run `make github-token` again; `make github-token ARGS=--remove` deletes it, and revoking it on GitHub stops it at once.
 

@@ -137,15 +137,15 @@ autoupdate:    ## install Docker and Tailscale updates at night while the boxes 
 	@./host/autoupdate.py
 
 upgrades:      ## the hub's Upgrades list and its buttons: a path unit and its timers (once per box), then the list
-	sudo ./host/upgrades.py install
-	@sudo ./host/upgrades.py scan >/dev/null; ./host/upgrades.py
+	sudo python3 host/upgrades install
+	@sudo python3 host/upgrades scan >/dev/null; python3 host/upgrades
 github-token:  ## keep a GitHub token for the hub's Approve button: asked for, kept encrypted (ARGS=--remove deletes it)
-	sudo ./host/upgrades.py token $(ARGS)
+	sudo python3 host/upgrades token $(ARGS)
 
 node:          ## (re)start this box's metrics exporters (node-exporter and its helpers)
 	$(OPS) --profile node up -d
 
-recreate:      # what the hub's Upgrade button runs (host/upgrades.py): SERVICES of PROJECT on the images now on the box; builds and pulls nothing
+recreate:      # what the hub's Upgrade button runs (host/upgrades): SERVICES of PROJECT on the images now on the box; builds and pulls nothing
 	@test -n "$(SERVICES)" || (echo "usage: make recreate PROJECT=hub|models|ops|gateway SERVICES='a b'" && exit 1)
 	$(if $(filter gateway,$(PROJECT)),$(GATEWAY_SHAS) $(GATEWAY),$(if $(filter hub,$(PROJECT)),$(HUB),$(if $(filter models,$(PROJECT)),$(MODELS),$(if $(filter ops,$(PROJECT)),$(OPS),$(error PROJECT must be hub, models, ops or gateway))))) up -d --no-deps --no-build $(SERVICES)
 

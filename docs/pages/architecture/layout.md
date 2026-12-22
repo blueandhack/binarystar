@@ -21,8 +21,8 @@ description: "Find the code and configuration for llama-swap, LiteLLM, Open WebU
 | `host/firewall.sh` | [Access rules](access.md) for the home network, private link, containers and Tailscale (`make firewall`) | both |
 | `host/zram.sh` | Swap in compressed RAM (zram) instead of a swap file on disk | both |
 | `host/updates.py` | Hourly check for Ubuntu, firmware and image updates and version drift, weekly Trivy vulnerability scan; Grafana and the hub show the results (`make updates`) | both |
-| `host/upgrades.py` | The hub's Upgrades list: every upgrade waiting (newer image builds, Renovate's version updates, merged changes not deployed), a verdict from the release notes and the local helper model, and the Upgrade and Deploy buttons, which roll back by themselves (`make upgrades`) | both |
-| `host/test_upgrades.py` | `host/upgrades.py`'s offline tests (`make test`) | both |
+| `host/upgrades/` | The hub's Upgrades list (a package, run as `python3 host/upgrades`; its `__init__.py` lists the modules): every upgrade waiting (newer image builds, Renovate's version updates, merged changes not deployed), a verdict from the release notes and the local helper model, and the Upgrade and Deploy buttons, which roll back by themselves (`make upgrades`) | both |
+| `host/test_upgrades.py` | `host/upgrades/`'s offline tests (`make test`) | both |
 | `host/autoupdate.py` | [Nightly Docker and Tailscale updates](../operations/updates.md#docker-and-tailscale) when both hosts are idle | both |
 | `host/vpn.py` | [VPN switching and tunnel rotation](../guides/vpn.md) for chat tools | pollux |
 | `host/test_vpn.py` | `host/vpn.py`'s offline tests (`make test`): the switch, the tunnels' moves, the private exit's file | both |

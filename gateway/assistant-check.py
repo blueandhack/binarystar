@@ -9,7 +9,7 @@ Binary Star reaches into Open WebUI in many places: its own Python modules (gate
 settings and the Assistant model gateway/webui-models.py writes, the tool servers, the approvals'
 judge, the brand scripts on the page. An upgrade of Open WebUI or Open Terminal can move any of them
 while every container still says healthy. So an upgrade (the hub's Upgrade and Deploy buttons,
-host/upgrades.py, and the nightly updates, host/autoupdate.py) runs this before and after: a check
+host/upgrades, and the nightly updates, host/autoupdate.py) runs this before and after: a check
 that passed before and fails after for 10 minutes rolls the upgrade back. The checks:
 
   code      every name Binary Star's code imports from Open WebUI is still there, and each call to one

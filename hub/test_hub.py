@@ -262,7 +262,7 @@ class Readings(Scratch):
 
 
 class UpgradesRow(Scratch):
-    """The Upgrades row: host/upgrades.py's list and its run, and a button pressed that nothing picked up."""
+    """The Upgrades row: host/upgrades' list and its run, and a button pressed that nothing picked up."""
     def files(self):
         return dict(UPG_LIST=self.dir / "upgrades.json", UPG_RUN=self.dir / "upgrade-run.json", UPG_ASK=self.dir / "upgrade")
 

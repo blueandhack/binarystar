@@ -1,4 +1,4 @@
-"""Offline tests for host/upgrades.py: versions and verdicts, Renovate's dashboard, the merged changes a box
+"""Offline tests for host/upgrades/ (the package): versions and verdicts, Renovate's dashboard, the merged changes a box
 lacks (against a real git repository made here), and the Upgrade and Deploy runs with their rollback.
 
     cd host && python3 -m unittest test_upgrades        (make test)
@@ -6,6 +6,7 @@ lacks (against a real git repository made here), and the Upgrade and Deploy runs
 Nothing here touches a box: no URL is reached, docker, systemctl and make are fakes, and the repo, the box's
 copy and the state folder are scratch folders. Only git and grep run for real, on those.
 """
+import importlib
 import json
 import os
 import pathlib
@@ -17,8 +18,31 @@ import unittest
 import urllib.error
 import urllib.request
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import upgrades as u  # noqa: E402
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+MODULES = [importlib.import_module(f"upgrades.{f.stem}") for f in sorted((HERE / "upgrades").glob("*.py"))
+           if f.stem not in ("__init__", "__main__")]
+
+
+class _Package:
+    """upgrades' names, wherever they live: reading finds one, setting sets it in every module that has
+    it (each module keeps its own copy of the names it imports)."""
+    def __getattr__(self, name):
+        for m in MODULES:
+            if name in vars(m):
+                return vars(m)[name]
+        raise AttributeError(name)
+
+    def __setattr__(self, name, value):
+        hit = [m for m in MODULES if name in vars(m)]
+        if not hit:
+            raise AttributeError(name)
+        for m in hit:
+            setattr(m, name, value)
+
+
+u = _Package()
 
 
 def _no_url(*a, **kw):
@@ -40,7 +64,7 @@ u.sh = _only_git
 
 
 class patch:
-    """Set names on upgrades (or another module) for a test, and put them back."""
+    """Set names on upgrades for a test, and put them back."""
     def __init__(self, mod=u, **values):
         self.mod, self.values, self.old = mod, values, {}
 
@@ -421,6 +445,38 @@ class Targets(unittest.TestCase):
         self.assertEqual(list(t), ["up", "gateway", "hub", "fetcher"])      # ops isn't run on this box
         with patch(here=lambda project: False):
             self.assertEqual(u.targets(["gateway/compose.yaml"]), [])
+
+
+class Units(unittest.TestCase):
+    def test_install_runs_the_package(self):
+        units = importlib.import_module("upgrades.units")
+        d = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        calls = []
+        fake = type("S", (), {"run": staticmethod(lambda cmd, **kw: calls.append(cmd))})
+        real_euid = os.geteuid
+        os.geteuid = lambda: 0
+        try:
+            with patch(UNIT_DIR=d, ASK=d / "state" / "upgrade", log=lambda m: None), patch(units, subprocess=fake):
+                units.install()
+        finally:
+            os.geteuid = real_euid
+        self.assertEqual(sorted(f.name for f in d.iterdir() if f.is_file()), sorted(units.UNITS))
+        for cmd in ("run", "scan", "poll"):
+            self.assertIn(f"ExecStart=/usr/bin/python3 {HERE / 'upgrades'} {cmd}\n", (d / units_file(cmd)).read_text())
+        self.assertIn(f"PathChanged={d / 'state' / 'upgrade'}", (d / "bstar-upgrades.path").read_text())
+        self.assertIn(["systemctl", "daemon-reload"], calls)
+
+    def test_the_folder_runs_from_anywhere(self):
+        """What the units run: python3 host/upgrades <command>, whatever the working directory."""
+        r = subprocess.run([sys.executable, str(HERE / "upgrades"), "nonsense"], capture_output=True, text=True, cwd="/")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Binary Star upgrades: every upgrade waiting", r.stderr)
+        self.assertIn("python3 host/upgrades install", r.stderr)
+
+
+def units_file(cmd):
+    return {"run": "bstar-upgrades.service", "scan": "bstar-upgrades-scan.service", "poll": "bstar-upgrades-poll.service"}[cmd]
 
 
 if __name__ == "__main__":
