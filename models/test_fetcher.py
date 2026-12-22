@@ -664,5 +664,24 @@ class Server(FetcherTest):
             self.assertEqual(ok(types.SimpleNamespace(client_address=(addr, 1))), want, addr)
 
 
+class OutfitReferences(unittest.TestCase):
+    def test_uniforms_reuse_eligible_anime_entries(self):
+        from references.build import add_uniforms
+
+        outfits = [{"id": "summer"}]
+        anime = [{"id": "sailor", "c": "school uniforms", "s": "sailor collar"},
+                 {"id": "chef", "c": "occupations", "s": "chef uniform", "x": 1,
+                  "a": [{"t": "anime/x/chef_0.webp"}]},
+                 {"id": "coat", "c": "winter", "s": "coat"}]
+        add_uniforms(outfits, anime)
+        add_uniforms(outfits, anime)
+        self.assertEqual([e["id"] for e in outfits], ["summer", "sailor", "chef"])
+        self.assertEqual(outfits[1]["c"], "uniforms")
+        self.assertIn("uniform", outfits[1]["s"])
+        self.assertEqual(anime[0]["c"], "school uniforms")
+        self.assertEqual(outfits[2]["x"], 1)
+        self.assertEqual(outfits[2]["a"], anime[1]["a"])
+
+
 if __name__ == "__main__":
     unittest.main()

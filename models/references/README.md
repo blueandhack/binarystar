@@ -5,8 +5,12 @@ outfits, anime outfits, historical dress, portraits, hair & eyes, expressions, s
 props, furniture and poses. Up to three go into the message as chips, so it reads "the fox in [pose]
 wearing [outfit]", and the chat shows them in its history. The image tool adds their full pictures
 after the one it is given, so "dress the fox in this outfit" or "put the cat in this living room" is
-one combine edit on Qwen-Image 2.1 (never on the NSFW models, whatever the Image menu says); a pose
-chosen with other references follows in a second edit, the Pose picker's transfer.
+one combine edit on the selected image model. A pose chosen with other references follows in
+a second edit on that model.
+
+**Outfits → Uniforms** also lists the uniforms from Anime outfits, including work and sports
+uniforms. The builder reuses the original thumbnail paths and access flags after exclusions.
+The entries remain in their original categories too.
 
 | File | What it is |
 |---|---|
@@ -40,9 +44,8 @@ redistributes the pictures.
 
 ## NSFW, and what was left out
 
-Outfits are the risky part: they can be put on a photo someone uploads. So the edit always runs on
-the everyday model, and the revealing ones are NSFW: hidden unless an admin turns on the sheet's
-NSFW switch, which is off in every new tab.
+Revealing outfits are hidden unless an admin turns on the sheet's NSFW switch, which is off
+in every new tab. The same restrictions apply in both outfit collections.
 
 - NSFW: whole categories, lingerie, sexy, swimsuit and swimwear (816 outfits, `nsfw_categories`);
   30 anime outfits, chosen by looking at every CharaDB outfit (405 after the categories): bunny
@@ -56,6 +59,6 @@ NSFW switch, which is off in every new tab.
 
 The other 1,946 outfits are ghost-mannequin pictures of the clothes alone. A random 96 of the summer
 and party ones were all ordinary fashion, so they were not looked at one by one. Offered without
-NSFW: 1,014 outfits, 1,304 anime outfits, 57 historical dresses, 1,499 portraits, 122 hair & eyes, 95
+NSFW: 1,014 outfits plus 65 uniforms also listed among the 1,304 anime outfits, 57 historical dresses, 1,499 portraits, 122 hair & eyes, 95
 expressions, 64 scenes, 50 lights, 32 props, 41 pieces of furniture and 98 poses, each pose in five
 angles (front, 3/4, side, high and low).

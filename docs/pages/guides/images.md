@@ -64,6 +64,8 @@ How the poses are made: [models/poses/README.md](https://github.com/blueandhack/
 
 The **References** row in the Image menu (since 2026-12-12) opens a sheet of PoseWear's reference pictures (outfits, anime outfits, historical dress, portraits, hair & eyes, expressions, scenes, lighting, props, furniture, and poses from the POSE & CHARACTER Atlas in five angles; about 4,400), with categories and a search.
 
+**Outfits → Uniforms** groups school, work, sports and other uniforms in one place. They also appear in their original **Anime outfits** categories. Search for `uniform` in **Outfits** to see them together.
+
 For admins, an **NSFW** switch in this sheet and the Pose sheet (off in every new tab) adds what is otherwise hidden, such as lingerie, swimwear and sexy poses (about 980 more). Admins can use these references and poses for new pictures and to edit uploads or earlier pictures.
 
 Outfits that read as school clothes for children, and two-person poses, are left out even then. **Put in message** puts one into the message as a chip, with its picture, where the cursor was (at most three), so a message reads "the fox in [pose] wearing [outfit]"; each also shows as a tag above the message box, which can be dragged into the text to move its chip, and the chat shows the chips in its history (`gateway/open-webui/brand/image-chips.js`).

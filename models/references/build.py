@@ -91,6 +91,16 @@ def atlas_items(conf: dict) -> list:
     return list(poses.values())
 
 
+def add_uniforms(outfits: list, anime: list) -> None:
+    """Also list CharaDB's uniforms in Outfits. Reuse the filtered entries, including their
+    access flags and thumbnail paths. Some sailor suits are labelled only by category."""
+    seen = {e["id"] for e in outfits}
+    for e in anime:
+        if e["id"] not in seen and ("uniform" in e["c"] or "uniform" in e["s"]):
+            outfits.append({**e, "c": "uniforms", "s": f'uniforms 制服 {e["c"]} {e["s"]}'})
+            seen.add(e["id"])
+
+
 def main() -> int:
     conf_path, out = sys.argv[1], sys.argv[2]
     conf = json.load(open(conf_path, encoding="utf-8"))
@@ -149,6 +159,10 @@ def main() -> int:
                             **({"x": 1} if nsfw else {})})
         index.append({"id": c["id"], "name": c["name"], "kind": c["kind"],
                       "_entries": entries, "_left_out": left_out})
+
+    groups = {c["id"]: c["_entries"] for c in index}
+    if "outfits" in groups and "anime" in groups:
+        add_uniforms(groups["outfits"], groups["anime"])
 
     def fetch(job):
         src, rel = job
