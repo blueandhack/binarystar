@@ -17,7 +17,7 @@ The references chosen in the sheet (brand/image-references.js, at most 3) ride o
 the next message, features.image_generation.references = [{"c": collection, "id": entry, "v": view}],
 beside the model pick, the size and the pose. The image tool (patched by patch.py) then adds their full
 pictures after the pictures it is given, or uses them alone for a new picture, and runs the edit on
-the everyday Qwen-Image 2.1, whatever is picked in the Image menu (reference_form).
+the model picked in the Image menu, including any further pose edits (make_picture).
 
 models/pull.sh references writes the collections and thumbnails to $MODELS_DIR/binarystar/references,
 mounted read-only at /binarystar-models. Full pictures are fetched the first time one is used,
@@ -52,7 +52,7 @@ TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
 MAX_BYTES = 20 * 1024 * 1024
 MAX_REFERENCES = 3
 EVERYDAY = "binarystar-qwen-image-21:qwen-image-2.1"   # gateway/webui-models.py
-# The everyday edit drawn at a chosen size: a new picture from references only (reference_form).
+# The everyday edit drawn at a chosen size: a new picture from references only (make_picture).
 SIZED = "binarystar-qwen-image-21-refs:qwen-image-2.1"
 _lists: dict = {}
 
@@ -524,18 +524,42 @@ def chips_for_model(messages, metadata: dict | None) -> None:
 STYLE = ("\nKeep the art style of picture 1 (its line work, shading and colours) and draw everything taken "
          "from the other pictures in that same style, not as a photo pasted on.")
 
-def reference_form(prompt: str, images: list, refs: list):
-    """The edit with the references after the pictures given (four pictures at most), on the everyday model.
-    With a picture given, the prompt asks for the references in its art style (outfits are photos), and the
-    result keeps that picture's shape. Without one it is a new picture: at the size chosen in the + menu
-    (SIZED), else in the shape of the first reference, as the edit draws it."""
-    from open_webui.routers.images import EditImageForm
 
-    first, _ = _split(refs)
-    given = images[: 4 - len(first)]
-    size = None if given else getattr(refs, "size", None)
-    return EditImageForm(prompt=(prompt or "") + (STYLE if given else ""), image=given + first,
-                         model=SIZED if size else EVERYDAY, size=size)
+async def make_picture(request, user, metadata, *, model, prompt, images, refs, pose, size=None, edit_size=None):
+    """Run the image tool and legacy chat path alike. Keep an explicit pick through every pass.
+    Only the everyday model has the special sized-reference and pose workflows. Open WebUI's
+    strict mode still checks access and capabilities, but never substitutes another model.
+    """
+    from open_webui.routers.images import CreateImageForm, EditImageForm, image_edits, image_generations
+    from open_webui.utils.binarystar_poses import pose_form
+    from open_webui.utils.images.connections import resolve_image_model
+
+    editor = None if model in (EVERYDAY, "qwen-image-2.1") else model
+    job = dict(request=request, user=user, metadata=metadata, strict=True)
+    first, atlas_pose = _split(refs)
+    if first:
+        given = images[: 4 - len(first)]
+        ref_size = None if given else getattr(refs, "size", None)
+        form = EditImageForm(prompt=prompt + (STYLE if given else ""), image=given + first,
+                             model=editor or (SIZED if ref_size else EVERYDAY), size=ref_size)
+        result = await image_edits(form_data=form, **job)
+    elif images:
+        if pose:
+            return await image_edits(form_data=pose_form(pose, images[0], editor), **job)
+        form = EditImageForm(prompt=prompt, image=images, size=edit_size, model=model)
+        return await image_edits(form_data=form, **job)
+    else:
+        if pose and model:
+            # Avoid making a first picture if the chosen model cannot do the second pass.
+            await resolve_image_model(request, user, "image_edit", model, strict=True)
+        form = CreateImageForm(prompt=prompt, size=size, model=model)
+        result = await image_generations(form_data=form, **job)
+
+    for transfer in (atlas_pose, pose):
+        if transfer and result:
+            form = pose_form(transfer, result[0]["url"], editor)
+            result = await image_edits(form_data=form, **job)
+    return result
 
 
 def is_hidden_connection(model: dict) -> bool:
@@ -543,19 +567,6 @@ def is_hidden_connection(model: dict) -> bool:
     from open_webui.utils.binarystar_poses import is_pose_connection
 
     return is_pose_connection(model) or model.get("connection_id") == SIZED.split(":")[0]
-
-
-def reference_pose_form(image: str, refs: list):
-    """The second edit, when a pose reference came with other references: the result into that pose, by
-    the Pose picker's transfer (Qwen-Image 2.1 with the VNCCS pose LoRA, the pose first; its workflow
-    carries its own prompt)."""
-    from open_webui.routers.images import EditImageForm
-    from open_webui.utils.binarystar_poses import CONNECTION_ID, MODEL_ID
-    from open_webui.utils.images.connections import get_image_model_ref
-
-    _, pose = _split(refs)
-    return EditImageForm(prompt="pose", image=[pose, image],
-                         model=get_image_model_ref(CONNECTION_ID, MODEL_ID)) if pose else None
 
 
 @router.get("/api/binarystar/references")

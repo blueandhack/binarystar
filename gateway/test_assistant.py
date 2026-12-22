@@ -356,6 +356,88 @@ class Tools(AssistantTest):
         self.assertTrue(bad["result"]["isError"])
 
 
+class PictureModels(unittest.IsolatedAsyncioTestCase):
+    """Run both chat paths' shared picture code with fake Open WebUI forms and engines."""
+
+    rapid = "binarystar-qwen-rapid-nsfw:qwen-rapid-nsfw"
+    pose = "data:image/png;base64,cG9zZQ=="
+
+    def setUp(self):
+        from types import SimpleNamespace as Obj
+        from unittest.mock import AsyncMock, MagicMock
+
+        self.calls = []
+
+        async def render(*, request, user, metadata, form_data, strict):
+            self.assertTrue(strict)
+            self.assertEqual(user, "caller")
+            self.calls.append(form_data)
+            return [{"url": f"result-{len(self.calls)}"}]
+
+        self.resolve = AsyncMock()
+        modules = patch.dict(sys.modules, {
+            "fastapi": MagicMock(), "fastapi.responses": MagicMock(), "fastapi.concurrency": MagicMock(),
+            "open_webui.utils.auth": MagicMock(),
+            "open_webui.routers.images": Obj(CreateImageForm=Obj, EditImageForm=Obj,
+                                            image_edits=render, image_generations=render),
+            "open_webui.utils.images.connections": Obj(resolve_image_model=self.resolve,
+                                                       get_image_model_ref=lambda c, m: f"{c}:{m}"),
+        })
+        modules.start()
+        self.addCleanup(modules.stop)
+        for name in ("poses", "references"):
+            key = "open_webui.utils.binarystar_" + name
+            spec = importlib.util.spec_from_file_location(key, HERE / "open-webui" / (name + ".py"))
+            module = sys.modules[key] = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            setattr(self, name, module)
+
+    async def picture(self, model, images=(), refs=(), pose=None):
+        return await self.references.make_picture("request", "caller", {}, model=model, prompt="fox",
+                                                  images=list(images), refs=refs, pose=pose, size="1344x768")
+
+    async def test_reference_and_both_pose_passes_keep_the_pick(self):
+        atlas = "data:image/jpeg;base64,YXRsYXM="
+        refs = self.references.Refs(["scarf", atlas])
+        refs.kinds = ["outfit", "pose"]
+        refs.size = "1344x768"
+        await self.picture(self.rapid, refs=refs, pose=self.pose)
+        self.assertEqual([f.model for f in self.calls], [self.rapid] * 3)
+        self.assertEqual([f.image for f in self.calls], [["scarf"], ["result-1", atlas], ["result-2", self.pose]])
+        self.assertEqual(self.calls[0].size, refs.size)
+        self.assertIn("picture 2", self.calls[1].prompt)
+
+    async def test_pose_with_and_without_an_upload(self):
+        await self.picture(self.rapid, pose=self.pose)
+        self.resolve.assert_awaited_once_with("request", "caller", "image_edit", self.rapid, strict=True)
+        await self.picture(self.rapid, ["upload"], pose=self.pose)
+        self.assertEqual([f.model for f in self.calls], [self.rapid] * 3)
+        self.assertEqual(self.calls[1].image, ["result-1", self.pose])
+        self.assertEqual(self.calls[2].image, ["upload", self.pose])
+
+    async def test_no_wasted_generation_if_edit_unavailable(self):
+        self.resolve.side_effect = ValueError("cannot edit")
+        with self.assertRaisesRegex(ValueError, "cannot edit"):
+            await self.picture("z-image-turbo", pose=self.pose)
+        self.assertFalse(self.calls)
+
+    async def test_default_workflows_and_other_editors(self):
+        refs = self.references.Refs(["scarf"])
+        refs.size = "1344x768"
+        for model in (None, self.references.EVERYDAY, "qwen-image-2.1"):
+            await self.picture(model, refs=refs, pose=self.pose)
+            sized, transfer = self.calls[-2:]
+            self.assertEqual(sized.model, self.references.SIZED)
+            self.assertEqual(transfer.model, "binarystar-qwen-image-21-pose:qwen-image-2.1")
+            self.assertEqual(transfer.image[0], self.pose)
+        for model in ("ideogram-4.6", "qwen-rapid-sfw", self.rapid):
+            await self.picture(model, ["upload"], refs)
+            form = self.calls[-1]
+            self.assertEqual((form.model, form.image, form.size), (model, ["upload", "scarf"], None))
+            await self.picture(model, ["upload"])
+            self.assertEqual(self.calls[-1].model, model)
+
+
 class OtherFiles(unittest.TestCase):
     """Each tool is named, the same way, in every file that must know it."""
 

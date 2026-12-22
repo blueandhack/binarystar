@@ -172,19 +172,6 @@ edit("utils/images/connections.py",
      "    size = requested.get('size') if isinstance(requested, dict) else None\n"
      "    return size if size in BINARYSTAR_IMAGE_SIZES else None\n\n\n"
      "def get_requested_image_model(metadata: dict | None) -> str | None:\n")
-edit("tools/builtin.py",
-     "form_data=CreateImageForm(prompt=prompt, size=size, model=model),",
-     "form_data=CreateImageForm(prompt=prompt, size=get_requested_image_size(__metadata__) or size, model=model),")
-edit("tools/builtin.py",
-     "from open_webui.utils.images.connections import get_requested_image_model\n",
-     "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n")
-edit("utils/middleware.py",
-     "form_data=CreateImageForm(prompt=prompt, model=get_requested_image_model(metadata)),",
-     "form_data=CreateImageForm(prompt=prompt, size=get_requested_image_size(metadata), model=get_requested_image_model(metadata)),")
-edit("utils/middleware.py",
-     "from open_webui.utils.images.connections import get_requested_image_model\n",
-     "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n")
-
 # Friendly names in the + menu's Image and Video lists: a connection's config may carry model_names
 # ({model id: name}, gateway/webui-models.py), shown in place of the bare model id. The id, and so a
 # chat's saved pick, stays the same.
@@ -232,112 +219,79 @@ edit("main.py",
      "app.include_router(_binarystar_poses_router)\n"
      "from open_webui.utils.binarystar_references import router as _binarystar_references_router\n\n"
      "app.include_router(_binarystar_references_router)\n")
-# A chosen pose turns the image tool's picture into one in that pose: the picture given to it, or the
-# one it has just made. The transfer runs as the image tool's own edit, so its access check applies.
+# Both chat paths send every pass to make_picture. Keep Open WebUI's file resolution, status,
+# persistence and tool permissions around the call. The direct image API is unchanged.
+for rel in ("tools/builtin.py", "utils/middleware.py"):
+    edit(rel, "from open_webui.utils.images.connections import get_requested_image_model\n",
+         "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n"
+         "from open_webui.utils.binarystar_poses import requested_pose\n"
+         "from open_webui.utils.binarystar_references import adult_refusal, make_picture, reference_images\n")
 edit("tools/builtin.py",
-     "        model = get_requested_image_model(__metadata__)\n        metadata = (\n",
-     "        model = get_requested_image_model(__metadata__)\n"
-     "        pose = requested_pose(__metadata__)\n        metadata = (\n")
-edit("tools/builtin.py",
-     "                form_data=EditImageForm(prompt=prompt, image=resolved_images, size=size, model=model),\n",
-     "                form_data=pose_form(pose, resolved_images[0]) if pose\n"
-     "                else EditImageForm(prompt=prompt, image=resolved_images, size=size, model=model),\n")
-edit("tools/builtin.py",
-     "                form_data=CreateImageForm(prompt=prompt, size=get_requested_image_size(__metadata__) or size, model=model),\n"
-     "                metadata=metadata,\n                user=user,\n            )\n",
-     "                form_data=CreateImageForm(prompt=prompt, size=get_requested_image_size(__metadata__) or size, model=model),\n"
-     "                metadata=metadata,\n                user=user,\n            )\n"
-     "            if pose and images:\n"
-     "                images = await image_edits(\n"
-     "                    request=__request__, form_data=pose_form(pose, images[0]['url']), metadata=metadata, user=user\n"
-     "                )\n")
-edit("tools/builtin.py",
-     "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n",
-     "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n"
-     "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n")
-# References chosen in the sheet (references.py) go after the pictures the image tool is given, or
-# alone for a new picture, in one edit on the everyday model; a pose chosen too is applied after it.
-edit("tools/builtin.py",
-     "        pose = requested_pose(__metadata__)\n",
-     "        pose = requested_pose(__metadata__)\n"
-     "        refs = await reference_images(__metadata__)\n")
+     "from open_webui.routers.images import (\n    CreateImageForm,\n    EditImageForm,\n"
+     "    get_image_data_url,\n    image_edits,\n    image_generations,\n)\n",
+     "from open_webui.routers.images import get_image_data_url\n"
+     "from open_webui.utils.binarystar_references import given_images\n")
+edit("utils/middleware.py",
+     "from open_webui.routers.images import (\n    CreateImageForm,\n    EditImageForm,\n"
+     "    image_edits,\n    image_generations,\n)\n",
+     "from open_webui.utils.binarystar_references import strip_message_notes, strip_notes\n")
+
+# Check the catalog permissions before fetching references. The tool also takes uploads when the
+# chat model omitted their addresses. Keep its existing loop for pictures on the chat's machine.
 edit("tools/builtin.py",
      "        if image_urls:\n            resolved_images = []\n            for url in image_urls:\n",
-     "        if image_urls or refs:\n            resolved_images = []\n            for url in image_urls or []:\n")
+     "        refusal = adult_refusal(__metadata__, user)\n"
+     "        if refusal:\n            return JSONCodec.dumps({'error': refusal})\n"
+     "        image_urls = await given_images(image_urls, __metadata__)\n"
+     "        resolved_images = []\n"
+     "        if image_urls:\n            for url in image_urls:\n")
 edit("tools/builtin.py",
-     "                form_data=pose_form(pose, resolved_images[0]) if pose\n",
-     "                form_data=reference_form(prompt, resolved_images, refs) if refs\n"
-     "                else pose_form(pose, resolved_images[0]) if pose\n")
-edit("tools/builtin.py",
-     "                metadata=metadata,\n                user=user,\n            )\n        else:\n",
-     "                metadata=metadata,\n                user=user,\n            )\n"
-     "            if pose and refs and images:\n"
-     "                images = await image_edits(\n"
-     "                    request=__request__, form_data=pose_form(pose, images[0]['url']), metadata=metadata, user=user\n"
-     "                )\n"
-     "        else:\n")
-edit("tools/builtin.py",
-     "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n",
-     "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n"
-     "from open_webui.utils.binarystar_references import reference_form, reference_images\n")
+     """            images = await image_edits(
+                request=__request__,
+                form_data=EditImageForm(prompt=prompt, image=resolved_images, size=size, model=model),
+                metadata=metadata,
+                user=user,
+            )
+        else:
+            images = await image_generations(
+                request=__request__,
+                form_data=CreateImageForm(prompt=prompt, size=size, model=model),
+                metadata=metadata,
+                user=user,
+            )
+""",
+     """        images = await make_picture(
+            __request__, user, metadata, model=model, prompt=prompt, images=resolved_images,
+            refs=await reference_images(__metadata__), pose=requested_pose(__metadata__),
+            size=get_requested_image_size(__metadata__) or size, edit_size=size,
+        )
+""")
 
-# The chat's older image path (chats set to legacy function calling) applies a pose to edits only.
-edit("utils/middleware.py",
-     "form_data=EditImageForm(prompt=prompt, image=input_images, model=get_requested_image_model(metadata)),",
-     "form_data=pose_form(requested_pose(metadata), input_images[0]) if requested_pose(metadata)\n"
-     "                else EditImageForm(prompt=prompt, image=input_images, model=get_requested_image_model(metadata)),")
-edit("utils/middleware.py",
-     "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n",
-     "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n"
-     "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n")
-# There it also takes the references, after the pictures in the chat (or alone), then the pose; the
-# message is the prompt, so the + menu's notes for the chat model come off it, and off the message
-# the chat model gets, which answers after the picture is made.
+# Legacy function calling uses the message as its prompt. Remove the + menu's notes from it.
 edit("utils/middleware.py",
      "\n    prompt = user_message\n",
      "\n    prompt = strip_notes(user_message)\n    strip_message_notes(form_data.get('messages'))\n")
 edit("utils/middleware.py",
      "    editing = len(input_images) > 0 and await Config.get('images.edit.enable')\n",
      "    refusal = adult_refusal(metadata, user)\n"
-     "    refs = [] if refusal else await reference_images(metadata)\n"
-     "    editing = (len(input_images) > 0 or bool(refs)) and await Config.get('images.edit.enable')\n")
-edit("utils/middleware.py",
-     "                form_data=pose_form(requested_pose(metadata), input_images[0]) if requested_pose(metadata)\n"
-     "                else EditImageForm(prompt=prompt, image=input_images, model=get_requested_image_model(metadata)),\n"
-     "                metadata=image_metadata,\n                user=user,\n            )\n",
-     "                form_data=reference_form(prompt, input_images, refs) if refs\n"
-     "                else pose_form(requested_pose(metadata), input_images[0]) if requested_pose(metadata)\n"
-     "                else EditImageForm(prompt=prompt, image=input_images, model=get_requested_image_model(metadata)),\n"
-     "                metadata=image_metadata,\n                user=user,\n            )\n"
-     "            if refs and requested_pose(metadata) and images:\n"
-     "                images = await image_edits(\n"
-     "                    request=request, form_data=pose_form(requested_pose(metadata), images[0]['url']),\n"
-     "                    metadata=image_metadata, user=user,\n"
-     "                )\n")
-edit("utils/middleware.py",
-     "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n",
-     "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n"
-     "from open_webui.utils.binarystar_references import reference_form, reference_images, strip_message_notes, strip_notes\n")
-# Only admins can use NSFW references and poses on either image path. The tool takes the message's
-# uploads when the chat model leaves out the picture's address or invents one (references.given_images).
-edit("tools/builtin.py",
-     "        refs = await reference_images(__metadata__)\n",
-     "        refusal = adult_refusal(__metadata__, user)\n"
-     "        if refusal:\n            return JSONCodec.dumps({'error': refusal})\n"
-     "        image_urls = await given_images(image_urls, __metadata__)\n"
-     "        refs = await reference_images(__metadata__)\n")
-edit("tools/builtin.py",
-     "from open_webui.utils.binarystar_references import reference_form, reference_images\n",
-     "from open_webui.utils.binarystar_references import reference_form, reference_images\n"
-     "from open_webui.utils.binarystar_references import adult_refusal, given_images\n")
+     "    can_edit = await Config.get('images.edit.enable')\n"
+     "    refs = await reference_images(metadata) if can_edit and not refusal else []\n"
+     "    pose = requested_pose(metadata) if can_edit and not refusal else None\n"
+     "    editing = (bool(input_images) or bool(refs)) and can_edit\n")
 edit("utils/middleware.py",
      "    if editing:\n        # Edit image(s)\n        try:\n",
      "    if refusal or editing:\n        # Edit image(s)\n        try:\n"
      "            if refusal:\n                raise HTTPException(status_code=403, detail=refusal)\n")
-edit("utils/middleware.py",
-     "from open_webui.utils.binarystar_references import reference_form, reference_images, strip_message_notes, strip_notes\n",
-     "from open_webui.utils.binarystar_references import reference_form, reference_images, strip_message_notes, strip_notes\n"
-     "from open_webui.utils.binarystar_references import adult_refusal\n")
+for call, form, inputs in (("image_edits", "EditImageForm(prompt=prompt, image=input_images", "input_images"),
+                           ("image_generations", "CreateImageForm(prompt=prompt", "[]")):
+    edit("utils/middleware.py",
+         f"            images = await {call}(\n                request=request,\n"
+         f"                form_data={form}, model=get_requested_image_model(metadata)),\n"
+         "                metadata=image_metadata,\n                user=user,\n            )\n",
+         "            images = await make_picture(\n"
+         "                request, user, image_metadata, model=get_requested_image_model(metadata),\n"
+         f"                prompt=prompt, images={inputs}, refs=refs, pose=pose, size=get_requested_image_size(metadata),\n"
+         "            )\n")
 edit("tools/builtin.py",
      "    :param image_urls: Source image URLs or absolute file paths to modify or use as composition inputs (optional)\n",
      "    :param image_urls: Source image URLs or absolute file paths to modify or use as composition inputs (optional;\n"
@@ -396,30 +350,6 @@ edit("routers/openai.py",
      "    if model_info and not reads_pictures(model_info) and isinstance(payload.get('messages'), list):\n"
      "        payload['messages'] = hide_pictures(payload['messages'])\n\n"
      "    # Check model info and override the payload\n")
-# A pose reference that came with other references is applied in a second edit (references._split),
-# before a Pose picker mannequin, on the new picture or the edited one alike.
-edit("tools/builtin.py",
-     "            if pose and refs and images:\n",
-     "            if refs and images and reference_pose_form(images[0]['url'], refs):\n"
-     "                images = await image_edits(\n"
-     "                    request=__request__, form_data=reference_pose_form(images[0]['url'], refs),\n"
-     "                    metadata=metadata, user=user,\n"
-     "                )\n"
-     "            if pose and refs and images:\n")
-edit("tools/builtin.py",
-     "from open_webui.utils.binarystar_references import adult_refusal, given_images\n",
-     "from open_webui.utils.binarystar_references import adult_refusal, given_images, reference_pose_form\n")
-edit("utils/middleware.py",
-     "            if refs and requested_pose(metadata) and images:\n",
-     "            if refs and images and reference_pose_form(images[0]['url'], refs):\n"
-     "                images = await image_edits(\n"
-     "                    request=request, form_data=reference_pose_form(images[0]['url'], refs),\n"
-     "                    metadata=image_metadata, user=user,\n"
-     "                )\n"
-     "            if refs and requested_pose(metadata) and images:\n")
-edit("utils/middleware.py",
-     "from open_webui.utils.binarystar_references import adult_refusal\n",
-     "from open_webui.utils.binarystar_references import adult_refusal, reference_pose_form\n")
 # The + menu's chips in the conversation the chat model gets (references.chips_for_model): Open WebUI
 # rebuilds it from the stored chat, where they stay as typed, so the page can no longer rewrite them.
 edit("utils/middleware.py",
@@ -436,8 +366,8 @@ edit("utils/middleware.py",
      "        message = get_last_user_message_item(form_data.get('messages', []))\n"
      "        messages = _bstar_task_messages(form_data.get('messages', []), get_content_from_message, strip_notes)\n")
 edit("utils/middleware.py",
-     "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n",
-     "from open_webui.utils.binarystar_poses import pose_form, requested_pose\n"
+     "from open_webui.utils.binarystar_poses import requested_pose\n",
+     "from open_webui.utils.binarystar_poses import requested_pose\n"
      "from open_webui.utils.private_chats import task_messages as _bstar_task_messages\n")
 # On the older image path the picture is made before the chat model answers, and it has no tools
 # there: Open WebUI's note to use machine tools or display_file made it answer that it couldn't.

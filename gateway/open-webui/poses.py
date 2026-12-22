@@ -12,8 +12,8 @@ references.adult_refusal checks admin access to NSFW poses for both new pictures
 The pose chosen in the + menu rides on the Image feature of each message, features.image_generation
 = {..., "pose": "<id>"}, beside the model pick and the size. The image tool then turns the picture
 into one in that pose (pose_form): an edit of a picture given to it, or, for a new picture, the
-picture it has just made. The transfer is the binarystar-qwen-image-21-pose connection
-(gateway/webui-models.py): picture 1 is the pose's grey mannequin, picture 2 the character.
+picture it has just made. Qwen-Image 2.1 has a dedicated pose workflow. Other models get an
+ordinary edit with the character first and the mannequin as a pose reference.
 
 The pictures are drawn by models/pull.sh poses into $MODELS_DIR/binarystar/poses, mounted read-only
 at /binarystar-models (its parent, so a fresh drawing shows without a restart).
@@ -23,8 +23,7 @@ this file as binarystar_pose_editor.html), VNCCS Pose Studio's 3D viewer with it
 files GET /api/binarystar/pose-studio/files/<path> serves from the poses folder's studio/ (put there by
 pull.sh); GET /api/binarystar/poses/<id>.json is a library pose to start from. A pose made there
 comes as "pose": "made" with "pose_image": its picture as a PNG data URL, drawn like the library's,
-and is used like one: for everyone, on a given picture or a new one (the transfer keeps the outfit
-and runs on the everyday model only).
+and is used like one: for everyone, on a given picture or a new one.
 """
 import base64
 import binascii
@@ -109,17 +108,23 @@ def requested_pose(metadata: dict | None) -> str | None:
     return None
 
 
-def pose_form(pose: str, image: str):
-    """The edit that puts the character in <image> into the pose: the pose's mannequin first."""
+def pose_form(pose: str, image: str, model: str | None):
+    """A library pose, a made pose or a pose reference. None selects the dedicated 2.1 workflow."""
     from open_webui.routers.images import EditImageForm
     from open_webui.utils.images.connections import get_image_model_ref
 
-    if pose.startswith(PNG):
-        mannequin = pose                                    # a made pose: its picture
+    if pose.startswith("data:image/"):
+        mannequin = pose
     else:
         with open(_picture(pose), "rb") as f:
             mannequin = PNG + base64.b64encode(f.read()).decode()
-    # The workflow carries its own prompt (the transfer's), so this one is not used.
+    if model:
+        # General editors use the first picture as their canvas. Only the pose LoRA expects it second.
+        return EditImageForm(model=model, image=[image, mannequin], prompt=(
+            "Change the pose of the character in picture 1 to match the body position in picture 2. "
+            "Keep the character's identity, exact outfit, art style and background from picture 1. "
+            "Use picture 2 only for the pose. Do not draw the mannequin or remove any clothing."
+        ))
     return EditImageForm(prompt="pose", image=[mannequin, image],
                          model=get_image_model_ref(CONNECTION_ID, MODEL_ID))
 
