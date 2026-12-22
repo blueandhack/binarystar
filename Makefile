@@ -28,7 +28,7 @@ GATEWAY_SHAS = LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16
 	ASSISTANT_SHA=$$(sha256sum gateway/assistant.py | cut -c1-16) \
 	FILEREADER_SHA=$$(sha256sum gateway/filereader.py | cut -c1-16)
 
-.PHONY: help up down restart logs status webui gateway webui-models assistant-check gmail-client gmail-logout monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply private-exit cluster-switch pi-terminal desktop-terminal terminal-tools strix
+.PHONY: help up down restart logs status webui gateway webui-models assistant-check test gmail-client gmail-logout monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply private-exit cluster-switch pi-terminal desktop-terminal terminal-tools strix
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -105,6 +105,9 @@ webui-models:  ## on pollux: plain names, descriptions and box icons for the mod
 
 assistant-check: ## on pollux: does the Assistant still work with this Open WebUI and Open Terminal (upgrades run it too)
 	python3 gateway/assistant-check.py --chat
+
+test:          ## offline: the gateway's tests (assistant: mail readers, stores, tools; videos). On a Mac: cd gateway && python3 -m unittest
+	cd gateway && python3 -m unittest test_assistant test_videos
 
 monitor:       ## Phase 4, on pollux: Prometheus (:9090) and Grafana (:3001)
 	$(OPS) --profile monitor up -d --build

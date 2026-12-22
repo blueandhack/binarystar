@@ -152,7 +152,7 @@ ASSISTANT_TOOL_NAMES = ("mail_unread", "mail_search", "mail_read", "mail_attachm
                         "cases", "case_read", "case_suggest", "case_track", "case_note", "case_close",
                         "returns", "warranties", "purchase_dismiss", "letter_file", "letters", "price_check", "price_watch", "price_watches", "price_unwatch",
                         "meeting_prep", "meeting_recap", "meeting_save", "meeting_recaps", "meeting_action_done", "flights", "flight_dismiss",
-                        "week_plan", "plan_add", "plan_clear")
+                        "week_plan", "plan_add", "plan_clear", "reminders")
 LAB_TOOL_NAMES = ("lab_status", "list_models")
 
 
@@ -166,7 +166,7 @@ def full_names(text):
         for n in names:
             if "_" not in n:
                 text = text.replace("{" + n + "}", f"{server}_{n}")
-    return text.replace("{reminders}", "binarystar-assistant_reminders")
+    return text
 
 
 ASSISTANT["system"] = full_names(ASSISTANT["system"])

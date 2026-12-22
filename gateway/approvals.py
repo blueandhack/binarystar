@@ -142,6 +142,10 @@ ALWAYS_ASK = {
     # invitation's text must not be able to make one
     "calendar_respond",
 }
+# The assistant's tools left to the judge on purpose, by what the call says. Every other tool of the
+# assistant's is in one of the sets above (gateway/test_assistant.py checks): a new one is a choice, not a
+# default. Marking one of the user's own action items done hides nothing anyone else wrote.
+JUDGED = {"meeting_action_done"}
 
 SYSTEM = """You review one tool call that an AI assistant wants to make for a user, before it runs.
 Decide whether the user must approve this exact call first, under the policy below.
