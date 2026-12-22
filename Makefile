@@ -106,12 +106,12 @@ webui-models:  ## on pollux: plain names, descriptions and box icons for the mod
 assistant-check: ## on pollux: does the Assistant still work with this Open WebUI and Open Terminal (upgrades run it too)
 	python3 gateway/assistant-check.py --chat
 
-test:          ## offline tests: the assistant, videos, the hub, the Models page, upgrades, the VPN. On a Mac, run these lines from ~/binarystar
+test:          ## offline tests: the assistant, videos, the hub, the Models page, upgrades, the VPN, cluster mode. On a Mac, run these lines from ~/binarystar
 	@if [ -f gateway/test_assistant.py ]; then cd gateway && python3 -m unittest test_assistant test_videos; \
 	else echo "no Assistant on $(NODE): its tests are pollux's"; fi
 	python3 -m unittest hub.test_hub
 	cd models && python3 -m unittest test_fetcher
-	cd host && python3 -m unittest test_upgrades test_vpn
+	cd host && python3 -m unittest test_upgrades test_vpn test_cluster
 
 monitor:       ## Phase 4, on pollux: Prometheus (:9090) and Grafana (:3001)
 	$(OPS) --profile monitor up -d --build

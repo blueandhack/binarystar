@@ -24,6 +24,7 @@ halves stopped, would stay stopped. So at boot `boot` sets the switch to off and
   sudo ./host/cluster.py boot        # what runs at boot
   sudo ./host/cluster.py uninstall   # remove the units (cluster mode stays as it is)
 """
+import contextlib
 import fcntl
 import json
 import os
@@ -42,6 +43,8 @@ STATUS = STATE / "cluster.json"
 LOCK = "/run/bstar-cluster.lock"
 READY_S = 25 * 60          # a half not ready by then has failed (it is ready in ~10 min)
 HALF_PORT = 50060          # cluster/deepseek.sh: the halves' link
+PROC_TCP = pathlib.Path("/proc/net/tcp")
+UNIT_DIR = pathlib.Path("/etc/systemd/system")
 UNITS = {
     "bstar-cluster.service": """[Unit]
 Description=Binary Star: DeepSeek cluster mode on or off (host/cluster.py)
@@ -89,7 +92,7 @@ def env(name):
 
 
 NODE = env("NODE")
-HALF = "binarystar-cluster" if NODE == "castor" else "binarystar-rpc"
+HALF = "binarystar-cluster" if NODE == "castor" else "binarystar-rpc"     # this box's half's container
 
 
 def want():
@@ -99,43 +102,73 @@ def want():
         return "off"
 
 
-def write(path, text):
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(text)
-    tmp.chmod(0o644)
+def write_atomic(path, text, mode=0o644):
+    """Write a file so a reader (the hub, the path unit) never sees half of it."""
+    tmp = path.with_name(path.name + ".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        os.fchmod(f.fileno(), mode)
+        f.write(text)
     os.replace(tmp, path)
 
 
+def set_switch(word):
+    write_atomic(SWITCH, word + "\n")
+
+
 def status(**kv):
+    """Note how cluster mode is going for the hub: gateway/state/cluster.json, which only this script writes."""
     try:
         st = json.loads(STATUS.read_text())
     except (OSError, ValueError):
         st = {}
     st.update(kv, box=NODE, t=int(time.time()))
-    write(STATUS, json.dumps(st) + "\n")
+    write_atomic(STATUS, json.dumps(st) + "\n")
+
+
+@contextlib.contextmanager
+def locked():
+    """apply runs one at a time."""
+    with open(LOCK, "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def run(*cmd):
+    return subprocess.run(list(cmd), capture_output=True, text=True)
+
+
+def last_line(r, default):
+    """A command's last line of output, to say why it failed."""
+    lines = (r.stderr or r.stdout or "").strip().splitlines()
+    return lines[-1][:200] if lines else default
 
 
 def running(name):
-    r = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", name], capture_output=True, text=True)
-    return r.stdout.strip() == "true"
+    return run("docker", "inspect", "-f", "{{.State.Running}}", name).stdout.strip() == "true"
+
+
+def link_peers(port):
+    """The addresses with a connection open to this box's port, read from the kernel (connecting to the
+    port to ask would be taken as the peer)."""
+    peers = set()
+    try:
+        for line in PROC_TCP.read_text().splitlines()[1:]:
+            p = line.split()
+            if int(p[1].rsplit(":", 1)[1], 16) == port and p[3] == "01":       # 01: established
+                peers.add(socket.inet_ntoa(struct.pack("<I", int(p[2].split(":")[0], 16))))
+    except (OSError, ValueError, IndexError, struct.error):
+        pass
+    return peers
 
 
 def connected():
-    """Pollux's half has castor's: a connection on its link port from castor's link address, read from
-    the kernel (connecting to the port would be taken as the peer)."""
-    castor = env("CASTOR_LINK_IP") or "10.77.0.1"
-    try:
-        for line in pathlib.Path("/proc/net/tcp").read_text().splitlines()[1:]:
-            p = line.split()
-            if (int(p[1].rsplit(":", 1)[1], 16) == HALF_PORT and p[3] == "01"
-                    and socket.inet_ntoa(struct.pack("<I", int(p[2].split(":")[0], 16))) == castor):
-                return True
-    except (OSError, ValueError, IndexError, struct.error):
-        pass
-    return False
+    """Pollux's half has castor's."""
+    return (env("CASTOR_LINK_IP") or "10.77.0.1") in link_peers(HALF_PORT)
 
 
 def ready():
+    """This box's half is ready: castor's answers on :8081, pollux's has castor's connected."""
     if NODE != "castor":
         return connected()
     try:
@@ -149,35 +182,24 @@ def down(reason=None):
     """This box's models again, unless they already are."""
     if running("binarystar-cluster") or running("binarystar-rpc") or not running("llm"):
         status(state="stopping")
-        r = subprocess.run([str(REPO / "cluster" / "down.sh")], capture_output=True, text=True)
+        r = run(str(REPO / "cluster" / "down.sh"))
         if r.returncode:
             print(f"cluster: down.sh failed: {(r.stderr or r.stdout).strip()[-300:]}", flush=True)
+            reason = reason or f"down.sh failed: {last_line(r, 'no output')}"
     status(want="off", state="off", since=int(time.time()), **({"error": reason} if reason else {}))
 
 
 def fail(why):
     print(f"cluster: {why}; back to this box's models", flush=True)
     down(why)
-    write(SWITCH, "off\n")
+    set_switch("off")
 
 
-def start():
-    """Start this box's half and wait until it is ready, the switch changes, or it fails."""
-    if running(HALF) and ready():
-        return status(want="deepseek", state="on", model="deepseek")
-    begun = int(time.time())
-    status(want="deepseek", state="starting", since=begun, model="deepseek", error=None,
-           engine=env("STRIX_IMAGE").rpartition(":")[2])
-    script = "serve.sh" if NODE == "castor" else "rpc-worker.sh"
-    r = subprocess.run([str(REPO / "cluster" / script), "deepseek"], capture_output=True, text=True)
-    if r.returncode:
-        return fail((r.stderr or r.stdout).strip().splitlines()[-1][:200] if (r.stderr or r.stdout).strip() else f"{script} failed")
-    print(f"cluster: started {HALF}; waiting until it is ready", flush=True)
+def wait_ready(begun):
+    """Wait until this box's half is ready, the switch changes, or it fails."""
     while want() == "deepseek":
         if not running(HALF):
-            logs = subprocess.run(["docker", "logs", "--tail", "3", HALF], capture_output=True, text=True)
-            last = (logs.stdout + logs.stderr).strip().splitlines()
-            return fail("the engine stopped: " + (last[-1][:200] if last else "no log"))
+            return fail("the engine stopped: " + last_line(run("docker", "logs", "--tail", "3", HALF), "no log"))
         if ready():
             print(f"cluster: ready after {int(time.time()) - begun} s", flush=True)
             return status(state="on", since=int(time.time()))
@@ -186,21 +208,35 @@ def start():
         time.sleep(5)
 
 
+def start():
+    """Start this box's half, unless it is already up."""
+    if running(HALF) and ready():
+        return status(want="deepseek", state="on", model="deepseek")
+    begun = int(time.time())
+    status(want="deepseek", state="starting", since=begun, model="deepseek", error=None,
+           engine=env("STRIX_IMAGE").rpartition(":")[2])
+    script = "serve.sh" if NODE == "castor" else "rpc-worker.sh"
+    r = run(str(REPO / "cluster" / script), "deepseek")
+    if r.returncode:
+        return fail(last_line(r, f"{script} failed"))
+    print(f"cluster: started {HALF}; waiting until it is ready", flush=True)
+    wait_ready(begun)
+
+
 def apply():
-    held = open(LOCK, "w")
-    fcntl.flock(held, fcntl.LOCK_EX)
-    # A click while this runs doesn't start the unit again: go round until the switch holds still.
-    done, tries = None, 0
-    while (w := want()) != done:
-        tries += 1
-        if tries > 5:
-            sys.exit("cluster: gave up after 5 tries")
-        print(f"cluster: applying {w}", flush=True)
-        if w == "deepseek":
-            start()
-        else:
-            down()
-        done = w
+    with locked():
+        # A click while this runs doesn't start the unit again: go round until the switch holds still.
+        done, tries = None, 0
+        while (w := want()) != done:
+            tries += 1
+            if tries > 5:
+                sys.exit("cluster: gave up after 5 tries")
+            print(f"cluster: applying {w}", flush=True)
+            if w == "deepseek":
+                start()
+            else:
+                down()
+            done = w
 
 
 def boot():
@@ -208,21 +244,24 @@ def boot():
         return
     was = want()
     if was == "deepseek":
-        write(SWITCH, "off\n")
+        set_switch("off")
     down("a reboot ended cluster mode" if was == "deepseek" else None)
 
 
-def install():
+def need_root():
     if os.geteuid() != 0:
         sys.exit("run with sudo")
+
+
+def install():
+    need_root()
     if NODE not in ("castor", "pollux"):
         sys.exit("NODE in .env must be castor or pollux")
     STATE.mkdir(parents=True, exist_ok=True)
     for name, text in UNITS.items():
-        pathlib.Path("/etc/systemd/system", name).write_text(
-            text.format(script=pathlib.Path(__file__).resolve(), state=STATE))
+        (UNIT_DIR / name).write_text(text.format(script=pathlib.Path(__file__).resolve(), state=STATE))
     if not SWITCH.exists():
-        write(SWITCH, "off\n")
+        set_switch("off")
     if not STATUS.exists():
         status(want="off", state="off", since=int(time.time()))
     subprocess.run(["systemctl", "daemon-reload"], check=True)
@@ -232,18 +271,18 @@ def install():
 
 
 def uninstall():
-    if os.geteuid() != 0:
-        sys.exit("run with sudo")
+    need_root()
     subprocess.run(["systemctl", "disable", "--now", "bstar-cluster.path", "bstar-cluster-boot.service"])
     for name in UNITS:
-        pathlib.Path("/etc/systemd/system", name).unlink(missing_ok=True)
+        (UNIT_DIR / name).unlink(missing_ok=True)
     subprocess.run(["systemctl", "daemon-reload"])
     print("removed")
 
 
+COMMANDS = {"apply": apply, "boot": boot, "install": install, "uninstall": uninstall}
+
 if __name__ == "__main__":
-    fn = {"apply": apply, "boot": boot, "install": install,
-          "uninstall": uninstall}.get(sys.argv[1] if len(sys.argv) > 1 else "")
+    fn = COMMANDS.get(sys.argv[1] if len(sys.argv) > 1 else "")
     if not fn:
         sys.exit(__doc__)
     fn()
