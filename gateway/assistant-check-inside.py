@@ -20,6 +20,8 @@ IN = json.load(sys.stdin)
 RES = []
 MISSING = object()
 BASE = "http://127.0.0.1:8080"
+# POSTs the chat page makes that only read (or keep its own session): the page check lets these through
+READ_POSTS = {"/api/v1/auths/sessions/refresh/browser"}     # its own session, revoked at the end
 
 
 def note(name, ok, why="", quiet=False):
@@ -265,7 +267,20 @@ async def page(owner, tok):
         want = set(re.findall(r"/static/([a-z-]+\.js)\?v=", index.decode(errors="replace")))
         async with async_playwright() as p:
             b = await p.chromium.connect(IN["browser"], timeout=30_000)
-            ctx = await b.new_context(viewport={"width": 1280, "height": 900})
+            # the page sets the account's timezone from the browser's: this one is the account's own, and
+            # every write the page tries is refused (a check changes nothing), except the session's refresh
+            ctx = await b.new_context(viewport={"width": 1280, "height": 900}, locale="en-US",
+                                      timezone_id=owner.timezone or "UTC")
+            writes = []
+
+            async def guard(route):
+                rq = route.request
+                path = rq.url.split("8080", 1)[-1].split("?")[0]
+                if rq.method in ("GET", "HEAD", "OPTIONS") or path in READ_POSTS:
+                    return await route.continue_()
+                writes.append(f"{rq.method} {path}")
+                await route.abort()
+            await ctx.route("**/api/**", guard)
             # signed in as a browser is, with a session of its own (Settings > Account lists it as
             # "Binary Star check" while the check runs), revoked at the end
             auth, _, _ = await Auths.get_auth_user_session(owner.id, None)
@@ -301,7 +316,8 @@ async def page(owner, tok):
             ours = [e for e in errors if "/static/" in e]
             note("page: brand scripts", not missing and not ours,
                  (f"not loaded: {', '.join(missing)}; " if missing else f"{len(want)} loaded; ")
-                 + (f"errors: {' | '.join(e[:200] for e in ours[:3])}" if ours else "no errors"))
+                 + (f"errors: {' | '.join(e[:200] for e in ours[:3])}" if ours else "no errors")
+                 + (f"; writes refused: {', '.join(sorted(set(writes)))}" if writes else ""))
             rows = await pg.evaluate("""() => ({overview: !!document.getElementById('bstar-overview-button'),
                 letter: !!document.getElementById('bstar-letter-button'), camera: !!document.getElementById('camera-input')})""")
             note("page: the Assistant's rows", all(rows.values()), ", ".join(f"{k} {'there' if v else 'missing'}" for k, v in rows.items()))
