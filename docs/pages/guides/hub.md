@@ -57,6 +57,8 @@ The hub is the package `hub/`, run as `python3 -m hub`. Its `__init__.py` lists 
 
 The page itself is `hub/page/`: `hub.html` with its style (`hub.css`) and script (`hub.js`), which the hub inlines when it starts, so the page still comes in one request with the status already in it. `login.html` is the sign-in page.
 
+The hub and the Models page log only what goes wrong: each 5xx they answer is a line in `docker logs hub` or `docker logs fetcher` (what was asked, without its query, and why), with a traceback for an unexpected error.
+
 To add a button:
 
 1. Write its function in its feature's module. When the other box has the thing it changes, pass the click on with `to_peer()`. After a change on this box, call `refresh()` so the page's next status shows it.

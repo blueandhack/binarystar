@@ -8,6 +8,7 @@ the network (every other URL is refused), and the models folder, the NAS and the
 are scratch folders.
 Run from models/:  python3 -m unittest test_fetcher
 """
+import contextlib
 import gzip
 import hashlib
 import http.client
@@ -637,6 +638,19 @@ class Server(FetcherTest):
         self.assertEqual(self.call("POST", "/api/download", {"repo": "a/b", "pattern": "x", "source": "usb"})[0], 400)
         self.assertEqual(self.call("GET", "/api/nothing")[0], 404)
         self.assertEqual(self.call("POST", "/api/nothing", {})[0], 404)
+
+    def test_a_failure_is_logged(self):
+        def broken(q):
+            raise RuntimeError("no such reading")
+        with contextlib.redirect_stderr(io.StringIO()) as log, patch.dict(find("READS"), {"/api/info": broken}):
+            code, out, _ = self.call("GET", "/api/info?q=quiet-words")
+        self.assertEqual((code, out), (500, {"error": "RuntimeError: no such reading"}))
+        self.assertIn("GET '/api/info' 500: ", log.getvalue())
+        self.assertIn("Traceback", log.getvalue())
+        self.assertNotIn("quiet-words", log.getvalue())
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            self.assertEqual(self.call("GET", "/api/nothing")[0], 404)
+        self.assertEqual(log.getvalue(), "")
 
     def test_the_other_box(self):
         code, out, _ = self.call("GET", "/api/box/castor/api/info?x=1")

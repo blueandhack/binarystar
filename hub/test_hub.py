@@ -8,9 +8,11 @@ port, every other URL is refused (so llama-swap, Prometheus and the real hubs ar
 box), and /vpn-state is replaced by scratch folders where a test needs it.
 """
 import hashlib
+import contextlib
 import http.client
 import http.server
 import importlib
+import io
 import json
 import time
 import os
@@ -431,6 +433,24 @@ class Server(unittest.TestCase):
         self.assertEqual(self.req("POST", "/mcp", msg, {"Content-Type": "application/json"})[0], 403)
         code, _, _ = self.req("POST", "/api/vpn", "want=on", {"Content-Type": "text/plain"}, signed=True)
         self.assertEqual(code, 415)
+
+    def test_a_failure_is_logged(self):
+        def broken(*a):
+            raise RuntimeError("no such reading")
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            with patch(status=broken):
+                code, _, data = self.req("GET", "/api/status?q=quiet-words", signed=True)
+            self.assertEqual((code, json.loads(data)), (500, {"error": "no such reading"}))
+            with patch(BUTTONS={"/api/vpn": broken}):
+                code, _, _ = self.req("POST", "/api/vpn", b"{}", {"Content-Type": "application/json"}, signed=True)
+            self.assertEqual(code, 502)
+        self.assertIn("GET '/api/status' 500: ", log.getvalue())
+        self.assertIn("POST '/api/vpn' 502: ", log.getvalue())
+        self.assertEqual(log.getvalue().count("RuntimeError: no such reading"), 2)      # each with its traceback
+        self.assertNotIn("quiet-words", log.getvalue())
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            self.assertEqual(self.req("GET", "/nothing", signed=True)[0], 404)
+        self.assertEqual(log.getvalue(), "")
 
 
 if __name__ == "__main__":

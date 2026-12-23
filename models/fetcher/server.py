@@ -7,6 +7,8 @@ import json
 import pathlib
 import re
 import socketserver
+import sys
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -61,10 +63,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def log_failure(self, code, why):
+        """A 5xx on stderr (docker logs), which log_message leaves quiet: what was asked, without its query
+        (it may be private), and why; for a 500, the traceback too. repr keeps a request to one line."""
+        text = f"{self.command} {self.path.split('?')[0]!r} {code}: {why[:500]!r}\n"
+        if code == 500 and sys.exc_info()[0]:
+            text += traceback.format_exc()
+        sys.stderr.write(text)
+        sys.stderr.flush()
+
     def send(self, code, body, ctype="application/json", close=False):
         """A reply. close: end the connection after it, when the request's body was left unread (it
         would otherwise be read as the next request)."""
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        if code >= 500:
+            self.log_failure(code, data.decode(errors="replace"))
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))

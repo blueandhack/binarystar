@@ -11,7 +11,9 @@ import math
 import os
 import pathlib
 import socketserver
+import sys
 import time
+import traceback
 import urllib.parse
 
 from .base import BOX, PEER_IP
@@ -52,8 +54,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def log_failure(self, code, why):
+        """A 5xx on stderr (docker logs), which log_message leaves quiet: what was asked, without its query
+        (it may be private), and why; for a 500, the traceback too. repr keeps a request to one line."""
+        text = f"{self.command} {self.path.split('?')[0]!r} {code}: {why[:500]!r}\n"
+        if code == 500 and sys.exc_info()[0]:
+            text += traceback.format_exc()
+        sys.stderr.write(text)
+        sys.stderr.flush()
+
     def send(self, code, body, ctype):
         data = body.encode() if isinstance(body, str) else body
+        if code >= 500:
+            self.log_failure(code, data.decode(errors="replace") if ctype == "application/json" else "")
         big = len(data) > 1024        # /api/status is ~10 KB every 5 s; gzipped it is a quarter of that
         gz = big and "gzip" in (self.headers.get("Accept-Encoding") or "")
         if gz:
@@ -243,6 +256,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                 code, out = BUTTONS[path](req, src == "peer")
             except Exception as e:
+                traceback.print_exc()       # the reply below has only its message
                 code, out = 502, {"error": str(e)}
             return self.send(code, json.dumps(out), "application/json")
         if path.startswith("/models/"):
