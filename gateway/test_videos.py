@@ -67,10 +67,12 @@ function send(body) {
   assert.ok(Buffer.from(source.url.split(',')[1], 'base64').equals(bytes));
   assert.deepEqual(note, doc);
   const picture = {type:'image', url:'data:image/png;base64,YQ=='};
-  const animation = send({...body, user_message:{files:[picture, clip]},
-    features:{video_generation:{model:'binarystar-wan-loras:wan-2.2-v2v-animate'}}});
-  assert.deepEqual(animation.files, [doc]);
-  assert.deepEqual(animation.user_message.files, [picture, source]);
+  for (const model of ['wan-2.2-v2v-animate', 'wan-2.2-v2v-animate-2']) {
+    const animation = send({...body, user_message:{files:[picture, clip]},
+      features:{video_generation:{model:'binarystar-wan-loras:' + model}}});
+    assert.deepEqual(animation.files, [doc]);
+    assert.deepEqual(animation.user_message.files, [picture, source]);
+  }
   assert.deepEqual(send({...body, user_message:{}}).files, [doc]);
   assert.deepEqual(send({...body, features:{}}).user_message.files, [doc]);
   const saved = {...body, chat_id:'saved'};
@@ -124,6 +126,9 @@ class VideoJobs(unittest.TestCase):
         for model, params in [
             (videos.ANIMATE_PICK, {"input_reference": b"picture"}),
             (videos.ANIMATE_PICK, {"input_video": b"clip"}),
+            (videos.ANIMATE2_PICK, {"input_reference": b"picture"}),
+            (videos.ANIMATE2_PICK, {"input_video": b"clip"}),
+            (videos.REMIX, {}), (videos.REMIX, {"input_reference": b"picture", "input_video": b"clip"}),
             (videos.VIDEO, {}), (videos.IMAGE, {}), (videos.TEXT, {"input_reference": b"image"}),
             (videos.VIDEO, {"input_reference": b"image", "input_video": b"clip"}),
             (videos.WAN, {"input_video": b"clip"}), (videos.WAN, {"prompt": "<lora:other:1>"}),
@@ -172,7 +177,7 @@ class VideoJobs(unittest.TestCase):
         vid = self.start(model=videos.ANIMATE_PICK, input_reference=b"picture", input_video=b"clip",
                          seconds=30, size="480x480")["id"]
         decode.assert_called_once_with(b"clip", 480, 480, 5, raw=True)
-        start.assert_called_once_with("waves", b"picture", decode.return_value, 480, 480)
+        start.assert_called_once_with(videos.ANIMATE, "waves", b"picture", decode.return_value, 480, 480)
         self.assertFalse(self.requests)
         self.assertIn(videos.ANIMATE_PICK, videos.WAN_ADMIN)
         done = {"status": {"status_str": "success"},
@@ -187,6 +192,34 @@ class VideoJobs(unittest.TestCase):
             self.assertIn("/upstream/wan-2.2-animate/view?", fetch.call_args.args[0])
             videos.to_mp4.assert_called_once_with([b"movie"], [2], silent=True)
             self.assertEqual(videos.check(vid)[1], status)
+
+    @patch.object(videos, "control_frames", return_value=[b"frame"] * 17)
+    @patch.object(videos, "animate_start", return_value="second")
+    def test_animate_2_uses_motion_directly(self, start, decode):
+        job = self.start(model=videos.ANIMATE2_PICK, input_reference=b"picture", input_video=b"clip")
+        start.assert_called_once_with(videos.ANIMATE2, "waves", b"picture", decode.return_value, 640, 352)
+        with patch.object(videos, "sd", return_value={}) as comfy:
+            self.assertEqual(videos.check(job["id"])[1]["status"], "in_progress")
+            comfy.assert_called_once_with(videos.ANIMATE2, "/history/second")
+        graph = videos.animate_workflow(videos.ANIMATE2, "waves", "actor.png", "motion.mp4", 480, 480, 81)
+        self.assertEqual(graph["animate"]["class_type"], "WanAnimate2ToVideo")
+        self.assertEqual(graph["animate"]["inputs"]["pose_video"], ["frames", 0])
+        self.assertEqual(graph["drive"]["inputs"]["image"], ["first", 0])
+        self.assertEqual(graph["shift"]["inputs"]["model"], ["cache", 0])
+        self.assertEqual(graph["sample"]["inputs"]["sampler_name"], "lcm")
+        self.assertEqual(graph["sample"]["inputs"]["steps"], 10)
+        self.assertNotIn("pose", graph)
+        self.assertNotIn("distill", graph)
+
+    def test_remix_uses_its_own_experts_without_lightning(self):
+        job = self.start(model=videos.REMIX, input_reference=b"picture", seconds=30)
+        engine, body = self.requests[0]
+        self.assertEqual(engine, videos.REMIX)
+        self.assertEqual((body["fps"], body["video_frames"], job["seconds"]), (16, 81, "5"))
+        self.assertIn("init_image", body)
+        self.assertNotIn("lora", body)
+        self.assertEqual(videos.check(job["id"])[1]["status"], "completed")
+        videos.sd.assert_called_with(videos.REMIX, "/sdcpp/v1/jobs/job_1")
 
     def test_wan_experts(self):
         self.start(model="wan-2.2-i2v", input_reference=b"frame")
@@ -272,8 +305,8 @@ class Encoding(unittest.TestCase):
             raw = videos.control_frames(src.read_bytes(), 96, 96, 1, raw=True)
             with patch.object(videos, "animate_upload", side_effect=["actor.png", "motion.mp4"]) as upload, \
                     patch.object(videos, "sd", return_value={"prompt_id": "abc"}) as comfy:
-                self.assertEqual(videos.animate_start("wave", raw[0], raw, 96, 96), "abc")
-                self.assertEqual([c.args[1] for c in upload.call_args_list], [".png", ".mp4"])
+                self.assertEqual(videos.animate_start(videos.ANIMATE, "wave", raw[0], raw, 96, 96), "abc")
+                self.assertEqual([c.args[2] for c in upload.call_args_list], [".png", ".mp4"])
                 model, endpoint, payload = comfy.call_args.args
                 self.assertEqual((model, endpoint), (videos.ANIMATE, "/prompt"))
                 graph = payload["prompt"]

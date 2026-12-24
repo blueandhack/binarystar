@@ -6,35 +6,52 @@ keywords: ["Wan 2.2 Animate 14B", "Wan 2.2 VACE", "MiniMax H3 Flash", "LTX-2.5",
 
 # Generate video with Wan 2.2, MiniMax H3 and LTX-2.5 {#video}
 
-Turn on **Video** in the **+** menu beside the chat box, choose a model and ask for a video. MiniMax H3 Flash is the default. You can also pick LTX-2.5, and admins can pick **MiniMax H3 NSFW (HMNSFW V3, up to 30 s)**. These three make video with sound. For a silent clip, choose [Wan 2.2](#wan-22) and start with text, an image or a source video. All run on pollux with `sd-server`.
+Turn on **Video** in the **+** menu beside the chat box, choose a model and ask for a video. MiniMax H3 Flash is the default. You can also pick LTX-2.5, and admins can pick **MiniMax H3 NSFW (HMNSFW V3, up to 30 s)**. These three make video with sound. For a silent clip, choose [Wan 2.2](#wan-22) and start with text, an image or a source video. Both Animate models use ComfyUI. The other models run on pollux with `sd-server`.
+
+Long menus show **Default** and six groups. Open a group to see its choices. The current model’s group opens automatically. Search checks every group. The picker only shows models your account can use.
+
+| Group | What to attach | Choices |
+|---|---|---|
+| Video with sound | Optional starting picture | MiniMax H3, LTX-2.5, MiniMax H3 NSFW |
+| Text or image (5B) | Optional starting picture | Wan 5B and its presets |
+| Text to video | Nothing | Wan 14B Lightning and text presets |
+| Image to video | One starting picture | Remix 3.0, Wan 14B Lightning and image presets |
+| Video to video | One source clip | VACE and video presets |
+| Image + motion video | One character picture and one motion clip | Animate and Animate 2 Distilled |
 
 The default is 5 s at 640x352. H3 Flash and LTX-2.5 can make up to 10 s. H3 Flash can also go up to 864x480 for clips of 5 s or less. Full H3 with HMNSFW V3 can make [up to 30 s](#minimax-h3-with-hmnsfw-v3) at any of the five sizes below.
 
 The **Size** row under **Video** (shown while Video is on) picks the shape, for all models: Square 1:1 (480x480), Landscape 3:2 (576x384), Portrait 2:3 (384x576), Wide 16:9 (640x352, what the models make otherwise) or Tall 9:16 (352x640). Each is about the same area, so each takes about as long as 640x352. The browser remembers it (`gateway/open-webui/brand/image-size.js`, which also holds the picture sizes, adds it to the Video feature of each message), and the server takes only these five sizes (`gateway/open-webui/patch.py`), whatever size the chat model asks for. With Wide chosen, a size the chat model asks for still counts, so H3 Flash can still make 864x480. A starting picture of another shape is cropped from its middle to the chosen shape. Expect about 2.5 minutes for 5 s with H3 Flash and about 100 s with LTX-2.5; the message shows the percent and the time left while it runs ([Progress and time left](images.md#progress-and-time-left)). Make one video at a time. Unloading a model while it is generating a clip loses the job.
 
-Except for Wan 2.2 5B and Animate 14B, each video model combined with Qwen4 exceeds pollux's [90 GiB pool](../architecture/memory.md#pollux), so expect a reload when switching between video and chat on pollux.
+Most video models combined with Qwen4 exceed pollux's [90 GiB pool](../architecture/memory.md#pollux), so expect a reload when switching between video and chat on pollux.
 
 ## Wan 2.2 {#wan-22}
 
-To change an existing clip, select **+ → Video → Wan 2.2 14B · Video to video (VACE)**. Attach one MP4, MOV, WebM or AVI up to 50 MiB to that message. Choose a size close to the clip’s shape and describe the result. For example, “Remake this clip as a watercolor animation of waves rolling onto a beach. Keep the movement of the waves.”
+To change an existing clip, select **+ → Video → Video to video → VACE**. Attach one MP4, MOV, WebM or AVI up to 50 MiB to that message. Choose a size close to the clip’s shape and describe the result. For example, “Remake this clip as a watercolor animation of waves rolling onto a beach. Keep the movement of the waves.”
 
-VACE uses the sequence of frames to guide the new video. It can change details, colors and timing. The gateway takes up to the first five seconds, center-crops to the chosen shape, samples 16 frames per second and holds the last frame to the next whole second. The result is a silent MP4. A missing or unreadable source stops the job. To start with a still image or text instead, pick **Wan 2.2 5B · Text or image to video** (24 fps, also up to five seconds).
+VACE uses the sequence of frames to guide the new video. It can change details, colors and timing. The gateway takes up to the first five seconds, center-crops to the chosen shape, samples 16 frames per second and holds the last frame to the next whole second. The result is a silent MP4. A missing or unreadable source stops the job. To start with a still image or text instead, pick **Wan 2.2 5B** (24 fps, also up to five seconds).
 
 On pollux, run `./models/pull.sh wan-v2v` for VACE or `./models/pull.sh wan` for 5B. Run `./models/pull.sh wan-loras` for both, the two additional 14B engines and the [adapter collection](../reference/model-credits.md#video-and-music). Then run `make gateway`. The hub has one Load and Unload pair per engine.
 
-The **Wan 2.2 · admins only** connection has no access grants. Its **Video ·** presets use VACE and require a clip. **Text** uses the 14B text model and **Image** requires a starting picture. The two **5B** adapters work with text or a starting picture. The 14B engines apply Lightning to both noise stages, plus the chosen adapter on the stages available in the collection. The Video presets reuse adapters for the text backbone on VACE. Their effect can vary. Selecting an unavailable model gives an error instead of switching to the default.
+The **Wan 2.2 · admins only** connection has no access grants. Its **Video to video** presets use VACE and require a clip. **Text to video** uses the 14B text model and **Image to video** requires a starting picture. The two **5B** adapters work with text or a starting picture. The 14B adapter presets apply Lightning to both noise stages, plus the chosen adapter on the stages available in the collection. The Video presets reuse adapters for the text backbone on VACE. Their effect can vary. Selecting an unavailable model gives an error instead of switching to the default.
 
-### Wan 2.2 Animate 14B {#wan-animate}
+### Remix 3.0
 
-In an admin chat, choose **+ → Video → Wan 2.2 14B · Animate (image + motion video)**. Attach both files to the same message.
+In an admin chat, choose **+ → Video → Image to video → Remix 3.0**. Attach one starting picture and describe how it should move. Remix uses its own high- and low-noise checkpoints without a separate Lightning adapter. It makes a silent clip up to five seconds at 16 fps. To follow a source clip, choose one of the Animate models below. Install Remix on pollux with `./models/pull.sh wan-remix` and `make gateway`.
+
+### Wan 2.2 Animate 14B and Animate 2 Distilled {#wan-animate}
+
+In an admin chat, open **+ → Video → Image + motion video** and choose **Animate** or **Animate 2 Distilled**. Attach both files to the same message.
 
 - Use a PNG or JPEG of the character. Pick a frame shape that keeps the character visible after a center crop.
 - Add one MP4, MOV, WebM or AVI up to 50 MiB showing the motion. Choose a clip with one clearly visible person and a similar framing to the picture.
 - Describe the animation. For example, “Animate the robot from the picture. Follow the wave in the clip and keep the camera still.”
 
-SDPose finds the body and hand positions and crops the face from the motion clip. Wan Animate uses those signals to animate the character. The scene may change. This mode does not replace a person in the original background. Output is a silent MP4 at 16 fps, up to five seconds. A five-second [test on pollux](../knowledge/video-tests.md#wan-22-on-pollux) took about four minutes. As with VACE, the last frame of a short clip is held to the next whole second.
+**Animate 2 Distilled** uses the motion clip directly and encodes its first frame separately. It runs ten LCM steps. The five-second square test took about ten minutes on pollux.
 
-On pollux, run `./models/pull.sh wan-animate`, `make up` and `make gateway`. The [model files](../reference/model-credits.md) include an int8 checkpoint and a four-step LightX2V adapter. The hub lists Animate separately from VACE.
+For **Animate**, SDPose finds the body and hand positions and crops the face from the motion clip. Wan Animate uses those signals to animate the character. The scene may change. This mode does not replace a person in the original background. Output is a silent MP4 at 16 fps, up to five seconds. A five-second [test on pollux](../knowledge/video-tests.md#wan-22-on-pollux) took about four minutes. As with VACE, the last frame of a short clip is held to the next whole second.
+
+On pollux, run `./models/pull.sh wan-animate` for Animate or `./models/pull.sh wan-animate-2` for Animate 2, then `make up` and `make gateway`. The two models share [encoders and a decoder](../reference/model-credits.md) and have separate Load and Unload buttons in the hub.
 
 ## Watching
 
@@ -48,7 +65,7 @@ A video in a reply plays in Binary Star's player rather than the browser's bare 
 
 ## MiniMax H3 with HMNSFW V3
 
-Choose **+** → **Video** → **MiniMax H3 NSFW** and ask for the length explicitly, for example “Make a 30-second video of waves breaking below a lighthouse at sunrise, with the camera still and the sound of surf.” Allow [about 40 minutes for 30 s](../knowledge/video-tests.md#longer-h3-clips). If you leave out the length, the default is 5 s.
+Choose **+** → **Video** → **Video with sound** → **MiniMax H3 NSFW** and ask for the length explicitly, for example “Make a 30-second video of waves breaking below a lighthouse at sunrise, with the camera still and the sound of surf.” Allow [about 40 minutes for 30 s](../knowledge/video-tests.md#longer-h3-clips). If you leave out the length, the default is 5 s.
 
 For 6–30 s, the gateway divides the request into clips of at most 5 s. It reuses the prompt and takes the first frame after each cut as the starting picture for the next clip. A 30 s request produces one MP4 from six clips. The progress bar counts all 48 sampling steps. The gateway blends 100 ms of sound at each join. Motion can change at a cut and speech can restart, so one continuous action and ambient sound work best.
 

@@ -49,6 +49,15 @@ On 2026-12-22, each Wan engine ran alone beside the always-on models in an isola
 
 The separate Wan 2.2 Animate 14B test on 2026-12-22 used ComfyUI on pollux with the always-on models beside it. A character PNG and a five-second motion clip of a waving robot produced a 480x480 silent H.264 MP4 with 80 frames at 16 fps. SDPose processed 81 frames, including the repeated last frame. The int8 Animate checkpoint ran four Euler steps with LightX2V T2V v2 rank 64, CFG 1 and shift 5. The first job took 248 s from submission through MP4 conversion. The peak rise in `mem_info_gtt_used` was 33.37 GiB, with 36 GiB reserved. The robot test verified body motion. It did not evaluate facial expressions.
 
+On 2026-12-23, two separate cold runs on pollux used the same fictional dancer image, a 480x480 frame and a five-second target. Each produced 80 frames at 16 fps after trimming. The memory column measures the peak rise in `mem_info_gtt_used` with only background models running. The time measures job submission through generation, before final delivery in chat.
+
+| Engine | Motion input | Sampler | Time | Peak | Reserved |
+|---|---|---|---:|---:|---:|
+| Animate 2 Distilled int8 | Clip and motion description | 10 LCM steps with int8 pose cache | 620 s | 34.46 GiB | 37 GiB |
+| Remix 3.0 I2V Q4_K_M | Motion description | 2 Euler steps per expert | 224 s | 37.12 GiB | 40 GiB |
+
+The Animate 2 benchmark used separate descriptions of the subject and the motion. Chat sends the same prompt to both inputs. Both engines used shift 5 and CFG 1. Remix ran without additional adapters.
+
 The VACE input was a five-second MP4 with a moving square. The gateway supplied 80 different frames and repeated the last frame once. The engine logged 81 control frames. Each 14B run applied both Lightning files (1,200 of 1,200 tensors per expert). The pool leaves an extra GiB above the rounded peak for a 5B adapter and two for a 14B pair. These runs did not measure the effect of each optional preset.
 
 ## LTX-2.5

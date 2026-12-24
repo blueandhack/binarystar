@@ -11,7 +11,8 @@ from .base import PEER_URL, SNAP, refresh, to_peer
 # (README, "Images" and "Video"; docs, "Music"), which hold up to ~53 GiB while loaded. Nothing else,
 # even signed in. A button on the other box's hub is passed on to this box's over the cable.
 CONTROL = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "qwen-image-2.1-nsfw", "ideogram-4.6", "chroma-uncanny", "minimax-h3", "minimax-h3-nsfw", "ltx-2.5",
-           "wan-2.2", "wan-2.2-v2v", "wan-2.2-animate", "wan-2.2-t2v", "wan-2.2-i2v", "ace-music"}
+           "wan-2.2", "wan-2.2-v2v", "wan-2.2-animate", "wan-2.2-animate-2",
+           "wan-2.2-t2v", "wan-2.2-i2v", "wan-2.2-i2v-remix-3", "ace-music"}
 PENDING = {}    # model -> when its Load was pressed: "loading" before llama-swap lists it as starting
 
 
@@ -34,7 +35,7 @@ def control(action, model):
 
         def load():
             try:     # any request through /upstream/<model>/ makes llama-swap start it
-                endpoint = "system_stats" if model == "wan-2.2-animate" else "v1/models"
+                endpoint = "system_stats" if model in ("wan-2.2-animate", "wan-2.2-animate-2") else "v1/models"
                 urllib.request.urlopen(f"http://127.0.0.1:8080/upstream/{model}/{endpoint}", timeout=600).read()
             except Exception as e:
                 print(f"load {model}: {e}", flush=True)

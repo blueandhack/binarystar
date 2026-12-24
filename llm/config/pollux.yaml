@@ -487,6 +487,17 @@ models:
     checkEndpoint: /system_stats
     unloadTimeout: 60
 
+  # Animate 2 uses the motion clip directly and shares the encoders and decoder.
+  wan-2.2-animate-2:
+    name: "Video: Wan 2.2 Animate 2 Distilled 14B"
+    description: "Animate a character image from a motion clip. Ten LCM steps, up to 5 s at 16 fps, silent."
+    ttl: 900
+    capacities: {mem: 37}     # 34.46 GiB peak, 480x480 for 5 s with int8 pose cache
+    evict_cost: 5
+    cmd: comfyui-run ${MODEL_ID} ${PORT} /models/binarystar/wan-animate
+    checkEndpoint: /system_stats
+    unloadTimeout: 60
+
   wan-2.2-t2v:
     name: "Video: Wan 2.2 14B text to video"
     description: "Silent video from text with Lightning. Up to 5 s at 16 fps."
@@ -518,6 +529,22 @@ models:
       --t5xxl /models/city96/umt5-xxl-encoder-gguf/umt5-xxl-encoder-Q8_0.gguf
       --vae /models/QuantStack/Wan2.2-T2V-A14B-GGUF/VAE/Wan2.1_VAE.safetensors
       --lora-model-dir /models/binarystar/wan-2.2
+      --temporal-tiling --sampling-method euler --high-noise-steps 2 --steps 2 --cfg-scale 1 --flow-shift 5
+      -W 640 -H 352 --video-frames 81 --fps 16
+
+  wan-2.2-i2v-remix-3:
+    name: "Video: Wan 2.2 Remix 3.0 14B"
+    description: "Silent video from one starting picture and a motion prompt. Up to 5 s at 16 fps."
+    ttl: 900
+    checkEndpoint: /v1/models
+    capacities: {mem: 40}     # 37.12 GiB peak at 480x480 for 5 s
+    evict_cost: 5
+    cmd: |
+      ${sd}
+      --diffusion-model /models/BigDannyPt/Wan-2.2-Remix-GGUF/I2V/v3.0/Low/wan22RemixT2VI2V_i2vLowV30-Q4_K_M.gguf
+      --high-noise-diffusion-model /models/BigDannyPt/Wan-2.2-Remix-GGUF/I2V/v3.0/High/wan22RemixT2VI2V_i2vHighV30-Q4_K_M.gguf
+      --t5xxl /models/city96/umt5-xxl-encoder-gguf/umt5-xxl-encoder-Q8_0.gguf
+      --vae /models/QuantStack/Wan2.2-T2V-A14B-GGUF/VAE/Wan2.1_VAE.safetensors
       --temporal-tiling --sampling-method euler --high-noise-steps 2 --steps 2 --cfg-scale 1 --flow-shift 5
       -W 640 -H 352 --video-frames 81 --fps 16
 

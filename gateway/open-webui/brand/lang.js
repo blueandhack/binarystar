@@ -24,6 +24,9 @@
   window.bstarLang = lang;
   // [Simplified, Traditional], by the English in lower case
   const WORDS = {
+    'video with sound': ['有声视频', '有聲影片'], 'image + motion video': ['图片 + 动作视频', '圖片 + 動作影片'],
+    'video to video': ['视频转视频', '影片轉影片'], 'image to video': ['图片转视频', '圖片轉影片'],
+    'text to video': ['文字转视频', '文字轉影片'], 'text or image (5b)': ['文字或图片 (5B)', '文字或圖片 (5B)'],
     // References' collections (references.py, index.json), and each one's kind
     'outfits': ['服装', '服裝'], 'anime outfits': ['动漫服装', '動漫服裝'], 'historical dress': ['历史服饰', '歷史服飾'],
     'portraits': ['人像', '人像'], 'hair & eyes': ['发型与眼睛', '髮型與眼睛'], 'expressions': ['表情', '表情'],

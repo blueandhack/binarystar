@@ -110,7 +110,7 @@ services:
         # the app still uses elsewhere. touch.js (pull to refresh, the status bar's colour) is loaded
         # right after loader.js, with the tags that let iOS open the page from the home screen
         # full-screen, as "Binary Star", temporary-chat.js (keeps an open temporary chat's files,
-        # README "Temporary chats"), image-size.js (the + menu's picture size, README "Images"),
+        # README "Temporary chats"), image-size.js and video-models.js (sizes and video groups),
         # image-chips.js (references and poses as chips in the message), image-pose.js and
         # image-references.js (its Pose picker and References sheet), and image-viewer.js (the
         # picture viewer: the chat's pictures in a strip, previous and next, zoom, copy, download),
@@ -156,6 +156,7 @@ services:
               [ "$$(grep -o "'/static/$$p.png'" index.html | wc -l)" -eq 2 ] || { echo "brand: index.html no longer loads /static/$$p.png twice" >&2; exit 1; }; \
               sed -i "s#'/static/$$p.png'#'/static/$$p.svg'#g" index.html; done; \
             cp /tmp/brand/lang.js /tmp/brand/fetch-hooks.js /tmp/brand/touch.js /tmp/brand/temporary-chat.js /tmp/brand/image-size.js /tmp/brand/image-chips.js /tmp/brand/image-pose.js /tmp/brand/image-references.js /tmp/brand/image-viewer.js /tmp/brand/image-upload.js /tmp/brand/progress.js /tmp/brand/video-player.js /tmp/brand/music-player.js /tmp/brand/voice-picker.js /tmp/brand/follow-ups.js /tmp/brand/push.js /tmp/brand/overview.js /tmp/brand/letter.js /tmp/brand/tool-names.js /tmp/brand/look.js static/; \
+            cat /tmp/brand/video-models.js >> static/image-size.js; \
             python3 /tmp/check_palettes.py > /dev/null || { python3 /tmp/check_palettes.py >&2; echo "brand: a palette in look.js fails its checks" >&2; exit 1; }; \
             cp -r /tmp/brand/home-icons /tmp/brand/model-icons static/; \
             cp /tmp/brand/manifest.webmanifest /tmp/brand/offline.html /tmp/brand/icon-192.png /tmp/brand/icon-512.png /tmp/brand/icon-maskable-192.png /tmp/brand/icon-maskable-512.png static/; \

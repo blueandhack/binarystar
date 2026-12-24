@@ -204,6 +204,31 @@ edit("tools/builtin.py",
      "from open_webui.utils.videos.connections import get_requested_video_model\n",
      "from open_webui.utils.videos.connections import get_requested_video_model, get_requested_video_size\n")
 
+# The chat picker groups results by connection_name. Give it task headings
+# after access checks, keeping IDs, saved connections and the admin page intact.
+edit("routers/videos.py",
+     "    return [public_video_model(model) for model in await get_video_models(request, user)]\n",
+     """    choices = [public_video_model(model) for model in await get_video_models(request, user)]
+    if len(choices) <= 6:
+        return choices
+    for choice in choices:
+        if choice['connection_id'] in ('binarystar-video', 'binarystar-video-nsfw'):
+            choice['connection_name'] = 'Video with sound'
+        elif choice['connection_id'] in ('binarystar-wan', 'binarystar-wan-loras'):
+            model = choice['model']
+            if model.startswith('wan-2.2-v2v-animate'):
+                choice['connection_name'] = 'Image + motion video'
+            elif model.startswith('wan-2.2-v2v'):
+                choice['connection_name'] = 'Video to video'
+            elif model.startswith('wan-2.2-i2v'):
+                choice['connection_name'] = 'Image to video'
+            elif model.startswith('wan-2.2-t2v'):
+                choice['connection_name'] = 'Text to video'
+            else:
+                choice['connection_name'] = 'Text or image (5B)'
+    return choices
+""")
+
 # A chat's explicit pick must pass the same access check as the direct API. A
 # missing model must not spend minutes generating a clip with the default.
 edit("routers/videos.py",
@@ -216,8 +241,9 @@ edit("routers/videos.py",
 edit("tools/builtin.py",
      "        videos = await video_generations(\n",
      """        selected = get_requested_video_model(__metadata__)
-        if (selected or '').split(':')[-1].startswith('wan-2.2-v2v'):
-            message = (__metadata__ or {}).get('user_message') or {}
+        pick = (selected or '').split(':')[-1]
+        message = (__metadata__ or {}).get('user_message') or {}
+        if pick.startswith('wan-2.2-v2v'):
             files = message.get('files', (__metadata__ or {}).get('files')) or []
             clips = []
             for item in files:
@@ -234,8 +260,8 @@ edit("tools/builtin.py",
                         clips.append(item['url'])
             if clips:
                 video_urls = clips
-            if selected.split(':')[-1] == 'wan-2.2-v2v-animate':
-                image_urls = uploaded_images({'user_message': message}) or await given_images(image_urls, __metadata__)
+        if pick in ('wan-2.2-v2v-animate', 'wan-2.2-v2v-animate-2', 'wan-2.2-i2v-remix-3'):
+            image_urls = uploaded_images({'user_message': message}) or await given_images(image_urls, __metadata__)
 
         videos = await video_generations(
 """)
@@ -245,8 +271,10 @@ edit("tools/builtin.py",
 edit("routers/videos.py",
      "            for key, value in params.items():\n",
      """            if connection['id'] in ('binarystar-wan', 'binarystar-wan-loras'):
-                if model == 'wan-2.2-v2v-animate' and len(images) != 1:
+                if model in ('wan-2.2-v2v-animate', 'wan-2.2-v2v-animate-2') and len(images) != 1:
                     raise HTTPException(status_code=400, detail='Attach one character image for Wan Animate.')
+                if model == 'wan-2.2-i2v-remix-3' and len(images) != 1:
+                    raise HTTPException(status_code=400, detail='Attach one starting image for Wan Remix.')
                 clips = [form_data.video] if isinstance(form_data.video, str) else form_data.video or []
                 if len(clips) > 1:
                     raise HTTPException(status_code=400, detail='Attach just one source video.')
