@@ -116,7 +116,7 @@ test:          ## offline tests: the assistant, videos, the hub, the Models page
 	else python3 -m unittest -b test_videos; fi; fi
 	python3 -m unittest -b hub.test_hub
 	cd models && python3 -m unittest -b test_fetcher
-	cd host && python3 -m unittest -b test_upgrades test_vpn test_cluster
+	cd host && python3 -m unittest -b test_upgrades test_vpn test_cluster test_cleanup
 
 monitor:       ## Phase 4, on pollux: Prometheus (:9090) and Grafana (:3001)
 	$(OPS) --profile monitor up -d --build
