@@ -14,8 +14,10 @@ toolbox build, a tag from a test), and on these boxes each is gigabytes. Once a 
 So an image needed only now and then stays: Halogen's engine and Gufo (started only while one of
 their models is loaded), the cluster's binarystar/llm, the VPN's Gluetun and network images while the VPN is off,
 Trivy. If a compose file can't be read, nothing is removed. It also drops build cache unused for
-30 days. Volumes are never touched: the cluster's tensor cache and the scan's database look unused
-while nothing runs them.
+30 days, then the least recently used until the rest fits this box's limit (BUILD_CACHE_MAX):
+frequent rebuilds keep every layer looking recent, and pollux's cache once reached 213 GB.
+Volumes are never touched: the cluster's tensor cache and the scan's database look unused while
+nothing runs them.
 
   ./host/cleanup.py                  # what it would remove now, and why the rest stays
   sudo ./host/cleanup.py run         # remove it now
@@ -28,6 +30,7 @@ import json
 import os
 import pathlib
 import re
+import socket
 import subprocess
 import sys
 import time
@@ -35,6 +38,9 @@ import time
 REPO = pathlib.Path(__file__).resolve().parent.parent
 GRACE = 24 * 3600                  # an image pulled or tagged this recently stays
 BUILD_CACHE_UNUSED = "720h"        # build cache not used for 30 days goes
+BOX = socket.gethostname().split(".")[0]
+BUILD_CACHE_MAX = {"castor": "20gb", "pollux": "60gb"}.get(BOX, "60gb")  # and the oldest beyond this
+PRUNE_PASSES = 6                   # one pass can stop well above the limit; the next goes on
 
 
 def sh(*cmd, timeout=300):
@@ -201,6 +207,24 @@ def show():
         print(f"  {label}  {gb(size)}  ({why})")
 
 
+def prune_cache():
+    """Drop old build cache, then the least recently used beyond the limit. Returns what each pass freed."""
+    old = ("docker", "buildx", "prune", "-f", "--filter", f"until={BUILD_CACHE_UNUSED}")
+    cap = ("docker", "buildx", "prune", "-af", "--max-used-space", BUILD_CACHE_MAX)
+    freed = []
+    for i, cmd in enumerate([old] + [cap] * PRUNE_PASSES):
+        rc, out, err = sh(*cmd, timeout=1800)
+        if rc != 0:
+            sys.exit(f"build cache: prune failed: {err.strip()[:300]}")
+        total = re.search(r"Total:\s*(\S+)", out)
+        size = total.group(1) if total else "0B"
+        if size != "0B":
+            freed.append(size)
+        elif i:                    # a pass at the limit found nothing more to drop
+            break
+    return freed
+
+
 def run():
     need_root()
     remove, _ = plan(0 if "--now" in sys.argv else GRACE)
@@ -216,9 +240,8 @@ def run():
         if ok:
             freed += size
             print(f"removed {label} ({gb(size)})")
-    rc, out, _ = sh("docker", "builder", "prune", "-f", "--filter", f"until={BUILD_CACHE_UNUSED}")
-    total = re.search(r"Total:\s*(.+)", out)
-    print(f"images: {gb(freed)} freed (less where they shared layers); build cache: {total.group(1) if total else '0B'} freed")
+    print(f"images: {gb(freed)} freed (less where they shared layers)", flush=True)
+    print(f"build cache: {' + '.join(prune_cache()) or '0B'} freed (limit {BUILD_CACHE_MAX})")
 
 
 UNITS = {
