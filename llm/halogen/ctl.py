@@ -48,6 +48,11 @@ LABEL = "binarystar.halogen=1"
 # 1,046,291 tokens, values chained across 400k, word problems), and faster: 172-186 against 153-168
 # tok/s on code, 3,325 against 2,815 tok/s reading a 1M prompt (docs: Sharing memory).
 QWEN4_VARIANTS = {"kv8": {"HALOGEN_KV8": "1"}}
+# The same with Halogen's block drafter instead of the draft head (castor's qwen4-35b-code): it guesses
+# whole blocks of tokens, so code and file edits come faster and Chinese slower (docs/pages/knowledge/
+# block-drafter.md). Only for a folder that holds qwen4-35b-a3b-dflash2-ht5-mixed.hgn. The file changes
+# nothing for "kv8": Halogen drafts with the draft head on a 4-bit checkpoint unless told "block".
+QWEN4_BLOCK_VARIANTS = {**QWEN4_VARIANTS, "kv8-block": {"HALOGEN_KV8": "1", "HALOGEN_DRAFTER": "block"}}
 
 MODELS = {
     "peonist-ai/halogen-qwen4-35b-a3b-ht4": {
@@ -116,7 +121,7 @@ MODELS = {
         "tokenizer": True,
         "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-swift.hgn", "HALOGEN_VISION_TOWER": "1",
                 "HALOGEN_CTX": "1048576"},
-        "variants": QWEN4_VARIANTS,
+        "variants": QWEN4_BLOCK_VARIANTS,
     },
     # Bottlecap AI's ThinkingCap-Qwen4 as a Halogen checkpoint (castor's qwen4-35b-thinkingcap, on trial
     # beside Everyday since 2026-12-16; docs/pages/knowledge/thinkingcap.md): the official Qwen4

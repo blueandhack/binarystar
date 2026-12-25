@@ -11,6 +11,7 @@ After [Phase 2](../start/two-nodes.md), the chat menu offers the models below an
 | Menu entry | API ID | When to use it |
 |---|---|---|
 | Everyday: Qwen4 35B | `qwen4-35b-a3b` | Chat, code, agents and pictures. [Swift-Qwen4](../knowledge/swift.md) has a 1M-token context shared across active chats on that copy. |
+| Everyday (code): Qwen4 35B | `qwen4-35b-code` | Writing code and editing files: Everyday with a [faster drafter](../knowledge/block-drafter.md) for them. The same answers; slower in Chinese. |
 | Shorter thinking: Qwen4 35B ThinkingCap | `qwen4-35b-thinkingcap` | On trial: Everyday tuned to stop thinking sooner. Try it where Everyday thinks long; same accuracy in [our tests](../knowledge/thinkingcap.md). |
 | Think harder: Qwen3.8 Flash-Next | `qwen3.8-flash-next` | Everyday got a hard problem wrong. The first answer waits ~45 s while it loads. |
 | Careful: Mistral 5 Nano 95B | `nemochonk-nano-95b` | A careful answer without [cluster mode](../knowledge/deepseek.md): as accurate as DeepSeek in [our test](../knowledge/nemochonk.md), at ~43 tok/s. It always thinks a little and longer than Everyday. Reads images, 256k context. |

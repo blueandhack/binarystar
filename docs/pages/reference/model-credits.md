@@ -15,6 +15,7 @@ Use the API ID from [Choosing a model](../guides/choosing.md) to find the origin
 | API ID | Model publisher and files |
 | --- | --- |
 | `qwen4-35b-a3b` | Binary Star builds the Swift checkpoint locally with Halogen. See the [build notes](../knowledge/swift.md#build). The [Peonist ht4 package](https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4) contains the stock model. |
+| `qwen4-35b-code` | The same Swift checkpoint as `qwen4-35b-a3b`, with Peonist's block drafter from the [ht4 package](https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4). See the [test](../knowledge/block-drafter.md). |
 | `qwen4-35b-thinkingcap` | [BottleCap AI’s ThinkingCap](https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B) · [Binary Star’s Halogen conversion](https://huggingface.co/blueandhack/halogen-thinkingcap-qwen4-35b-a3b) · [test results](../knowledge/thinkingcap.md) |
 | `qwen4-35b-pi` and `qwen4-35b-pi-uncensored` | [harness-hub’s Pi adapter](https://huggingface.co/harness-hub/Qwen4-35B-A3B-pi-adapted) for Qwen4. The second build also includes SC117’s changes. See the [Pi adapter tests](../knowledge/pi.md). |
 | `qwen4-35b` | [SC117’s Qwen4 variant](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF) · [Binary Star’s Halogen conversion](https://huggingface.co/blueandhack/Qwen4-35B-A3B-abliterated-hgn) |

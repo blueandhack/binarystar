@@ -55,14 +55,14 @@ MORE = {"qwen4-35b-a3b-pollux", "qwen4-35b-pollux", "qwen4-35b-pi", "qwen4-35b-p
 # shown or hidden in the admin page stays so.
 MENU_VERSION = 1
 # The menu's filter (the "All" button at the top of the model list) offers these tags.
-TAGS = {"qwen4-35b-a3b": "Everyday", "qwen4-35b-thinkingcap": "Everyday", "qwen3.8-flash-next": "Everyday", "nemochonk-nano-95b": "Everyday", "gpt-oss-120b": "Everyday",
+TAGS = {"qwen4-35b-a3b": "Everyday", "qwen4-35b-code": "Everyday", "qwen4-35b-thinkingcap": "Everyday", "qwen3.8-flash-next": "Everyday", "nemochonk-nano-95b": "Everyday", "gpt-oss-120b": "Everyday",
         "qwen4-35b-a3b-pollux": "Everyday", "qwen3.8-flash-next-1m": "Everyday", "cluster": "Everyday",
         "qwen4-35b": "No refusals", "qwen3.8-flash-next-uncensored": "No refusals", "qwen4-35b-pollux": "No refusals",
         "qwen4-35b-cyber": "Specialists", "qwen4-35b-pi": "Specialists", "qwen4-35b-pi-uncensored": "Specialists",
         "qwen4-35b-pi-pollux": "Specialists", "qwen4-35b-pi-uncensored-pollux": "Specialists", "minimax-m2.5": "Specialists"}
 # The chat menu's order: the usual first choice first. The hub lists models in the same order (hub/page/hub.js, ORDER),
 # with the image models (IMAGE_MODELS) before the hidden ones.
-ORDER = ["qwen4-35b-a3b", "assistant", "qwen4-35b-thinkingcap", "qwen3.8-flash-next", "nemochonk-nano-95b", "gpt-oss-120b", "qwen4-35b", "qwen3.8-flash-next-uncensored",
+ORDER = ["qwen4-35b-a3b", "assistant", "qwen4-35b-code", "qwen4-35b-thinkingcap", "qwen3.8-flash-next", "nemochonk-nano-95b", "gpt-oss-120b", "qwen4-35b", "qwen3.8-flash-next-uncensored",
          "qwen4-35b-cyber", "arena",
          "qwen4-35b-a3b-pollux", "qwen4-35b-pollux", "qwen4-35b-pi", "qwen4-35b-pi-uncensored", "qwen4-35b-pi-pollux",
          "qwen4-35b-pi-uncensored-pollux", "qwen3.8-flash-next-1m", "minimax-m2.5", "cluster",

@@ -195,6 +195,24 @@ models:
     checkEndpoint: /v1/models
     unloadTimeout: 60
 
+  qwen4-35b-code:
+    name: "Everyday (code): Qwen4 35B"
+    description: "Everyday tuned for speed on code: the same model and answers, faster at writing code and editing files (~170 tok/s), slower in Chinese. 1M context, reads images."
+    capabilities:
+      context: 1048576
+      in: [text, image]
+      tools: true
+    # Everyday's own checkpoint and folder with Halogen's block drafter (HALOGEN_DRAFTER=block, the
+    # "kv8-block" variant in llm/halogen/ctl.py) instead of the draft head. Tested 2026-12-24 on Halogen
+    # 0.24.2 (docs/pages/knowledge/block-drafter.md): code 147 -> 172 tok/s, whole-file edits 263 -> 316,
+    # thinking 134 -> 146, English prose the same, Chinese 94 -> 80; the same text word for word at temperature 0.
+    # It needs qwen4-35b-a3b-dflash2-ht5-mixed.hgn (305 MB, from Peonist's ht4 repository) in the folder.
+    capacities: {mem: 43}     # 23.8 GPU (8-bit context) + 18.2 weights in the file cache, 0.3 of it the drafter (Halogen 0.24.2)
+    evict_cost: 1
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-swift kv8-block
+    checkEndpoint: /v1/models
+    unloadTimeout: 60
+
   qwen3.8-flash-next:
     name: "Think harder: Qwen3.8 Flash-Next"
     description: "Pick it when Everyday gets a hard problem wrong: a bigger, smarter model, ~100 tok/s, 256k context. The first answer waits ~45 s while it loads."

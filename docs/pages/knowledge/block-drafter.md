@@ -1,0 +1,38 @@
+---
+title: "Halogen block drafter vs. draft head for Qwen4 35B"
+description: "Compare Halogen's block drafter with its draft head on Qwen4 35B and Strix Halo: faster code and file edits, slower Chinese, and how much one load differs from the next."
+---
+
+# Block drafter
+
+Since 2026-12-24 castor also serves Everyday's Qwen4 ([Swift](swift.md)) with Halogen's block drafter, as `qwen4-35b-code`, "Everyday (code): Qwen4 35B" in the chat menu. It writes code and edits files faster, and Chinese slower. Everyday keeps the draft head.
+
+Both guess upcoming tokens, which the model then checks, so they change the speed and not the answer. The draft head (`qwen4-35b-a3b-drafter-v2.hgn`) guesses one token after another; the block drafter (`qwen4-35b-a3b-dflash2-ht5-mixed.hgn`, 305 MB) guesses a block at once.
+
+## Speed
+
+Tested on 2026-12-24 on castor alone, Halogen 0.24.2, the Swift checkpoint with its context at 8 bits and 1M tokens. Up to 1,000 tokens a reply, at temperature 0, or 1.0 with a fixed seed for thinking. Each setup was loaded twice, in the order block, head, head, block, after a discarded warm-up load.
+
+| | Draft head | Block drafter | Change |
+|---|---|---|---|
+| Whole-file edit (2 prompts) | 263 tok/s | 316 tok/s | +20% |
+| Code (2) | 147 tok/s | 172 tok/s | +17% |
+| Thinking on (4) | 134 tok/s | 146 tok/s | +9% |
+| English prose (2) | 101 tok/s | 103 tok/s | +2% |
+| Chinese (2) | 94 tok/s | 80 tok/s | −16% |
+| Four chats at once, in all | 231 tok/s | 232 tok/s | the same |
+
+Each prompt got the same reply from both, and every edit came back exact.
+
+The draft head's speed differs from one load to the next, by up to about 25% on the same prompt (144 or 167 tok/s on one); the block drafter's barely does. An earlier run the same day, with three code prompts, had code only 2% faster and edits 34%. At the draft head's best, code gains a few percent. So compare several loads, never one.
+
+## Setup
+
+It is the `kv8-block` variant of Swift's folder in `llm/halogen/ctl.py` (`HALOGEN_DRAFTER=block`), so it needs no second copy of the weights. The drafter comes from Peonist's stock package:
+
+```sh
+cd "$MODELS_DIR/local/halogen-qwen4-35b-a3b-swift"
+curl -fLO https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/resolve/main/qwen4-35b-a3b-dflash2-ht5-mixed.hgn
+```
+
+The file doesn't change Everyday: on a 4-bit checkpoint Halogen uses the draft head unless told otherwise.
