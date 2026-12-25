@@ -246,6 +246,27 @@ class MailReaders(AssistantTest):
             self.assertEqual(self.stored(r["file"]), {})
 
 
+class FilesRead(AssistantTest):
+    def test_a_name_in_any_script_fits_the_header(self):
+        """The file reader gets an ASCII name with its extension; the answer keeps the real one."""
+        sent = []
+
+        def reader(req, timeout=None):
+            sent.append(req)
+            for k, v in req.header_items():
+                v.encode("ascii")                 # http.client refuses anything past Latin-1
+            return Reply({"ok": True, "kind": "PDF", "text": "hello"})
+
+        read_file = find("read_file")
+        with patch.dict(read_file.__globals__, virus_scan=lambda data: None), \
+                patch("urllib.request.urlopen", reader):
+            out = read_file(b"%PDF", "the Drive file 示例 é.pdf", "示例 é.pdf", "application/pdf示", "drive_read")
+        self.assertEqual(sent[0].get_header("X-filename"), "__ _.pdf")
+        self.assertEqual(sent[0].get_header("X-type"), "application/pdf")
+        self.assertIn("示例 é.pdf", out)
+        self.assertIn("hello", out)
+
+
 class DatesFromMail(AssistantTest):
     def answer(self, system, user):
         ids = re.findall(r"--- email id (\w+)", user)
