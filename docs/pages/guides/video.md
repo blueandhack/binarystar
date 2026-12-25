@@ -23,7 +23,7 @@ The default is 5 s at 640x352. H3 Flash and LTX-2.5 can make up to 10 s. H3 Flas
 
 The **Size** row under **Video** (shown while Video is on) picks the shape, for all models: Square 1:1 (480x480), Landscape 3:2 (576x384), Portrait 2:3 (384x576), Wide 16:9 (640x352, what the models make otherwise) or Tall 9:16 (352x640). Each is about the same area, so each takes about as long as 640x352. The browser remembers it (`gateway/open-webui/brand/image-size.js`, which also holds the picture sizes, adds it to the Video feature of each message), and the server takes only these five sizes (`gateway/open-webui/patch.py`), whatever size the chat model asks for. With Wide chosen, a size the chat model asks for still counts, so H3 Flash can still make 864x480. A starting picture of another shape is cropped from its middle to the chosen shape. Expect about 2.5 minutes for 5 s with H3 Flash and about 100 s with LTX-2.5; the message shows the percent and the time left while it runs ([Progress and time left](images.md#progress-and-time-left)). Make one video at a time. Unloading a model while it is generating a clip loses the job.
 
-Most video models combined with Qwen4 exceed pollux's [90 GiB pool](../architecture/memory.md#pollux), so expect a reload when switching between video and chat on pollux.
+Everyday stays loaded on pollux beside any video model except `minimax-h3-nsfw` ([90 GiB pool](../architecture/memory.md#pollux)). A chat there is slower while a video is being made. Expect a reload when switching between video and pollux's other chat models.
 
 ## Wan 2.2 {#wan-22}
 

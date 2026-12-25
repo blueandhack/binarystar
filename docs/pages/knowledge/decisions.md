@@ -30,7 +30,24 @@ Most of a Qwen4's memory is its context pool: 1M positions, reserved at load and
 
 The word problems both settings missed were the same ones. Then the old failure case, with the everyday model at full precision (53.0) and Cyber at 8 bits (42.4) loaded together, for 5 minutes with four chats on each and three 400k-token prompts on each: no compaction stall, memory pressure at 0, every answer right. Chats wrote 46 and 40 tok/s each (one model alone with four chats: 71), about 100 with one chat on each. While a model reads a 400k-token prompt, its other chats slow to about 3 tok/s.
 
-So all five Qwen4s on castor run with the 8-bit context (`kv8` in `castor.yaml`), 44 GiB each: two stay loaded together (88), three (132) don't fit. Pollux keeps the full-precision context: its pool (90) never held two Qwen4s.
+So all five Qwen4s on castor run with the 8-bit context (`kv8` in `castor.yaml`), 44 GiB each: two stay loaded together (88), three (132) don't fit. Pollux's pool (90) never held two Qwen4s, so it kept the full-precision context until the test below.
+
+## Everyday beside a video on pollux
+
+Since 2026-12-25 pollux's Everyday also keeps its context at 8 bits. Tested that day on Halogen 0.24.2, six loads of each setting (two for the document):
+
+| | Full precision | 8-bit context |
+|---|---|---|
+| GPU memory | 35.5 GiB | 24.9 GiB |
+| Code (2 prompts), tok/s | 149-173 | 136-171 |
+| English prose, tok/s | 83-105 | 90-111 |
+| Chinese, tok/s | 75-95 | 76-95 |
+| Whole-file edit, tok/s (every one exact) | 256 | 251 |
+| Reading a 104k-token document, tok/s | 4,396-4,587 | 4,495-4,646 |
+
+So the speed is about the same here; castor's gain above did not repeat. The replies differ a little in wording. What it buys is room: at 54 GiB Everyday was unloaded whenever a large video model loaded, and at 44 it stays. With four chats running without a pause, LTX-2.5 made 10 s videos in 166 and 194 s, and MiniMax H3 a 10 s one in 203 s and a 5 s one at 864x480 in 162 s: no chat failed, no memory pressure, a 104k-token document still read at about 4,400 tok/s once the video was done. During a video each chat wrote about 30-40 tok/s, and the slowest 3-4.
+
+The other Qwen4s on pollux keep full precision; they were not tested.
 
 ## Separate NAS monitoring
 

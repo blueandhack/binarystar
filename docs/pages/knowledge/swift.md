@@ -47,6 +47,6 @@ The speed is the same: the same architecture, size and draft head.
 
 ## Going back
 
-The [two-node presets](../start/two-nodes.md#model-downloads) fetch the stock files under `peonist-ai/halogen-qwen4-35b-a3b-ht4`. To use them for Everyday, replace the active `cmd` in each box’s entry with the stock line shown in its comment. Keep the trailing `kv8` on castor only.
+The [two-node presets](../start/two-nodes.md#model-downloads) fetch the stock files under `peonist-ai/halogen-qwen4-35b-a3b-ht4`. To use them for Everyday, replace the active `cmd` in each box’s entry with the stock line shown in its comment. Keep the trailing `kv8`: the declared 44 GiB depends on it.
 
 Check [capabilities](../reference/settings.md#model-capabilities) and [memory](../architecture/memory.md#measuring-memory) on each box. Keep the two copies in sync because the gateway can send requests to either one. Copy committed changes while idle after comparing the destination with the previous version.
