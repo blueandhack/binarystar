@@ -112,7 +112,7 @@ test:          ## offline tests: the assistant, videos, the hub, the Models page
 	else cd gateway && python3 -m unittest -b test_assistant && \
 	if docker image inspect binarystar/videos >/dev/null 2>&1; then \
 	  echo "test_videos in the videos image (its Python and ffmpeg), without a network:"; \
-	  docker run --rm --network none -e PYTHONDONTWRITEBYTECODE=1 -v "$$PWD:/t:ro" -w /t binarystar/videos python3 -m unittest -b test_videos; \
+	  docker run --rm --network none -e PYTHONDONTWRITEBYTECODE=1 -v "$$PWD:/t/gateway:ro" -w /t/gateway binarystar/videos python3 -m unittest -b test_videos; \
 	else python3 -m unittest -b test_videos; fi; fi
 	python3 -m unittest -b hub.test_hub
 	cd models && python3 -m unittest -b test_fetcher
