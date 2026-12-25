@@ -395,7 +395,7 @@ services:
 
   # Web search for Open WebUI. No published port: only Open WebUI reaches it, by its compose name.
   searxng:
-    image: searxng/searxng:latest@sha256:2b47da01dfc34514f5ccd2f1e20e0577393ab357647e1aeeef3154b8b34275e7
+    image: searxng/searxng:latest@sha256:12a3ae4fb007c08a874606c05d9ba6d1a54e071c7dd1774c7929b3a4e53c8464
     container_name: searxng
     restart: unless-stopped
     environment:
@@ -421,7 +421,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM quay.io/jupyter/scipy-notebook:latest@sha256:b649f078dd084fde10cc8b8f10a38175373c986816c733fa3159a959f085bd94
+        FROM quay.io/jupyter/scipy-notebook:latest@sha256:59a657e906c9ea8133c2f8cfd86d12978109ab0b2c964235deb3c7eff9a57d5f
         # Every update Ubuntu has for the image's packages (Trivy, host/updates.py scan): glibc, dbus
         # and the rest the image was built before.
         USER root
@@ -535,7 +535,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM ghcr.io/remsky/kokoro-fastapi-cpu:latest@sha256:f54c5960c2b9387f6349080a9944f8bc7e8cdb98a4ef9238cb0b0f9ff9795f44
+        FROM ghcr.io/remsky/kokoro-fastapi-cpu:latest@sha256:e4a6c05b7d751236a71c00d14d9345e27e0dcae599d28de557dd6a80d4c5cd49
         USER root
         RUN apt-get update \
          && apt-get install -y --only-upgrade --no-install-recommends \

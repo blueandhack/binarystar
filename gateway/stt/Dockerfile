@@ -2,7 +2,7 @@
 # published wheels, and ffmpeg to read what the browser records. The model file comes from the models
 # folder (models/pull.sh stt). The base is pinned by digest and shared with llm/comfyui, so Renovate moves
 # both; transcribe-cpp is pinned to the version tested against Whisper (docs/pages/knowledge/decisions.md).
-FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ffmpeg \
  && apt-get install -y --only-upgrade --no-install-recommends \
