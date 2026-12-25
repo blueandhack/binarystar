@@ -81,9 +81,9 @@ def read_file(data, what, name, mime, tool):
                           if tool == "mail_attachment" else ", and to remove it from their Drive unless they "
                           "know where it came from."))
     req = urllib.request.Request(FILEREADER + "/read", data=data, method="POST",
-                                 headers={"Content-Type": "application/octet-stream",
-                                          "X-Filename": re.sub(r"[^\w .,()+-]", "_", name)[:200],
-                                          "X-Type": str(mime or "")[:100]})
+                                 headers={"Content-Type": "application/octet-stream",      # headers are ASCII
+                                          "X-Filename": re.sub(r"[^\w .,()+-]", "_", name, flags=re.ASCII)[:200],
+                                          "X-Type": re.sub(r"[^\w.+/-]", "", str(mime or ""), flags=re.ASCII)[:100]})
     with urllib.request.urlopen(req, timeout=120) as r:
         out = json.load(r)
     if not out.get("ok"):
