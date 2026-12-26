@@ -47,6 +47,21 @@ Since 2026-12-25 pollux's Everyday also keeps its context at 8 bits. Tested that
 
 So the speed is about the same here; castor's gain above did not repeat. The replies differ a little in wording. What it buys is room: at 54 GiB Everyday was unloaded whenever a large video model loaded, and at 44 it stays. With four chats running without a pause, LTX-2.5 made 10 s videos in 166 and 194 s, and MiniMax H3 a 10 s one in 203 s and a 5 s one at 864x480 in 162 s: no chat failed, no memory pressure, a 104k-token document still read at about 4,400 tok/s once the video was done. During a video each chat wrote about 30-40 tok/s, and the slowest 3-4.
 
+Accuracy was tested the same day with [ThinkingCap's set](thinkingcap.md#thinking-test): 120 MMLU-Pro questions and 60 HumanEval tasks, thinking on, temperature 0.6, top_p 0.95, top_k 20, up to 32,768 tokens, four at a time, in three rounds with a different seed each. Nothing was cut off.
+
+| Right | Full precision | 8-bit context |
+|---|---|---|
+| Round 1, of 180 | 160 | 153 |
+| Round 2 | 158 | 159 |
+| Round 3 | 153 | 160 |
+| MMLU-Pro, all rounds, of 360 | 296 | 298 |
+| HumanEval, all rounds, of 180 | 175 | 174 |
+| All, of 540 | 471 | 472 |
+| Tokens written, all rounds | 428,077 | 429,977 |
+| Four codes hidden in an 888,212-token document | 4 of 4 | 4 of 4 |
+
+So no loss shows, though a very small one can't be ruled out. Round 1 alone looked like one: all seven questions the two disagreed on went to full precision. Round 3 went the other way, so repeat a test like this with new seeds before trusting a gap of a few questions.
+
 The other Qwen4s on pollux keep full precision; they were not tested.
 
 ## Separate NAS monitoring
