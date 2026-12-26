@@ -604,7 +604,8 @@ async def main():
             made.append(u.id)
         settings[f"binarystar.{key}_made"] = made
     settings["binarystar.assistant_version"] = req["assistant_version"]
-    ids = {m["id"] for m in data} | {am["id"]}
+    settings["binarystar.model_boxes"] = req["model_boxes"]     # open-webui/models_status.py
+    ids = {m["id"] for m in data} | {am["id"]} | set(req["model_boxes"])
     settings = {**settings, "ui.model_order_list": [i for i in req["order"] if i in ids] + sorted(ids - set(req["order"]))}
     if new_menu:
         settings["binarystar.menu_version"] = req["menu_version"]
@@ -757,6 +758,17 @@ TERMINAL = {"id": "binarystar-terminal", "name": "Terminal (pollux)", "enabled":
             "forward_cookies": False, "config": {"chat_uploads": "default"}}
 
 
+def gateway_boxes(text=None):
+    """{model id: [the servers that answer it]} from gateway/litellm.yaml: castor, pollux, or cluster (castor's
+    port 8081). The gateway's list, not what the boxes answer, so a box that is off keeps its models' places."""
+    text = (REPO / "gateway" / "litellm.yaml").read_text() if text is None else text
+    boxes = {}
+    for model, host, port in re.findall(
+            r'^ *- model_name: (\S+)\n *litellm_params: \{.*?api_base: "http://([a-z]+):(\d+)', text, re.M):
+        boxes.setdefault(model, []).append("cluster" if port == "8081" else host)
+    return boxes
+
+
 def main():
     models = []
     for box, base in BOXES.items():
@@ -774,8 +786,8 @@ def main():
                            # reads images: capabilities.in in llm/config; the others get no image button
                            "vision": "image" in ((m.get("architecture") or {}).get("input_modalities") or [])})
     models += EXTRA
-    named = {m["id"] for m in models}
-    arena = {**ARENA, "routes": [i for i in ARENA["routes"] if i in named]}
+    boxes = gateway_boxes()
+    arena = {**ARENA, "routes": [i for i in ARENA["routes"] if i in boxes]}
     models.append({k: arena[k] for k in ("id", "box", "name", "description")})
     for m in models:
         m["icon"] = icon(m["box"])
@@ -790,7 +802,7 @@ def main():
     # script made in the container.
     subprocess.run(["docker", "exec", "-i", "-w", "/app/backend", "open-webui", "sh", "-c",
                     'WEBUI_SECRET_KEY="${WEBUI_SECRET_KEY:-$(cat .webui_secret_key)}" exec python3 -c "$1"', "sh", INSIDE],
-                   input=json.dumps({"models": models, "order": ORDER, "default": DEFAULT, "web_search": WEB_SEARCH,
+                   input=json.dumps({"models": models, "model_boxes": boxes, "order": ORDER, "default": DEFAULT, "web_search": WEB_SEARCH,
                                      "settings": SETTINGS, "settings_version": SETTINGS_VERSION, "menu_version": MENU_VERSION,
                                      "lab_tools": LAB_TOOLS, "image_connections": IMAGE_CONNECTIONS,
                                      "video_connections": VIDEO_CONNECTIONS,

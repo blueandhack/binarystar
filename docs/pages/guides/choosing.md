@@ -24,7 +24,7 @@ Tap **All** to filter by **Everyday**, **No refusals** or **Specialists**. Admin
 
 ## Which box answers
 
-LiteLLM compares the number of requests already running on each copy of `qwen4-35b-a3b`, `qwen4-35b-code` or `qwen4-35b`. A tie goes to castor. If one box's model server is stopped, its requests go to the other box, so these three keep answering; the first answer may wait for the model to load there. Models that only one box has fail until it is back. When a chat changes boxes, the new copy reads its history once, at about 4,000 tokens per second.
+LiteLLM compares the number of requests already running on each copy of `qwen4-35b-a3b`, `qwen4-35b-code` or `qwen4-35b`. A tie goes to castor. If one box's model server is stopped, its requests go to the other box, so these three keep answering; the first answer may wait for the model to load there. Models that only one box has can't answer until it is back: the chat menu shows them in gray with the reason, such as "castor is off". When a chat changes boxes, the new copy reads its history once, at about 4,000 tokens per second.
 
 Use `qwen4-35b-a3b-pollux`, `qwen4-35b-code-pollux` or `qwen4-35b-pollux` to stay on pollux. The Pi models have separate IDs on each box. [Cluster mode](../start/cluster.md) must be running for `cluster` to answer.
 

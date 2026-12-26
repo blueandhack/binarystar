@@ -145,6 +145,14 @@ edit("main.py",
      "app.include_router(_binarystar_vpn_router)\n\n\n"
      "@app.get('/health')\n")
 
+# Which models can't answer right now (models_status.py; brand/model-status.js grays them in the menu).
+shutil.copy(HERE / "models_status.py", APP / "utils" / "binarystar_models.py")
+edit("main.py",
+     "app.include_router(_binarystar_vpn_router)\n",
+     "app.include_router(_binarystar_vpn_router)\n"
+     "from open_webui.utils.binarystar_models import router as _binarystar_models_router\n\n"
+     "app.include_router(_binarystar_models_router)\n")
+
 # The assistant's notifications in the chat page's app (webpush.py; brand/push.js is its switch).
 shutil.copy(HERE / "webpush.py", APP / "utils" / "binarystar_push.py")
 edit("main.py",

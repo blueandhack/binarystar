@@ -12,6 +12,7 @@ import json
 import os
 import pathlib
 import re
+import runpy
 import sys
 import tempfile
 import time
@@ -492,6 +493,40 @@ class OtherFiles(unittest.TestCase):
 
 
 OTHER_USER = "00000000-0000-4000-8000-000000000002"
+
+
+class ModelMenu(unittest.TestCase):
+    """The chat page's model menu while a box is off (webui-models.py, open-webui/models_status.py)."""
+
+    def setUp(self):
+        self.page = runpy.run_path(str(HERE / "webui-models.py"))
+        self.boxes = self.page["gateway_boxes"]()
+
+    def test_every_model_of_the_gateway_has_its_boxes(self):
+        text = (HERE / "litellm.yaml").read_text()
+        self.assertEqual(sum(map(len, self.boxes.values())), text.count("- model_name:"))
+        self.assertEqual(self.boxes["qwen4-35b-a3b"], ["castor", "pollux"])
+        self.assertEqual(self.boxes["cluster"], ["cluster"])
+
+    def test_the_order_and_the_comparison_name_only_models_the_gateway_has(self):
+        self.assertEqual(set(self.page["ORDER"]) - set(self.boxes), {"assistant", "arena"})
+        self.assertEqual(set(self.page["ARENA"]["routes"]) - set(self.boxes), set())
+
+    def test_a_model_is_off_only_when_every_box_it_runs_on_is(self):
+        api = types.SimpleNamespace(get=lambda path: lambda f: f)
+        fakes = {"fastapi": types.SimpleNamespace(APIRouter=lambda: api, Depends=lambda f: None),
+                 "open_webui": types.ModuleType("open_webui"), "open_webui.models": types.ModuleType("m"),
+                 "open_webui.models.config": types.SimpleNamespace(Config=None),
+                 "open_webui.utils": types.ModuleType("u"),
+                 "open_webui.utils.auth": types.SimpleNamespace(get_verified_user=None)}
+        with patch.dict(sys.modules, fakes):
+            off_models = runpy.run_path(str(HERE / "open-webui" / "models_status.py"))["off_models"]
+        off = off_models(self.boxes, {"castor": False, "pollux": True, "cluster": False})
+        self.assertEqual(off["qwen3.8-flash-next"], "castor")
+        self.assertEqual(off["cluster"], "cluster")
+        self.assertFalse({"qwen4-35b-a3b", "qwen4-35b", "gpt-oss-120b"} & set(off))
+        self.assertEqual(off_models(self.boxes, {"castor": False, "pollux": False})["qwen4-35b-a3b"], "both")
+        self.assertEqual(off_models(self.boxes, {"castor": True, "pollux": True, "cluster": True}), {})
 
 
 class Accounts(AssistantTest):
