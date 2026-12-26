@@ -228,6 +228,7 @@ const GM=[
  {id:'qwen4-35b-thinkingcap',name:'Qwen4 35B ThinkingCap',ctx:1048576,out:32768,think:1,img:1},
  {id:'qwen4-35b-pi',name:'Qwen4 35B for pi',ctx:1048576,out:32768,think:1,img:1},
  {id:'qwen4-35b-pi-uncensored',name:'Qwen4 35B for pi, uncensored',ctx:1048576,out:32768,think:1,img:1},
+ {id:'qwen4-35b-code-pollux',name:'Qwen4 35B, faster code and edits (pollux)',ctx:1048576,out:32768,think:1,img:1},
  {id:'qwen4-35b-pi-pollux',name:'Qwen4 35B for pi (pollux)',ctx:1048576,out:32768,think:1,img:1},
  {id:'qwen4-35b-pi-uncensored-pollux',name:'Qwen4 35B for pi, uncensored (pollux)',ctx:1048576,out:32768,think:1,img:1},
  {id:'minimax-m2.5',name:'MiniMax M2.5 230B',ctx:32768,out:8192,think:1}];

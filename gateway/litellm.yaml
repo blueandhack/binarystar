@@ -31,6 +31,8 @@ model_list:
     litellm_params: { model: openai/gpt-oss-120b, api_base: "http://pollux:8080/v1", api_key: none }
   - model_name: qwen4-35b-a3b-pollux
     litellm_params: { model: openai/qwen4-35b-a3b-pollux, api_base: "http://pollux:8080/v1", api_key: none }
+  - model_name: qwen4-35b-code-pollux
+    litellm_params: { model: openai/qwen4-35b-code-pollux, api_base: "http://pollux:8080/v1", api_key: none }
   - model_name: qwen4-35b-pollux
     litellm_params: { model: openai/qwen4-35b-pollux, api_base: "http://pollux:8080/v1", api_key: none }
   - model_name: qwen4-35b-pi-pollux
@@ -49,12 +51,14 @@ model_list:
   - model_name: qwen3.5-4b
     litellm_params: { model: openai/qwen3.5-4b, api_base: "http://pollux:8080/v1", api_key: none }
 
-  # pollux's copies of the chat menu's two Qwen4s also answer under castor's names: with least-busy
+  # pollux's copies of three Qwen4s on the chat menu also answer under castor's names: with least-busy
   # routing (router_settings) a request goes to castor, or to pollux while castor's copy is already
   # answering one, so the chat page needs one entry for each (README, "Choosing a model"). Castor comes
   # first above, so it wins a tie. The -pollux names above still reach pollux alone.
   - model_name: qwen4-35b-a3b
     litellm_params: { model: openai/qwen4-35b-a3b-pollux, api_base: "http://pollux:8080/v1", api_key: none }
+  - model_name: qwen4-35b-code
+    litellm_params: { model: openai/qwen4-35b-code-pollux, api_base: "http://pollux:8080/v1", api_key: none }
   - model_name: qwen4-35b
     litellm_params: { model: openai/qwen4-35b-pollux, api_base: "http://pollux:8080/v1", api_key: none }
 

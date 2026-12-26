@@ -107,6 +107,23 @@ models:
     checkEndpoint: /v1/models
     unloadTimeout: 60
 
+  qwen4-35b-code-pollux:
+    name: "Everyday (code): Qwen4 35B on pollux"
+    description: "The same as castor's Everyday (code), free while castor is busy: faster at editing files (~325 tok/s), slower in Chinese. 1M context, reads images."
+    capabilities:
+      context: 1048576
+      in: [text, image]
+      tools: true
+    # castor's qwen4-35b-code on pollux since 2026-12-25: Everyday's folder with Halogen's block drafter
+    # (the "kv8-block" variant in llm/halogen/ctl.py; docs/pages/knowledge/block-drafter.md). Measured on
+    # pollux that day against Everyday: whole-file edits 251 -> 327 tok/s, code 161 -> 166, prose 107 -> 102,
+    # Chinese 91 -> 80. It fits beside Everyday (87): tested with four chats on each.
+    capacities: {mem: 43}     # 23.8 GPU (8-bit context) + 18.2 weights in the file cache (Halogen 0.24.2)
+    evict_cost: 1
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-swift kv8-block
+    checkEndpoint: /v1/models
+    unloadTimeout: 60
+
   qwen4-35b-pollux:
     name: "No refusals: Qwen4 35B on pollux"
     description: "The same uncensored Qwen4 as castor's, free while castor is busy. ~150 tok/s, answers start at once, 1M context, reads images."
@@ -569,7 +586,8 @@ models:
 # Which models share pollux is decided by memory (llama-swap's capacity router; README, "Sharing
 # memory"). Each model declares its size in GiB (capacities.mem); any set whose sizes add up to at most
 # the pool stays loaded together: Everyday (44) beside any one image or music model, or any one video
-# model (H3: 90, LTX-2.5: 88) but minimax-h3-nsfw (99). The other Qwen4s (54, full precision) fit beside
+# model (H3: 90, LTX-2.5: 88) but minimax-h3-nsfw (99), or beside Everyday (code) (87), which fits with
+# the same models. The other Qwen4s (54, full precision) fit beside
 # any one image model (88), ACE Music (82), Wan 5B (85) or Wan Animate (90). gpt-oss-120b fits beside UnCanny (89) or Z-Image (81). A model that doesn't fit unloads the cheapest
 # set of idle models (lowest summed evict_cost, then the fewest); a request waits rather than unload
 # one that is still answering. A video model looks idle to llama-swap while it works (gateway/videos.py

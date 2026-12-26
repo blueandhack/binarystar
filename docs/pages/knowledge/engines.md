@@ -62,7 +62,7 @@ Halogen also runs small models on the chip's NPU beside a GPU model (`HALOGEN_NP
 
 ## Halogen on pollux
 
-Pollux serves Everyday as `qwen4-35b-a3b-pollux`, the uncensored variant as `qwen4-35b-pollux` and the [Pi variants](pi.md) as `qwen4-35b-pi-pollux` and `qwen4-35b-pi-uncensored-pollux`. It uses the same checkpoints as castor. Everyday keeps its context at 8 bits and takes [44 GiB](../architecture/memory.md#pollux); the others keep full precision at 54, so only one Qwen4 fits at a time. The gateway [shares traffic](../guides/choosing.md#which-box-answers) for the first two IDs under their unsuffixed names.
+Pollux serves Everyday as `qwen4-35b-a3b-pollux`, the uncensored variant as `qwen4-35b-pollux` and the [Pi variants](pi.md) as `qwen4-35b-pi-pollux` and `qwen4-35b-pi-uncensored-pollux`. It uses the same checkpoints as castor. Everyday and Everyday (code), `qwen4-35b-code-pollux`, keep their context at 8 bits, take [44 and 43 GiB](../architecture/memory.md#pollux) and fit together; the others keep full precision at 54, so each needs every other Qwen4 unloaded. The gateway [shares traffic](../guides/choosing.md#which-box-answers) for the first two IDs under their unsuffixed names.
 
 On 2026-12-11, stock Qwen4 replaced Qwen3.6 on pollux. The following comparison used the [DFlash2 test method](speed.md#dflash2-compared-with-mtp). The uncensored Qwen4 copy also wrote 150 tok/s on code.
 

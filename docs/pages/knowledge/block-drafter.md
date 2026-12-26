@@ -26,9 +26,15 @@ Each prompt got the same reply from both, and every edit came back exact.
 
 The draft head's speed differs from one load to the next, by up to about 25% on the same prompt (144 or 167 tok/s on one); the block drafter's barely does. An earlier run the same day, with three code prompts, had code only 2% faster and edits 34%. At the draft head's best, code gains a few percent. So compare several loads, never one.
 
+## On pollux
+
+Since 2026-12-25 pollux has a copy, `qwen4-35b-code-pollux`, and requests for `qwen4-35b-code` go to it while castor's is busy. Measured there that day, two loads of each, thinking off: whole-file edits 251 to 327 tok/s (every one exact), code 161 to 166, English prose 107 to 102, Chinese 91 to 80. So on pollux the gain is nearly all in edits.
+
+It stays loaded beside pollux's Everyday (87 of 90 GiB). With four chats on each and a 104k-token document read by both at once, nothing failed and memory pressure stayed at about 0. Each chat wrote about 30-37 tok/s.
+
 ## Setup
 
-It is the `kv8-block` variant of Swift's folder in `llm/halogen/ctl.py` (`HALOGEN_DRAFTER=block`), so it needs no second copy of the weights. The drafter comes from Peonist's stock package:
+It is the `kv8-block` variant of Swift's folder in `llm/halogen/ctl.py` (`HALOGEN_DRAFTER=block`), so it needs no second copy of the weights. Each box needs the drafter, which comes from Peonist's stock package:
 
 ```sh
 cd "$MODELS_DIR/local/halogen-qwen4-35b-a3b-swift"

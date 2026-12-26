@@ -30,7 +30,7 @@ Most of a Qwen4's memory is its context pool: 1M positions, reserved at load and
 
 The word problems both settings missed were the same ones. Then the old failure case, with the everyday model at full precision (53.0) and Cyber at 8 bits (42.4) loaded together, for 5 minutes with four chats on each and three 400k-token prompts on each: no compaction stall, memory pressure at 0, every answer right. Chats wrote 46 and 40 tok/s each (one model alone with four chats: 71), about 100 with one chat on each. While a model reads a 400k-token prompt, its other chats slow to about 3 tok/s.
 
-So all five Qwen4s on castor run with the 8-bit context (`kv8` in `castor.yaml`), 44 GiB each: two stay loaded together (88), three (132) don't fit. Pollux's pool (90) never held two Qwen4s, so it kept the full-precision context until the test below.
+So all five Qwen4s on castor run with the 8-bit context (`kv8` in `castor.yaml`), 44 GiB each: two stay loaded together (88), three (132) don't fit. Pollux's pool (90) can't hold two at full precision, so it kept the full-precision context until the test below.
 
 ## Everyday beside a video on pollux
 

@@ -45,18 +45,18 @@ EXTRA = [{"id": "cluster", "box": "cluster", "name": "Cluster: one huge model on
 HIDDEN = {"qwen3-embedding-0.6b", "qwen3-reranker-0.6b", "qwen3.5-4b"}
 # The chat menu is short and sorted by task (README, "Choosing a model"): six models whose names say when to
 # pick them (llm/config: "Everyday: ...", "Think harder: ...") and the blind comparison. The rest are chat
-# models too, but kept out of the menu (MORE): the pollux copies of the two Qwen4s on the menu, which the
+# models too, but kept out of the menu (MORE): the pollux copies of Qwen4s on the menu, which the
 # gateway uses by itself while castor is busy (gateway/litellm.yaml), the Pi-tuned ones (for Pi in the
 # models' terminal, which lists its own: gateway/pi-models.json), and the rarely needed ones. An admin can
 # show any of them again under Admin -> Settings -> Models; apps reach all of them through the API.
-MORE = {"qwen4-35b-a3b-pollux", "qwen4-35b-pollux", "qwen4-35b-pi", "qwen4-35b-pi-uncensored", "qwen4-35b-pi-pollux",
+MORE = {"qwen4-35b-a3b-pollux", "qwen4-35b-code-pollux", "qwen4-35b-pollux", "qwen4-35b-pi", "qwen4-35b-pi-uncensored", "qwen4-35b-pi-pollux",
         "qwen4-35b-pi-uncensored-pollux", "qwen3.8-flash-next-1m", "minimax-m2.5", "cluster"}
 # MORE is applied when MENU_VERSION goes up (and to a model seen for the first time); in between, a model
 # shown or hidden in the admin page stays so.
 MENU_VERSION = 1
 # The menu's filter (the "All" button at the top of the model list) offers these tags.
 TAGS = {"qwen4-35b-a3b": "Everyday", "qwen4-35b-code": "Everyday", "qwen4-35b-thinkingcap": "Everyday", "qwen3.8-flash-next": "Everyday", "nemochonk-nano-95b": "Everyday", "gpt-oss-120b": "Everyday",
-        "qwen4-35b-a3b-pollux": "Everyday", "qwen3.8-flash-next-1m": "Everyday", "cluster": "Everyday",
+        "qwen4-35b-a3b-pollux": "Everyday", "qwen4-35b-code-pollux": "Everyday", "qwen3.8-flash-next-1m": "Everyday", "cluster": "Everyday",
         "qwen4-35b": "No refusals", "qwen3.8-flash-next-uncensored": "No refusals", "qwen4-35b-pollux": "No refusals",
         "qwen4-35b-cyber": "Specialists", "qwen4-35b-pi": "Specialists", "qwen4-35b-pi-uncensored": "Specialists",
         "qwen4-35b-pi-pollux": "Specialists", "qwen4-35b-pi-uncensored-pollux": "Specialists", "minimax-m2.5": "Specialists"}
@@ -64,7 +64,7 @@ TAGS = {"qwen4-35b-a3b": "Everyday", "qwen4-35b-code": "Everyday", "qwen4-35b-th
 # with the image models (IMAGE_MODELS) before the hidden ones.
 ORDER = ["qwen4-35b-a3b", "assistant", "qwen4-35b-code", "qwen4-35b-thinkingcap", "qwen3.8-flash-next", "nemochonk-nano-95b", "gpt-oss-120b", "qwen4-35b", "qwen3.8-flash-next-uncensored",
          "qwen4-35b-cyber", "arena",
-         "qwen4-35b-a3b-pollux", "qwen4-35b-pollux", "qwen4-35b-pi", "qwen4-35b-pi-uncensored", "qwen4-35b-pi-pollux",
+         "qwen4-35b-a3b-pollux", "qwen4-35b-code-pollux", "qwen4-35b-pollux", "qwen4-35b-pi", "qwen4-35b-pi-uncensored", "qwen4-35b-pi-pollux",
          "qwen4-35b-pi-uncensored-pollux", "qwen3.8-flash-next-1m", "minimax-m2.5", "cluster",
          "qwen3-embedding-0.6b", "qwen3-reranker-0.6b", "qwen3.5-4b"]
 DEFAULT = "qwen4-35b-a3b"      # for new chats, unless a default was already chosen in the admin page
