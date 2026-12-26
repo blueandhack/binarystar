@@ -32,6 +32,22 @@ Since 2026-12-25 pollux has a copy, `qwen4-35b-code-pollux`, and requests for `q
 
 It stays loaded beside pollux's Everyday (87 of 90 GiB). With four chats on each and a 104k-token document read by both at once, nothing failed and memory pressure stayed at about 0. Each chat wrote about 30-37 tok/s.
 
+## Accuracy
+
+Tested on pollux on 2026-12-25 with the questions, settings and seeds of [Everyday's 8-bit test](decisions.md#everyday-beside-a-video-on-pollux): 120 MMLU-Pro questions and 60 HumanEval tasks, thinking on, three rounds. Nothing was cut off. The Everyday columns are from that test.
+
+| Right | Everyday (code) | Everyday, 8-bit context | Everyday, full precision |
+|---|---|---|---|
+| Round 1, of 180 | 155 | 153 | 160 |
+| Round 2 | 158 | 159 | 158 |
+| Round 3 | 160 | 160 | 153 |
+| MMLU-Pro, all rounds, of 360 | 299 | 298 | 296 |
+| HumanEval, all rounds, of 180 | 174 | 174 | 175 |
+| All, of 540 | 473 | 472 | 471 |
+| Four codes hidden in an 888,212-token document | 4 of 4 | 4 of 4 | 4 of 4 |
+
+So the block drafter shows no loss, though a very small one can't be ruled out.
+
 ## Setup
 
 It is the `kv8-block` variant of Swift's folder in `llm/halogen/ctl.py` (`HALOGEN_DRAFTER=block`), so it needs no second copy of the weights. Each box needs the drafter, which comes from Peonist's stock package:
