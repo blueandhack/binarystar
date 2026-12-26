@@ -72,6 +72,12 @@ litellm_settings:
 
 router_settings:
   routing_strategy: least-busy  # the fewest requests in flight; a tie goes to the first listed
+  # A model on both boxes: after one failure that box is skipped, so the retry goes to the other. LiteLLM's
+  # own rule (5 requests in a minute, over half failing) sent every retry back to a stopped castor. Only
+  # for 1 s: a stopped server refuses at once, so trying it again costs nothing, while a request that
+  # fails on both boxes blocks the model for that long. Models on one box are never skipped.
+  allowed_fails: 0
+  cooldown_time: 1
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
