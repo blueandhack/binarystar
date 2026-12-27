@@ -35,6 +35,7 @@ For a single PC, check [which models fit together in 128 GB](../architecture/mem
 
 - [Image generation on the Radeon 8060S](image-tests.md) took 19–21 seconds for a 1024 × 1024 image with Qwen-Image 2.1 Turbo on ComfyUI at eight steps.
 - [H3 Flash video generation](video-tests.md) took 140–155 seconds for a five-second clip at 640 × 352 and four steps.
+- [H3 Singularity at 1080p](video-tests.md#singularity-hd) took 552 seconds to render 39 frames natively. Rendering at 720p and upscaling took 206 seconds for the same frame count.
 - [ACE Music V1 Flash](ace-music.md) generated a four-minute song in 298 seconds.
 
 See [experiments](experiments.md) for ideas still waiting for a test.

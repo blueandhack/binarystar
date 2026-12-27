@@ -69,6 +69,8 @@ In an admin chat, choose **+ → Video → Video with sound → MiniMax H3 Singu
 
 This preset accepts up to five seconds at any of the five menu sizes, with stereo sound. It uses the [TurboFusion INT8 checkpoint](../reference/model-credits.md#video-and-music) with the eight-step adapter already included. It shares the H3 encoder and decoders. A [five-second square clip](../knowledge/video-tests.md#singularity) with a reference picture took 2 min 21 s on pollux. Flash remains the faster choice for text alone.
 
+**Resolution in chat.** Choose **Wide** for 640×352. Asking for 720p or 1080p in the prompt still leaves Singularity within the five menu sizes. The [higher-resolution tests](../knowledge/video-tests.md#singularity-hd) used a separate engine process on pollux. They cover native HD and Full HD for short clips and a five-second 864×480 clip upscaled to 1080p. The chat menu has no upscaling option.
+
 Check the [H3 license](#models-and-licenses) before running `./models/pull.sh video-singularity` on pollux. It verifies the checkpoint’s SHA-256 and downloads about 21 GB if Flash is present. Then run `make gateway`. On an existing installation this adds the option once to the admin video connection if it still has no access grants. Pollux reserves [55 GiB](../architecture/memory.md#pollux) while Singularity is loaded.
 
 ## MiniMax H3 with HMNSFW V3

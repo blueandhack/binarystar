@@ -102,6 +102,49 @@ The text-only Singularity clip showed more detail in the fur and stronger backli
 
 The [INT8 ConvRot checkpoint](../reference/model-credits.md#video-and-music) includes TurboFusion. The test used `sd-server` master-1307, Euler, the beta schedule, CFG 1, video shift 12 and audio shift 3, with Flash’s Qwen3-VL encoder and Sol and audio decoders. The gateway sends the picture in `ref_images` and applies no extra adapter.
 
+### Singularity at higher resolutions {#singularity-hd}
+
+On 2026-12-27, pollux rendered **39 frames (1.625 s at 24 fps)** in 9 min 12 s at native 1080p. Rendering at 720p and upscaling to 1080p took 3 min 26 s. These tests ran separately from the [chat preset](../guides/video.md#singularity).
+
+Each run used the TurboFusion INT8 checkpoint, eight Euler steps, seed 42 and this text prompt without a reference picture.
+
+> A single red fox with a white-tipped tail trots from left to right through fresh powder snow in a snowy pine forest at golden hour. A smooth side tracking shot follows the fox, its paws kicking up soft snow. Natural sound of footsteps crunching in the snow and a gentle winter breeze. No music.
+
+Each short render started a fresh model process beside the three background models. Times include loading, sampling and decoding to AVI with stereo audio. They exclude MP4 conversion. GPU memory is the peak increase in `mem_info_gtt_used` above idle.
+
+| Render size | Delivered size | Render time | Peak GPU memory |
+| --- | --- | ---: | ---: |
+| 640×352 | 640×352 | 46 s | 43.24 GiB |
+| 864×480 | 864×480 | 72 s | 46.33 GiB |
+| 1280×736 | 1280×720 | 177 s | 38.68 GiB |
+| 1920×1088 | 1920×1080 | 552 s | 41.16 GiB |
+
+The two smaller sizes used the installed settings. At 1280×736, adding decoder tiling alone failed in the first sampling step with `diffusion compute failed`. Both HD sizes succeeded with the flags below. Changing how the engine splits the work also changes peak memory, so the smaller memory readings at HD apply only to this setup. The test did not isolate which flag was necessary.
+
+```text
+--segmented-compute on --attn-type diffusion=flash
+--model-args minimax_h3_attn_chunk_budget=0.125
+--vae-tiling --vae-tile-size 512x384 --vae-tile-overlap 0.25
+```
+
+The [H3 engine](https://github.com/leejet/stable-diffusion.cpp/blob/0a45f1e/docs/models/minimax_h3.md) rounds dimensions up to multiples of 32. A center crop removed the extra rows before MP4 encoding. Varying the resolution changes the composition even with the same seed.
+
+#### Upscaling to 1080p
+
+For the same 39 frames, the [Real-ESRGAN general x4v3 model](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0) ran on the Radeon 8060S in FP16 through Spandrel in the ComfyUI image. Each run used a fresh container. The input was center-cropped to 626×352, 854×480 or 1280×720. The network enlarged each frame fourfold, then antialiased bicubic resizing brought it down to 1920×1080. The MP4 kept the source audio in stereo.
+
+| Source | Extra time including MP4 encoding | Render plus upscale |
+| --- | ---: | ---: |
+| 640×352 | 14.0 s | 60 s |
+| 864×480 | 17.8 s | 89 s |
+| 1280×720 | 28.2 s | 206 s |
+
+Totals use unrounded times. The 352p upscale smoothed the fox’s coat. Starting at 720p kept more fur detail and gave a 1080p file in about 37% of the native render time. This is one prompt and one run per setting. The smaller input changes the scene, so compare each upscale with its own source to see what the upscaler did.
+
+#### Five-second request
+
+Rendering 864×480 with the segmented settings above took 301 s for 124 frames. Upscaling added 26 s, for **5 min 27 s total**. Everyday was also loaded for this test. The 1920×1080 MP4 kept all 124 frames at 24 fps (5.17 s) and stereo audio. Five-second native 720p and 1080p renders remain untested.
+
 ## Full H3 with HMNSFW V3
 
 On 2026-12-15, pollux made a 5 s clip of a fox trotting through snow at 480x480, the largest area on the Size row, in 324 s with sound. The full FL2VA Q4_K_M checkpoint ran on `sd-server` with the same encoder and decoders as Flash, Euler, Beta, shift 12, CFG 1, eight steps and seed 42. The engine reported that it applied all 420 HMNSFW V3 tensors at 0.8 and all 624 Turbo tensors at 1.0.
