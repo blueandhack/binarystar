@@ -505,7 +505,8 @@ def bank_file(transactions, env="production", **item):
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps({"env": env, "t": int(time.time()), "items": [{
         "id": "b1", "name": "First Example", "error": None, "repair": False, "complete": True, "t": int(time.time()),
-        "accounts": [acct("chk", "Checking", "0001", "depository", 1200.5), acct("card", "Card", "0002", "credit", 300)],
+        "accounts": [acct("chk", "Checking", "0001", "depository", 1200.5), acct("card", "Card", "0002", "credit", 300),
+                     acct("home", "Mortgage", "0003", "loan", 90000)],
         "transactions": transactions, **item}]}))
 
 
@@ -540,6 +541,7 @@ class Banks(AssistantTest):
                    paid("Card payment", 500, category="LOAN_PAYMENTS", detail="LOAN_PAYMENTS_CREDIT_CARD_PAYMENT", account="chk"),
                    paid("Payment thank you", -500, category="LOAN_PAYMENTS", detail="LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"),
                    paid("Autopay", -300, category="LOAN_PAYMENTS", detail="LOAN_PAYMENTS_OTHER_PAYMENT"),     # on the card itself
+                   paid("Payment received", -2000, category="LOAN_PAYMENTS", account="home"),       # the mortgage's own copy
                    paid("Payroll", -4000, category="INCOME", account="chk"), paid("To savings", 700, category="TRANSFER_OUT", account="chk"),
                    paid("Long ago", 9, days_ago=40)])
         out = find("bank_spending")(days=7)
