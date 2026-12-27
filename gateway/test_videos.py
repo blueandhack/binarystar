@@ -73,10 +73,26 @@ function send(body) {
     assert.deepEqual(animation.files, [doc]);
     assert.deepEqual(animation.user_message.files, [picture, source]);
   }
+  const sound = await attach('test.wav', Buffer.from('sound'));
+  const refs = send({...body, files:[sound], user_message:{files:[clip, sound, picture]},
+    features:{video_generation:{model:'binarystar-video-nsfw:minimax-h3-singularity'}}});
+  assert.deepEqual(refs.files, []);
+  assert.equal(refs.user_message.files[1].url, 'data:audio/wav;base64,c291bmQ=');
+  assert.deepEqual(refs.user_message.files.map(f => f.type), ['video', 'audio', 'image']);
   assert.deepEqual(send({...body, user_message:{}}).files, [doc]);
   assert.deepEqual(send({...body, features:{}}).user_message.files, [doc]);
   const saved = {...body, chat_id:'saved'};
   assert.deepEqual(send(saved), saved);
+  Object.assign(document, {head:{append() {}}, createElement:()=>({})});
+  require(process.argv[1].replace('temporary-chat.js', 'image-chips.js'));
+  const selected = send({user_message:{content:'fox <@ref:props/ball/0|Prop · ball>'},
+    features:{video_generation:{model:'minimax-h3', size:'480x480'}}});
+  const choice = selected.features.video_generation;
+  assert.deepEqual(choice.references, [{c:'props',id:'ball',v:0}]);
+  assert.equal(choice.model, 'minimax-h3');
+  assert.equal(choice.size, '480x480');
+  assert.ok(choice.chips.note.includes('generate_video'));
+  assert.equal(selected.features.image_generation, undefined);
 })().catch(e => { console.error(e.message.slice(0, 200)); process.exitCode = 1; });
 """, str(script.resolve())], check=True, timeout=20)
 
@@ -105,6 +121,54 @@ class VideoJobs(unittest.TestCase):
         code, job = videos.create({"prompt": "waves", **form})
         self.assertEqual(code, 200)
         return job
+
+    @patch.object(videos, "control_frames", return_value=["frame"] * 17)
+    @patch.object(videos, "h3_media", side_effect=["clip", "audio", ValueError("bad audio")])
+    def test_reference_inputs_by_preset(self, convert, frames):
+        pictures = [(b"a", "image/png"), (b"b", "image/jpeg")]
+        for model, cfg in videos.MODELS.items():
+            engine = cfg.get("engine", model)
+            with self.subTest(model=model):
+                if engine == videos.TEXT or engine in videos.ANIMATE_ENGINES:
+                    self.assertEqual(videos.create(dict(prompt="waves", model=model, pictures=pictures))[0], 400)
+                elif engine == videos.VIDEO:
+                    self.start(model=model, pictures=pictures[:1])
+                    self.assertNotIn("control_frames", self.requests[-1][1])
+                    self.start(model=model, pictures=pictures[:1], input_video=b"video")
+                    body = self.requests[-1][1]
+                    self.assertEqual(body["control_frames"], frames.return_value)
+                    self.assertIn("init_image", body)
+                elif engine == videos.SINGULARITY:
+                    self.start(model=model, pictures=pictures * 2, input_video=b"video", input_audio=b"sound")
+                    body = self.requests[-1][1]
+                    self.assertEqual(len(body["ref_images"]), 4)
+                    self.assertEqual(body["ref_videos"], ["clip"])
+                    self.assertEqual(body["ref_audios"], ["audio"])
+                    self.assertNotIn("init_image", body)
+                else:
+                    self.start(model=model, pictures=pictures)
+                    body = self.requests[-1][1]
+                    self.assertEqual(body["init_image"], "data:image/png;base64,YQ==")
+                    self.assertEqual(body["end_image"], "data:image/jpeg;base64,Yg==")
+                for extra in ({"pictures": pictures * 3}, {"input_audio": "bad"}):
+                    self.assertEqual(videos.create(dict(prompt="waves", model=model, **extra))[0], 400)
+
+    def test_ordered_multipart_and_final_endpoint(self):
+        def parts(field):
+            return b"".join(b'--xyz\r\nContent-Disposition: form-data; name="' + field +
+                            b'"; filename="f.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' + value + b'\r\n'
+                            for value in (b"a", b"b")) + b"--xyz--\r\n"
+        headers = {"Content-Type": "multipart/form-data; boundary=xyz"}
+        form = videos.parse_form(headers, parts(b"input_reference"))
+        with self.assertRaises(ValueError):
+            videos.parse_form(headers, parts(b"input_video"))
+        vid = self.start(model=H3, seconds=15, **form)["id"]
+        self.assertEqual(self.requests[0][1]["init_image"], "data:image/jpeg;base64,YQ==")
+        for i in range(2):
+            self.assertNotIn("end_image", self.requests[i][1])
+            videos.check(vid)
+        self.assertEqual(self.requests[2][1]["end_image"], "data:image/jpeg;base64,Yg==")
+        self.assertEqual(self.requests[2][1]["video_frames"], 120)
 
     def test_limits(self):
         for model, size, requested, seconds, frames in [
@@ -143,7 +207,7 @@ class VideoJobs(unittest.TestCase):
         self.assertNotIn("ref_images", self.requests[-1][1])
 
     def test_singularity_rejects_bad_references_and_extra_adapters(self):
-        for params in ({"input_video": b"video"}, {"input_reference": "url"},
+        for params in ({"input_video": "url"}, {"input_reference": "url"},
                        {"input_reference": b""}, {"prompt": "<LoRA:turbo:1>"}):
             code, _ = videos.create({"prompt": "waves", "model": videos.SINGULARITY, **params})
             self.assertEqual(code, 400)
@@ -171,7 +235,7 @@ class VideoJobs(unittest.TestCase):
             (videos.ANIMATE2_PICK, {"input_video": b"clip"}),
             (videos.REMIX, {}), (videos.REMIX, {"input_reference": b"picture", "input_video": b"clip"}),
             (videos.VIDEO, {}), (videos.IMAGE, {}), (videos.TEXT, {"input_reference": b"image"}),
-            (videos.VIDEO, {"input_reference": b"image", "input_video": b"clip"}),
+            (videos.VIDEO, {"pictures": [(b"a", ""), (b"b", "")]}),
             (videos.WAN, {"input_video": b"clip"}), (videos.WAN, {"prompt": "<lora:other:1>"}),
         ]:
             code, _ = videos.create({"model": model, "prompt": "waves", **params})
@@ -370,6 +434,16 @@ class Encoding(unittest.TestCase):
                             "-f", "lavfi", "-i", "sine=sample_rate=32000", "-t", "5.167", "-c:v", "mjpeg",
                             "-c:a", "pcm_s16le", "-ac", "2", avi], check=True)
             clip = avi.read_bytes()
+            for audio, codecs in ((True, ["pcm_s16le"]), (False, ["mjpeg", "pcm_s16le"])):
+                data = videos.h3_media(clip, 5, audio=audio)
+                ref = Path(d) / ("ref.wav" if audio else "ref.avi")
+                ref.write_bytes(base64.b64decode(data.split(",")[1]))
+                streams = json.loads(subprocess.check_output(
+                    ["ffprobe", "-v", "error", "-of", "json", "-show_streams", ref]))["streams"]
+                self.assertEqual([s["codec_name"] for s in streams], codecs)
+                self.assertAlmostEqual(float(streams[0]["duration"]), 5 if audio else 2, places=1)
+                if not audio:
+                    self.assertEqual(streams[0]["width"], 320)
             frame = videos.next_frame(clip, 5)
             self.assertTrue(base64.b64decode(frame.split(",")[1]).startswith(b"\x89PNG"))
             mp4.write_bytes(videos.to_mp4([clip] * 6, [5] * 6))

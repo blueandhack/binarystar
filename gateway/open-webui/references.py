@@ -27,6 +27,8 @@ WebUI's data volume (cache/binarystar-references).
 import base64
 import collections
 import hashlib
+import io
+import math
 import json
 import mimetypes
 import os
@@ -138,7 +140,48 @@ def uploaded_images(metadata: dict | None) -> list:
     """The pictures attached to this message (its uploads), as the image tool takes them."""
     message = (metadata or {}).get("user_message") or {}
     files = message.get("files") if isinstance(message, dict) and message.get("files") else (metadata or {}).get("files")
-    return [f["url"] for f in files or [] if _is_picture(f)][:4]
+    return [f["url"] for f in files or [] if _is_picture(f)]
+
+
+def attached_media(message, kind):
+    """Only uploads on this turn. Saved files still go through WebUI's authenticated loader."""
+    urls = []
+    for item in message.get("files") or []:
+        if not isinstance(item, dict):
+            continue
+        upload = item.get("file") if isinstance(item.get("file"), dict) else {}
+        meta = item.get("meta") or upload.get("meta") or {}
+        mime = item.get("content_type") or meta.get("content_type") or ""
+        if item.get("type") != kind and not mime.startswith(kind + "/"):
+            continue
+        url = item.get("url") or ""
+        file_id = item.get("id") or upload.get("id")
+        if url.startswith("data:" + kind + "/"):
+            urls.append(url)
+        elif file_id:
+            urls.append(f"/api/v1/files/{file_id}/content")
+        elif url.startswith("/api/v1/files/"):
+            urls.append(url)
+    return urls
+
+
+async def video_inputs(metadata, user, images, videos, audio):
+    """Prefer the ordered attachments over a partial list guessed by the chat model."""
+    message = (metadata or {}).get("user_message") or {}
+    current = {**(metadata or {}), "files": []}
+    pictures = attached_media(message, "image") or await given_images(images, current) or []
+    video = ((metadata or {}).get("features") or {}).get("video_generation")
+    if isinstance(video, dict) and video.get("references"):
+        # Use the same server-side catalog and access checks as the Image tool.
+        selection = {"features": {"image_generation": {"references": video["references"]}}}
+        refusal = adult_refusal(selection, user)
+        if refusal:
+            raise ValueError(refusal)
+        refs = await reference_images(selection)
+        if len(refs) != len(_requested(selection)):
+            raise ValueError("Could not load a selected video reference.")
+        pictures = [*pictures, *refs]
+    return pictures, attached_media(message, "video") or videos, attached_media(message, "audio") or audio
 
 
 def _message_text(metadata: dict | None) -> str:
@@ -499,7 +542,8 @@ def chips_for_model(messages, metadata: dict | None) -> None:
     when it still sent the whole conversation."""
     if not isinstance(messages, list):
         return
-    image = (((metadata or {}).get("features") or {}).get("image_generation"))
+    features = (metadata or {}).get("features") or {}
+    image = features.get("image_generation") or features.get("video_generation")
     chips = image.get("chips") if isinstance(image, dict) else None
     chips = chips if isinstance(chips, dict) else {}
     labels = chips.get("labels") if isinstance(chips.get("labels"), dict) else {}
@@ -526,27 +570,65 @@ STYLE = ("\nKeep the art style of picture 1 (its line work, shading and colours)
 
 
 def picture_request(form_data: dict, metadata: dict) -> dict:
-    """Treat + → Image as a request to draw on this turn's first model call.
+    """Request the single selected Image or Video tool on this turn's first model call.
 
     With automatic tool choice, a chat model can describe an imaginary file and
     stop. Keep the original payload for the answer after the tool runs. Open
-    WebUI still handles approvals, tool execution and the selected image model.
+    WebUI still handles approvals, tool execution and the selected model.
     """
     features = metadata.get("features") or {}
-    if (not features.get("image_generation") or features.get("video_generation")
-            or metadata.get("assistant_message_id") or metadata.get("task")
+    if bool(features.get("image_generation")) == bool(features.get("video_generation")):
+        return form_data
+    name = "generate_video" if features.get("video_generation") else "generate_image"
+    if (metadata.get("assistant_message_id") or metadata.get("task")
             or form_data.get("tool_choice") not in (None, "auto")
             or form_data.get("response_format") not in (None, {"type": "text"})):
         return form_data
     # Only request the built-in tool after WebUI's capability and permission
     # checks. An API client or another tool can supply the same function name.
-    tool = (metadata.get("tools") or {}).get("generate_image")
+    tool = (metadata.get("tools") or {}).get(name)
     if not tool or tool.get("type") != "builtin":
         return form_data
-    if not any((spec.get("function") or {}).get("name") == "generate_image"
+    if not any((spec.get("function") or {}).get("name") == name
                for spec in form_data.get("tools") or []):
         return form_data
-    return {**form_data, "tool_choice": {"type": "function", "function": {"name": "generate_image"}}}
+    return {**form_data, "tool_choice": {"type": "function", "function": {"name": name}}}
+
+
+def sd_edit_mask(data, files, masked_image, redraw):
+    """An sd-server mask is white where WebUI's RGBA picture is transparent.
+
+    For basic img2img the mask also selects the first upload as init_image.
+    The prompt extension clears the duplicate reference and sets the strength.
+    """
+    from PIL import Image, ImageOps
+    from open_webui.utils.images.connections import BINARYSTAR_IMAGE_SIZES
+
+    if redraw:
+        if len(files) != 1:
+            raise HTTPException(status_code=400, detail="Attach exactly one picture for this model.")
+        if "<sd_cpp_extra_args>" in data["prompt"]:
+            raise HTTPException(status_code=400, detail="Remove custom sampler options from the edit prompt.")
+        data["prompt"] += ' <sd_cpp_extra_args>{"ref_images":[],"strength":0.65}</sd_cpp_extra_args>'
+        if data.get("size") not in BINARYSTAR_IMAGE_SIZES:
+            # Stay inside the measured one-megapixel budget even for a large phone photo.
+            with Image.open(io.BytesIO(files[0][1][1].getvalue())) as source:
+                ratio = source.width / source.height
+
+            def distance(size):
+                w, h = map(int, size.split("x"))
+                return abs(math.log(w / h / ratio))
+
+            data["size"] = min(BINARYSTAR_IMAGE_SIZES, key=distance)
+
+    png = io.BytesIO()
+    if masked_image:
+        with Image.open(io.BytesIO(base64.b64decode(masked_image.split(",", 1)[1]))) as masked:
+            ImageOps.invert(masked.getchannel("A")).save(png, format="PNG")
+    else:
+        Image.new("L", (64, 64), 255).save(png, format="PNG")
+    png.seek(0)
+    files.append(("mask", ("mask.png", png, "image/png")))
 
 
 async def make_picture(request, user, metadata, *, model, prompt, images, refs, pose, size=None, edit_size=None):
@@ -561,10 +643,16 @@ async def make_picture(request, user, metadata, *, model, prompt, images, refs, 
     editor = None if model in (EVERYDAY, "qwen-image-2.1") else model
     job = dict(request=request, user=user, metadata=metadata, strict=True)
     first, atlas_pose = _split(refs)
+    if (model or "").split(":")[-1] in ("z-image-turbo", "chroma-uncanny") and (
+            pose or atlas_pose or len(images) + len(first) > 1):
+        raise ValueError("This model cannot edit with multiple pictures or transfer a pose. Choose Qwen or Ideogram.")
+    if len(images) + len(first) > 4:
+        raise ValueError("Use up to four pictures including references.")
+    if pose and not first and len(images) > 1:
+        raise ValueError("Attach one character picture to transfer a pose.")
     if first:
-        given = images[: 4 - len(first)]
-        ref_size = None if given else getattr(refs, "size", None)
-        form = EditImageForm(prompt=prompt + (STYLE if given else ""), image=given + first,
+        ref_size = None if images else getattr(refs, "size", None)
+        form = EditImageForm(prompt=prompt + (STYLE if images else ""), image=images + first,
                              model=editor or (SIZED if ref_size else EVERYDAY), size=ref_size)
         result = await image_edits(form_data=form, **job)
     elif images:

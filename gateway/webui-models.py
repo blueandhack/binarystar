@@ -252,6 +252,19 @@ COMFYUI_NODES = [{"type": "prompt", "key": "prompt", "node_ids": ["5"]},
                  {"type": "seed", "key": "noise_seed", "node_ids": ["8"]}]
 IMAGE_MODELS = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "qwen-image-2.1-nsfw", "ideogram-4.6", "chroma-uncanny", "minimax-h3", "minimax-h3-nsfw", "ltx-2.5",
                 SINGULARITY, WAN, VIDEO, IMAGE, TEXT, *ANIMATE_ENGINES, REMIX, "ace-music"}    # Media engines stay out of the chat model list.
+
+
+def full_qwen_edit():
+    """Use Turbo's four picture inputs with the full model's LoRA and sampler."""
+    graph = json.loads((COMFYUI / "qwen-image-2.1-nsfw.json").read_text())
+    edit = json.loads((COMFYUI / "qwen-image-2.1-edit.json").read_text())
+    for key in ("5", "20", "21", "22", "23"):
+        graph[key] = edit[key]
+    graph["8"]["inputs"]["latent_image"] = ["5", 2]
+    del graph["6"]
+    return json.dumps(graph)
+
+
 IMAGE_CONNECTIONS = [
     # The Image menu (+ -> Image) lists these in this order, under their names as headings (Everyday,
     # Photo looks, Older, Adults only), each model by its model_names entry (patch.py; else its id).
@@ -313,7 +326,7 @@ IMAGE_CONNECTIONS = [
      "url": "http://host.docker.internal:8080/v1", "key": "",
      "config": {"enable": True, "model_ids": ["z-image-turbo"], "model_names": {"z-image-turbo": "Z-Image Turbo: photo, spells"}, "auth_type": "none", "size": "1024x1024",
                 "headers": {"Host": "localhost"},
-                "capabilities": {"image_generation": True, "image_edit": False},
+                "capabilities": {"image_generation": True, "image_edit": True},
                 "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
     {"id": "binarystar-qwen-rapid-sfw", "name": "Photo looks", "type": "openai",
      "url": "http://host.docker.internal:8080/v1", "key": "",
@@ -325,7 +338,7 @@ IMAGE_CONNECTIONS = [
      "url": "http://host.docker.internal:8080/v1", "key": "",
      "config": {"enable": True, "model_ids": ["chroma-uncanny"], "model_names": {"chroma-uncanny": "UnCanny Chroma: film photo"}, "auth_type": "none", "size": "1024x1024",
                 "headers": {"Host": "localhost"},
-                "capabilities": {"image_generation": True, "image_edit": False},
+                "capabilities": {"image_generation": True, "image_edit": True},
                 "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
     {"id": "binarystar-qwen-image", "name": "Older", "type": "openai",
      "url": "http://host.docker.internal:8080/v1", "key": "",
@@ -333,8 +346,7 @@ IMAGE_CONNECTIONS = [
                 "headers": {"Host": "localhost"},
                 "capabilities": {"image_generation": True, "image_edit": True},
                 "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
-    # Qwen-Image 2.1 with tawsLoRa's NSFW LoRA (qwen-image-2.1-nsfw), for pictures from text only: no edit
-    # workflow, so it never edits a picture someone uploads. No access grants: admins only.
+    # Full Qwen-Image 2.1 with its LoRA for generation and editing. Admins only.
     {"id": "binarystar-qwen-image-21-nsfw", "name": "Adults only", "type": "comfyui",
      "url": "http://host.docker.internal:8080/upstream/qwen-image-2.1-nsfw", "key": "",
      "config": {"enable": True, "model_ids": ["qwen-image-2.1-nsfw"], "model_names": {"qwen-image-2.1-nsfw": "Qwen-Image 2.1 NSFW"}, "auth_type": "none", "size": "1024x1024",
@@ -343,7 +355,11 @@ IMAGE_CONNECTIONS = [
                           {"type": "seed", "key": "seed", "node_ids": ["8"]},
                           {"type": "width", "key": "width", "node_ids": ["6"]},
                           {"type": "height", "key": "height", "node_ids": ["6"]}],
-                "capabilities": {"image_generation": True, "image_edit": False},
+                "edit_workflow": full_qwen_edit(),
+                "edit_nodes": [{"type": "prompt", "key": "prompt", "node_ids": ["5"]},
+                               {"type": "seed", "key": "seed", "node_ids": ["8"]},
+                               {"type": "image", "key": "image", "node_ids": ["20", "21", "22", "23"]}],
+                "capabilities": {"image_generation": True, "image_edit": True},
                 "access_grants": []}},
     # Phr00t's NSFW merge edits uploaded pictures with adult-content LoRAs: admins only (no access grants).
     {"id": "binarystar-qwen-rapid-nsfw", "name": "Adults only", "type": "openai",
@@ -498,6 +514,24 @@ from open_webui.models.models import Models, ModelForm
 from open_webui.models.users import Users
 from open_webui.models.config import Config
 
+def enable_picture_edits(images, defaults):
+    """Upgrade only stock generation-only connections, keeping labels, grants and defaults."""
+    wanted = {c["id"]: c for c in defaults}
+    for c in images:
+        if c.get("id") not in ("binarystar-z-image", "binarystar-chroma", "binarystar-qwen-image-21-nsfw"):
+            continue
+        original = wanted[c["id"]]
+        cfg, new = c.get("config") or {}, original["config"]
+        if (c.get("type") != original["type"] or c.get("url") != original["url"]
+                or cfg.get("model_ids") != new["model_ids"] or cfg.get("edit_workflow")
+                or (cfg.get("capabilities") or {}).get("image_edit") is not False):
+            continue
+        if "edit_workflow" in new:
+            if cfg.get("access_grants") or cfg.get("workflow") != new["workflow"]:
+                continue
+            cfg.update(edit_workflow=new["edit_workflow"], edit_nodes=new["edit_nodes"])
+        cfg["capabilities"]["image_edit"] = True
+
 async def main():
     req = json.load(sys.stdin)
     data = req["models"]
@@ -621,6 +655,12 @@ async def main():
         settings["ui.default_models"] = req["default"]
     if not await Config.get("web.search.engine"):
         settings.update(req["web_search"])
+    if not await Config.get("binarystar.picture_edits_installed"):
+        if not upgrade:
+            images = await Config.get("images.connections") or []
+            enable_picture_edits(images, req["image_connections"])
+            settings["images.connections"] = images
+        settings["binarystar.picture_edits_installed"] = True
     # Install the two new connections once without resetting existing grants or defaults.
     if not await Config.get("binarystar.wan_installed"):
         if not upgrade:

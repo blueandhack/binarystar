@@ -442,6 +442,95 @@ class PictureModels(unittest.IsolatedAsyncioTestCase):
             request = {**form, **changes}
             self.assertIs(self.references.picture_request(request, metadata), request)
 
+    def test_editor_upgrade_preserves_access_and_customizations(self):
+        from copy import deepcopy
+        page = runpy.run_path(str(HERE / "webui-models.py"))
+        defaults = page["IMAGE_CONNECTIONS"]
+        visible = [c for c in defaults if c["config"]["capabilities"]["image_generation"]]
+        self.assertEqual(len(visible), 8)
+        self.assertTrue(all(c["config"]["capabilities"]["image_edit"] for c in visible))
+        images = deepcopy([c for c in visible if c["id"] in ("binarystar-z-image", "binarystar-chroma",
+                                                              "binarystar-qwen-image-21-nsfw")])
+        for c in images:
+            cfg = c["config"]
+            cfg["capabilities"]["image_edit"] = False
+            cfg.pop("edit_workflow", None)
+            cfg.pop("edit_nodes", None)
+            cfg.update(enable=False, model_names={"custom": "my label"})
+        previous = deepcopy(images)
+        scope = {}
+        inside = page["INSIDE"]
+        exec(inside[inside.index("def enable_picture_edits"):inside.index("async def main")], scope)
+        upgrade = scope["enable_picture_edits"]
+        upgrade(images, defaults)
+        for old, new in zip(previous, images):
+            self.assertTrue(new["config"]["capabilities"]["image_edit"])
+            for field in ("enable", "model_names", "access_grants"):
+                self.assertEqual(old["config"][field], new["config"][field])
+        cfg = images[-1]["config"]
+        self.assertFalse(cfg["access_grants"])
+        graph = json.loads(cfg["edit_workflow"])
+        self.assertEqual(graph["8"]["inputs"]["latent_image"], ["5", 2])
+        self.assertEqual(graph["4"]["class_type"], "LoraLoaderModelOnly")
+        self.assertEqual(graph["5"]["inputs"]["images.image_4"], ["23", 0])
+        self.assertEqual(cfg["edit_nodes"][1]["key"], "seed")
+        previous[-1]["config"]["access_grants"] = [{"permission": "read"}]
+        upgrade(previous, defaults)
+        self.assertFalse(previous[-1]["config"]["capabilities"]["image_edit"])
+
+    @unittest.skipUnless(importlib.util.find_spec("PIL"), "mask conversion needs WebUI's Pillow")
+    def test_redraw_size_and_mask_polarity(self):
+        import io
+        from PIL import Image
+
+        source = io.BytesIO()
+        Image.new("RGB", (1600, 900)).save(source, format="PNG")
+        files = [("image[]", ("picture.png", source, "image/png"))]
+        data = {"prompt": "toy boat"}
+        sizes = {"1024x1024", "1344x768", "768x1344"}
+        with patch.object(sys.modules["open_webui.utils.images.connections"], "BINARYSTAR_IMAGE_SIZES", sizes,
+                          create=True):
+            self.references.sd_edit_mask(data, files, None, True)
+            self.assertEqual(data["size"], "1344x768")
+            self.assertIn('"strength":0.65', data["prompt"])
+            self.assertEqual(Image.open(files.pop()[1][1]).getextrema(), (255, 255))
+            marked = Image.new("RGBA", (2, 1), (100, 20, 5, 0))
+            marked.putpixel((1, 0), (100, 20, 5, 255))
+            mask = io.BytesIO()
+            marked.save(mask, format="PNG")
+            url = "data:image/png;base64," + base64.b64encode(mask.getvalue()).decode()
+            self.references.sd_edit_mask({}, files, url, False)
+            self.assertEqual(Image.open(files[-1][1][1]).tobytes(), bytes([255, 0]))
+
+    async def test_single_source_redraw_and_limits(self):
+        for model in ("binarystar-z-image:z-image-turbo", "chroma-uncanny"):
+            await self.picture(model, refs=["scarf"])
+            self.assertEqual(self.calls[-1].image, ["scarf"])
+            with self.assertRaisesRegex(ValueError, "multiple pictures"):
+                await self.picture(model, ["fox"], ["scarf"])
+        with self.assertRaisesRegex(ValueError, "four pictures"):
+            await self.picture(self.rapid, ["one", "two"], ["a", "b", "c"])
+
+    async def test_video_uses_this_turn_and_checks_catalog_access(self):
+        from unittest.mock import AsyncMock
+        video = {"references": [{"c": "props", "id": "ball", "v": 0}]}
+        form = {"tools": [{"function": {"name": "generate_video"}}]}
+        metadata = {"features": {"video_generation": video}, "tools": {"generate_video": {"type": "builtin"}},
+                    "files": [{"type": "image", "url": "old"}],
+                    "user_message": {"files": [{"type": "image", "url": "first", "id": "first"},
+                                               {"type": "file", "file": {"id": "clip", "meta": {"content_type": "video/mp4"}}},
+                                               {"type": "audio", "url": "data:audio/wav;base64,YQ=="}]}}
+        self.assertEqual(self.references.picture_request(form, metadata)["tool_choice"]["function"]["name"],
+                         "generate_video")
+        with patch.object(self.references, "reference_images", AsyncMock(return_value=["ball"])) as refs:
+            with patch.object(self.references, "_entry", return_value={"x": True}):
+                with self.assertRaisesRegex(ValueError, "admins"):
+                    await self.references.video_inputs(metadata, None, [], [], [])
+                refs.assert_not_awaited()
+            with patch.object(self.references, "_entry", return_value={}):
+                inputs = await self.references.video_inputs(metadata, None, ["invented"], [], [])
+                self.assertEqual(inputs, (["/api/v1/files/first/content", "ball"], ["/api/v1/files/clip/content"], ["data:audio/wav;base64,YQ=="]))
+
     async def test_reference_and_both_pose_passes_keep_the_pick(self):
         atlas = "data:image/jpeg;base64,YXRsYXM="
         refs = self.references.Refs(["scarf", atlas])

@@ -106,3 +106,9 @@ In that run `qwen-image-2.1`'s edits came out over-sharpened and grainy, and its
 **Qwen-Image 2.1 NSFW** (added 2026-12-12). Its own llama-swap entry and ComfyUI container (`halogen-ctl` mounts the LoRA's folder at `/loras` beside the model's), so it never holds memory beside the everyday `qwen-image-2.1`: switching between them unloads the other, and with pollux's chat model loaded only one fits anyway.
 
 Tested with animal prompts only (a cat on a windowsill, a horse at sunset), which it drew as ordinary photographs: 232–240 s a picture (4.5 s a step), 29.3 GiB at its peak and 24.4 between pictures. Not taken from the same package (`Arekejoker/qwen21-nsfw-pose-skill`): its "Nude Edit" LoRA, which undresses the people in an uploaded picture, so it would make nude pictures of real people from their photos.
+
+## Reference inputs {#reference-inputs}
+
+On 2026-12-27, pollux completed a four-picture edit with full Qwen-Image 2.1 and its existing LoRA. The four inputs were 1024×1024 pictures of colored squares, and the prompt asked for toy blocks. ComfyUI saved an output after 50 steps. From a cold load through the first completed poll took 708 seconds. Peak GPU memory above the three background models was 45.23 GiB, up from 29.3 GiB for a picture from text. The reservation is now 46 GiB.
+
+Z-Image Turbo and UnCanny Chroma each redrew a 1024×1024 red square with a prompt for a toy block, a full white mask and strength 0.65. From engine startup to the PNG response, Z-Image took 21 seconds and peaked at 12.32 GiB. Chroma took 73 seconds and peaked at 20.20 GiB. Both fit their existing reservations. In the pinned [sd-server edit route](https://github.com/leejet/stable-diffusion.cpp/blob/0a45f1e/examples/server/routes_openai.cpp), a mask selects the first upload as the starting canvas. The gateway clears the redundant reference list. A separate test checked that transparent pixels in a WebUI mask become white in the engine mask.

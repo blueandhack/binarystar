@@ -86,6 +86,22 @@ LTX-2.5 followed the prompts more closely: rain falling on a wet street where LT
 
 10 s at 480x480 took 228 s, with other models loaded beside it, so its memory is not known. Peak memory is the rise in `mem_info_gtt_used` over the always-on models; the 0.1–0.4 GiB above the 44.0 measured on 2026-12-14 is within what one reading varies, so `ltx-2.5` keeps 44. A starting picture of another shape is cropped from its middle to the requested shape, then scaled (`fit_keyframe` in `sd-server`'s LTX template; H3's `fit_canvas` does the same).
 
+## Video reference tests {#video-reference-tests}
+
+On 2026-12-27, pollux rendered one-second 480×480 clips with synthetic pictures of red and blue blocks. Each job started cold, with the three background models resident. The times include loading the model and polling for the AVI. They exclude MP4 conversion. These tests check that each engine completes a conditioned job. They do not score visual fidelity or estimate memory at the maximum duration.
+
+| Engine | Input | Seconds elapsed | Peak GiB above idle |
+| --- | --- | ---: | ---: |
+| H3 Flash | Start and end | 42 | 38.32 |
+| Full H3 with HMNSFW V3 | Start and end | 117 | 44.93 |
+| LTX-2.5 | Start and end | 45 | 41.89 |
+| Wan VACE | Picture and 17 control frames | 81 | 37.71 |
+| Wan 5B | Start and end | 72 | 27.15 |
+| Wan A14B I2V | Start and end | 51 | 33.75 |
+| Wan Remix 3.0 | Start and end | 42 | 30.98 |
+
+The offline suite checks the [input rules](../guides/video.md#video) for all 30 picker choices, including adapter presets that share an engine. It also checks that a long H3 request sends the ending picture to the final segment only.
+
 ## Singularity V3 × 10ErosMax Ref2VA {#singularity}
 
 On 2026-12-26, pollux ran [Singularity](../guides/video.md#singularity) and Flash with the same text prompt and seed 42. A red fox trots through snow in a pine forest at golden hour, with a side tracking shot and the sound of footsteps. The reference run also used the first frame from Flash and asked for the fox from `<Picture 1>`.
@@ -96,11 +112,17 @@ On 2026-12-26, pollux ran [Singularity](../guides/video.md#singularity) and Flas
 | Singularity INT8, text, eight steps | 135 s | 52.58 GiB |
 | Singularity INT8, text and reference picture, eight steps | 141 s | 54.34 GiB |
 
-Times include engine startup, loading weights and rendering 124 frames at 24 fps with stereo sound. They exclude MP4 conversion. Flash ran while the new checkpoint was downloading, with the embedder and helper resident. Both Singularity runs started with only the three background models loaded. Pollux reserves 55 GiB for Singularity based on the peak during decoding with a reference.
+Times include engine startup, loading weights and rendering 124 frames at 24 fps with stereo sound. They exclude MP4 conversion. Flash ran while the new checkpoint was downloading, with the embedder and helper resident. Both Singularity runs started with only the three background models loaded. This run set the original 55 GiB reservation for Singularity.
 
 The text-only Singularity clip showed more detail in the fur and stronger backlighting. The fox briefly reached the edge of the frame. Flash kept the fox in frame and finished 50 seconds sooner. With a reference, Singularity retained the darker coat and snow-covered trees from Flash's picture. These observations cover one scene and seed.
 
 The [INT8 ConvRot checkpoint](../reference/model-credits.md#video-and-music) includes TurboFusion. The test used `sd-server` master-1307, Euler, the beta schedule, CFG 1, video shift 12 and audio shift 3, with Flash’s Qwen3-VL encoder and Sol and audio decoders. The gateway sends the picture in `ref_images` and applies no extra adapter.
+
+### Mixed references {#mixed-references}
+
+On 2026-12-27, pollux completed a five-second 480×480 Singularity job in **226 seconds** with four colored squares, a two-second 320×320 test clip with sound and five seconds of separate audio. The peak above the three background models was **41.98 GiB**. This was a cold run through the AVI response using the segmented settings below. The gateway keeps the existing 55 GiB reservation to leave room for variation across reference combinations.
+
+The original settings failed during diffusion with a five-second 480×480 reference clip. A retry at two seconds and 320×320 also failed, and the kernel reported a GPU reset and successful recovery. The working configuration uses segmented compute, smaller attention chunks and tiled decoding. The chat gateway limits video references to the smaller input tested here. The generated clip can still run for five seconds. Input WAV and AVI files need finalized length headers, so the gateway writes them to temporary RAM storage before sending them to the engine.
 
 ### Singularity at higher resolutions {#singularity-hd}
 

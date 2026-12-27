@@ -1,5 +1,5 @@
 /* Binary Star on the chat page: the References sheet (models/references/README.md). The message box's
-   + menu gets a References row under Image (and its Size and Pose rows). It opens a sheet of PoseWear's
+   + menu gets a References row under Image or Video. It opens a sheet of PoseWear's
    catalogs: outfits, anime outfits, historical dress, portraits, hair & eyes, expressions, scenes,
    lighting, props, furniture and poses, each with its categories and a search. Picking one shows it larger,
    with its views and description; "Put in message" puts it into the message as a chip where the cursor
@@ -361,15 +361,16 @@
 
   function place() {
     // Image's model button, by a selector, so the build adds its Chinese names (locale_labels.py)
-    const pick = document.querySelector('button[role="menuitem"][aria-label="Choose image model"]');
+    const pick = document.querySelector('button[role="menuitem"][aria-label="Choose image model"]')
+      || document.querySelector('button[role="menuitem"][aria-label="Choose video model"]');
     const imageRow = pick && pick.closest('[role="presentation"]');
     const item = imageRow && imageRow.parentElement;
     const ours = document.getElementById('bstar-image-refs');
     tags();
     if (!item) { if (ours) ours.remove(); return; }
-    // after the last of Image, Size and Pose that directly follow one another
+    // Follow the selected feature and any adjacent Size and Pose rows.
     let after = item;
-    for (const id of ['bstar-image-size', 'bstar-image-pose']) {
+    for (const id of ['bstar-image-size', 'bstar-image-pose', 'bstar-video-size']) {
       const el = document.getElementById(id);
       if (el && el.previousElementSibling === after) after = el;
     }

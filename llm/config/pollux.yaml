@@ -312,7 +312,7 @@ models:
 
   z-image-turbo:
     name: "Images: Z-Image Turbo"
-    description: "Makes pictures from text in seconds. Cannot edit pictures. Few content filters."
+    description: "Makes pictures from text or redraws one picture. Few content filters."
     ttl: 900
     checkEndpoint: /v1/models
     capacities: {mem: 14}     # 13.3 at peak
@@ -344,16 +344,16 @@ models:
     checkEndpoint: /system_stats
     unloadTimeout: 60
 
-  # The same Qwen-Image 2.1 for explicit pictures from text: the full model (not Turbo, Comfy-Org's
+  # The same Qwen-Image 2.1 for generation and edits: the full model (not Turbo, Comfy-Org's
   # int8) with tawsLoRa's FemaledVaginus-NSFW v1.3b LoRA (Civitai 2986844; models/pull.sh nsfw) at 1.0,
   # the author's sampler (er_sde, beta) at CFG 2.5 and 50 steps, and the uncensored text encoder above.
   # Its own ComfyUI container (ctl.py), so it never holds memory beside qwen-image-2.1. The chat page
-  # offers it to admins only and never for edits (gateway/webui-models.py; README, "Images").
+  # offers it to admins only (gateway/webui-models.py; README, "Images").
   qwen-image-2.1-nsfw:
     name: "Images: Qwen-Image 2.1 NSFW"
-    description: "Explicit pictures from text, for admins. Slow: about 4 minutes a picture. Cannot edit."
+    description: "For admins. Makes pictures in about 4 minutes. Edits or combines up to four pictures."
     ttl: 900
-    capacities: {mem: 30}     # 29.3 at peak (24.4 between pictures)
+    capacities: {mem: 46}     # 45.23 GiB with four references at 1024x1024
     evict_cost: 1
     cmd: comfyui-run ${MODEL_ID} ${PORT} /models/comfyui/qwen-image-2.1-nsfw
     checkEndpoint: /system_stats
@@ -382,7 +382,7 @@ models:
   # time (README, "Images"). Cannot spell: lettering comes out as scribbles.
   chroma-uncanny:
     name: "Images: UnCanny Chroma Flash"
-    description: "Photographic pictures from text, like film photos; about 100 s. Cannot edit or spell. Few content filters."
+    description: "Film photos from text or a single picture. About 100 s. Poor lettering. Few content filters."
     ttl: 900
     checkEndpoint: /v1/models
     capacities: {mem: 22}     # 21.6 at peak
@@ -401,7 +401,7 @@ models:
   # pollux; it holds ~33 GiB. Its license does not cover the US, the EU, the UK or South Korea.
   minimax-h3:
     name: "Video: MiniMax H3"
-    description: "Makes short videos with sound from text, or from a starting picture. About 2.5 min for 5 s."
+    description: "Makes short videos with sound from text or a start and optional end picture. About 2.5 min for 5 s."
     ttl: 900
     checkEndpoint: /v1/models
     capacities: {mem: 46}     # 45.2 at peak, a 10 s video (864x480 for 5 s: 41.7; 33 between videos)
@@ -419,7 +419,7 @@ models:
   # gateway/videos.py sends both LoRAs in each job (models/pull.sh video-nsfw).
   minimax-h3-nsfw:
     name: "Video: MiniMax H3 NSFW"
-    description: "Full MiniMax H3 with HMNSFW V3 and 8-step Turbo. Up to 30 s with sound, about 40 min for 30 s."
+    description: "HMNSFW V3 and 8-step Turbo. Optional start and end pictures. Up to 30 s with sound, about 40 min for 30 s."
     capacities: {mem: 55}     # 54.7 at peak, continuing from a frame at 480x480
     ttl: 900
     checkEndpoint: /v1/models
@@ -438,10 +438,10 @@ models:
   # TurboFusion is baked in. sd-server maps video shift 12 to audio shift 3.
   minimax-h3-singularity:
     name: "Video: MiniMax H3 Singularity V3 × 10ErosMax"
-    description: "Ref2VA with 8-step TurboFusion. Up to 5 s with sound from text and an optional reference picture."
+    description: "Ref2VA with 8-step TurboFusion. Up to 5 s with sound. Optional picture, video and audio references."
     ttl: 900
     checkEndpoint: /v1/models
-    capacities: {mem: 55}     # 54.34 GiB peak at 480x480 for 5 s with a reference picture
+    capacities: {mem: 55}     # 41.98 GiB mixed references, segmented. Keep room for the earlier 54.34 GiB peak.
     evict_cost: 5
     cmd: |
       ${sd}
@@ -449,6 +449,8 @@ models:
       --llm /models/leejet/MiniMax-H3-GGUF/qwen3vl_32b_minimax_h3-Q4_K_M.gguf
       --vae /models/Comfy-Org/MiniMax-H3/vae/minimax_h3_sol_vae_fp16.safetensors
       --audio-vae /models/Comfy-Org/MiniMax-H3/vae/minimax_h3_audio_vae_fp32.safetensors
+      --segmented-compute on --attn-type diffusion=flash --model-args minimax_h3_attn_chunk_budget=0.125
+      --vae-tiling --vae-tile-size 512x384 --vae-tile-overlap 0.25
       --sampling-method euler --scheduler beta --steps 8 --flow-shift 12 --cfg-scale 1.0
       -W 640 -H 352 --video-frames 124 --fps 24
 
@@ -462,7 +464,7 @@ models:
   # this model at 640x352. Frames are 8n+1 (121 = 5 s at 24 fps).
   ltx-2.5:
     name: "Video: LTX-2.5"
-    description: "Makes short videos with sound from text, or from a starting picture. About 100 s for 5 s."
+    description: "Makes short videos with sound from text or a start and optional end picture. About 100 s for 5 s."
     ttl: 900
     checkEndpoint: /v1/models
     capacities: {mem: 44}     # 44.0 at peak, a 10 s video
@@ -480,7 +482,7 @@ models:
   # selected LoRAs per job. Reserve room for optional adapters above the 480x480 peak.
   wan-2.2:
     name: "Video: Wan 2.2 5B"
-    description: "Silent video from text or a starting picture. Up to 5 s at 24 fps."
+    description: "Silent video from text or a start and optional end picture. Up to 5 s at 24 fps."
     ttl: 900
     checkEndpoint: /v1/models
     capacities: {mem: 31}     # 29.50 GiB peak, 5 s
@@ -496,7 +498,7 @@ models:
 
   wan-2.2-v2v:
     name: "Video: Wan 2.2 14B VACE"
-    description: "Remakes a source video using its frames and a prompt. Up to 5 s at 16 fps, silent."
+    description: "Uses a reference picture, a source clip or both. Up to 5 s at 16 fps, silent."
     ttl: 900
     checkEndpoint: /v1/models
     capacities: {mem: 45}     # 42.55 GiB peak, 5 s
@@ -553,7 +555,7 @@ models:
 
   wan-2.2-i2v:
     name: "Video: Wan 2.2 14B image to video"
-    description: "Silent video from a starting picture with Lightning. Up to 5 s at 16 fps."
+    description: "Silent video with Lightning from a start and optional end picture. Up to 5 s at 16 fps."
     ttl: 900
     checkEndpoint: /v1/models
     capacities: {mem: 41}     # 38.86 GiB peak, 5 s
@@ -570,7 +572,7 @@ models:
 
   wan-2.2-i2v-remix-3:
     name: "Video: Wan 2.2 Remix 3.0 14B"
-    description: "Silent video from one starting picture and a motion prompt. Up to 5 s at 16 fps."
+    description: "Silent video from a start and optional end picture. Up to 5 s at 16 fps."
     ttl: 900
     checkEndpoint: /v1/models
     capacities: {mem: 40}     # 37.12 GiB peak at 480x480 for 5 s
@@ -606,7 +608,7 @@ models:
 # the pool stays loaded together: Everyday (44) beside any one image or music model, or any one video
 # model (H3 Flash: 90, LTX-2.5: 88) except minimax-h3-nsfw and minimax-h3-singularity (99 each),
 # or beside Everyday (code) (87), which fits with the same models. The other Qwen4s (54, full precision) fit beside
-# any one image model (88), ACE Music (82), Wan 5B (85) or Wan Animate (90). gpt-oss-120b fits beside UnCanny (89) or Z-Image (81). A model that doesn't fit unloads the cheapest
+# any image model except full Qwen-Image 2.1, ACE Music (82), Wan 5B (85) or Wan Animate (90). gpt-oss-120b fits beside UnCanny (89) or Z-Image (81). A model that doesn't fit unloads the cheapest
 # set of idle models (lowest summed evict_cost, then the fewest); a request waits rather than unload
 # one that is still answering. A video model looks idle to llama-swap while it works (gateway/videos.py
 # only checks on the job now and then), so it costs the most to unload.

@@ -44,7 +44,7 @@ MENU_SIZES = {(640, 352), (352, 640), (480, 480), (576, 384), (384, 576)}
 SINGULARITY = "minimax-h3-singularity"
 MODELS = {
     "minimax-h3": {"max_area": 864 * 480, "frames": lambda s: s * 24},
-    # Ref2VA uses an optional picture as a reference. TurboFusion is baked in.
+    # Ref2VA takes pictures, a clip and audio as references. TurboFusion is baked in.
     SINGULARITY: {"max_area": SMALL_AREA, "max_seconds": 5, "frames": lambda s: s * 24},
     # Full H3: render at most 5 s at a time, continuing from a frame of the previous clip.
     "minimax-h3-nsfw": {
@@ -61,15 +61,15 @@ DEFAULT_SIZE, DEFAULT_SECONDS = (640, 352), 5
 MAX_SECONDS, MAX_SECONDS_LARGE = 10, 5
 FPS = 24
 
-# Wan 2.2: the 5B checkpoint accepts text or a first frame. A14B has separate
-# checkpoints for text, a first frame and a control video, each with two experts.
+# Wan 2.2: the 5B checkpoint accepts text or first/last frames. A14B has separate
+# checkpoints for text, image pairs and VACE references, each with two experts.
 WAN = "wan-2.2"
 TEXT, IMAGE, VIDEO = (f"{WAN}-{mode}" for mode in ("t2v", "i2v", "v2v"))
 ANIMATE = "wan-2.2-animate"
 ANIMATE2 = "wan-2.2-animate-2"
 ANIMATE_ENGINES = (ANIMATE, ANIMATE2)
 REMIX = IMAGE + "-remix-3"
-# The picker's v2v prefix tells Open WebUI to forward the attached clip.
+# Keep both Animate choices grouped under the picker's v2v prefix.
 ANIMATE_PICK = VIDEO + "-animate"
 ANIMATE2_PICK = VIDEO + "-animate-2"
 WAN_ADMIN = {}
@@ -222,6 +222,34 @@ def control_frames(source, w, h, seconds, *, raw=False):
     return frames + [frames[-1]] * (count - len(frames))
 
 
+def h3_media(source, seconds, *, audio=False):
+    """Convert a bounded reference to the native sd-server decoder's WAV or MJPEG AVI."""
+    kind = "audio" if audio else "video"
+    if not isinstance(source, bytes) or not source or len(source) > 50 * 1024 * 1024:
+        raise ValueError(f"Attach one {kind} reference up to 50 MiB.")
+    with tempfile.TemporaryDirectory() as d:
+        src = Path(d) / "input"
+        src.write_bytes(source)
+        # A pipe leaves RIFF lengths unknown, which sd-server rejects for both formats.
+        dest = Path(d) / ("reference.wav" if audio else "reference.avi")
+        # Bound the extra visual tokens in a mixed reference job on pollux.
+        if not audio:
+            seconds = min(seconds, 2)
+        streams = (["-map", "0:a:0"] if audio else
+                   ["-map", "0:V:0", "-map", "0:a:0?", "-vf",
+                    "fps=24,scale=320:320:force_original_aspect_ratio=decrease:force_divisible_by=2",
+                    "-c:v", "mjpeg", "-q:v", "3"])
+        try:
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "file",
+                            "-format_whitelist", "mov,matroska,webm,avi,mp3,wav,flac,ogg", "-i", str(src),
+                            "-t", str(seconds), *streams, "-ac", "2", "-ar", "32000", "-c:a", "pcm_s16le",
+                            str(dest)], check=True, timeout=60)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
+            raise ValueError(f"Cannot read the {kind} reference.") from e
+        mime = "audio/wav" if audio else "video/x-msvideo"
+        return f"data:{mime};base64," + base64.b64encode(dest.read_bytes()).decode()
+
+
 def to_mp4(clips, lengths, silent=False):
     """Join H3 clips on exact frame boundaries and smooth the sound across each cut."""
     with tempfile.TemporaryDirectory() as d:
@@ -372,10 +400,13 @@ def animate_poll(vid, job):
 
 
 def parse_form(headers, body):
-    """multipart/form-data (what Open WebUI sends) or JSON -> {name: str or bytes}."""
+    """Preserve repeated input_reference files in the order Open WebUI sends them."""
     ctype = headers.get("Content-Type") or ""
     if ctype.startswith("application/json"):
-        return json.loads(body or b"{}")
+        fields = json.loads(body or b"{}")
+        if not isinstance(fields, dict) or "pictures" in fields:
+            raise ValueError("Use multipart uploads for pictures.")
+        return fields
     msg = email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(
         b"Content-Type: " + ctype.encode() + b"\r\n\r\n" + body)
     out = {}
@@ -384,9 +415,13 @@ def parse_form(headers, body):
         if not name:
             continue
         data = part.get_payload(decode=True) or b""
-        out[name] = data if part.get_filename() else data.decode("utf-8", "replace")
-        if part.get_filename():
-            out[name + "_type"] = part.get_content_type()
+        value = data if part.get_filename() else data.decode("utf-8", "replace")
+        if name == "input_reference":
+            out.setdefault("pictures", []).append((value, part.get_content_type()))
+        elif name in out or name == "pictures":
+            raise ValueError("Send each field once, except reference pictures.")
+        else:
+            out[name] = value
     return out
 
 
@@ -399,36 +434,46 @@ def create(form):
         return 400, {"error": {"message": f"unknown video model {model}"}}
     config = MODELS[model]
     engine = config.get("engine", model)
-    image = form.get("input_reference")
     source = form.get("input_video")
-    if engine == SINGULARITY:
-        if image is not None and not (isinstance(image, bytes) and image):
-            return 400, {"error": {"message": "Attach a PNG or JPEG as the reference picture."}}
-        if "<lora:" in prompt.lower():
-            return 400, {"error": {"message": "Singularity already includes TurboFusion. Remove extra LoRAs."}}
+    audio = form.get("input_audio")
+    pictures = form.get("pictures", [])
+    if "input_reference" in form:
+        pictures = [(form["input_reference"], form.get("input_reference_type"))]
+    limit = {SINGULARITY: 4, VIDEO: 1, ANIMATE: 1, ANIMATE2: 1, TEXT: 0}.get(engine, 2)
+    if len(pictures) > limit:
+        message = {0: "Choose an image preset for pictures.", 1: "Attach just one picture."}.get(
+            limit, f"This model accepts at most {limit} pictures.")
+        return 400, {"error": {"message": message}}
+    if any(not isinstance(data, bytes) or not data for data, _ in pictures):
+        return 400, {"error": {"message": "Attach a PNG or JPEG as the reference picture."}}
+    image = pictures[0][0] if pictures else None
+    if engine == VIDEO and not image and source is None:
+        return 400, {"error": {"message": "Attach a reference picture, a source video or both for VACE."}}
+    if audio is not None and engine != SINGULARITY:
+        return 400, {"error": {"message": "Choose Singularity to use reference audio."}}
+    if engine == SINGULARITY and "<lora:" in prompt.lower():
+        return 400, {"error": {"message": "Singularity already includes TurboFusion. Remove extra LoRAs."}}
     if engine.startswith(WAN) and "<lora:" in prompt.lower():
         return 400, {"error": {"message": "Choose the adapter in the Video menu."}}
-    if source and engine not in (VIDEO, *ANIMATE_ENGINES):
-        return 400, {"error": {"message": "Choose Wan 2.2 video to video to use a source clip."}}
-    if engine in (IMAGE, REMIX, *ANIMATE_ENGINES) and not (isinstance(image, bytes) and image):
+    if source is not None and engine not in (SINGULARITY, VIDEO, *ANIMATE_ENGINES):
+        return 400, {"error": {"message": "Choose Wan video to video, Animate or Singularity for a clip."}}
+    if engine in (IMAGE, REMIX, *ANIMATE_ENGINES) and not image:
         message = ("Attach one character picture and one motion video for Wan Animate." if engine in ANIMATE_ENGINES
                    else "Attach a starting image for this Wan 2.2 model.")
         return 400, {"error": {"message": message}}
-    if image and engine in (TEXT, VIDEO):
-        return 400, {"error": {"message": "This Wan 2.2 model does not take a starting image."}}
     w, h = size_of(form.get("size"), config["max_area"])
     if (engine.startswith(WAN) or engine == SINGULARITY) and (w, h) not in MENU_SIZES:
         w, h = DEFAULT_SIZE
     seconds = seconds_of(form.get("seconds"), (w, h), config.get("max_seconds", MAX_SECONDS))
     frames = None
-    if engine in (VIDEO, *ANIMATE_ENGINES):
+    if engine in ANIMATE_ENGINES or (engine == VIDEO and source is not None):
         try:
             frames = control_frames(source, w, h, seconds, raw=engine in ANIMATE_ENGINES)
         except ValueError as e:
             return 400, {"error": {"message": str(e)}}
         seconds = (len(frames) - 1) // 16
     lengths = clip_lengths(seconds, config.get("clip_seconds", seconds))
-    body = None
+    body = end_image = None
     if engine in ANIMATE_ENGINES:
         try:
             job_id = animate_start(engine, prompt, image, frames, w, h)
@@ -438,23 +483,39 @@ def create(form):
         body = {"prompt": prompt, "width": w, "height": h, "video_frames": config["frames"](lengths[0]),
                 "fps": config.get("fps", FPS), "seed": -1, "output_format": "avi"}
         if engine == VIDEO:
-            body.update(control_frames=frames, vace_strength=1.0)
+            body["vace_strength"] = 1.0
+            if frames:
+                body["control_frames"] = frames
         if len(lengths) > 1:
             body["video_frames"] += OVERHANG
         if "lora" in config:
             body["lora"] = config["lora"]
-        if isinstance(image, (bytes, bytearray)) and image:
-            picture = f"data:{form.get('input_reference_type') or 'image/png'};base64," + base64.b64encode(image).decode()
-            if engine == SINGULARITY:
-                body["ref_images"] = [picture]
-            else:
-                body["init_image"] = picture
+        urls = [f"data:{mime or 'image/png'};base64," + base64.b64encode(data).decode()
+                for data, mime in pictures]
+        if engine == SINGULARITY:
+            if urls:
+                body["ref_images"] = urls
+            try:
+                if source is not None:
+                    body["ref_videos"] = [h3_media(source, seconds)]
+                if audio is not None:
+                    body["ref_audios"] = [h3_media(audio, seconds, audio=True)]
+            except ValueError as e:
+                return 400, {"error": {"message": str(e)}}
+        elif urls:
+            # VACE treats init_image as a reference, the other engines as frame one.
+            body["init_image"] = urls[0]
+            if len(urls) == 2:
+                if len(lengths) == 1:
+                    body["end_image"] = urls[1]
+                else:
+                    end_image = urls[1]
         job = sd(engine, "/sdcpp/v1/vid_gen", body, timeout=300)  # waits while llama-swap loads the model
         job_id = job["id"]
     vid = "video_" + job_id.removeprefix("job_")
     with LOCK:
         JOBS[vid] = {"sd": job_id, "model": model, "engine": engine, "created": int(time.time()), "seconds": seconds,
-                     "lengths": lengths, "clips": [], "body": body if len(lengths) > 1 else None,
+                     "lengths": lengths, "clips": [], "end_image": end_image, "body": body if len(lengths) > 1 else None,
                      "lock": threading.Lock(), "last": time.monotonic(),
                      "size": f"{w}x{h}", "mp4": None, "error": None}
     return 200, describe(vid, "queued", 0)
@@ -485,7 +546,7 @@ def check(vid):
         finally:
             if j["mp4"] or j["error"]:
                 j["clips"].clear()
-                j["body"] = None
+                j["body"] = j["end_image"] = None
 
 
 def poll_clip(vid, j):
@@ -510,6 +571,9 @@ def poll_clip(vid, j):
                 body = j["body"]
                 body["init_image"] = next_frame(avi, j["lengths"][index])
                 body["video_frames"] = j["lengths"][index + 1] * FPS + OVERHANG
+                if index + 2 == count and j["end_image"]:
+                    body["video_frames"] -= OVERHANG  # keep the endpoint inside the final cut
+                    body["end_image"] = j["end_image"]
                 j["sd"] = sd(j["engine"], "/sdcpp/v1/vid_gen", body, timeout=300)["id"]
                 return clip_progress(vid, index + 1, count, 0)
             j["mp4"] = to_mp4(j["clips"], j["lengths"], silent=j["engine"].startswith(WAN))
@@ -604,6 +668,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
             self.send(*create(parse_form(self.headers, body)))
+        except ValueError as e:
+            self.send(400, {"error": {"message": str(e)}})
         except urllib.error.HTTPError as e:
             self.send(502, {"error": {"message": f"model server: {e.code} {e.read()[:300].decode('utf-8', 'replace')}"}})
         except Exception as e:

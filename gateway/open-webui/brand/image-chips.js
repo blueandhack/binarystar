@@ -9,6 +9,7 @@
    into the text to place or move a chip there. When a message is sent with Image on, its chips become
    features.image_generation.references (in their order) and .pose, the chips in the text the chat
    model reads become "[reference 1: outfit ...]", and a note tells it what the tool will add.
+   With Video alone the pictures go to features.video_generation.references in message order.
    gateway/open-webui/references.py reads the same chips back to plain words (strip_notes). A pose made
    in the pose editor is a chip <@pose:made-<n>|...>: its picture stays in this tab (sessionStorage
    bstar-made-poses) and goes with the message as "pose": "made", "pose_image"; a chat opened in
@@ -202,7 +203,9 @@
     msgs.forEach(m => { if (m && m !== last && m.role === 'user') m.content = mapText(m.content, words); });
     if (!last || (last.role && last.role !== 'user')) return;
     const found = [...textOf(last.content).matchAll(CHIP)].map(m => ({ id: m[1], label: m[2] || m[1] }));
-    const image = body.features && body.features.image_generation;
+    const video = !body.features?.image_generation && body.features?.video_generation;
+    const feature = video ? 'video_generation' : 'image_generation';
+    const image = body.features?.[feature];
     if (!found.length || !image) { if (inRequest) last.content = mapText(last.content, words); return; }
 
     const seen = new Set();
@@ -216,9 +219,9 @@
     }
     const others = refs.filter(r => r.kind !== 'pose');
     const poseRefs = refs.filter(r => r.kind === 'pose');
-    const apart = others.length && poseRefs.length;        // the pose reference goes in a second step
+    const apart = !video && others.length && poseRefs.length;        // the pose reference goes in a second step
     const numbered = apart ? others : refs;
-    let mannequin = poses[0];
+    let mannequin = !video && poses[0];
     // a made pose: its picture, if this tab still has it
     const madePicture = mannequin && mannequin.pose.startsWith('made-') ? (made.get(mannequin.pose) || {}).png : null;
     if (mannequin && mannequin.pose.startsWith('made-') && !madePicture) mannequin = null;
@@ -229,14 +232,17 @@
     if (mannequin) label.set(mannequin.id, `[the chosen pose "${nameOf(mannequin.label)}"]`);
     if (inRequest) last.content = mapText(last.content, t => t.replace(CHIP, (m, id, l) => label.get(id) || ''));
 
-    body.features.image_generation = {
+    body.features[feature] = {
       ...(typeof image === 'object' ? image : {}),
       ...(refs.length ? { references: refs.map(r => ({ c: r.c, id: r.item, v: r.v })) } : {}),
       ...(mannequin ? (madePicture ? { pose: 'made', pose_image: madePicture } : { pose: mannequin.pose }) : {}),
     };
 
     let note = '';
-    if (refs.length) {
+    if (video && refs.length) {
+      note = '\n\n(The video tool adds the selected pictures in order after uploads. Call generate_video ' +
+        'with a description of the motion. Leave image_urls out for these pictures.)';
+    } else if (refs.length) {
       note += `\n\n(References chosen in the + menu, placed in the message above; the image tool adds them by ` +
         `itself after the pictures you pass it: ${numbered.map((r, k) => `reference ${k + 1} is the ${r.kind} "${r.name}"`).join('; ')}. ` +
         'Call the image tool now. A picture attached to this message is used by itself: leave image_urls out then, ' +
@@ -253,7 +259,7 @@
         'describe the picture to make. ') + 'The tool puts the character into this pose itself, so do not describe the pose.)';
     }
     if (!inRequest) {
-      body.features.image_generation.chips = { labels: Object.fromEntries(label), note };
+      body.features[feature].chips = { labels: Object.fromEntries(label), note };
       return;
     }
     if (typeof last.content === 'string') last.content += note;

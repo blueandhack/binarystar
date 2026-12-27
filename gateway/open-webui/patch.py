@@ -251,57 +251,51 @@ edit("routers/videos.py",
      "    connection, model = await resolve_video_model(request, user, form_data.model, strict=strict)\n",
      "    connection, model = await resolve_video_model(request, user, form_data.model, strict=strict or bool(form_data.model))\n")
 
-# Use the clip attached to this turn even if the chat model left video_urls out.
-# Keep the normal machine-file resolver for explicit video_urls. The provider
-# reads uploaded file IDs through Open WebUI's authenticated file loader.
+edit("tools/builtin.py",
+     "        a background), as URLs from the conversation or terminal paths. Most models use only the first.\n",
+     "        a background), as URLs from the conversation or terminal paths. Current uploads and catalog references\n"
+     "        are added automatically. For a transition use the starting picture first and the end picture second.\n")
+# Collect the current turn's uploads even when the tool call omits some addresses.
 edit("tools/builtin.py",
      "        videos = await video_generations(\n",
      """        selected = get_requested_video_model(__metadata__)
-        pick = (selected or '').split(':')[-1]
-        message = (__metadata__ or {}).get('user_message') or {}
-        if pick.startswith('wan-2.2-v2v'):
-            files = message.get('files', (__metadata__ or {}).get('files')) or []
-            clips = []
-            for item in files:
-                if not isinstance(item, dict):
-                    continue
-                upload = item.get('file') if isinstance(item.get('file'), dict) else {}
-                meta = item.get('meta') or upload.get('meta') or {}
-                mime = item.get('content_type') or meta.get('content_type') or ''
-                if item.get('type') == 'video' or mime.startswith('video/'):
-                    file_id = item.get('id') or upload.get('id')
-                    if file_id:
-                        clips.append(f"/api/v1/files/{file_id}/content")
-                    elif (item.get('url') or '').startswith(('/api/v1/files/', 'data:video/')):
-                        clips.append(item['url'])
-            if clips:
-                video_urls = clips
-        if pick in ('wan-2.2-v2v-animate', 'wan-2.2-v2v-animate-2', 'wan-2.2-i2v-remix-3', 'minimax-h3-singularity'):
-            image_urls = uploaded_images({'user_message': message}) or await given_images(image_urls, __metadata__)
+        if not selected or selected.startswith(('binarystar-video', 'binarystar-wan', 'minimax-h3', 'wan-2.2', 'ltx-2.5')):
+            image_urls, video_urls, audio_urls = await video_inputs(
+                __metadata__, user, image_urls, video_urls, audio_urls)
 
         videos = await video_generations(
 """)
 edit("tools/builtin.py",
      "                model=get_requested_video_model(__metadata__),\n",
      "                model=selected,\n")
+# WebUI sends the first picture itself. Preserve the rest in multipart order.
 edit("routers/videos.py",
      "            for key, value in params.items():\n",
-     """            if connection['id'] == 'binarystar-video-nsfw' and model == 'minimax-h3-singularity':
-                if len(images) > 1 or form_data.video or form_data.audio:
-                    raise HTTPException(status_code=400, detail='Use text and at most one reference picture for Singularity.')
-            if connection['id'] in ('binarystar-wan', 'binarystar-wan-loras'):
-                if model in ('wan-2.2-v2v-animate', 'wan-2.2-v2v-animate-2') and len(images) != 1:
-                    raise HTTPException(status_code=400, detail='Attach one character image for Wan Animate.')
-                if model == 'wan-2.2-i2v-remix-3' and len(images) != 1:
-                    raise HTTPException(status_code=400, detail='Attach one starting image for Wan Remix.')
-                clips = [form_data.video] if isinstance(form_data.video, str) else form_data.video or []
-                if len(clips) > 1:
-                    raise HTTPException(status_code=400, detail='Attach just one source video.')
-                if clips:
-                    clip = await load_url_image(clips[0], user)
-                    name, (filename, file, content_type) = get_image_file_item(clip, 'input_video')
-                    form.add_field(name, file, filename=filename, content_type=content_type)
+     """            if connection['id'] in ('binarystar-wan', 'binarystar-wan-loras', 'binarystar-video', 'binarystar-video-nsfw'):
+                for field, sources in (('input_reference', images[1:]), ('input_video', form_data.video),
+                                       ('input_audio', form_data.audio)):
+                    urls = [sources] if isinstance(sources, str) else sources or []
+                    if len(urls) > (3 if field == 'input_reference' else 1):
+                        raise HTTPException(status_code=400, detail='Use up to four pictures, one video and one audio file.')
+                    for url in urls:
+                        data = await load_url_image(url, user)
+                        name, (filename, file, content_type) = get_image_file_item(data, field)
+                        form.add_field(name, file, filename=filename, content_type=content_type)
             for key, value in params.items():
+""")
+
+# Use sd-server mask semantics only on local connections.
+edit("routers/images.py",
+     """            if masked_image:
+                files.append(get_image_file_item(masked_image, 'mask'))
+""",
+     """            redraw = connection['id'] in ('binarystar-z-image', 'binarystar-chroma')
+            qwen = connection['id'] in ('binarystar-qwen-image', 'binarystar-qwen-rapid-sfw', 'binarystar-qwen-rapid-nsfw')
+            if redraw or (qwen and masked_image):
+                from open_webui.utils.binarystar_references import sd_edit_mask
+                await asyncio.to_thread(sd_edit_mask, data, files, masked_image, redraw)
+            elif masked_image:
+                files.append(get_image_file_item(masked_image, 'mask'))
 """)
 
 # The Pose picker (poses.py; its + menu row is brand/image-pose.js): its routes, beside the VPN's.
@@ -327,7 +321,7 @@ edit("main.py",
      "                response = await chat_completion_handler(request, picture_request(form_data, metadata), user)\n")
 
 # Both chat paths send every pass to make_picture. Keep Open WebUI's file resolution, status,
-# persistence and tool permissions around the call. The direct image API is unchanged.
+# persistence and tool permissions around the call.
 for rel in ("tools/builtin.py", "utils/middleware.py"):
     edit(rel, "from open_webui.utils.images.connections import get_requested_image_model\n",
          "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n"
@@ -337,7 +331,7 @@ edit("tools/builtin.py",
      "from open_webui.routers.images import (\n    CreateImageForm,\n    EditImageForm,\n"
      "    get_image_data_url,\n    image_edits,\n    image_generations,\n)\n",
      "from open_webui.routers.images import get_image_data_url\n"
-     "from open_webui.utils.binarystar_references import given_images, uploaded_images\n")
+     "from open_webui.utils.binarystar_references import given_images, video_inputs\n")
 edit("utils/middleware.py",
      "from open_webui.routers.images import (\n    CreateImageForm,\n    EditImageForm,\n"
      "    image_edits,\n    image_generations,\n)\n",
