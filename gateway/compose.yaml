@@ -402,7 +402,7 @@ services:
 
   # Web search for Open WebUI. No published port: only Open WebUI reaches it, by its compose name.
   searxng:
-    image: searxng/searxng:latest@sha256:12a3ae4fb007c08a874606c05d9ba6d1a54e071c7dd1774c7929b3a4e53c8464
+    image: searxng/searxng:latest@sha256:65fbc80818551d6709ec3e231a4c33fa10fa51102be750fae1cffa0f5d29103b
     container_name: searxng
     restart: unless-stopped
     environment:
@@ -428,7 +428,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM quay.io/jupyter/scipy-notebook:latest@sha256:59a657e906c9ea8133c2f8cfd86d12978109ab0b2c964235deb3c7eff9a57d5f
+        FROM quay.io/jupyter/scipy-notebook:latest@sha256:f280915fd3df699940065b80f30a474f8cf56c66baba9e3c48a0c98f090dec80
         # Every update Ubuntu has for the image's packages (Trivy, host/updates.py scan): glibc, dbus
         # and the rest the image was built before.
         USER root
@@ -490,7 +490,7 @@ services:
          && rm -rf $$d && mkdir $$d && tar -xzf /tmp/tar-*.tgz -C $$d --strip-components=1 \
          && rm -rf /tmp/tar-*.tgz /root/.npm && npm --version
         # Pi, the coding agent, pinned; --ignore-scripts as its docs advise (it needs no install scripts).
-        RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.11.0 && rm -rf /root/.npm
+        RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.12.0 && rm -rf /root/.npm
         # Tools for the models' work (gateway/terminal-tools.md tells them what is here): debuggers,
         # search and lint helpers, database clients, and Postgres, MariaDB and Redis, which `db`
         # starts on demand with their data in ~/db. No main Postgres cluster, and nothing started
@@ -509,7 +509,7 @@ services:
         # mise, which installs languages (Go, Rust, Java, other Node and Python versions) into
         # ~/.local/share/mise in the volume, so they outlive a rebuild; checked against the release's
         # SHASUMS256.txt. Its shims lead the PATH, also in login shells (/etc/profile resets PATH).
-        RUN v=2026.12.17 && cd /tmp \
+        RUN v=2026.12.20 && cd /tmp \
          && curl -fsSLO "https://github.com/jdx/mise/releases/download/v$$v/mise-v$$v-linux-x64" \
          && curl -fsSL "https://github.com/jdx/mise/releases/download/v$$v/SHASUMS256.txt" \
               | grep " ./mise-v$$v-linux-x64$$" | sha256sum -c - \
