@@ -13,15 +13,15 @@ Run [`make memory`](status.md#what-each-model-and-service-costs-in-memory) once 
 
 Prometheus polls both hubs every 2 seconds for live token counts. Its other jobs run every 15 seconds. The `cluster` target on castor’s port 8081 only answers during [cluster mode](../start/cluster.md).
 
-Prometheus scrapes llama-swap's `/metrics` on both boxes (system readings, and GPU readings while a model is loaded) and node_exporter (CPU, memory, drive, network, and GPU temperature and power from hwmon). `make bench MODEL=<id>` results land in `ops/textfile/bench.prom` as `bstar_bench_tokens_per_second`. Grafana (`http://pollux:3001`, user `admin`, password `GRAFANA_ADMIN_PASSWORD`) opens with the **Binary Star** dashboard:
+Prometheus scrapes llama-swap's `/metrics` on both boxes (system readings, and GPU readings while a model is loaded) and node_exporter (CPU, memory, drive, network, and GPU temperature and power from hwmon). `make bench MODEL=<id>` results land in `ops/textfile/bench.prom` as `bstar_bench_tokens_per_second`. Grafana (`http://pollux:3001`, user `admin`, password `GRAFANA_ADMIN_PASSWORD`) opens with the **Overview**. The buttons at the top lead to a page per subject and keep the time range you chose:
 
-- **One section per box:** up, down or no models (the box is up and its model server is stopped), what is loaded, GPU memory against the 114 GiB limit, temperature, power, writing speed, GPU memory by model, and a timeline of the ten models loaded longest.
-- **Models:** a table of every model used in the time range, with how long it was loaded, tokens written and read, its real writing and reading speed, peak memory and its latest `make bench` result; tokens per day; and requests running and waiting.
-- **Power and hardware:** what the electricity costs a month (from the [hub](../guides/hub.md), which has the prices), energy per day, GPU power and use, temperatures, memory and CPU.
-- **Containers:** state, RAM, CPU, restarts and version of each, and the eight largest over time.
-- **Storage:** space used and free on each drive and the NAS, every model and where it is stored, the largest models, drive reads (up) and writes (down), and downloads that are running, waiting or failed.
-- **Network:** traffic on each port (router cable, link, Wi-Fi, named by what they are, since the link and the router cable can be in either Ethernet port), how full each port is against its link speed, each port's link speed, Wi-Fi signal, and cable drops and errors. A router cable that shows 100 Mb/s, or drops nobody caused, needs replacing.
-- **Updates and security:** updates waiting, reboots, vulnerabilities, the last backup, models that differ from Hugging Face, and versions.
+- **Overview:** what needs attention (a box down, a hot GPU, a nearly full drive, a stopped container, a slow cable, a failed download, late updates or backups), then castor on the left and pollux on the right: up, down or no models (the box is up and its model server is stopped), what is loaded, and the GPU's memory, temperature and power. Below: which models were in memory, tokens and electricity per day, the [monthly cost](../guides/hub.md) and the space used.
+- **Models:** a table of every model used in the time range, with how long it was loaded, tokens written and read, its real writing and reading speed, its latest `make bench` result, prompts answered from cache, guesses kept and peak memory. Then per box: models in memory, GPU memory by model against the 114 GiB limit, and writing and reading speed while it worked. A model's colour says what it is for (everyday, pictures, video and so on), the same in every graph.
+- **Hardware and power:** what the electricity costs a month (from the hub, which has the prices), energy per day, power, temperatures, GPU and CPU use, time lost waiting for memory or the drive, and where each box's memory goes.
+- **Services:** whether each box, its hub and its model server answer, and every container's state, memory, CPU, restarts, age and version.
+- **Storage:** space used and free on each drive and the NAS, every model and where it is stored, the largest models, downloads that are running, waiting or failed, and drive reads (up) and writes (down).
+- **Network:** traffic on each port (router cable, link, Wi-Fi, named by what they are, since the link and the router cable can be in either Ethernet port), link speeds, how full each port is, Wi-Fi signal, and cable drops and errors. A router cable that shows 100 Mb/s, or drops nobody caused, needs replacing.
+- **Updates and security:** updates waiting, reboots, vulnerabilities, models that differ from Hugging Face, versions, what the nightly update installed, and the size of the backups.
 
 A model removed from the configuration leaves the Models table two days later. The graphs over time still show it in the ranges when it ran.
 
@@ -41,9 +41,9 @@ Once, one container did both, and a restart during a NAS stall failed and left c
 
 ## Dashboard and image
 
-To change the dashboard, edit `ops/grafana/dashboard.py`, run it, and copy the JSON it writes to pollux. Grafana reloads it within a minute. For every host metric, also import dashboard 1860 (Node Exporter Full).
+To change a page, edit `ops/grafana/dashboard.py`, run it, and copy the JSON files it writes (one per page) to pollux. A new model whose name matches none of the patterns in `KINDS` gets a colour of its own until you add it there. The attention rules are in `ISSUES`; they only show on the page, and the [emails](#email-alerts) have their own. Grafana reloads it within a minute. For every host metric, also import dashboard 1860 (Node Exporter Full).
 
-Grafana runs from a small image of its own (`ops/grafana/Dockerfile`): the official one with the Binary Star logo, favicon and login background copied over Grafana's, a dark theme, and this dashboard as the home page. Charts with one line per box draw castor in blue and pollux in amber, the logo's colours. `make monitor` rebuilds the image, so a new Grafana version or a change in `ops/grafana/brand/` takes effect the next time you run it.
+Grafana runs from a small image of its own (`ops/grafana/Dockerfile`): the official one with the Binary Star logo, favicon and login background copied over Grafana's, a dark theme, and the Overview as the home page. Charts with one line per box draw castor in blue and pollux in amber, the logo's colours. `make monitor` rebuilds the image, so a new Grafana version or a change in `ops/grafana/brand/` takes effect the next time you run it.
 
 ## Changing passwords
 

@@ -211,8 +211,7 @@
     "defaults": {
      "noValue": "\u2013",
      "custom": {
-      "align": "auto",
-      "filterable": true
+      "align": "auto"
      }
     },
     "overrides": [
@@ -224,7 +223,11 @@
       "properties": [
        {
         "id": "custom.width",
-        "value": 80
+        "value": 90
+       },
+       {
+        "id": "custom.filterable",
+        "value": true
        }
       ]
      },
@@ -237,6 +240,10 @@
        {
         "id": "custom.width",
         "value": 290
+       },
+       {
+        "id": "custom.filterable",
+        "value": true
        }
       ]
      },
@@ -686,7 +693,7 @@
    "id": 4,
    "type": "timeseries",
    "title": "castor: GPU memory by model",
-   "description": "What each loaded model holds, stacked. The top of the axis is the GPU's 114 GiB limit. Not llama-swap: cluster mode, or a test started by hand. Colour: everyday blue, no refusals pink, agents and special jobs violet, large models yellow, pictures orange, video green, music teal, helpers grey.",
+   "description": "What each loaded model holds, stacked. The top of the axis is the GPU's 114 GiB limit. Other: not llama-swap's, so cluster mode or a test started by hand (white). Colour: everyday blue, no refusals pink, agents and special jobs violet, large models yellow, pictures orange, video green, music teal, helpers grey.",
    "datasource": {
     "type": "prometheus",
     "uid": "${ds}"
@@ -706,15 +713,15 @@
     {
      "refId": "B",
      "expr": "bstar_gpu_memory_other_bytes{instance=~\"castor:.*\"} > 0",
-     "legendFormat": "not llama-swap: {{process}}"
+     "legendFormat": "other: {{process}}"
     }
    ],
    "fieldConfig": {
     "defaults": {
      "unit": "bytes",
      "custom": {
-      "lineWidth": 1,
-      "fillOpacity": 60,
+      "lineWidth": 0,
+      "fillOpacity": 75,
       "showPoints": "never",
       "stacking": {
        "mode": "normal"
@@ -844,6 +851,21 @@
         "value": {
          "mode": "fixed",
          "fixedColor": "#8E939C"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^other:/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#D5D8DD"
         }
        }
       ]
@@ -1051,7 +1073,7 @@
    "id": 6,
    "type": "timeseries",
    "title": "pollux: GPU memory by model",
-   "description": "What each loaded model holds, stacked. The top of the axis is the GPU's 114 GiB limit. Not llama-swap: cluster mode, or a test started by hand. Colour: everyday blue, no refusals pink, agents and special jobs violet, large models yellow, pictures orange, video green, music teal, helpers grey.",
+   "description": "What each loaded model holds, stacked. The top of the axis is the GPU's 114 GiB limit. Other: not llama-swap's, so cluster mode or a test started by hand (white). Colour: everyday blue, no refusals pink, agents and special jobs violet, large models yellow, pictures orange, video green, music teal, helpers grey.",
    "datasource": {
     "type": "prometheus",
     "uid": "${ds}"
@@ -1071,15 +1093,15 @@
     {
      "refId": "B",
      "expr": "bstar_gpu_memory_other_bytes{instance=~\"pollux:.*\"} > 0",
-     "legendFormat": "not llama-swap: {{process}}"
+     "legendFormat": "other: {{process}}"
     }
    ],
    "fieldConfig": {
     "defaults": {
      "unit": "bytes",
      "custom": {
-      "lineWidth": 1,
-      "fillOpacity": 60,
+      "lineWidth": 0,
+      "fillOpacity": 75,
       "showPoints": "never",
       "stacking": {
        "mode": "normal"
@@ -1209,6 +1231,21 @@
         "value": {
          "mode": "fixed",
          "fixedColor": "#8E939C"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^other:/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#D5D8DD"
         }
        }
       ]

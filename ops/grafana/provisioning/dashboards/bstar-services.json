@@ -128,8 +128,18 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "label_replace(label_replace(up{job!=\"cluster\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"what\", \"$1\", \"job\", \"(.*)\")",
-     "legendFormat": "{{box}} {{what}}"
+     "expr": "label_replace(up{job=\"node\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} itself"
+    },
+    {
+     "refId": "B",
+     "expr": "label_replace(up{job=\"llama-swap\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} model server"
+    },
+    {
+     "refId": "C",
+     "expr": "label_replace(up{job=\"hub\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} hub"
     }
    ],
    "fieldConfig": {
@@ -333,10 +343,7 @@
    ],
    "fieldConfig": {
     "defaults": {
-     "noValue": "\u2013",
-     "custom": {
-      "filterable": true
-     }
+     "noValue": "\u2013"
     },
     "overrides": [
      {
@@ -347,7 +354,11 @@
       "properties": [
        {
         "id": "custom.width",
-        "value": 70
+        "value": 90
+       },
+       {
+        "id": "custom.filterable",
+        "value": true
        }
       ]
      },
@@ -360,6 +371,10 @@
        {
         "id": "custom.minWidth",
         "value": 170
+       },
+       {
+        "id": "custom.filterable",
+        "value": true
        }
       ]
      },

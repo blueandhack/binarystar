@@ -25,7 +25,10 @@ def B(q, b):  # limit every metric in q to one box
     def one(m):
         name, brace = m.group(1), m.group(2)
         return f"{name}{{{sel}," if brace else f"{name}{{{sel}}}"
-    return re.sub(r"\b((?:bstar|llamaswap|node)_[a-z_]+|up)\b(\{)?(?!\()", one, q)
+    done, n = re.subn(r"\b((?:bstar|llamaswap|node)_[a-zA-Z0-9_]+|up)\b(\{)?(?!\()", one, q)
+    if not n:     # an unlimited query would add the other box in without a word
+        raise ValueError(f"no metric to limit to {b} in: {q}")
+    return done
 
 
 def target(expr, legend="", instant=False, table=False, ref=None):
@@ -247,21 +250,21 @@ for i, b in enumerate(BOXES):
     x, colour = 12 * i, (CASTOR, POLLUX)[i]
     own = {"color": {"mode": "fixed", "fixedColor": colour}}
     small = {"text": {"valueSize": 26}}
-    P.append(stat("Writing now", (x, y, 3, 4), [target(f'sum({B("rate(bstar_live_tokens_written_total[10s])", b)})')],
-                  desc="Tokens per second over the last 10 seconds, counted while the reply is written.", graph="area", options=small,
+    P.append(stat("Writing now", (x, y, 3, 3), [target(f'sum({B("rate(bstar_live_tokens_written_total[10s])", b)})')],
+                  desc="Tokens per second over the last 10 seconds, counted while the reply is written.", options=small,
                   defaults={"noValue": "idle", "decimals": 0, "unit": "suffix: tok/s", **own,
                             "mappings": [{"type": "range", "options": {"from": 0, "to": 0.05, "result": {"text": "idle"}}}]}))
-    P.append(stat("GPU memory", (x + 3, y, 3, 4), [target(B("bstar_gpu_memory_used_bytes", b))], "bytes",
-                  "Of the 114 GiB the kernel lets the GPU use. Orange over 100 GiB, red over 110.", graph="area", options=small,
+    P.append(stat("GPU memory", (x + 3, y, 3, 3), [target(B("bstar_gpu_memory_used_bytes", b))], "bytes",
+                  "Of the 114 GiB the kernel lets the GPU use. Orange over 100 GiB, red over 110.", options=small,
                   defaults={"min": 0, "max": 114 * GiB, "decimals": 0,
                             "thresholds": thresholds((colour, None), ("orange", 100 * GiB), ("red", 110 * GiB))}))
-    P.append(stat("GPU temperature", (x + 6, y, 3, 4), [target(B(GPU_TEMP, b))], "celsius",
-                  "Orange over 85 °C, normal under full load. Red over 95 °C.", graph="area", options=small, links=more("bstar-hardware"),
+    P.append(stat("GPU temperature", (x + 6, y, 3, 3), [target(B(GPU_TEMP, b))], "celsius",
+                  "Orange over 85 °C, normal under full load. Red over 95 °C.", options=small, links=more("bstar-hardware"),
                   defaults={"min": 20, "max": 100, "decimals": 0,
                             "thresholds": thresholds((colour, None), ("orange", 85), ("red", 95))}))
-    P.append(stat("GPU power", (x + 9, y, 3, 4), [target(B(WATTS, b))], "watt", "The chip's own sensor.", graph="area",
+    P.append(stat("GPU power", (x + 9, y, 3, 3), [target(B(WATTS, b))], "watt", "The chip's own sensor.",
                   options=small, links=more("bstar-hardware"), defaults={"decimals": 0, "min": 0, **own}))
-y += 4
+y += 3
 
 
 def loaded(b, pos, n):  # which models were in memory, one line each
@@ -279,6 +282,14 @@ def loaded(b, pos, n):  # which models were in memory, one line each
 for i, b in enumerate(BOXES):
     P.append(loaded(b, (12 * i, y, 12, 7), 7))
 y += 7
+P.append(ts("GPU power", (0, y, 8, 6), [target(box(WATTS), "{{box}}")], "watt", "The chip's own sensor.", links=more("bstar-hardware"),
+            defaults={"min": 0}, overrides=by_box()))
+P.append(ts("GPU temperature", (8, y, 8, 6), [target(box(GPU_TEMP), "{{box}}")], "celsius", "Up to about 90 °C is normal under full load.",
+            links=more("bstar-hardware"), defaults={"min": 20, "max": 100}, overrides=by_box()))
+P.append(ts("GPU memory", (16, y, 8, 6), [target(box("bstar_gpu_memory_used_bytes"), "{{box}}")], "bytes",
+            "The top of the axis is the GPU's 114 GiB limit. The Models page shows which model holds what.", links=more("bstar-models"),
+            defaults={"min": 0, "max": 114 * GiB, "decimals": 0}, overrides=by_box()))
+y += 6
 
 
 def tokens_per_day(title, metric, pos, desc):
@@ -351,8 +362,8 @@ P.append(panel("table", "Models used", (0, y, 24, 10), targets(*((used(q), "") f
                     "while the engine worked, in real use, so many short replies pull them down. Bench: writing speed in the latest make bench. "
                     "From cache: the share of prompts it didn't have to read again. Guesses kept: how many of the drafted tokens were right "
                     "(more is faster). Only llama.cpp reports those two. Picture, video and music models write no tokens.",
-               defaults={"noValue": "–", "custom": {"align": "auto", "filterable": True}},
-               overrides=[ovr("Box", custom__width=80), ovr("Model", custom__width=290), ovr("Known as", custom__minWidth=250)]
+               defaults={"noValue": "–", "custom": {"align": "auto"}},
+               overrides=[ovr("Box", custom__width=90, custom__filterable=True), ovr("Model", custom__width=290, custom__filterable=True), ovr("Known as", custom__minWidth=250)]
                          + [ovr(h, **how) for h, _, how in COLUMNS if how],
                options={"cellHeight": "sm", "sortBy": [{"displayName": "Loaded for", "desc": True}]},
                transformations=[{"id": "merge", "options": {}},
@@ -367,12 +378,14 @@ for i, b in enumerate(BOXES):
     P.append(loaded(b, (12 * i, y, 12, 9), 12))
     P.append(ts(f"{b}: GPU memory by model", (12 * i, y + 9, 12, 8),
                 targets((B("bstar_model_gpu_memory_bytes", b) + " > 0", "{{model}}"),
-                        (B("bstar_gpu_memory_other_bytes", b) + " > 0", "not llama-swap: {{process}}")),
+                        (B("bstar_gpu_memory_other_bytes", b) + " > 0", "other: {{process}}")),
                 "bytes", "What each loaded model holds, stacked. The top of the axis is the GPU's 114 GiB limit. "
-                         f"Not llama-swap: cluster mode, or a test started by hand. {KIND_KEY}",
-                stack=True, fill=60, legend=SIDE, overrides=by_kind(),
+                         f"Other: not llama-swap's, so cluster mode or a test started by hand (white). {KIND_KEY}",
+                stack=True, legend=SIDE,
+                overrides=by_kind() + [{"matcher": {"id": "byRegexp", "options": "/^other:/"},
+                                        "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#D5D8DD"}}]}],
                 defaults={"min": 0, "max": 114 * GiB, "decimals": 0, **BY_NAME,
-                          "custom": {"lineWidth": 1, "fillOpacity": 60, "showPoints": "never", "stacking": {"mode": "normal"}}}))
+                          "custom": {"lineWidth": 0, "fillOpacity": 75, "showPoints": "never", "stacking": {"mode": "normal"}}}))
 y += 17
 row("Speed")
 for i, b in enumerate(BOXES):
@@ -442,7 +455,7 @@ for i, b in enumerate(BOXES):
     P.append(ts(f"{b}: where the memory goes", (8 * i, y, 8, 8), targets(*((B(q, b), n) for n, q, _ in MEMORY)), "bytes",
                 "GPU and programs share the box's 128 GB. File cache is given back when something needs it, except the weights "
                 "Halogen locks there.", stack=True,
-                defaults={"min": 0, "decimals": 0, "custom": {"lineWidth": 1, "fillOpacity": 60, "showPoints": "never", "stacking": {"mode": "normal"}}},
+                defaults={"min": 0, "decimals": 0, "custom": {"lineWidth": 0, "fillOpacity": 75, "showPoints": "never", "stacking": {"mode": "normal"}}},
                 overrides=[ovr(n, color={"mode": "fixed", "fixedColor": c}) for n, _, c in MEMORY]))
 P.append(ts("Memory left, and swap used", (16, y, 8, 8),
             targets((box("node_memory_MemAvailable_bytes"), "{{box}} left"),
@@ -454,7 +467,7 @@ page("bstar-hardware", "Electricity, temperatures, load and memory of both boxes
 
 # ================================================================ Services
 P.append(panel("state-timeline", "Answering", (0, y, 18, 7),
-               [target('label_replace(' + box('up{job!="cluster"}') + ', "what", "$1", "job", "(.*)")', "{{box}} {{what}}")],
+               targets(*((box(f'up{{job="{j}"}}'), "{{box}} " + n) for j, n in (("node", "itself"), ("llama-swap", "model server"), ("hub", "hub")))),
                desc="Whether Prometheus reached each service, every few seconds. The model server is off on purpose during cluster mode and some tests.",
                defaults={"custom": {"fillOpacity": 70, "lineWidth": 0}, "color": {"mode": "thresholds"},
                          "thresholds": thresholds(("red", None), ("green", 1)),
@@ -473,8 +486,8 @@ P.append(panel("table", "Every container", (0, y, 24, 13),
                        (box("max by (instance, container, version) (bstar_container_image_info)"), ""),
                        instant=True, table=True),
                desc="Anything not running comes first, then the largest. CPU: 100% is one core. Version: what the image says it is.",
-               defaults={"noValue": "–", "custom": {"filterable": True}},
-               overrides=[ovr("Box", custom__width=70), ovr("Container", custom__minWidth=170),
+               defaults={"noValue": "–"},
+               overrides=[ovr("Box", custom__width=90, custom__filterable=True), ovr("Container", custom__minWidth=170, custom__filterable=True),
                           ovr("State", custom__width=90, custom__cellOptions={"type": "color-text"},
                               mappings=[{"type": "value", "options": {"running": {"color": "green"}, "exited": {"color": "red"},
                                                                        "restarting": {"color": "red"}, "dead": {"color": "red"}}}]),
@@ -601,7 +614,7 @@ STYLE = [{"matcher": {"id": "byRegexp", "options": f"/ {name} /i"},
           "properties": [{"id": "custom.lineStyle", "value": {"fill": "dash", "dash": dash}}]}
          for name, dash in (("router", [10, 6]), ("wi-?fi", [2, 5]))]
 for i, b in enumerate(BOXES):
-    P.append(ts(f"{b}: traffic per port", (9 * i, y, 9, 9),
+    P.append(ts(f"{b}: traffic per port", (9 * i, y, 9, 11),
                 targets((B(f"rate(node_network_receive_bytes_total{PORTS}[2m]) * 8" + ROLE, b), "{{role}} in"),
                         (B(f"rate(node_network_transmit_bytes_total{PORTS}[2m]) * 8" + ROLE, b), "{{role}} out")),
                 "bps", "Above the line: in. Below: out. On pollux, castor's internet traffic shows twice, in on the link and out on the "
@@ -609,15 +622,15 @@ for i, b in enumerate(BOXES):
                 overrides=[{"matcher": {"id": "byRegexp", "options": f"/^{r}/"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": c}}]}
                            for r, c in (("link", "#338CED"), ("router", "#E76624"), ("wifi", "#00A888"))]
                           + [{"matcher": {"id": "byRegexp", "options": ".* out$"}, "properties": [{"id": "custom.transform", "value": "negative-Y"}]}]))
-P.append(stat("Link speed", (18, y, 6, 9),
+P.append(stat("Link speed", (18, y, 6, 11),
               targets((box(f'(node_network_speed_bytes{PORTS} * 8 > 0)' + ROLE), "{{box}} {{role}}"),
                       (box('max by (instance, device) (node_wifi_station_receive_bits_per_second)'), "{{box}} Wi-Fi")),
               "bps", "What each connected port negotiated: 10 Gb/s on the link, 1 Gb/s on a router cable, and Wi-Fi's "
                      "current receive rate. A router cable at 100 Mb/s means a damaged cable or port.",
               text="value_and_name", defaults={"decimals": 0, "color": {"mode": "fixed", "fixedColor": "text"}},
               overrides=by_box(), options={"orientation": "horizontal"}))
-y += 9
-P.append(ts("How full each port is", (0, y, 8, 7),
+y += 11
+P.append(ts("How full each port is", (0, y, 8, 10),
             targets((box(f'100 * rate(node_network_receive_bytes_total{PORTS}[2m]) * 8 / (node_network_speed_bytes{PORTS} * 8 > 0)' + ROLE),
                      "{{box}} {{role}} in"),
                     (box(f'100 * rate(node_network_transmit_bytes_total{PORTS}[2m]) * 8 / (node_network_speed_bytes{PORTS} * 8 > 0)' + ROLE),
@@ -626,11 +639,11 @@ P.append(ts("How full each port is", (0, y, 8, 7),
                          'max by (instance, device) (node_wifi_station_receive_bits_per_second)'), "{{box}} Wi-Fi in")),
             "percent", "Traffic as a share of the port's link speed. Near 100%, that port is what limits downloads and copies.",
             fill=0, defaults={"min": 0, "max": 100}, overrides=by_box() + STYLE))
-P.append(ts("Wi-Fi signal", (8, y, 8, 7),
+P.append(ts("Wi-Fi signal", (8, y, 8, 10),
             [target(box('max by (instance) (node_wifi_station_signal_dbm)'), "{{box}}")],
             "dBm", "Above -50 is excellent, -67 still good; below -70 Wi-Fi gets slow and drops out.",
             fill=0, defaults={"min": -90, "max": -10}, overrides=by_box()))
-P.append(ts("Cable drops and errors", (16, y, 8, 7),
+P.append(ts("Cable drops and errors", (16, y, 8, 10),
             targets((box('increase(node_network_carrier_changes_total{device=~"enp.*"}[10m]) / 2 > 0'), "{{box}} {{device}} drops"),
                     (box(f'increase(node_network_transmit_errs_total{PORTS}[10m]) + increase(node_network_receive_errs_total{PORTS}[10m]) > 0'),
                      "{{box}} {{device}} errors")),
@@ -639,7 +652,7 @@ P.append(ts("Cable drops and errors", (16, y, 8, 7),
             fill=40, defaults={"min": 0, "noValue": "None", "custom": {"drawStyle": "bars", "lineWidth": 1, "fillOpacity": 40,
                                                     "showPoints": "never", "stacking": {"mode": "none"}}},
             overrides=by_box()))
-y += 7
+y += 10
 page("bstar-network", "Traffic, link speeds, Wi-Fi and cables.")
 
 # ================================================================ Updates and security (host/updates.py)
@@ -764,7 +777,7 @@ P.append(panel("table", "Versions a box's .env pins differently from the repo", 
                [target(box("bstar_pin_drift == 1"), instant=True, table=True)],
                desc="Renovate keeps .env.example in the repo current; each box's .env sets what that box actually builds and runs. "
                     "Empty: they agree.",
-               defaults={"noValue": "–"}, options={"cellHeight": "sm"},
+               defaults={"noValue": "They agree"}, options={"cellHeight": "sm"},
                transformations=[{"id": "organize", "options": {
                    "excludeByName": HIDE, "renameByName": {"box": "Box", "key": "Setting", "env": "In the box's .env", "repo": "In .env.example"},
                    "indexByName": {"box": 0, "key": 1, "env": 2, "repo": 3}}}]))

@@ -1129,7 +1129,7 @@
    ],
    "fieldConfig": {
     "defaults": {
-     "noValue": "\u2013"
+     "noValue": "They agree"
     },
     "overrides": []
    },

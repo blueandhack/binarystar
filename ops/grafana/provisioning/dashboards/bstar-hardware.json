@@ -1170,17 +1170,17 @@
     },
     {
      "refId": "B",
-     "expr": "node_memory_AnonPages_bytes",
+     "expr": "node_memory_AnonPages_bytes{instance=~\"castor:.*\"}",
      "legendFormat": "Programs"
     },
     {
      "refId": "C",
-     "expr": "node_memory_Cached_bytes + node_memory_Buffers_bytes",
+     "expr": "node_memory_Cached_bytes{instance=~\"castor:.*\"} + node_memory_Buffers_bytes{instance=~\"castor:.*\"}",
      "legendFormat": "File cache"
     },
     {
      "refId": "D",
-     "expr": "node_memory_MemFree_bytes",
+     "expr": "node_memory_MemFree_bytes{instance=~\"castor:.*\"}",
      "legendFormat": "Free"
     }
    ],
@@ -1188,8 +1188,8 @@
     "defaults": {
      "unit": "bytes",
      "custom": {
-      "lineWidth": 1,
-      "fillOpacity": 60,
+      "lineWidth": 0,
+      "fillOpacity": 75,
       "showPoints": "never",
       "stacking": {
        "mode": "normal"
@@ -1295,17 +1295,17 @@
     },
     {
      "refId": "B",
-     "expr": "node_memory_AnonPages_bytes",
+     "expr": "node_memory_AnonPages_bytes{instance=~\"pollux:.*\"}",
      "legendFormat": "Programs"
     },
     {
      "refId": "C",
-     "expr": "node_memory_Cached_bytes + node_memory_Buffers_bytes",
+     "expr": "node_memory_Cached_bytes{instance=~\"pollux:.*\"} + node_memory_Buffers_bytes{instance=~\"pollux:.*\"}",
      "legendFormat": "File cache"
     },
     {
      "refId": "D",
-     "expr": "node_memory_MemFree_bytes",
+     "expr": "node_memory_MemFree_bytes{instance=~\"pollux:.*\"}",
      "legendFormat": "Free"
     }
    ],
@@ -1313,8 +1313,8 @@
     "defaults": {
      "unit": "bytes",
      "custom": {
-      "lineWidth": 1,
-      "fillOpacity": 60,
+      "lineWidth": 0,
+      "fillOpacity": 75,
       "showPoints": "never",
       "stacking": {
        "mode": "normal"
