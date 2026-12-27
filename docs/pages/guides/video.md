@@ -6,13 +6,13 @@ keywords: ["Wan 2.2 Animate 14B", "Wan 2.2 VACE", "MiniMax H3 Flash", "LTX-2.5",
 
 # Generate video with Wan 2.2, MiniMax H3 and LTX-2.5 {#video}
 
-Turn on **Video** in the **+** menu beside the chat box, choose a model and ask for a video. MiniMax H3 Flash is the default. You can also pick LTX-2.5, and admins can pick **MiniMax H3 NSFW (HMNSFW V3, up to 30 s)**. These three make video with sound. For a silent clip, choose [Wan 2.2](#wan-22) and start with text, an image or a source video. Both Animate models use ComfyUI. The other models run on pollux with `sd-server`.
+Turn on **Video** in the **+** menu beside the chat box, choose a model and ask for a video. MiniMax H3 Flash is the default. LTX-2.5 also makes video with sound. Admins have two more choices with sound, **MiniMax H3 NSFW (HMNSFW V3, up to 30 s)** and **MiniMax H3 Singularity V3 × 10ErosMax**. For a silent clip, choose [Wan 2.2](#wan-22) and start with text, an image or a source video. Both Animate models use ComfyUI. The other models run on pollux with `sd-server`.
 
 Long menus show **Default** and six groups. Open a group to see its choices. The current model’s group opens automatically. Search checks every group. The picker only shows models your account can use.
 
 | Group | What to attach | Choices |
 |---|---|---|
-| Video with sound | Optional starting picture | MiniMax H3, LTX-2.5, MiniMax H3 NSFW |
+| Video with sound | Optional starting picture or, for Singularity, one reference picture | MiniMax H3, LTX-2.5, MiniMax H3 NSFW, [Singularity](#singularity) |
 | Text or image (5B) | Optional starting picture | Wan 5B and its presets |
 | Text to video | Nothing | Wan 14B Lightning and text presets |
 | Image to video | One starting picture | Remix 3.0, Wan 14B Lightning and image presets |
@@ -23,7 +23,7 @@ The default is 5 s at 640x352. H3 Flash and LTX-2.5 can make up to 10 s. H3 Flas
 
 The **Size** row under **Video** (shown while Video is on) picks the shape, for all models: Square 1:1 (480x480), Landscape 3:2 (576x384), Portrait 2:3 (384x576), Wide 16:9 (640x352, what the models make otherwise) or Tall 9:16 (352x640). Each is about the same area, so each takes about as long as 640x352. The browser remembers it (`gateway/open-webui/brand/image-size.js`, which also holds the picture sizes, adds it to the Video feature of each message), and the server takes only these five sizes (`gateway/open-webui/patch.py`), whatever size the chat model asks for. With Wide chosen, a size the chat model asks for still counts, so H3 Flash can still make 864x480. A starting picture of another shape is cropped from its middle to the chosen shape. Expect about 2.5 minutes for 5 s with H3 Flash and about 100 s with LTX-2.5; the message shows the percent and the time left while it runs ([Progress and time left](images.md#progress-and-time-left)). Make one video at a time. Unloading a model while it is generating a clip loses the job.
 
-Everyday stays loaded on pollux beside any video model except `minimax-h3-nsfw` ([90 GiB pool](../architecture/memory.md#pollux)). A chat there is slower while a video is being made. Expect a reload when switching between video and pollux's other chat models.
+Everyday stays loaded on pollux beside any video model except `minimax-h3-nsfw` and `minimax-h3-singularity` ([90 GiB pool](../architecture/memory.md#pollux)). A chat there is slower while a video is being made. Expect a reload when switching between video and pollux's other chat models.
 
 ## Wan 2.2 {#wan-22}
 
@@ -63,6 +63,14 @@ A video in a reply plays in Binary Star's player rather than the browser's bare 
 - On a computer: previous and next frame (16 a second on Wan 14B, 24 on the others), a double click for full screen, and keys while the player has focus: Space or K play and pause, left and right go a second, comma and period a frame, Home and End, M sound, F full screen, L loop.
 - One video plays at a time, and a video scrolled out of view pauses.
 
+## MiniMax H3 Singularity V3 × 10ErosMax {#singularity}
+
+In an admin chat, choose **+ → Video → Video with sound → MiniMax H3 Singularity V3 × 10ErosMax**. Describe a scene or attach one picture to guide the subject’s appearance. For example, attach a picture of a toy boat and ask “Show the boat from `<Picture 1>` bobbing on a lake, with the sound of small waves.” Ref2VA can move the camera or change the setting from the first frame. To start on the exact picture, use H3 Flash.
+
+This preset accepts up to five seconds at any of the five menu sizes, with stereo sound. It uses the [TurboFusion INT8 checkpoint](../reference/model-credits.md#video-and-music) with the eight-step adapter already included. It shares the H3 encoder and decoders. A [five-second square clip](../knowledge/video-tests.md#singularity) with a reference picture took 2 min 21 s on pollux. Flash remains the faster choice for text alone.
+
+Check the [H3 license](#models-and-licenses) before running `./models/pull.sh video-singularity` on pollux. It verifies the checkpoint’s SHA-256 and downloads about 21 GB if Flash is present. Then run `make gateway`. On an existing installation this adds the option once to the admin video connection if it still has no access grants. Pollux reserves [55 GiB](../architecture/memory.md#pollux) while Singularity is loaded.
+
 ## MiniMax H3 with HMNSFW V3
 
 Choose **+** → **Video** → **Video with sound** → **MiniMax H3 NSFW** and ask for the length explicitly, for example “Make a 30-second video of waves breaking below a lighthouse at sunrise, with the camera still and the sound of surf.” Allow [about 40 minutes for 30 s](../knowledge/video-tests.md#longer-h3-clips). If you leave out the length, the default is 5 s.
@@ -83,7 +91,7 @@ See [video model credits](../reference/model-credits.md#video-and-music) for the
 
 **License.** MiniMax H3's license (the MiniMax H3 Community License) covers use only outside its "Excluded Territories": the United States, the European Union, the United Kingdom and South Korea. In those it grants no right to use the model or what it makes, even privately; MiniMax offers separate licenses.
 
-Check where you are before running `pull.sh video` or `pull.sh video-nsfw`. Organizations making over $20M a year need MiniMax's written permission, and a commercial product must show "MiniMax H3". LTX-2.5 is under the LTX-2.x Community License, which has no such country list (only the usual sanctions clause): free to use, also commercially, for organizations making under $10M a year; larger ones need a paid license from Lightricks.
+Check where you are before running `pull.sh video`, `pull.sh video-nsfw` or `pull.sh video-singularity`. Organizations making over $20M a year need MiniMax's written permission, and a commercial product must show "MiniMax H3". LTX-2.5 is under the LTX-2.x Community License, which has no such country list (only the usual sanctions clause): free to use, also commercially, for organizations making under $10M a year; larger ones need a paid license from Lightricks.
 
 - `minimax-h3`: HyperFlow H3 Flash (VideoRebirthAI), H3 pruned to 14B and distilled to 4 steps, at Q8_0, with H3's own text encoder (Qwen3-VL 32B cut to 50 layers, Q4_K_M from leejet), the Sol video decoder (faster than H3's own) and H3's audio decoder. It makes picture and stereo sound together at 24 fps. Files: `./models/pull.sh video` (~37 GB). It holds about 33 GiB while loaded (the text encoder stays loaded between videos), needs 46 GiB at its peak ([Sharing memory](../architecture/memory.md)), unloads after 15 idle minutes, and has **Load** and **Unload** buttons on the hub.
 - `ltx-2.5`: LTX-2.5 Distilled (Lightricks), 22B distilled to 8 steps, at Q8_0 (unsloth's copy of Lightricks' release), with LTX's own Gemma 4 12B text encoder (its text projection built in; `pull.sh` converts it to Q8_0), the "conv" video decoder (the default one is a diffusion decoder `sd-server` doesn't run) and the audio decoder. It also makes picture and stereo sound together at 24 fps (48 kHz). Files: `./models/pull.sh ltx` (~47 GB down, ~38 GB kept). It needs 44 GiB at its peak, and has the same timeout and hub buttons. It decodes the video a few frames at a time (`--temporal-tiling`), which LTX models cannot do without on pollux (see the [video tests](../knowledge/video-tests.md)), and stays at about 640x352's area (up to 480x480, the Size row's square). It replaced LTX-2.3 on 2026-12-14: as fast, and it follows the prompt more closely.

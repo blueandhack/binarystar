@@ -276,7 +276,7 @@ edit("tools/builtin.py",
                         clips.append(item['url'])
             if clips:
                 video_urls = clips
-        if pick in ('wan-2.2-v2v-animate', 'wan-2.2-v2v-animate-2', 'wan-2.2-i2v-remix-3'):
+        if pick in ('wan-2.2-v2v-animate', 'wan-2.2-v2v-animate-2', 'wan-2.2-i2v-remix-3', 'minimax-h3-singularity'):
             image_urls = uploaded_images({'user_message': message}) or await given_images(image_urls, __metadata__)
 
         videos = await video_generations(
@@ -286,7 +286,10 @@ edit("tools/builtin.py",
      "                model=selected,\n")
 edit("routers/videos.py",
      "            for key, value in params.items():\n",
-     """            if connection['id'] in ('binarystar-wan', 'binarystar-wan-loras'):
+     """            if connection['id'] == 'binarystar-video-nsfw' and model == 'minimax-h3-singularity':
+                if len(images) > 1 or form_data.video or form_data.audio:
+                    raise HTTPException(status_code=400, detail='Use text and at most one reference picture for Singularity.')
+            if connection['id'] in ('binarystar-wan', 'binarystar-wan-loras'):
                 if model in ('wan-2.2-v2v-animate', 'wan-2.2-v2v-animate-2') and len(images) != 1:
                     raise HTTPException(status_code=400, detail='Attach one character image for Wan Animate.')
                 if model == 'wan-2.2-i2v-remix-3' and len(images) != 1:

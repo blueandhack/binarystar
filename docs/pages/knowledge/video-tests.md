@@ -86,6 +86,22 @@ LTX-2.5 followed the prompts more closely: rain falling on a wet street where LT
 
 10 s at 480x480 took 228 s, with other models loaded beside it, so its memory is not known. Peak memory is the rise in `mem_info_gtt_used` over the always-on models; the 0.1–0.4 GiB above the 44.0 measured on 2026-12-14 is within what one reading varies, so `ltx-2.5` keeps 44. A starting picture of another shape is cropped from its middle to the requested shape, then scaled (`fit_keyframe` in `sd-server`'s LTX template; H3's `fit_canvas` does the same).
 
+## Singularity V3 × 10ErosMax Ref2VA {#singularity}
+
+On 2026-12-26, pollux ran [Singularity](../guides/video.md#singularity) and Flash with the same text prompt and seed 42. A red fox trots through snow in a pine forest at golden hour, with a side tracking shot and the sound of footsteps. The reference run also used the first frame from Flash and asked for the fox from `<Picture 1>`.
+
+| Model and input | Time for 5 s at 480x480 | Peak GPU memory above idle |
+| --- | ---: | ---: |
+| Flash Q8_0, text, four steps | 85 s | 46.85 GiB |
+| Singularity INT8, text, eight steps | 135 s | 52.58 GiB |
+| Singularity INT8, text and reference picture, eight steps | 141 s | 54.34 GiB |
+
+Times include engine startup, loading weights and rendering 124 frames at 24 fps with stereo sound. They exclude MP4 conversion. Flash ran while the new checkpoint was downloading, with the embedder and helper resident. Both Singularity runs started with only the three background models loaded. Pollux reserves 55 GiB for Singularity based on the peak during decoding with a reference.
+
+The text-only Singularity clip showed more detail in the fur and stronger backlighting. The fox briefly reached the edge of the frame. Flash kept the fox in frame and finished 50 seconds sooner. With a reference, Singularity retained the darker coat and snow-covered trees from Flash's picture. These observations cover one scene and seed.
+
+The [INT8 ConvRot checkpoint](../reference/model-credits.md#video-and-music) includes TurboFusion. The test used `sd-server` master-1307, Euler, the beta schedule, CFG 1, video shift 12 and audio shift 3, with Flash’s Qwen3-VL encoder and Sol and audio decoders. The gateway sends the picture in `ref_images` and applies no extra adapter.
+
 ## Full H3 with HMNSFW V3
 
 On 2026-12-15, pollux made a 5 s clip of a fox trotting through snow at 480x480, the largest area on the Size row, in 324 s with sound. The full FL2VA Q4_K_M checkpoint ran on `sd-server` with the same encoder and decoders as Flash, Euler, Beta, shift 12, CFG 1, eight steps and seed 42. The engine reported that it applied all 420 HMNSFW V3 tensors at 0.8 and all 624 Turbo tensors at 1.0.

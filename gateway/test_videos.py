@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 import videos
 
@@ -111,6 +111,7 @@ class VideoJobs(unittest.TestCase):
             (None, None, None, 5, 120),
             ("minimax-h3", "640x352", 30, 10, 240),
             ("minimax-h3", "864x480", 30, 5, 120),
+            (videos.SINGULARITY, "480x480", 30, 5, 120),
             ("ltx-2.5", "480x480", 30, 10, 241),
             ("wan-2.2", "480x480", 30, 5, 121),
             (H3, "480x480", None, 5, 120),
@@ -121,6 +122,46 @@ class VideoJobs(unittest.TestCase):
             body = self.requests[-1][1]
             self.assertEqual(body["video_frames"], frames)
             self.assertEqual("lora" in body, model == H3)
+
+    def test_singularity_reference_is_optional_and_never_a_keyframe(self):
+        self.start(model=videos.SINGULARITY, size="864x480")
+        engine, body = self.requests[-1]
+        self.assertEqual(engine, videos.SINGULARITY)
+        self.assertEqual((body["width"], body["height"]), videos.DEFAULT_SIZE)
+        self.assertNotIn("ref_images", body)
+        self.assertNotIn("init_image", body)
+        job = self.start(model=videos.SINGULARITY, input_reference=b"picture",
+                         input_reference_type="image/jpeg", lora=[{"path": "other"}], seconds=30)
+        engine, body = self.requests[-1]
+        self.assertEqual(body["ref_images"], ["data:image/jpeg;base64,cGljdHVyZQ=="])
+        self.assertNotIn("init_image", body)
+        self.assertNotIn("lora", body)
+        self.assertEqual(videos.check(job["id"])[1]["status"], "completed")
+        videos.to_mp4.assert_called_once_with(ANY, [5], silent=False)
+        self.start(model="minimax-h3", input_reference=b"picture")
+        self.assertIn("init_image", self.requests[-1][1])
+        self.assertNotIn("ref_images", self.requests[-1][1])
+
+    def test_singularity_rejects_bad_references_and_extra_adapters(self):
+        for params in ({"input_video": b"video"}, {"input_reference": "url"},
+                       {"input_reference": b""}, {"prompt": "<LoRA:turbo:1>"}):
+            code, _ = videos.create({"prompt": "waves", "model": videos.SINGULARITY, **params})
+            self.assertEqual(code, 400)
+        self.assertFalse(self.requests)
+
+    def test_singularity_is_admin_only_and_keeps_flash_default(self):
+        page = runpy.run_path(str(Path(__file__).with_name("webui-models.py")))
+        self.assertEqual(page["SETTINGS"]["video_generation.default_model"], "binarystar-video:minimax-h3")
+        self.assertEqual(videos.DEFAULT_MODEL, "minimax-h3")
+        self.assertIn(videos.SINGULARITY, page["IMAGE_MODELS"])
+        target, additions = page["VIDEO_ADDITIONS"]["binarystar.singularity_installed"]
+        self.assertEqual(target, "binarystar-video-nsfw")
+        for connection in page["VIDEO_CONNECTIONS"]:
+            config = connection["config"]
+            self.assertEqual(videos.SINGULARITY in config["model_ids"], connection["id"] == target)
+            if connection["id"] == target:
+                self.assertEqual(config["access_grants"], [])
+                self.assertEqual(additions[videos.SINGULARITY], config["model_names"][videos.SINGULARITY])
 
     def test_wan_input_is_required_and_never_silently_dropped(self):
         for model, params in [

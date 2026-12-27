@@ -3,7 +3,7 @@
 
 Open WebUI's video button (+ -> Video) speaks OpenAI's video API: create a job with POST /v1/videos,
 check GET /v1/videos/{id} until it is done, then download GET /v1/videos/{id}/content. pollux's model
-server runs MiniMax H3 Flash, full H3 with HMNSFW V3, LTX-2.5 and Wan 2.2 with sd-server (llm/config/pollux.yaml,
+server runs MiniMax H3 Flash, full H3 with HMNSFW V3, Singularity Ref2VA, LTX-2.5 and Wan 2.2 with sd-server (llm/config/pollux.yaml,
 README "Video"). sd-server has its own job API (/sdcpp/v1/vid_gen) and makes
 AVI with uncompressed sound (silent on Wan). This turns one into the other and makes the AVI an MP4 that browsers
 play, with the sound evened out (H3 makes quiet scenes very quiet and loud ones clip).
@@ -40,8 +40,12 @@ PORT = int(os.environ.get("PORT", "8000"))
 # 640x352, 352x640, 480x480, 576x384, 384x576), the largest 480x480; LTX-2.5 decodes each of them.
 # frames: how many frames a length takes (H3 rounds the count itself; LTX needs 8n+1).
 SMALL_AREA = 480 * 480
+MENU_SIZES = {(640, 352), (352, 640), (480, 480), (576, 384), (384, 576)}
+SINGULARITY = "minimax-h3-singularity"
 MODELS = {
     "minimax-h3": {"max_area": 864 * 480, "frames": lambda s: s * 24},
+    # Ref2VA uses an optional picture as a reference. TurboFusion is baked in.
+    SINGULARITY: {"max_area": SMALL_AREA, "max_seconds": 5, "frames": lambda s: s * 24},
     # Full H3: render at most 5 s at a time, continuing from a frame of the previous clip.
     "minimax-h3-nsfw": {
         "max_area": SMALL_AREA, "max_seconds": 30, "clip_seconds": 5, "frames": lambda s: s * 24,
@@ -61,7 +65,6 @@ FPS = 24
 # checkpoints for text, a first frame and a control video, each with two experts.
 WAN = "wan-2.2"
 TEXT, IMAGE, VIDEO = (f"{WAN}-{mode}" for mode in ("t2v", "i2v", "v2v"))
-WAN_SIZES = {(640, 352), (352, 640), (480, 480), (576, 384), (384, 576)}
 ANIMATE = "wan-2.2-animate"
 ANIMATE2 = "wan-2.2-animate-2"
 ANIMATE_ENGINES = (ANIMATE, ANIMATE2)
@@ -398,6 +401,11 @@ def create(form):
     engine = config.get("engine", model)
     image = form.get("input_reference")
     source = form.get("input_video")
+    if engine == SINGULARITY:
+        if image is not None and not (isinstance(image, bytes) and image):
+            return 400, {"error": {"message": "Attach a PNG or JPEG as the reference picture."}}
+        if "<lora:" in prompt.lower():
+            return 400, {"error": {"message": "Singularity already includes TurboFusion. Remove extra LoRAs."}}
     if engine.startswith(WAN) and "<lora:" in prompt.lower():
         return 400, {"error": {"message": "Choose the adapter in the Video menu."}}
     if source and engine not in (VIDEO, *ANIMATE_ENGINES):
@@ -409,7 +417,7 @@ def create(form):
     if image and engine in (TEXT, VIDEO):
         return 400, {"error": {"message": "This Wan 2.2 model does not take a starting image."}}
     w, h = size_of(form.get("size"), config["max_area"])
-    if engine.startswith(WAN) and (w, h) not in WAN_SIZES:
+    if (engine.startswith(WAN) or engine == SINGULARITY) and (w, h) not in MENU_SIZES:
         w, h = DEFAULT_SIZE
     seconds = seconds_of(form.get("seconds"), (w, h), config.get("max_seconds", MAX_SECONDS))
     frames = None
@@ -435,9 +443,12 @@ def create(form):
             body["video_frames"] += OVERHANG
         if "lora" in config:
             body["lora"] = config["lora"]
-        if isinstance(image, (bytes, bytearray)) and image:     # a starting picture: image to video
-            body["init_image"] = f"data:{form.get('input_reference_type') or 'image/png'};base64," + \
-                base64.b64encode(image).decode()
+        if isinstance(image, (bytes, bytearray)) and image:
+            picture = f"data:{form.get('input_reference_type') or 'image/png'};base64," + base64.b64encode(image).decode()
+            if engine == SINGULARITY:
+                body["ref_images"] = [picture]
+            else:
+                body["init_image"] = picture
         job = sd(engine, "/sdcpp/v1/vid_gen", body, timeout=300)  # waits while llama-swap loads the model
         job_id = job["id"]
     vid = "video_" + job_id.removeprefix("job_")

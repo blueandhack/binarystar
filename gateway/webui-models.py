@@ -33,7 +33,7 @@ SETTINGS below is applied once, the first time this runs, and again only after S
 goes up; a change made later in the admin page stays until then.
 """
 import base64, json, os, pathlib, re, subprocess, sys, urllib.request
-from videos import WAN, VIDEO, IMAGE, TEXT, ANIMATE_ENGINES, ANIMATE_PICK, ANIMATE2_PICK, REMIX, WAN_ADMIN
+from videos import SINGULARITY, WAN, VIDEO, IMAGE, TEXT, ANIMATE_ENGINES, ANIMATE_PICK, ANIMATE2_PICK, REMIX, WAN_ADMIN
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 ICONS = REPO / "gateway" / "open-webui" / "brand" / "model-icons"
@@ -249,7 +249,7 @@ COMFYUI = REPO / "gateway" / "comfyui"
 COMFYUI_NODES = [{"type": "prompt", "key": "prompt", "node_ids": ["5"]},
                  {"type": "seed", "key": "noise_seed", "node_ids": ["8"]}]
 IMAGE_MODELS = {"qwen-image-edit", "qwen-rapid-sfw", "qwen-rapid-nsfw", "z-image-turbo", "qwen-image-2.1", "qwen-image-2.1-nsfw", "ideogram-4.6", "chroma-uncanny", "minimax-h3", "minimax-h3-nsfw", "ltx-2.5",
-                WAN, VIDEO, IMAGE, TEXT, *ANIMATE_ENGINES, REMIX, "ace-music"}    # Media engines stay out of the chat model list.
+                SINGULARITY, WAN, VIDEO, IMAGE, TEXT, *ANIMATE_ENGINES, REMIX, "ace-music"}    # Media engines stay out of the chat model list.
 IMAGE_CONNECTIONS = [
     # The Image menu (+ -> Image) lists these in this order, under their names as headings (Everyday,
     # Photo looks, Older, Adults only), each model by its model_names entry (patch.py; else its id).
@@ -355,7 +355,8 @@ IMAGE_CONNECTIONS = [
 # (gateway/videos.py), which speaks OpenAI's video API and turns sd-server's AVI into MP4. 5 s at 640x352
 # by default (H3 Flash about 2.5 min, LTX about 100 s); a chat can ask for up to 10 s, or with Flash 5 s at up to
 # 864x480. + -> Video's Size row (brand/image-size.js) picks the shape: square, 3:2, 2:3, 16:9 or 9:16.
-# Access grants cover a whole connection. Keep full H3 with HMNSFW V3 on its own, admins only.
+# Access grants cover a whole connection. Keep the two adult H3 choices together, admins only.
+SINGULARITY_NAME = "MiniMax H3 Singularity V3 × 10ErosMax (Ref2VA, up to 5 s)"
 VIDEO_CONNECTIONS = [
     {"id": "binarystar-video", "name": "Video", "type": "openai",
      "url": "http://videos:8000/v1", "key": "",
@@ -366,8 +367,9 @@ VIDEO_CONNECTIONS = [
                 "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}},
     {"id": "binarystar-video-nsfw", "name": "Adults only", "type": "openai",
      "url": "http://videos:8000/v1", "key": "",
-     "config": {"enable": True, "model_ids": ["minimax-h3-nsfw"], "auth_type": "none",
-                "model_names": {"minimax-h3-nsfw": "MiniMax H3 NSFW (HMNSFW V3, up to 30 s)"},
+     "config": {"enable": True, "model_ids": ["minimax-h3-nsfw", SINGULARITY], "auth_type": "none",
+                "model_names": {"minimax-h3-nsfw": "MiniMax H3 NSFW (HMNSFW V3, up to 30 s)",
+                                SINGULARITY: SINGULARITY_NAME},
                 "size": "640x352", "seconds": 5, "access_grants": []}},
     {"id": "binarystar-wan", "name": "Wan 2.2 · silent", "type": "openai",
      "url": "http://videos:8000/v1", "key": "",
@@ -381,9 +383,10 @@ VIDEO_CONNECTIONS = [
      "config": {"enable": True, "model_ids": list(WAN_ADMIN), "auth_type": "none",
                 "model_names": WAN_ADMIN, "size": "640x352", "seconds": 5, "access_grants": []}},
 ]
-WAN_ADDITIONS = {
-    "binarystar.animate_installed": {ANIMATE_PICK: WAN_ADMIN[ANIMATE_PICK]},
-    "binarystar.animate2_remix_installed": {key: WAN_ADMIN[key] for key in (ANIMATE2_PICK, REMIX)},
+VIDEO_ADDITIONS = {
+    "binarystar.animate_installed": ("binarystar-wan-loras", {ANIMATE_PICK: WAN_ADMIN[ANIMATE_PICK]}),
+    "binarystar.animate2_remix_installed": ("binarystar-wan-loras", {key: WAN_ADMIN[key] for key in (ANIMATE2_PICK, REMIX)}),
+    "binarystar.singularity_installed": ("binarystar-video-nsfw", {SINGULARITY: SINGULARITY_NAME}),
 }
 # Blind comparison: a router model that answers each turn with a random model from ROUTES and hides which
 # one until you rate the answer. Rate with the thumbs; Admin -> Evaluations ranks the models from the
@@ -623,15 +626,15 @@ async def main():
             settings["videos.connections"] = videos + [
                 c for c in req["video_connections"] if c["id"].startswith("binarystar-wan") and c["id"] not in existing]
         settings["binarystar.wan_installed"] = True
-    # Only extend the original admin-only connection. Respect deleted picks,
+    # Only extend the original admin-only connections. Respect deleted picks,
     # custom labels, missing connections and existing grants on upgrades.
-    for flag, additions in req["wan_additions"].items():
+    for flag, (target, additions) in req["video_additions"].items():
         if await Config.get(flag):
             continue
         if not upgrade:
             videos = settings.get("videos.connections") or await Config.get("videos.connections") or []
             for connection in videos:
-                if connection["id"] != "binarystar-wan-loras":
+                if connection["id"] != target:
                     continue
                 config = connection["config"]
                 if config.get("access_grants") or not config.get("model_ids"):
@@ -808,7 +811,7 @@ def main():
                                      "settings": SETTINGS, "settings_version": SETTINGS_VERSION, "menu_version": MENU_VERSION,
                                      "lab_tools": LAB_TOOLS, "image_connections": IMAGE_CONNECTIONS,
                                      "video_connections": VIDEO_CONNECTIONS,
-                                     "wan_additions": WAN_ADDITIONS,
+                                     "video_additions": VIDEO_ADDITIONS,
                                      "arena": arena, "actions": ACTIONS, "terminal": TERMINAL,
                                      "assistant": {**ASSISTANT, "icon": icon("castor"), "builtin_off": ASSISTANT_BUILTIN_OFF},
                                      "assistant_tools": ASSISTANT_TOOLS,

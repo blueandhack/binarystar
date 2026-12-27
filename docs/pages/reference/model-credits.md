@@ -61,6 +61,7 @@ See [image generation and editing](../guides/images.md) for the controls, adapte
 | --- | --- |
 | `minimax-h3` | [MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) · [VideoRebirthAI’s HyperFlow H3 Flash](https://huggingface.co/VideoRebirthAI/hyperflow-h3-flash) · [Comfy-Org’s decoders](https://huggingface.co/Comfy-Org/MiniMax-H3) |
 | `minimax-h3-nsfw` | [leejet’s full H3 GGUF](https://huggingface.co/leejet/MiniMax-H3-GGUF) with [Sentinel7’s adapter](https://huggingface.co/Sentinel7/h3) |
+| `minimax-h3-singularity` | [Singularity V3 × 10ErosMax Ref2VA, TurboFusion INT8](https://huggingface.co/OliviaRossi/Minimax-H3-SingularityV3-x-10ErosMax-Ref2VA) · [Singularity V3](https://huggingface.co/DataifyResearch/Minimax-h3_Singularity_V3) · [10Eros-Max](https://huggingface.co/TenStrip/10Eros-Max) · [Turbo Fusion](https://huggingface.co/lightx2v/Minimax-H3-Turbo-Fusion) |
 | `ltx-2.5` | [Lightricks’ LTX-2.5](https://huggingface.co/Lightricks/LTX-2.5) · [Unsloth’s distilled GGUF](https://huggingface.co/unsloth/LTX-2.5-GGUF) |
 | `wan-2.2` | [Wan TI2V 5B](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B) · [QuantStack GGUF and VAE](https://huggingface.co/QuantStack/Wan2.2-TI2V-5B-GGUF) · [UMT5 encoder](https://huggingface.co/city96/umt5-xxl-encoder-gguf) |
 | `wan-2.2-v2v` | [Wan 2.2 VACE-Fun A14B](https://huggingface.co/alibaba-pai/Wan2.2-VACE-Fun-A14B) · [QuantStack GGUF](https://huggingface.co/QuantStack/Wan2.2-VACE-Fun-A14B-GGUF) |

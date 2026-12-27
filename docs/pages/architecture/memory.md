@@ -50,7 +50,7 @@ Measured on 2026-12-11 unless dated otherwise: `qwen4-35b-a3b-pollux` 44 (with i
 
 ## Which models fit together
 
-On pollux, Everyday (44) fits beside any one image, music or video model except `minimax-h3-nsfw` (55): MiniMax H3 makes 90 GiB and LTX-2.5 88, both [tested while chatting](../knowledge/decisions.md#everyday-beside-a-video-on-pollux). It also fits with Z-Image and UnCanny or Ideogram, or both of the last two (88). Everyday (code) (43) fits with the same models, and beside Everyday (87). The other Qwen4s (54) fit beside any one image model, or Z-Image and either UnCanny or Ideogram (90). With gpt-oss, choose one of those three smaller image models.
+On pollux, Everyday (44) fits beside any one image, music or video model except `minimax-h3-nsfw` and [Singularity](../knowledge/video-tests.md#singularity) (55 each). MiniMax H3 Flash makes 90 GiB and LTX-2.5 88, both [tested while chatting](../knowledge/decisions.md#everyday-beside-a-video-on-pollux). It also fits with Z-Image and UnCanny or Ideogram, or both of the last two (88). Everyday (code) (43) fits with the same models, and beside Everyday (87). The other Qwen4s (54) fit beside any one image model, or Z-Image and either UnCanny or Ideogram (90). With gpt-oss, choose one of those three smaller image models.
 
 The router prefers the idle combination with the lowest total `evict_cost`, breaking ties by unloading fewer models. Images and the secondary Qwen4 variants cost 1, gpt-oss and Flash-Next cost 2, and Everyday costs 3. Video costs 5 because a job can look idle between checks by `gateway/videos.py`. **Wait for a video to finish before unloading its model or starting a job that needs its memory.**
 

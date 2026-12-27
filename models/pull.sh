@@ -14,6 +14,7 @@
 #   ./models/pull.sh references  # the chat page's References sheet again (models/references)
 #   ./models/pull.sh video       # MiniMax H3, video with sound (~37GB; see its license, README "Video")
 #   ./models/pull.sh video-nsfw  # full MiniMax H3 with HMNSFW V3, admins only (~22GB extra; same H3 license)
+#   ./models/pull.sh video-singularity # H3 Singularity V3 × 10ErosMax Ref2VA, admins only (~21GB extra, same license)
 #   ./models/pull.sh ltx         # LTX-2.5, the second video model, also with sound (~47GB down, ~38GB kept)
 #   ./models/pull.sh wan         # Wan 2.2 TI2V 5B, silent video from text or a starting picture (~13GB)
 #   ./models/pull.sh wan-v2v     # Wan 2.2 VACE-Fun A14B, video to video
@@ -345,6 +346,15 @@ h3_shared() { get leejet/MiniMax-H3-GGUF 'qwen3vl_32b_minimax_h3-Q4_K_M.gguf'
 video()     { get VideoRebirthAI/hyperflow-h3-flash 'fl2va_gguf/minimax_h3_fl2va_hyperflow_flash_14b-Q8_0.gguf'
               h3_shared; }
 
+# The eight-step TurboFusion adapter is already part of these Ref2VA weights.
+video_singularity() {
+  local repo=OliviaRossi/Minimax-H3-SingularityV3-x-10ErosMax-Ref2VA
+  local file=Minimax-h3_SingularityV3_x_10ErosMaxRaw_ref2va_TurboFusion8s_pruned_int8_convrot.safetensors
+  get "$repo" "$file" b1ffe8934a645a78b09271f6082681fd0544c2c7
+  echo "2299f7312f8e639581881c02a4579d3a1270f1540dacb264a4a39dd2e33f7d0e  $dir/$repo/$file" | sha256sum -c -
+  h3_shared
+}
+
 # HMNSFW V3 targets full H3's fused attention weights. Flash has split, low-rank projections.
 # sd-server looks in a single LoRA directory and rejects symlinks outside it. Hard-link just these two.
 video_nsfw() {
@@ -491,6 +501,7 @@ case "${1:-}" in
   references) img_references ;;
   video)   video ;;
   video-nsfw) video_nsfw ;;
+  video-singularity) video_singularity ;;
   ltx)     ltx ;;
   wan)     wan ;;
   wan-v2v) wan_v2v ;;
