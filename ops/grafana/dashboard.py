@@ -455,7 +455,7 @@ for i, b in enumerate(BOXES):
     P.append(ts(f"{b}: where the memory goes", (8 * i, y, 8, 8), targets(*((B(q, b), n) for n, q, _ in MEMORY)), "bytes",
                 "GPU and programs share the box's 128 GB. File cache is given back when something needs it, except the weights "
                 "Halogen locks there.", stack=True,
-                defaults={"min": 0, "decimals": 0, "custom": {"lineWidth": 0, "fillOpacity": 75, "showPoints": "never", "stacking": {"mode": "normal"}}},
+                defaults={"min": 0, "max": 128 * GiB, "decimals": 0, "custom": {"lineWidth": 0, "fillOpacity": 75, "showPoints": "never", "stacking": {"mode": "normal"}}},
                 overrides=[ovr(n, color={"mode": "fixed", "fixedColor": c}) for n, _, c in MEMORY]))
 P.append(ts("Memory left, and swap used", (16, y, 8, 8),
             targets((box("node_memory_MemAvailable_bytes"), "{{box}} left"),

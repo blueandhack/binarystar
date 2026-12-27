@@ -1196,6 +1196,7 @@
       }
      },
      "min": 0,
+     "max": 137438953472,
      "decimals": 0
     },
     "overrides": [
@@ -1321,6 +1322,7 @@
       }
      },
      "min": 0,
+     "max": 137438953472,
      "decimals": 0
     },
     "overrides": [
