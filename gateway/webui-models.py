@@ -51,19 +51,21 @@ HIDDEN = {"qwen3-embedding-0.6b", "qwen3-reranker-0.6b", "qwen3.5-4b"}
 # show any of them again under Admin -> Settings -> Models; apps reach all of them through the API.
 MORE = {"qwen4-35b-a3b-pollux", "qwen4-35b-code-pollux", "qwen4-35b-pollux", "qwen4-35b-pi", "qwen4-35b-pi-uncensored", "qwen4-35b-pi-pollux",
         "qwen4-35b-pi-uncensored-pollux", "qwen3.8-flash-next-1m", "minimax-m2.5", "cluster"}
+# Chat models only admins see and can use: no access grants, on every run.
+ADMIN_ONLY = {"nemochonk-nano-95b-uncensored"}
 # MORE is applied when MENU_VERSION goes up (and to a model seen for the first time); in between, a model
 # shown or hidden in the admin page stays so.
 MENU_VERSION = 1
 # The menu's filter (the "All" button at the top of the model list) offers these tags.
 TAGS = {"qwen4-35b-a3b": "Everyday", "qwen4-35b-code": "Everyday", "qwen4-35b-thinkingcap": "Everyday", "qwen3.8-flash-next": "Everyday", "nemochonk-nano-95b": "Everyday", "gpt-oss-120b": "Everyday",
         "qwen4-35b-a3b-pollux": "Everyday", "qwen4-35b-code-pollux": "Everyday", "qwen3.8-flash-next-1m": "Everyday", "cluster": "Everyday",
-        "qwen4-35b": "No refusals", "qwen3.8-flash-next-uncensored": "No refusals", "qwen4-35b-pollux": "No refusals",
+        "qwen4-35b": "No refusals", "qwen3.8-flash-next-uncensored": "No refusals", "nemochonk-nano-95b-uncensored": "No refusals", "qwen4-35b-pollux": "No refusals",
         "qwen4-35b-cyber": "Specialists", "qwen4-35b-pi": "Specialists", "qwen4-35b-pi-uncensored": "Specialists",
         "qwen4-35b-pi-pollux": "Specialists", "qwen4-35b-pi-uncensored-pollux": "Specialists", "minimax-m2.5": "Specialists"}
 # The chat menu's order: the usual first choice first. The hub lists models in the same order (hub/page/hub.js, ORDER),
 # with the image models (IMAGE_MODELS) before the hidden ones.
 ORDER = ["qwen4-35b-a3b", "assistant", "qwen4-35b-code", "qwen4-35b-thinkingcap", "qwen3.8-flash-next", "nemochonk-nano-95b", "gpt-oss-120b", "qwen4-35b", "qwen3.8-flash-next-uncensored",
-         "qwen4-35b-cyber", "arena",
+         "nemochonk-nano-95b-uncensored", "qwen4-35b-cyber", "arena",
          "qwen4-35b-a3b-pollux", "qwen4-35b-code-pollux", "qwen4-35b-pollux", "qwen4-35b-pi", "qwen4-35b-pi-uncensored", "qwen4-35b-pi-pollux",
          "qwen4-35b-pi-uncensored-pollux", "qwen3.8-flash-next-1m", "minimax-m2.5", "cluster",
          "qwen3-embedding-0.6b", "qwen3-reranker-0.6b", "qwen3.5-4b"]
@@ -517,12 +519,13 @@ async def main():
         if m.get("compact_at"):
             params["compact_token_threshold"] = m["compact_at"]
         form = ModelForm(id=m["id"], base_model_id=None, name=m["name"], meta=meta, params=params,
-                         access_grants=[{"principal_type": "user", "principal_id": "*", "permission": "read"}])
+                         access_grants=[] if m["admin_only"] else
+                         [{"principal_type": "user", "principal_id": "*", "permission": "read"}])
         if current:
             await Models.update_model_by_id(m["id"], form, user_id=owner.id)
         else:
             await Models.insert_new_model(form, owner.id)
-        notes = (["reads images"] * m["vision"] + ["hidden from chat"] * bool(m.get("hidden"))
+        notes = (["reads images"] * m["vision"] + ["hidden from chat"] * bool(m.get("hidden")) + ["admins only"] * m["admin_only"]
                  + ["not in the menu"] * bool(m.get("more") and meta.get("hidden"))
                  + ["lab tools"] * (lab_tool in (meta.get("toolIds") or [])))
         print(f"  {m['id']:<22} {m['name']}{'  (' + ', '.join(notes) + ')' if notes else ''}")
@@ -795,6 +798,7 @@ def main():
         m["icon"] = icon(m["box"])
         m["hidden"] = m["id"] in HIDDEN
         m["more"] = m["id"] in MORE
+        m["admin_only"] = m["id"] in ADMIN_ONLY
         m["tags"] = [TAGS[m["id"]]] if m["id"] in TAGS else []
         m["vision"] = bool(m.get("vision"))
         ctx = m.get("ctx") or CONTEXT.get(m["id"])

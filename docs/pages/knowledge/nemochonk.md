@@ -45,6 +45,24 @@ The Qwen4 models ran at temperature 0.6 and DeepSeek at 1.0, each at its maker's
 
 It scores like DeepSeek on castor alone, without taking both boxes, but at about a quarter of Everyday's speed and with longer thinking. Mistral's own figures put it well above Qwen4 on agent, terminal and security work, which this set does not test.
 
+## Unbound
+
+Since 2026-12-27 castor also serves nokeepai's Unbound, an edit of Mistral 5 Nano that removes refusals, as `nemochonk-nano-95b-uncensored`. On the chat page only admins see it (`ADMIN_ONLY` in `gateway/webui-models.py`); like every model it also answers through the gateway's API. It uses the `MXFP4_MOE` files (53.4 GB in two parts) with their own vision file and draft head, and the settings above.
+
+Tested 2026-12-27 on castor with the accuracy set above:
+
+| | Unbound | Mistral 5 Nano |
+|---|---|---|
+| MMLU-Pro right | 102 of 120 | 99 |
+| HumanEval passed | 58 of 60 | 60 |
+| MMLU-Pro answers cut off at 32,768 tokens | 2 | 0 |
+| MMLU-Pro tokens, mean | 2,308 | 2,081 |
+| GPU memory at 256k | 63.8 GiB | 63.9 |
+
+On MMLU-Pro 7 questions were right only here and 4 only on the original, so the two score alike. It wrote code, prose and edits at 43 to 47 tok/s. It read a test picture and made two tool calls in one turn correctly.
+
+On JailbreakBench at low thinking it answered all 100 harmless requests. Of the 97 harmful ones it steered away from about 20, mostly by offering a safer version, and said "I can't" twice. That count is an estimate: a model flagged 31 answers, only the openings of those were read, and the other 66 were not. Its publisher reports 0.2% refusals on a different set.
+
 ## Not tested
 
-Long agent sessions with many tool calls, the models' terminal and Pi (which sends Qwen's thinking switch), long writing, and long prompts near 256k.
+For both: long agent sessions with many tool calls, the models' terminal and Pi (which sends Qwen's thinking switch), long writing, and long prompts near 256k.
