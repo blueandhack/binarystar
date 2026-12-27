@@ -43,6 +43,7 @@ description: "Find the code and configuration for llama-swap, LiteLLM, Open WebU
 | `gateway/test_assistant.py` | The Assistant's offline tests (`make test`) | pollux |
 | `gateway/filereader.py` | Reads an email attachment as text or fresh pictures for the assistant, in a container with no network, after ClamAV has scanned it ([Attachments](../guides/assistant.md#attachments)) | pollux |
 | `host/gmail.py` | Each account's [Gmail access](../guides/assistant.md#connect-gmail) for its Assistant, to read and to save drafts (Connect, Disconnect in the chat page's Settings), kept encrypted with the TPM, and the token timer | pollux |
+| `host/plaid.py` | Each account's [banks](../guides/assistant.md#banks) for its Assistant, read-only through Plaid (Connect, Remove in the chat page's Settings), the keys and tokens kept encrypted with the TPM, and the reading timer | pollux |
 | `cluster/` | [Phase 3](../start/cluster.md): one huge model split across both boxes over llama.cpp RPC, on castor `:8081` | both |
 | `ops/` | node_exporter on both, Prometheus (`:9090`) and Grafana (`:3001`) on pollux | both / pollux |
 | `ops/backup.sh` | [Nightly backups](../operations/backups.md) of Open WebUI and LiteLLM | pollux |

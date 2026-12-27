@@ -9,6 +9,7 @@ import contextvars, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
+from .bank import bank_on, ov_bank
 from .calendar import events_between
 from .cases import CASES
 from .core import WATCHER, account
@@ -168,6 +169,7 @@ def overview_route(r):
     mail, cal = mail_on(), mail_on() and calendar_on()
     parts = {"reminders": ov_reminders, "packages": lambda: ov_packages() if mail else None,
              "money": lambda: ov_money() if mail else None, "watcher": ov_watcher,
+             "bank": lambda: ov_bank() if bank_on() else None,
              "cases": lambda: ov_cases() if mail else None, "prices": ov_prices,
              "weather": lambda: ov_cached("weather", ov_weather, fresh),
              "events": lambda: ov_cached("events", ov_events, fresh) if cal else None,

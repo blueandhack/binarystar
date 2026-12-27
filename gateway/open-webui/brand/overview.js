@@ -199,12 +199,25 @@
       T('How are the prices I watch?', '我关注的价格怎么样了？', '我關注的價格怎麼樣了？'));
   }
 
+  // What the connected banks say was spent this month (host/plaid.py), beside last month's to the same day
+  function bankLines() {
+    const b = data.bank;
+    if (!b) return err('bank');
+    const sum = xs => xs.length ? xs.map(x => esc(money(x.amount, x.currency, true))).join(' + ') : esc(money(0, 'USD', true));
+    let h = b.test ? `<p class="bov-err">${esc(T('Test data: Plaid\'s made-up banks, not your money.', '测试数据：Plaid 的虚拟银行，不是你的钱。', '測試資料：Plaid 的虛擬銀行，不是你的錢。'))}</p>` : '';
+    h += `<div class="bov-big"><strong>${sum(b.month)}</strong><span>${esc(T('spent this month', '本月支出', '本月支出'))}<br>` +
+      `${sum(b.before)} ${esc(T('by this day last month', '上月同期', '上月同期'))}</span></div>`;
+    if (b.problems.length) h += `<p class="bov-err">${esc(T('Not up to date: ', '未能更新：', '未能更新：') + b.problems.join(', ') + T('. See Settings → Preferences.', '。请看 设置 → 偏好。', '。請看 設定 → 偏好。'))}</p>`;
+    else if (b.reading) h += `<p class="bov-empty">${esc(T('Older transactions are still arriving.', '较早的交易仍在读取。', '較早的交易仍在讀取。'))}</p>`;
+    return h;
+  }
+
   function moneyPart() {
-    if (!data.mail) return part(T('Money', '钱', '錢'), '', noMail);
+    if (!data.mail) return part(T('Money', '钱', '錢'), '', bankLines() + noMail);
     const m = data.money || { rows: [], month: [] };
-    let h = '';
+    let h = bankLines();
     if (m.month.length) h += `<div class="bov-big"><strong>${m.month.map(x => esc(money(x.amount, x.currency, true))).join(' + ')}</strong>` +
-      `<span>${esc(T(`a month, ${m.running} subscriptions`, `每月，${m.running} 个订阅`, `每月，${m.running} 個訂閱`))}</span></div>`;
+      `<span>${esc(T(`a month on average, ${m.running} subscriptions found in your mail`, `月均，邮件中找到的 ${m.running} 个订阅`, `月均，郵件中找到的 ${m.running} 個訂閱`))}</span></div>`;
     const label = { trial: T('Trial ends', '试用到期', '試用到期'), renewal: T('Renews', '续费', '續費'), price: T('Price up', '涨价', '漲價'),
       bill: T('Bill due', '账单到期', '帳單到期'), ends: T('Ends', '结束', '結束') };
     h += `<h3${m.month.length ? '' : ' style="margin-top:0"'}>${esc(T('Next 14 days', '未来 14 天', '未來 14 天'))}</h3>`;

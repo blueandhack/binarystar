@@ -38,6 +38,8 @@
     weather: ['Weather', '天气', '天氣'], weather_home: ['Home for the weather', '天气的家', '天氣的家'],
     trips: ['Trips', '行程', '行程'], drive_time: ['Drive time', '车程', '車程'], show_map: ['Map', '地图', '地圖'],
     money_ahead: ['Money ahead', '即将到来的支出', '即將到來的支出'], subscriptions: ['Subscriptions', '订阅', '訂閱'],
+    bank_balances: ['Bank balances', '银行余额', '銀行餘額'], bank_spending: ['Spending', '支出', '支出'],
+    bank_transactions: ['Transactions', '交易记录', '交易紀錄'], bank_recurring: ['Repeating charges', '定期扣款', '定期扣款'],
     money_dismiss: ['Dismiss a payment', '忽略付款', '忽略付款'], person: ['Person', '联系人', '聯絡人'],
     waiting_on_others: ['Waiting on others', '等别人回复', '等別人回覆'], packages: ['Packages', '包裹', '包裹'],
     package_dismiss: ['Dismiss a package', '忽略包裹', '忽略包裹'], cases: ['Cases', '事项', '事項'],

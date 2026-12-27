@@ -41,6 +41,9 @@
  font:600 10.5px/1.4 var(--font-mono,monospace);letter-spacing:.09em;text-transform:uppercase}
 #bstar-push .bp-test:hover:not(:disabled){background:var(--app-fg);color:var(--app-bg)}
 #bstar-push .bp-gm{display:grid;gap:6px;margin-top:10px}
+#bstar-push .bp-bk-list{display:grid;gap:4px}
+#bstar-push .bp-bk .bp-label{flex:1;min-width:0;overflow-wrap:anywhere}
+#bstar-push .bp-bk-bad,#bstar-push p.bp-bk-why.bp-bad{color:var(--bstar-red)}
 #bstar-push p.bp-gm-why.bp-bad,#bstar-push p.bp-home-why.bp-bad{color:var(--bstar-red)}
 #bstar-push .bp-home-in{flex:1;min-width:0;padding:4px 8px;border:1px solid var(--app-fg);background:transparent;color:inherit;font:12px/1.4 inherit}
 #bstar-push .bp-home-list{display:grid;border:1px solid var(--app-fg);margin-top:-2px}
@@ -63,6 +66,7 @@
   let home = null;      // this account's home: {home, units, said} or {failed}
   let homeBusy = false, homeSaid = '', homeBad = false;
   let picks = [], pickAt = -1, pickTimer = 0, pickAsked = '';   // address suggestions under the Home field
+  let bk = null, bkBusy = false, bkSaid = '', bkSure = '', bkSureAt = 0;   // this account's banks; the one Remove was tapped for once
   let gmBusy = false, gmSure = 0;   // gmSure: when Disconnect was tapped once (a second tap within 6 s does it)
 
   async function api(path, body) {
@@ -84,6 +88,70 @@
     const kind = /iPad/.test(ua) || (IOS && !/iPhone/.test(ua)) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android'
       : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'Linux';
     return kind + (STANDALONE ? ' app' : ' browser');
+  }
+  async function loadBanks() {
+    try {
+      const r = await fetch('/api/binarystar/banks', { credentials: 'same-origin', cache: 'no-store' });
+      bk = r.ok ? await r.json() : { failed: 'HTTP ' + r.status };
+    } catch (e) { bk = { failed: e.message }; }
+  }
+  // Connect and Sign in again open Plaid's page (gateway/open-webui/banks.py), which comes back to /bank-callback;
+  // Remove (tap twice) deletes the bank at Plaid and on pollux.
+  async function bank(want, id = '') {
+    if (bkBusy) return;
+    if (want === 'disconnect' && !(bkSure === id && Date.now() - bkSureAt < 6000)) { bkSure = id; bkSureAt = Date.now(); drawBanks(); setTimeout(drawBanks, 6100); return; }
+    bkBusy = true; bkSaid = ''; bkSure = ''; drawBanks();
+    try {
+      const r = await fetch('/api/binarystar/banks/' + want, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bank: id }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'HTTP ' + r.status);
+      if (j.url) { location.assign(j.url); return; }
+      await loadBanks();
+    } catch (e) { bkSaid = COULD_NOT() + e.message; }
+    bkBusy = false; drawBanks();
+  }
+  function banksText() {
+    if (!bk) return '';
+    if (bk.failed) return T('Can\'t reach the chat page\'s bank settings: ', '连不上聊天页的银行设置：', '連不上聊天頁的銀行設定：') + bk.failed;
+    if (!bk.client) return T('Not set up on pollux yet: an admin runs make plaid-client once.', 'pollux 上还没设置：需要管理员运行一次 make plaid-client。', 'pollux 上還沒設定：需要管理員執行一次 make plaid-client。');
+    const what = T('Your Assistant sees balances and transactions, and can\'t move money. You sign in on Plaid\'s or the bank\'s page.',
+      '你的助理能看到余额和交易，但不能动用资金。登录在 Plaid 或银行的页面上进行。', '你的助理能看到餘額和交易，但不能動用資金。登入在 Plaid 或銀行的頁面上進行。');
+    if (bk.test) return T('Test mode: only Plaid\'s made-up banks (user_good, pass_good). Never type a real bank password now. ',
+      '测试模式：只有 Plaid 的虚拟银行（user_good、pass_good）。现在不要输入真实的银行密码。', '測試模式：只有 Plaid 的虛擬銀行（user_good、pass_good）。現在不要輸入真實的銀行密碼。') + what;
+    return what + ' ' + T(`${bk.made} of ${bk.limit} connections used by everyone here; removing a bank doesn't give one back.`,
+      `这里所有人共用 ${bk.limit} 个连接，已用 ${bk.made} 个；移除银行不会退还。`, `這裡所有人共用 ${bk.limit} 個連結，已用 ${bk.made} 個；移除銀行不會退還。`);
+  }
+  function drawBanks() {
+    const box = document.getElementById('bstar-push');
+    if (!box) return;
+    const why = box.querySelector('.bp-bk-why');
+    why.textContent = banksText();
+    why.classList.toggle('bp-bad', !!(bk && bk.failed));
+    const list = box.querySelector('.bp-bk-list');
+    list.replaceChildren(...((bk && bk.banks) || []).map(b => {
+      const row = document.createElement('div'), name = document.createElement('span');
+      row.className = 'bp-row bp-bk';
+      name.className = 'bp-label' + (b.error ? ' bp-bk-bad' : '');
+      name.textContent = b.name + ' · ' + (b.repair ? T('sign in again', '需要重新登录', '需要重新登入') : b.error || T(`${b.accounts} account${b.accounts === 1 ? '' : 's'}`, `${b.accounts} 个账户`, `${b.accounts} 個帳戶`));
+      row.append(name);
+      const button = (text, want) => {
+        const x = document.createElement('button');
+        x.type = 'button'; x.className = 'bp-test'; x.textContent = text; x.disabled = bkBusy;
+        x.addEventListener('click', () => bank(want, b.id));
+        row.append(x);
+      };
+      if (b.repair) button(T('Sign in', '登录', '登入'), 'repair');
+      button(bkSure === b.id && Date.now() - bkSureAt < 6000 ? T('Tap again to remove', '再点一次移除', '再點一次移除') : T('Remove', '移除', '移除'), 'disconnect');
+      return row;
+    }));
+    const add = box.querySelector('.bp-bk-btn');
+    add.hidden = !(bk && bk.client);
+    add.disabled = bkBusy || !!(bk && bk.limit && bk.made >= bk.limit);
+    const s = box.querySelector('.bp-bk-said');
+    s.textContent = bkBusy ? T('Working…', '处理中…', '處理中…') : bkSaid;
+    s.hidden = !s.textContent;
+    s.classList.toggle('bp-bad', !bkBusy);
   }
   async function loadGmail() {
     try {
@@ -220,7 +288,7 @@
 
   async function load() {
     const hm = loadHome();
-    const g = loadGmail();
+    const g = Promise.all([loadGmail(), loadBanks()]);
     try { state = await api(''); } catch (e) { state = { error: e.message }; }
     sub = null; old = null; on = false;
     if (CAN && state.key) {
@@ -321,6 +389,9 @@
       `<div class="bp-gm"><div class="bp-row"><span class="bp-label">${T('Gmail, Calendar and Drive for your Assistant', '给助理用的 Gmail、日历和云端硬盘', '給助理用的 Gmail、日曆和雲端硬碟')}</span></div>` +
       '<p class="bp-gm-why"></p><div class="bp-row" style="justify-content:flex-start"><button type="button" class="bp-test bp-gm-btn"></button>' +
       '<button type="button" class="bp-test bp-gm-off"></button></div></div>' +
+      `<div class="bp-gm"><div class="bp-row"><span class="bp-label">${T('Banks for your Assistant', '给助理用的银行', '給助理用的銀行')}</span></div>` +
+      `<p class="bp-bk-why"></p><div class="bp-bk-list"></div><button type="button" class="bp-test bp-bk-btn">${T('Connect a bank', '连接银行', '連結銀行')}</button>` +
+      '<p class="bp-said bp-bk-said" role="status"></p></div>' +
       `<div class="bp-gm"><div class="bp-row"><span class="bp-label" id="bp-home-l">${T('Home, for weather, trips and time to leave', '住址（天气、旅行和出发提醒用）', '住址（天氣、旅行和出發提醒用）')}</span></div>` +
       '<p class="bp-home-why"></p><div class="bp-row" style="justify-content:flex-start">' +
       `<input class="bp-home-in" type="text" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="bp-home-list" aria-labelledby="bp-home-l" maxlength="200" placeholder="${T('Town, ZIP code or address', '城市、邮编或地址', '城市、郵遞區號或地址')}">` +
@@ -329,6 +400,7 @@
       '<div class="bp-home-list" id="bp-home-list" role="listbox" hidden></div><p class="bp-home-said" role="status"></p></div>';
     box.querySelector('#bp-sw').addEventListener('click', () => run(on ? turnOff : turnOn));
     box.querySelector('.bp-gm-btn').addEventListener('click', () => gmail('connect'));
+    box.querySelector('.bp-bk-btn').addEventListener('click', () => bank('connect'));
     box.querySelector('.bp-gm-off').addEventListener('click', () => gmail('disconnect'));
     box.querySelector('.bp-test').addEventListener('click', () => run(test));
     box.querySelector('.bp-home-save').addEventListener('click', () => saveHome(false));
@@ -342,6 +414,7 @@
   function draw() {
     const box = document.getElementById('bstar-push');
     if (!box || !state) return;
+    drawBanks();
     const sw = box.querySelector('#bp-sw');
     const usable = !state.error && CAN && Notification.permission !== 'denied' && !!state.key;
     sw.disabled = busy || !usable;

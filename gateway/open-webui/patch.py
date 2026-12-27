@@ -1,4 +1,4 @@
-"""Wire private_chats.py, the live connection to the page's own host, the date in prompts in the account's timezone, the approval judge's chat and user ids, no background memory review for the Assistant, chat_files.py, vpn_status.py, webpush.py, poses.py, references.py, progress.py, engine_reset.py, screenshot.py, web_route.py, tool_pictures.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
+"""Wire private_chats.py, the live connection to the page's own host, the date in prompts in the account's timezone, the approval judge's chat and user ids, no background memory review for the Assistant, chat_files.py, vpn_status.py, webpush.py, banks.py, poses.py, references.py, progress.py, engine_reset.py, screenshot.py, web_route.py, tool_pictures.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
 
 Each change finds its place by an exact piece of Open WebUI's code that must occur once. When a new
 Open WebUI moves one, the build stops here with the file and the text it looked for, and the
@@ -160,6 +160,14 @@ edit("main.py",
      "app.include_router(_binarystar_vpn_router)\n"
      "from open_webui.utils.binarystar_push import router as _binarystar_push_router\n\n"
      "app.include_router(_binarystar_push_router)\n")
+
+# Each account's banks (banks.py; brand/push.js shows them in Settings).
+shutil.copy(HERE / "banks.py", APP / "utils" / "binarystar_banks.py")
+edit("main.py",
+     "app.include_router(_binarystar_vpn_router)\n",
+     "app.include_router(_binarystar_vpn_router)\n"
+     "from open_webui.utils.binarystar_banks import router as _binarystar_banks_router\n\n"
+     "app.include_router(_binarystar_banks_router)\n")
 
 # The temporary chats' check-in route (private_chats.router; brand/temporary-chat.js calls it).
 edit("main.py",

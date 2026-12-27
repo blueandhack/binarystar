@@ -28,7 +28,7 @@ GATEWAY_SHAS = LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16
 	ASSISTANT_SHA=$$(sha256sum gateway/assistant/*.py | sha256sum | cut -c1-16) \
 	FILEREADER_SHA=$$(sha256sum gateway/filereader.py | cut -c1-16)
 
-.PHONY: help up down restart logs status webui gateway webui-models assistant-check test gmail-client gmail-logout monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply private-exit cluster-switch pi-terminal desktop-terminal terminal-tools strix
+.PHONY: help up down restart logs status webui gateway webui-models assistant-check test gmail-client gmail-logout plaid-client plaid-logout monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply private-exit cluster-switch pi-terminal desktop-terminal terminal-tools strix
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -77,6 +77,12 @@ gmail-client:  ## on pollux, once: your Google OAuth client for each account's C
 gmail-logout:  ## on pollux: revoke every account's Gmail and Calendar access at Google and delete it
 	sudo ./host/gmail.py logout
 
+plaid-client:  ## on pollux, once: your Plaid keys for each account's banks (sandbox or production; kept encrypted with the TPM)
+	sudo ./host/plaid.py client
+
+plaid-logout:  ## on pollux: remove every account's banks at Plaid and here
+	sudo ./host/plaid.py logout
+
 pi-terminal:   ## on pollux: Pi's models in the models' terminal (gateway/pi-models.json) and a LiteLLM key for them only
 	@LITELLM_MASTER_KEY=$(LITELLM_MASTER_KEY) ./gateway/pi-terminal.sh
 
@@ -116,7 +122,7 @@ test:          ## offline tests: the assistant, videos, the hub, the Models page
 	else python3 -m unittest -b test_videos; fi; fi
 	python3 -m unittest -b hub.test_hub
 	cd models && python3 -m unittest -b test_fetcher
-	cd host && python3 -m unittest -b test_upgrades test_vpn test_cluster test_cleanup
+	cd host && python3 -m unittest -b test_upgrades test_vpn test_cluster test_cleanup test_plaid
 
 monitor:       ## Phase 4, on pollux: Prometheus (:9090) and Grafana (:3001)
 	$(OPS) --profile monitor up -d --build

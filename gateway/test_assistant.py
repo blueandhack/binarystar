@@ -24,8 +24,8 @@ from datetime import datetime, timedelta
 from unittest.mock import patch
 
 HERE = pathlib.Path(__file__).resolve().parent
-DATA, GMAIL_DIR = tempfile.mkdtemp(), tempfile.mkdtemp()
-os.environ.update(ASSISTANT_DATA=DATA, GMAIL_DIR=GMAIL_DIR, ASSISTANT_KEY="test")
+DATA, GMAIL_DIR, BANK_DIR = tempfile.mkdtemp(), tempfile.mkdtemp(), tempfile.mkdtemp()
+os.environ.update(ASSISTANT_DATA=DATA, GMAIL_DIR=GMAIL_DIR, BANK_DIR=BANK_DIR, ASSISTANT_KEY="test")
 sys.path.insert(0, str(HERE))
 assistant = importlib.import_module("assistant.server")     # which imports every module of the package
 
@@ -118,7 +118,7 @@ class AssistantTest(unittest.TestCase):
 
     def setUp(self):
         self.home = pathlib.Path(DATA) / "users" / USER
-        for d in (self.home, pathlib.Path(GMAIL_DIR) / USER):
+        for d in (self.home, pathlib.Path(GMAIL_DIR) / USER, pathlib.Path(BANK_DIR) / USER):
             if d.exists():
                 for f in d.iterdir():
                     f.unlink()
@@ -467,7 +467,9 @@ class OtherFiles(unittest.TestCase):
     def setUpClass(cls):
         t = AssistantTest("run")
         t.setUp()
+        bank_file([])
         cls.tools = Tools.names(t, *SCOPES, push=True)
+        (pathlib.Path(BANK_DIR) / USER / "bank.json").unlink()
         t.doCleanups()
 
     def test_approvals_puts_each_tool_in_one_tier(self):
@@ -493,6 +495,94 @@ class OtherFiles(unittest.TestCase):
 
 
 OTHER_USER = "00000000-0000-4000-8000-000000000002"
+
+
+def bank_file(transactions, env="production", **item):
+    """What host/plaid.py leaves for this account: one bank with a checking account and a card."""
+    acct = lambda i, name, mask, kind, now: {"id": i, "name": name, "mask": mask, "type": kind, "subtype": "", "current": now,
+                                             "available": None, "limit": None, "currency": "USD"}
+    f = pathlib.Path(BANK_DIR) / USER / "bank.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({"env": env, "t": int(time.time()), "items": [{
+        "id": "b1", "name": "First Example", "error": None, "repair": False, "complete": True, "t": int(time.time()),
+        "accounts": [acct("chk", "Checking", "0001", "depository", 1200.5), acct("card", "Card", "0002", "credit", 300)],
+        "transactions": transactions, **item}]}))
+
+
+def paid(name, amount, days_ago=0, category="GENERAL_MERCHANDISE", detail="", account="card", pending=False):
+    return {"account": account, "date": (datetime.now() - timedelta(days=days_ago)).strftime("%Y-%m-%d"), "amount": amount,
+            "currency": "USD", "name": name, "pending": pending, "category": category, "detail": detail}
+
+
+class Banks(AssistantTest):
+    """The connected banks: what counts as spending, what repeats, and whose they are."""
+
+    def test_no_bank_no_tools(self):
+        self.assertNotIn("bank_balances", [t["name"] for t in find("tools")()])
+        with self.assertRaisesRegex(ValueError, "no bank is connected"):
+            find("bank_balances")()
+        bank_file([])
+        self.assertIn("bank_balances", [t["name"] for t in find("tools")()])
+
+    def test_another_account_sees_nothing(self):
+        bank_file([paid("Shop", 5)])
+        tok = find("ACCOUNT").set(OTHER_USER)
+        try:
+            self.assertFalse(find("bank_on")())
+            with self.assertRaises(ValueError):
+                find("bank_transactions")()
+        finally:
+            find("ACCOUNT").reset(tok)
+
+    def test_spending_counts_each_purchase_once(self):
+        bank_file([paid("Shop", 100), paid("Shop refund", -30), paid("Mortgage", 2000, category="LOAN_PAYMENTS",
+                                                                    detail="LOAN_PAYMENTS_MORTGAGE_PAYMENT", account="chk"),
+                   paid("Card payment", 500, category="LOAN_PAYMENTS", detail="LOAN_PAYMENTS_CREDIT_CARD_PAYMENT", account="chk"),
+                   paid("Payment thank you", -500, category="LOAN_PAYMENTS", detail="LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"),
+                   paid("Payroll", -4000, category="INCOME", account="chk"), paid("To savings", 700, category="TRANSFER_OUT", account="chk"),
+                   paid("Long ago", 9, days_ago=40)])
+        out = find("bank_spending")(days=7)
+        self.assertIn(": $2,070 (refunds taken off)", out)
+        self.assertIn("general merchandise: $70", out)
+        self.assertIn("$700 in transfers", out)
+        self.assertNotIn("Long ago", out)
+
+    def test_repeating_charges(self):
+        every = lambda name, amount, gap, n, **kw: [paid(name, amount, days_ago=2 + gap * k, **kw) for k in range(n)]
+        bank_file(every("Insurance", 194.89, 30, 4) + every("Stream", 120, 365, 2) + every("Stopped", 15, 30, 4)[2:]
+                  + [paid("Market", a, days_ago=2 + 7 * k) for k, a in enumerate((80, 120, 95, 60))]
+                  + every("Car", 109.15, 30, 3) + [paid("Car", 12, days_ago=d) for d in (5, 9, 20)]
+                  + [paid("Power", a, days_ago=3 + 30 * k) for k, a in enumerate((150, 120, 160))])
+        got = {r["name"]: r for r in find("recurring_view")(find("bank_data")())}
+        self.assertEqual(set(got), {"Insurance", "Stream", "Car", "Power"})     # not groceries, nor one that stopped
+        self.assertEqual((got["Car"]["amount"], got["Car"]["every"]), (109.15, "month"))
+        self.assertEqual((got["Stream"]["every"], got["Stream"]["month"]), ("year", 10))
+        self.assertIn("$194.89 every month", find("bank_recurring")())
+
+    def test_answers_say_what_is_wrong_with_them(self):
+        bank_file([], env="sandbox")
+        for tool in ("bank_balances", "bank_spending", "bank_transactions", "bank_recurring"):
+            self.assertTrue(find(tool)().startswith("TEST DATA"), tool)
+        bank_file([], error="Plaid refused it", repair=True)
+        self.assertIn("must sign in to it again", find("bank_balances")())
+        self.assertNotIn("TEST DATA", find("bank_balances")())
+        bank_file([], complete=False)
+        self.assertIn("totals may be too low", find("bank_spending")())
+
+    def test_search_and_dates(self):
+        bank_file([paid("Corner Cafe 4111 1111 1111 1234", 5, days_ago=1), paid("Books", 25), paid("Payroll", -10, account="chk")])
+        self.assertIn("1 transaction(s)", find("bank_transactions")(query="cafe"))
+        self.assertNotIn("4111 1111", find("bank_transactions")())
+        self.assertIn("$10 in", find("bank_transactions")(query="checking"))
+        self.assertIn("1 transaction(s)", find("bank_transactions")(min_amount=20))
+        for bad in (dict(start="yesterday"), dict(start="2026-02-01", end="2026-01-01")):
+            with self.assertRaises(ValueError):
+                find("bank_spending")(**bad)
+
+    def test_overview(self):
+        bank_file([paid("Shop", 12.5)], env="sandbox")
+        got = find("ov_bank")()
+        self.assertEqual((got["test"], got["month"], got["problems"]), (True, [{"currency": "USD", "amount": 12.5}], []))
 
 
 class ModelMenu(unittest.TestCase):

@@ -16,6 +16,7 @@ message or a code default.
 | The hub's password (hub and Models page) | its PBKDF2 hash, `HUB_PASSWORD_HASH` in `.env` on each box, written by `make password` | the empty line in `.env.example`; never a hash of a real password |
 | Alert email address, mail server login (`ALERT_EMAIL`, `SMTP_*`) | `.env` on pollux | the empty lines in `.env.example`, `<who gets the alerts>` |
 | The assistant's Google access (OAuth client, and each account's refresh token: Gmail reading and drafts, Google Calendar) | `/etc/credstore.encrypted/bstar-gmail-client` and `bstar-gmail-u-<account>` on pollux, encrypted with its TPM (`make gmail-client`, then each account's Connect in the chat page's Settings); containers get only hour-long access tokens in `/run/binarystar/gmail/<account>` | nothing; never in `.env`, a file in the repo, a command line or a log |
+| Plaid's keys and each account's bank tokens | `/etc/credstore.encrypted/bstar-plaid-client` and `bstar-plaid-u-<account>` on pollux, encrypted with its TPM (`make plaid-client`, then Connect a bank in the chat page's Settings); balances and transactions only in `/run/binarystar/plaid/<account>` (RAM) | nothing; never in `.env`, a file in the repo, a command line or a log; no real transactions in tests or examples |
 | The assistant's key (`ASSISTANT_KEY`) | `.env` on pollux | the `change-me` line in `.env.example` |
 | The assistant's web push key (VAPID), and each account's devices, watcher, reminders | the `assistant` volume on pollux (`/data`, and `/data/users/<account>`), made by the assistant on first use | nothing |
 | What the Assistant remembers about each account's person | Open WebUI's database on pollux (Settings → Personalization → Memory); the hub gets only how many | nothing; no real facts about a person in examples |
@@ -58,6 +59,7 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
 | Alert email: address, mail server, app password (pollux) | `ALERT_EMAIL`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` in `.env` | `make monitor`, then Test on Grafana's contact point |
 | The assistant's Gmail: another address, or none (pollux) | nothing | that person's chat page Settings → Preferences → Gmail: Disconnect, then Connect (Google's sign-in); `make gmail-logout` disconnects every account |
 | The assistant's Google OAuth client (pollux) | nothing: `make gmail-client` asks and keeps it encrypted | `make gmail-client` (it prints the redirect URI to give Google) |
+| Plaid: sandbox or production, or a new secret (pollux) | nothing: `make plaid-client` asks and keeps it encrypted | `make plaid-client`; `make plaid-logout` removes every bank (on the Trial plan, removed ones still count toward the 10) |
 | The assistant's key (pollux) | `ASSISTANT_KEY` in `.env` | `make gateway` |
 | The assistant's watcher: on or off, quiet hours, limits, rules (pollux) | nothing: it keeps them per account in the `assistant` volume | that person asks their Assistant in a chat (`watcher_settings`, `watcher_rules`, `watcher_pause`) |
 | The private exit: another WireGuard server, or none (pollux) | nothing: `make private-exit` reads the server's `.conf` for pollux from stdin | `ssh pollux 'cd ~/binarystar && make private-exit' < pollux.conf` from the Mac; `make private-exit ARGS=--remove` on pollux removes it. It runs `make gateway hub` |
@@ -77,7 +79,7 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
   image change. LiteLLM reads `gateway/litellm.yaml` only when it starts; `make gateway` restarts
   it when that file has changed and leaves it running when it hasn't.
 - `host/updates.py`, `host/autoupdate.py`, `host/memory.py` and `host/cleanup.py` run from `~/binarystar` by systemd timers, and
-  `host/vpn.py` by a path unit and a timer on pollux, `host/gmail.py` by a timer on pollux, `host/cluster.py` by a path unit and a boot unit (the hub's Cluster row), and the package `host/upgrades/` by a path unit and timers (the hub's Upgrades list), so a copied file takes effect at its next run; rerun
+  `host/vpn.py` by a path unit and a timer on pollux, `host/gmail.py` and `host/plaid.py` by timers and path units on pollux, `host/cluster.py` by a path unit and a boot unit (the hub's Cluster row), and the package `host/upgrades/` by a path unit and timers (the hub's Upgrades list), so a copied file takes effect at its next run; rerun
   `sudo ./host/<script>.py install` (`sudo python3 host/upgrades install`) only when its `UNITS` change. The hub's Deploy button (`host/upgrades`) deploys
   merged Renovate changes the same way, and refuses a file that isn't a committed version. When a Renovate pull request changes a pin in `.env.example`, set the same value in each
   box's `.env` before rebuilding, or the Grafana row of `.env` pins that differ will list it.
@@ -98,7 +100,7 @@ in the running container, import the package with `ASSISTANT_DATA` set to a scra
 
 ## Tests
 
-`make test` runs the offline tests: the Assistant's (on pollux), the hub's, the Models page's, `host/upgrades/`'s, `host/vpn.py`'s and `host/cluster.py`'s. On a Mac, run
+`make test` runs the offline tests: the Assistant's (on pollux), the hub's, the Models page's, `host/upgrades/`'s, `host/vpn.py`'s, `host/cluster.py`'s and `host/plaid.py`'s. On a Mac, run
 the lines of the Makefile's `test` target from `~/binarystar`. They also run on the boxes, beside the real
 llama-swap, hubs and Docker. So a test must never reach anything real: fake the network (refuse every URL you don't
 fake) and the commands (docker, systemctl, make), and use scratch folders. A new feature's tests go in the

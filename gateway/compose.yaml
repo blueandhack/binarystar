@@ -99,7 +99,7 @@ services:
         # its ACE Music workflow (open-webui/music.py, comfyui/ace-music.json).
         # A picture model whose engine broke while loaded is unloaded and the job runs once more
         # (open-webui/engine_reset.py).
-        COPY open-webui/patch.py open-webui/private_chats.py open-webui/chat_files.py open-webui/vpn_status.py open-webui/models_status.py open-webui/webpush.py open-webui/poses.py open-webui/pose-editor.html open-webui/references.py open-webui/progress.py open-webui/engine_reset.py open-webui/music.py open-webui/screenshot.py open-webui/web_route.py open-webui/tool_pictures.py comfyui/ace-music.json /tmp/binarystar/
+        COPY open-webui/patch.py open-webui/private_chats.py open-webui/chat_files.py open-webui/vpn_status.py open-webui/models_status.py open-webui/webpush.py open-webui/banks.py open-webui/poses.py open-webui/pose-editor.html open-webui/references.py open-webui/progress.py open-webui/engine_reset.py open-webui/music.py open-webui/screenshot.py open-webui/web_route.py open-webui/tool_pictures.py comfyui/ace-music.json /tmp/binarystar/
         RUN python3 /tmp/binarystar/patch.py && rm -rf /tmp/binarystar
         # Binary Star's look (open-webui/brand): the hub's printed-sheet style in custom.css, which
         # Open WebUI loads on every page, the VPN badge in loader.js (loaded the same way), and the
@@ -229,6 +229,8 @@ services:
       - ./state:/binarystar-state:ro
       # Each account's Gmail Connect and Disconnect, for host/gmail.py's path unit (open-webui/webpush.py)
       - ./state/gmail-asks:/binarystar/gmail-asks
+      # and its banks, for host/plaid.py's (open-webui/banks.py)
+      - ./state/plaid-asks:/binarystar/plaid-asks
       # The Pose picker's and References sheet's pictures (models/pull.sh poses, references)
       - ${MODELS_DIR}/binarystar:/binarystar-models:ro
     # Lookups go to the resolver below, which never changes address: turning the VPN on or off then
@@ -343,6 +345,8 @@ services:
       - ./assistant:/app/assistant:ro
       - assistant:/data
       - /run/binarystar/gmail:/gmail:ro
+      # Each account's balances and transactions (host/plaid.py; RAM). Plaid's keys and tokens stay on the host
+      - /run/binarystar/plaid:/bank:ro
       - /etc/localtime:/etc/localtime:ro
       # What the hub shows: counts across accounts, and the owner's reminders (what and when only); the
       # hub reads state/ as /vpn-state

@@ -13,6 +13,9 @@ Calendar read, and changes to the person's own events; Drive read-only. Mail, ev
 are written by other people: each answer that carries them says so to the model. Every call that changes
 something, or reaches someone, waits for the person's Allow first (gateway/approvals.py).
 
+Banks, once connected (host/plaid.py keeps Plaid's keys and tokens on the host and writes only what it read,
+/bank/<account>/bank.json): balances and transactions, read-only.
+
 The modules, by layer (each imports from the layers above it, and a few from its own):
 
   core          configuration, accounts, the JSON stores, times, the model, the account's settings
@@ -22,7 +25,7 @@ The modules, by layer (each imports from the layers above it, and a few from its
   mail          reading mail, and MailReader for the features that read one kind of it
   attachments, calendar, drive, drafts, dates, reminders
                 the tools over Google, and the dates and reminders other features lean on
-  weather, leave, maps, people, packages, purchases, money, flights, meetings, plan, prices,
+  weather, leave, maps, people, packages, purchases, money, bank, flights, meetings, plan, prices,
   letters, cases
                 one feature each: its tools, what it keeps, and its pass in the watch loop
   watcher, check, public

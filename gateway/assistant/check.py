@@ -4,6 +4,7 @@ a failure is told on the hub (and, when something new broke, on the phone).
 import json, os, re, time, urllib.request
 from datetime import datetime, timedelta
 
+from .bank import BANK_TOOLS, bank_on
 from .core import KEY, PUBLIC, Store, account
 from .google import calendar_on, drive_on, mail_on
 from .mail import my_address
@@ -70,6 +71,8 @@ def self_check():
     if mail_on() and drive_on():
         want |= {"drive_search", "drive_read"}
     want |= {"weather"} | ({"trips"} if mail_on() and calendar_on() else set())
+    if bank_on():
+        want |= {t["name"] for t in BANK_TOOLS}
     missing = sorted(want - names)
     if names and missing:
         results.append({"name": "tools/list", "ok": False, "s": 0, "note": "missing: " + ", ".join(missing)})
@@ -101,6 +104,9 @@ def self_check():
         run("person", {"who": my_address()})
     if "subscriptions" in names:
         run("subscriptions", {})
+    for name in ("bank_balances", "bank_spending", "bank_transactions", "bank_recurring"):
+        if name in names:
+            run(name, {})
     if "packages" in names:
         run("packages", {"include_delivered": True})
     if "cases" in names:

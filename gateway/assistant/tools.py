@@ -1,15 +1,16 @@
 """The tools the model can be offered.
 
 Every tool the model can be offered, in the order it gets them, each group with what the account must have
-for it: Gmail connected (mail_on), and the permissions given at Connect (drafts, calendar, Drive), or a
+for it: Gmail connected (mail_on), a bank connected (bank_on), and the permissions given at Connect (drafts, calendar, Drive), or a
 phone that takes notifications (push_on). A tool's name is its function's name here: tools/call runs it
 with the arguments as given. approvals.py decides which calls wait for the user's Allow, webui-models.py
 names each tool in the Assistant's prompt, and the chat page shows each by a readable name
 (open-webui/brand/tool-names.js): test_assistant.py checks that each of them knows every tool.
 """
 
-from . import attachments, calendar, cases, dates, drafts, drive, flights, leave, letters, mail, maps, meetings, \
+from . import attachments, bank, calendar, cases, dates, drafts, drive, flights, leave, letters, mail, maps, meetings, \
     money, packages, people, plan, prices, purchases, push, reminders, watcher, weather
+from .bank import BANK_TOOLS, bank_on
 from .calendar import CAL_READ_TOOLS, CAL_WRITE_TOOLS
 from .cases import CASE_TOOLS
 from .dates import DATES_TOOLS
@@ -48,6 +49,7 @@ TOOL_GROUPS = [
     (mail_and(calendar_on), CAL_READ_TOOLS + PLAN_READ_TOOLS),
     (mail_and(calendar_write_on), CAL_WRITE_TOOLS + PLAN_WRITE_TOOLS),
     (mail_and(drive_on), DRIVE_TOOLS),
+    (bank_on, BANK_TOOLS),
     (push_on, PUSH_TOOLS),
     (always, WEATHER_TOOLS + LEAVE_TOOLS + MAP_TOOLS + PRICE_TOOLS),
     (mail_and(calendar_on), TRIP_TOOLS),
@@ -58,7 +60,7 @@ TOOL_GROUPS = [
 
 
 # A tool's name is the name of its function, in the module that offers it
-FEATURES = (attachments, calendar, cases, dates, drafts, drive, flights, leave, letters, mail, maps, meetings,
+FEATURES = (attachments, bank, calendar, cases, dates, drafts, drive, flights, leave, letters, mail, maps, meetings,
             money, packages, people, plan, prices, purchases, push, reminders, watcher, weather)
 FUNCTIONS = {t["name"]: next(getattr(f, t["name"]) for f in FEATURES if hasattr(f, t["name"]))
              for _, group in TOOL_GROUPS for t in group}

@@ -25,6 +25,7 @@ Every account on the chat page has its own Assistant. Each person connects their
 | `show_map` | A map in the chat (OpenStreetMap) of a place, or of the drive to it, with a link to open it in OpenStreetMap. See [Maps](#maps) |
 | `trips` | The trips ahead from your calendar and mail: the days, the drive, the weather there and the booking mail. See [Weather and trips](#weather-and-trips) |
 | `subscriptions`, `money_ahead`, `money_dismiss` | Your subscriptions and bills, found in your mail: what each costs, what comes up, and leaving one out. See [Bills and subscriptions](#bills-and-subscriptions) |
+| `bank_balances`, `bank_spending`, `bank_transactions`, `bank_recurring` | Your connected banks, read-only: balances, what you spent, a search of transactions, and the charges that repeat. See [Banks](#banks) |
 | `person`, `waiting_on_others` | What your mail and calendar say about someone, and the mail you sent that got no answer. See [People](#people) |
 | `packages`, `package_dismiss` | Your packages, found in your shipping mail: what is on the way, when it should come, and leaving one out. See [Packages](#packages) |
 | `returns`, `warranties`, `purchase_dismiss` | What you can still return and until when, and warranties ending, from your order mail. See [Returns and warranties](#returns-and-warranties) |
@@ -351,6 +352,23 @@ Each is announced once. Monthly renewals aren't announced. `watcher_settings` wi
 
 **It only reads.** It can't cancel, pay or change anything; it tells you where to do that. `money_dismiss` leaves a service out of the lists and the notifications, after your Allow, so a mail can't hide its own charge. Amounts are what the emails state, so a bill whose email only says "your statement is ready" has its amount unknown.
 
+## Banks
+
+Each account can connect its own banks through [Plaid](https://plaid.com): "what did I spend this month?", "how much was Costco since October?", "what do I pay every month?". It only reads. It asks Plaid for one product, Transactions, which carries the balances too, and nothing here can move money.
+
+**Set it up (an admin, once).** Make a Plaid account, then on pollux run `make plaid-client` in your own terminal: it asks for `sandbox` or `production`, the client ID and that environment's secret (Plaid's dashboard, Developers, Keys). It checks them with Plaid and keeps them encrypted with the box's TPM.
+
+- **Sandbox** has made-up banks: sign in with `user_good` and `pass_good`. Every answer, and the Overview, says it is test data. Never type a real bank password there.
+- **Production** has the real ones. Plaid's free Trial plan allows 10 connections in all, shared by everyone on the chat page. One connection is one sign-in at one bank, whatever the number of cards. **Removing one does not give it back**, so a bank that needs a new sign-in is repaired in place, and Connect stops at 10. Going from sandbox to production removes the made-up banks.
+
+**Connect a bank.** In **Settings → Preferences → Banks**, press **Connect a bank**. Plaid's own page opens; pick the bank and sign in there, or on the bank's own site when it has one for this (Chase does). It comes back to the chat page when done: let it, because a link finished without coming back is removed at Plaid and still uses up a connection. **Sign in** appears beside a bank that stopped working. **Remove**, tapped twice, deletes it at Plaid and on pollux.
+
+**What counts as spending.** Purchases, bills and loan payments, with refunds taken off. Paying a credit card doesn't count, since the purchases on it already do; if that card isn't connected, its purchases are missing. Transfers and cash withdrawals are shown apart. A charge repeats when its last three came at a steady distance (two, for a yearly one). The same service may also be in [subscriptions](#bills-and-subscriptions), which come from your mail, so the two totals don't add up.
+
+**How it is kept.** `host/plaid.py` does everything with Plaid as root on pollux. Its keys and each bank's token are encrypted with the TPM and never reach a container. Every 4 hours it reads up to two years of transactions into `/run/binarystar/plaid/<account>/bank.json`, in memory only, which the Assistant reads; after a restart they come back within minutes. Plaid itself gets new transactions from most banks one or more times a day. Each account sees only its own banks, but pollux's administrator could read them all, and Plaid sees them too.
+
+`sudo ./host/plaid.py status` says how each bank is, `journalctl -u bstar-plaid -u bstar-plaid-ask` why one failed, and `make plaid-logout` removes every bank at Plaid and here.
+
 ## Overview
 
 **Overview**, under Search in the chat page's sidebar, opens one page with what the Assistant knows about your day. The app's Overview shortcut (press and hold its icon) opens it too, as does `/#overview`. The page shows:
@@ -359,7 +377,7 @@ Each is announced once. Monthly renewals aren't announced. `watcher_settings` wi
 - **Waiting:** mail waiting on your answer, and mail you sent that got no answer. Tap one to have the Assistant help you answer it.
 - **Cases:** the matters you follow, and who acts next.
 - **Packages:** what is on the way, with tracking links, and what was delivered in the last two days.
-- **Money:** your subscriptions' total a month, and what comes due in the next 14 days.
+- **Money:** with a [bank](#banks) connected, what you spent this month and by the same day last month; your subscriptions' monthly average (a yearly one counts a twelfth), and what comes due in the next 14 days.
 - **Trips:** the next three weeks', with the drive.
 - **Watcher:** whether it is on, its quiet hours, when it last checked mail, and what it did today.
 
@@ -586,6 +604,7 @@ To deploy, copy the package with the rest (`git archive HEAD gateway/assistant |
 | `gateway/test_assistant.py` | Its offline tests (`make test`): the mail readers, the stores, and each tool against approvals, the prompt and the chat page's names |
 | `gateway/open-webui/webpush.py`, `gateway/open-webui/brand/push.js` | The chat app's notification switch and each account's Gmail Connect (Settings → Preferences) and their routes, Google's way back (`/gmail-callback`), and the account-only calendar and memory routes the watcher reads; `brand/sw.js` shows a push and opens the app on a tap |
 | `host/gmail.py` | The OAuth client, each account's Connect and Disconnect, its encrypted credential and the access-token timer (`make gmail-client`, `make gmail-logout`) |
+| `host/plaid.py`, `gateway/open-webui/banks.py` | [Banks](#banks): Plaid's keys, each account's banks and the 4-hourly reading (`make plaid-client`, `make plaid-logout`), and the chat page's routes for them, with Plaid's way back (`/bank-callback`) |
 | `gateway/webui-models.py` | The tool server, the Assistant model (`ASSISTANT`, with its system prompt) and the brief (`BRIEF`) |
 | `gateway/filereader.py`, the `filereader` and `clamav` containers | [Attachments](#attachments): the sandboxed reader with no network, and the virus scanner (signatures in the `clamav` volume) |
 | `gateway/approvals.py` | Mail reads, attachments and the push run without asking |

@@ -77,6 +77,8 @@ READS = {
     "show_map",
     # Bills and subscriptions found in its mail: listing them changes and pays nothing
     "money_ahead", "subscriptions",
+    # Its banks, as host/plaid.py last read them: nothing here can move money or change anything
+    "bank_balances", "bank_spending", "bank_transactions", "bank_recurring",
     # What its mail and calendar say about a person, and the mail it sent that got no answer
     "person", "waiting_on_others",
     # Its packages, from the shipping mail
