@@ -48,7 +48,7 @@ PER_BOX = [
     ("tok24h", "sum by (instance) (increase(bstar_llm_tokens_predicted_total[24h]))"),
     ("gpu_busy", "bstar_gpu_busy_percent"),
     ("gpu_temp", "max by (instance) (llamaswap_gpu_temperature_celsius)"),
-    ("gpu_watts", "sum by (instance) (llamaswap_gpu_power_draw_watts)"),
+    ("gpu_watts", "max by (instance) (node_hwmon_power_average_watt)"),
     ("gpu_used", "bstar_gpu_memory_used_bytes"),
     ("gpu_limit", "bstar_gpu_memory_limit_bytes"),
     ("boot", "node_boot_time_seconds"),
@@ -56,10 +56,11 @@ PER_BOX = [
     ("mem_age", "time() - bstar_memory_last_run_seconds"),
 ]
 
+# Power is from node_exporter, not llama-swap, which says nothing while its model server is stopped.
 # The last hour, one point a minute, for the sparklines.
 SERIES = [
     ("gen", "sum by (instance) (rate(bstar_llm_tokens_predicted_total[2m]))"),
-    ("watts", "sum by (instance) (llamaswap_gpu_power_draw_watts)"),
+    ("watts", "max by (instance) (node_hwmon_power_average_watt)"),
     ("gpu", "bstar_gpu_memory_used_bytes"),
     # traffic on the port this box's internet traffic leaves by, in and out, bits per second
     ("net", 'sum by (instance) ((rate(node_network_receive_bytes_total[2m]) + rate(node_network_transmit_bytes_total[2m]))'

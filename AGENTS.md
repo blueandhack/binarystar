@@ -23,6 +23,7 @@ message or a code default.
 | NordVPN key and country, the tunnels' control key (`NORDVPN_PRIVATE_KEY`, `NORDVPN_COUNTRY`, `VPN_CONTROL_KEY`) | `.env` on pollux | the empty lines in `.env.example`, `<access token>` |
 | The private exit: the owner's WireGuard server's address, its keys and pollux's tunnel address (`PRIVATE_EXIT_*`) | `.env` on pollux, written by `make private-exit < pollux.conf`; the `.conf` stays outside the repo | the empty lines in `.env.example`; never the server's address |
 | The private exit's sites (which sites the owner signs in to or buys from) | `gateway/state/private-exit/sites` on pollux, written by the hub | nothing; examples use `example.com` |
+| What electricity costs (`POWER_PRICES`, `POWER_PEAK`, `POWER_SUMMER`) | `.env` on each box | the empty line in `.env.example`; never the home's plan or utility |
 | Hugging Face token | `~/.cache/huggingface/token` on each box | nothing; read the file |
 | GitHub token for the hub's Approve button | `/etc/credstore.encrypted/bstar-github-token` on each box, encrypted with that box's TPM (`make github-token`) | nothing; never in `.env`, a file in the repo, a command line or a log |
 | NAS address | NFS line in each box's `/etc/fstab`, and `NAS_HOST` in `.env` | `<NAS address>`; scripts read `/etc/fstab` (`findmnt --fstab -t nfs,nfs4`) |
@@ -64,6 +65,7 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
 | The assistant's watcher: on or off, quiet hours, limits, rules (pollux) | nothing: it keeps them per account in the `assistant` volume | that person asks their Assistant in a chat (`watcher_settings`, `watcher_rules`, `watcher_pause`) |
 | The private exit: another WireGuard server, or none (pollux) | nothing: `make private-exit` reads the server's `.conf` for pollux from stdin | `ssh pollux 'cd ~/binarystar && make private-exit' < pollux.conf` from the Mac; `make private-exit ARGS=--remove` on pollux removes it. It runs `make gateway hub` |
 | NordVPN for the chat page's tools: key, country, or removing it (pollux) | `NORDVPN_PRIVATE_KEY`, `NORDVPN_COUNTRY` in `.env` (empty key: no VPN). To turn it off and on, use the hub's VPN row or the chat page's badge (admins) instead | `make gateway`, then `docker logs vpn-search 2>&1 \| grep -i 'public ip'` (and `vpn-read`, `vpn-code`) |
+| Electricity prices, peak hours, summer months | `POWER_PRICES`, `POWER_PEAK`, `POWER_SUMMER` in `.env` | `make hub` |
 | A port the home network may reach | `LAN_TCP` in `host/firewall.sh` (in the repo; it is not personal) | `sudo ./host/firewall.sh install` |
 | Link addresses | `CASTOR_LINK_IP` / `POLLUX_LINK_IP` in `.env`, and `/etc/hosts` | `make up` |
 

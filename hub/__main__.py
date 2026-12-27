@@ -7,6 +7,7 @@ from .base import BOX, PEER, PEER_URL, PORT, PORTS
 from .signin import PASSWORD_HASH, hub_key, set_password
 from .live import collect_inflight, collect_live
 from .prom import PROM, collect_prom
+from .cost import collect_cost
 from .box import collect_chat_https, collect_local, collect_peer
 from .server import Handler, Server
 
@@ -24,5 +25,6 @@ if PEER_URL:
     threading.Thread(target=collect_peer, daemon=True).start()
 if PROM:
     threading.Thread(target=collect_prom, daemon=True).start()
+    threading.Thread(target=collect_cost, daemon=True).start()
 print(f"hub for {BOX} on :{PORT}; peer {PEER}; prometheus {PROM or 'none'}", flush=True)
 Server(("0.0.0.0", PORT), Handler).serve_forever()

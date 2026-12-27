@@ -289,6 +289,38 @@ class UpgradesRow(Scratch):
             self.assertIn("stopped without finishing", find("upgrades")()["run"]["note"])
 
 
+class PowerCost(unittest.TestCase):
+    P = {"summer_peak": 0.5, "summer_off": 0.4, "winter_peak": 0.3, "winter_off": 0.2}
+
+    def at(self, *when):
+        return int(time.mktime((*when, 0, 0, 0, 0, -1)))
+
+    def test_prices(self):
+        self.assertEqual(find("prices")("0.5,0.4, 0.3,0.2"), self.P)
+        for text in ("", "0.4", "a,b,c,d"):
+            self.assertIsNone(find("prices")(text))
+        self.assertEqual([find("span")(t, (1, 2)) for t in ("16-21", "", "4pm")], [(16, 21), (1, 2), (1, 2)])
+        with patch(PRICES=self.P, PEAK=(16, 21), SUMMER=(6, 9)):
+            got = [find("price")(self.at(2026, m, 10, h)) for m, h in ((7, 16), (7, 21), (1, 20), (1, 15), (9, 0), (10, 0))]
+        self.assertEqual(got, [0.5, 0.4, 0.3, 0.2, 0.4, 0.2])
+
+    def test_a_month(self):
+        start = self.at(2026, 1, 10, 0)
+        day = [start + i * 300 for i in range(288)]
+        with patch(PRICES=self.P, PEAK=(16, 21), SUMMER=(6, 9), WALL_IDLE=0, WALL_PER_WATT=1):
+            out, hours = find("month")({"pollux": {t: 100.0 for t in day}, "castor": {t: 100.0 for t in day[:144]}})
+            self.assertEqual(hours, 24)
+            # 2.4 kWh a day: 0.5 at the peak price, 1.9 at the other
+            self.assertEqual(out["pollux"], {"usd": 15.9, "kwh": 72.0, "watts": 100.0})
+            self.assertEqual(out["castor"], {"usd": 7.2, "kwh": 36.0, "watts": 50.0})      # off from noon
+            self.assertEqual(find("month")({"pollux": {t: 100.0 for t in day[:12]}})[0], {})     # an hour says nothing
+            self.assertEqual(find("month")({}), ({}, 0))
+        with patch(SNAP={**find("SNAP"), "cost": None}):
+            self.assertEqual(find("cost_metrics")(), "")
+        with patch(SNAP={**find("SNAP"), "cost": {"box": {"castor": out["castor"], "pollux": out["pollux"]}}}):
+            self.assertIn("\nbstar_power_month_dollars 7.2\n", find("cost_metrics")())     # this box's only
+
+
 class Tools(unittest.TestCase):
     def call(self, msg, may=True):
         return find("mcp")(msg, may)

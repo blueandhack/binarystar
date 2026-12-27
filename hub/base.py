@@ -81,7 +81,7 @@ def to_peer(path, body):
 # Gathered in the background every 3s, so a page request never waits on a slow box, port
 # check or fetcher: it gets the latest snapshot at once.
 SNAP = {"local": None, "nas": False, "peer": None, "peer_t": 0.0, "peer_err": "no answer yet", "chat_https": None,
-        "prom": None}
+        "prom": None, "cost": None}
 
 
 def refresh():

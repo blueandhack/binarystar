@@ -9,6 +9,8 @@ Open **http://pollux.local** or **http://castor.local** on the home network. Ove
 
 Start with **Attention** for problems. In **Readouts**, compare **Requests** with **Writing now** to see how many requests are running and how fast the boxes are generating tokens. **Last backup** shows when the last successful [NAS backup](../operations/backups.md) finished.
 
+**GPU power** shows what the chips draw now and about what both boxes cost a month in electricity; each box's **Power cost** row has its share. The hub takes the last 30 days of the chip's power sensor from Prometheus (or what there is of them, scaled to 30 days), adds an estimate for the rest of the box, and prices each five minutes at the peak or off-peak price of `POWER_PRICES` in `.env`. Leave that empty for no cost. The rest of the box is about 20 W at idle and 40 W at full load; if you have a plug-in meter, correct `WALL_IDLE` and `WALL_PER_WATT` in `hub/cost.py`. Taxes and fixed charges are not counted.
+
 [![Status showing one request per box, the combined writing speed and the last backup](../assets/screenshots/status.webp)](../assets/screenshots/status.webp)
 
 *The screenshots use sample data. Here both boxes are writing and no requests are queued.*
@@ -53,7 +55,7 @@ The hub combines live readings with [Prometheus on pollux](../operations/monitor
 
 ## Changing it
 
-The hub is the package `hub/`, run as `python3 -m hub`. Its `__init__.py` lists the modules in layers: `base` (this box and the other, the snapshot, `to_peer()`), `signin`, `live`, then one module per feature with its button (`models`, `vpn`, `assistant`, `cluster`, `upgrades`), then `prom`, `box` (this box's facts and the status the page draws), `mcp`, `pages` and `server`. A module imports only from the layers above it.
+The hub is the package `hub/`, run as `python3 -m hub`. Its `__init__.py` lists the modules in layers: `base` (this box and the other, the snapshot, `to_peer()`), `signin`, `live`, then one module per feature with its button (`models`, `vpn`, `assistant`, `cluster`, `upgrades`), then `prom`, `cost` (the Power cost row), `box` (this box's facts and the status the page draws), `mcp`, `pages` and `server`. A module imports only from the layers above it.
 
 The page itself is `hub/page/`: `hub.html` with its style (`hub.css`) and script (`hub.js`), which the hub inlines when it starts, so the page still comes in one request with the status already in it. `login.html` is the sign-in page.
 

@@ -132,7 +132,7 @@ function drawKpis(){const pm=PM();
   ['Writing now',`<div class="num">${tps(gen)}<small>tok/s</small></div>`,`${t24s} tokens in 24 h`,spark(BOXES.map(n=>[n,SER('gen')[n]]),200,30)],
   ['Requests',`<div class="num">${infl}<small>running</small></div>`,((wn,rn)=>wn?`${fmtN(wn)} tokens written · ${qd} queued`:rn?`${fmtN(rn)} prompt tokens read · ${qd} queued`:`${qd} queued`)(BOXES.reduce((a,n)=>a+(writtenBox(n)||0),0),BOXES.reduce((a,n)=>a+((readBox(n)||{}).read||0),0)),cap(BOXES.map(n=>`${n} ${nopen(n)}`).join(' · '))],
   ['GPU memory',`<div class="num">${tot?Math.round(used/GiB):'—'}<small>/ ${tot?Math.round(tot/GiB):'—'} GiB</small></div>`,tot?gib(tot-used)+' free':'—',`<div style="display:grid;gap:4px;align-content:end;height:30px">${duo('pollux')}${duo('castor')}</div>`],
-  ['GPU power',`<div class="num">${Math.round(W)}<small>W</small></div>`,BOXES.map(n=>`${n} ${PB(n).gpu_temp!=null?Math.round(PB(n).gpu_temp)+' °C':'—'}`).join(' · '),spark(BOXES.map(n=>[n,SER('watts')[n]]),200,30)],
+  ['GPU power',`<div class="num">${Math.round(W)}<small>W</small></div>`,costAll()||BOXES.map(n=>`${n} ${PB(n).gpu_temp!=null?Math.round(PB(n).gpu_temp)+' °C':'—'}`).join(' · '),spark(BOXES.map(n=>[n,SER('watts')[n]]),200,30)],
   ['Last backup',`<div class="num${old?' red':''}">${ba?`${ba[0]}<small>${ba[1]} ago</small>`:'—'}</div>`,bk.ts?`${gb(bk.bytes)} to the NAS`:'none recorded yet',cap('nightly · keeps 14')]];
  put('kpis',cells.map(([k,v,s,viz])=>`<div class="cell"><div class="cap ink">${k}</div>${v}<div class="sub m">${s}</div><div class="viz">${viz}</div></div>`).join(''))}
 
@@ -574,6 +574,13 @@ async function clusterSet(want,el){if(want==='ask'){CLC=Date.now();drawBoxes();r
  CLC=0;el.disabled=true;el.textContent='Switching';CLP={want,t:Date.now()};
  try{const r=await fetch('/api/cluster',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({want})});if(signin(r))return;
   if(!r.ok){CLP=null;el.textContent=((await r.json()).error||'failed').slice(0,10);setTimeout(drawBoxes,4000)}}catch(e){CLP=null;el.textContent='failed'}setTimeout(refresh,1500)}
+// What the box's electricity costs a month (hub/cost.py): the last 30 days, or what there is of them, at .env's prices.
+const COST=n=>((ST&&ST.cost||{}).box||{})[n];
+function costAll(){const c=BOXES.map(COST).filter(Boolean);return c.length?`≈ $${Math.round(c.reduce((a,x)=>a+x.usd,0))} a month at the wall`:''}
+function costRow(n){const c=COST(n),s=ST&&ST.cost||{};
+ if(!c)return `<div class="one m mute">${s.set?'no history yet':'no prices set'}</div><div class="x cap mute">${s.set?'':'.env'}</div>`;
+ const tip='Estimated at the wall from the chip\'s own power sensor, at the peak and off-peak prices in .env. Without taxes and fixed charges.';
+ return `<div class="one m" title="${esc(tip)}">≈ $${c.usd.toFixed(0)} a month<span class="mute"> · ${c.kwh.toFixed(0)} kWh · ${c.watts.toFixed(0)} W average</span></div><div class="x cap mute">${s.days<30?'from '+cnt(s.days,'day'):'last 30 days'}</div>`}
 function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),down=!!b.down;
  const gp=pct(g.used,g.total),dp=b.disk_size?100*(1-b.disk_free/b.disk_size):0,mp=b.mem_total?100*(1-b.mem_avail/b.mem_total):0;
  const state=down?'<span class="cap red">■ not answering</span>':!b.llm&&!b.cluster?'<span class="cap red">■ model server down</span>':b.cluster?'<span class="cap ink">□ cluster mode</span>':'<span class="cap ink">■ up</span>';
@@ -585,6 +592,7 @@ function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),dow
    <div class="x">${spark([[n,SER('gpu')[n]]],120,28,g.total)}</div></div>
   <div class="kv"><span class="k">GPU</span><div class="one m">${p.gpu_busy!=null?Math.round(p.gpu_busy)+'% busy':'—'} · ${p.gpu_temp!=null?Math.round(p.gpu_temp)+' °C':'—'} · ${p.gpu_watts!=null?p.gpu_watts.toFixed(0)+' W':'—'}<span class="mute"> · ${tps(p.gen_tps)} out · ${tps(p.prompt_tps)} in tok/s</span></div>
    <div class="x">${spark([[n,SER('watts')[n]]],120,28)}</div></div>
+  <div class="kv"><span class="k">Power cost</span>${costRow(n)}</div>
   <div class="kv"><span class="k">Memory</span><div><div class="top m"><span>${gib(b.mem_avail)} free / ${gib(b.mem_total)}</span><span class="mute">load ${b.load!=null?b.load.toFixed(2):'—'}</span></div>${meter(mp)}</div>${side('shared with gpu')}</div>
   <div class="kv svc${SVC[n]?' open':''}" data-svc="${n}" title="${SVC[n]?'Show less':'Show every container'}"><span class="k">Services <span class="faint">${SVC[n]?'−':'+'}</span></span>${svc(n)}</div>
   <div class="kv"><span class="k">Model drive</span><div><div class="top m"><span>${gb(b.disk_free)} free / ${gb(b.disk_size)}</span><span class="mute">${dp?dp.toFixed(0)+'% used':''}</span></div>${meter(dp)}</div>${side('/srv/models')}</div>

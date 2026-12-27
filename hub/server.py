@@ -20,6 +20,7 @@ from .base import BOX, PEER_IP
 from .signin import (CHECKING, COOKIE, FAILS, PASSWORD_HASH, SESSION_S, bridges, host_ok, password_ok,
     session_cookie, session_ok, wait_before_try)
 from .live import live_metrics
+from .cost import cost_metrics
 from .models import control
 from .vpn import TOOL_NETS, px_api, vpn_switch
 from .assistant import assistant_change
@@ -211,7 +212,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path == "/logout":
                 return self.redirect("/login", cookie="")
             if path == "/metrics" and self.source() in ("self", "peer", "container"):   # Prometheus, not people
-                return self.send(200, live_metrics(), "text/plain; version=0.0.4")
+                return self.send(200, live_metrics() + cost_metrics(), "text/plain; version=0.0.4")
             if path == "/api/local" and self.source() in ("self", "peer"):
                 return self.send(200, json.dumps(local_now()), "application/json")
             if path == "/mcp":     # no server-sent event stream: every answer comes back on its POST

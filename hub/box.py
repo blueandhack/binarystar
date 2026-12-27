@@ -290,4 +290,4 @@ def status():
         boxes[OTHER] = SNAP["peer"] if fresh else {"box": OTHER, "down": True, "error": SNAP["peer_err"]}
     peer_age = int(time.time() - SNAP["peer_t"]) if SNAP["peer_t"] else None
     return {"self": BOX, "boxes": boxes, "nas": SNAP["nas"], "nas_host": NAS_HOST, "time": int(time.time()),
-            "peer_age": peer_age, "prom": SNAP["prom"]}
+            "peer_age": peer_age, "prom": SNAP["prom"], "cost": SNAP["cost"]}

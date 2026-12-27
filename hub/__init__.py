@@ -26,6 +26,7 @@ Its modules, each importing only from those listed before it:
     cluster     DeepSeek cluster mode's switch
     upgrades    the Upgrades list and its buttons
     prom        what Prometheus knows
+    cost        what each box's electricity costs a month, at the prices in .env
     box         this box's facts (local), the collectors, and the status the page draws
     mcp         the lab tools at /mcp
     pages       the page and the sign-in page, from page/ (hub.html, hub.css, hub.js, login.html)
