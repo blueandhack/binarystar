@@ -418,6 +418,30 @@ class PictureModels(unittest.IsolatedAsyncioTestCase):
         return await self.references.make_picture("request", "caller", {}, model=model, prompt="fox",
                                                   images=list(images), refs=refs, pose=pose, size="1344x768")
 
+    def test_image_mode_requests_the_tool_only_on_the_first_call(self):
+        spec = {"type": "function", "function": {"name": "generate_image", "parameters": {}}}
+        form = {"tools": [spec], "tool_choice": "auto"}
+        metadata = {"features": {}, "tools": {"generate_image": {"type": "builtin"}}}
+        for feature in (True, {"model": self.rapid, "size": "1344x768"}):
+            metadata["features"]["image_generation"] = feature
+            first = self.references.picture_request(form, metadata)
+            self.assertEqual(first["tool_choice"], {"type": "function", "function": {"name": "generate_image"}})
+            self.assertEqual(form["tool_choice"], "auto")
+            self.assertEqual(metadata["features"]["image_generation"], feature)
+            self.assertIs(first["tools"], form["tools"])
+
+    def test_image_mode_respects_other_requests_and_tool_permissions(self):
+        form = {"tools": [{"type": "function", "function": {"name": "generate_image"}}]}
+        metadata = {"features": {"image_generation": True}, "tools": {"generate_image": {"type": "builtin"}}}
+        for changes in ({"features": {}}, {"features": {"image_generation": True, "video_generation": True}},
+                        {"assistant_message_id": "resume"}, {"task": "title_generation"}, {"tools": {}},
+                        {"tools": {"generate_image": {"type": "external"}}}):
+            self.assertIs(self.references.picture_request(form, {**metadata, **changes}), form)
+        for changes in ({"tool_choice": "none"}, {"tool_choice": {"function": {"name": "search_web"}}},
+                        {"response_format": {"type": "json_object"}}, {"tools": []}):
+            request = {**form, **changes}
+            self.assertIs(self.references.picture_request(request, metadata), request)
+
     async def test_reference_and_both_pose_passes_keep_the_pick(self):
         atlas = "data:image/jpeg;base64,YXRsYXM="
         refs = self.references.Refs(["scarf", atlas])

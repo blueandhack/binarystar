@@ -319,6 +319,13 @@ edit("main.py",
      "app.include_router(_binarystar_poses_router)\n"
      "from open_webui.utils.binarystar_references import router as _binarystar_references_router\n\n"
      "app.include_router(_binarystar_references_router)\n")
+# Only the initial native chat request needs a named tool choice. The response
+# handler reuses form_data for later rounds, so give the first call a copy.
+edit("main.py",
+     "                response = await chat_completion_handler(request, form_data, user)\n",
+     "                from open_webui.utils.binarystar_references import picture_request\n\n"
+     "                response = await chat_completion_handler(request, picture_request(form_data, metadata), user)\n")
+
 # Both chat paths send every pass to make_picture. Keep Open WebUI's file resolution, status,
 # persistence and tool permissions around the call. The direct image API is unchanged.
 for rel in ("tools/builtin.py", "utils/middleware.py"):

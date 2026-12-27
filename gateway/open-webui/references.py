@@ -525,6 +525,30 @@ STYLE = ("\nKeep the art style of picture 1 (its line work, shading and colours)
          "from the other pictures in that same style, not as a photo pasted on.")
 
 
+def picture_request(form_data: dict, metadata: dict) -> dict:
+    """Treat + → Image as a request to draw on this turn's first model call.
+
+    With automatic tool choice, a chat model can describe an imaginary file and
+    stop. Keep the original payload for the answer after the tool runs. Open
+    WebUI still handles approvals, tool execution and the selected image model.
+    """
+    features = metadata.get("features") or {}
+    if (not features.get("image_generation") or features.get("video_generation")
+            or metadata.get("assistant_message_id") or metadata.get("task")
+            or form_data.get("tool_choice") not in (None, "auto")
+            or form_data.get("response_format") not in (None, {"type": "text"})):
+        return form_data
+    # Only request the built-in tool after WebUI's capability and permission
+    # checks. An API client or another tool can supply the same function name.
+    tool = (metadata.get("tools") or {}).get("generate_image")
+    if not tool or tool.get("type") != "builtin":
+        return form_data
+    if not any((spec.get("function") or {}).get("name") == "generate_image"
+               for spec in form_data.get("tools") or []):
+        return form_data
+    return {**form_data, "tool_choice": {"type": "function", "function": {"name": "generate_image"}}}
+
+
 async def make_picture(request, user, metadata, *, model, prompt, images, refs, pose, size=None, edit_size=None):
     """Run the image tool and legacy chat path alike. Keep an explicit pick through every pass.
     Only the everyday model has the special sized-reference and pose workflows. Open WebUI's

@@ -22,6 +22,8 @@ None has a content filter: neither stable-diffusion.cpp nor ComfyUI runs a safet
 
 **Picking a model.** **+** → **Image** lists the models by what they are for, each under a heading and by a plain name (since 2026-12-14; `IMAGE_CONNECTIONS` in `gateway/webui-models.py`, the names shown through a small patch in `gateway/open-webui/patch.py`). Your pick applies to every step, including **References** and **Pose**. Both use edits, even for a new picture. Choose a model marked **Generate and edit** for those, such as Qwen Rapid. If the selected model is unavailable or cannot perform a step, the chat reports the error. Choose **Default** to let the chat page pick.
 
+With **Image** on, a native chat requests the built-in image tool on the first call, even when you just type a scene description. The model can then answer normally after the picture arrives. Turn **Image** off to discuss a picture without starting a render. If **Video** is on too, the chat model chooses which tool to use.
+
 | Heading | Name in the menu | Model | Pick it for |
 |---|---|---|---|
 | Everyday | Qwen-Image 2.1 (default) | `qwen-image-2.1` | Nearly everything: new pictures in about 20 s, lettering that comes out right, edits and combinations. What **Default** uses. |
