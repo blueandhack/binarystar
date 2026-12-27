@@ -1,0 +1,2283 @@
+{
+ "uid": "bstar-models",
+ "title": "Models",
+ "tags": [
+  "binarystar"
+ ],
+ "schemaVersion": 39,
+ "refresh": "30s",
+ "time": {
+  "from": "now-24h",
+  "to": "now"
+ },
+ "graphTooltip": 1,
+ "description": "Every model used: memory, speed and how much it wrote.",
+ "templating": {
+  "list": [
+   {
+    "name": "ds",
+    "label": "Data source",
+    "type": "datasource",
+    "query": "prometheus",
+    "hide": 2
+   }
+  ]
+ },
+ "links": [
+  {
+   "title": "Overview",
+   "url": "/d/binarystar",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Binary Star"
+  },
+  {
+   "title": "Models",
+   "url": "/d/bstar-models",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Models"
+  },
+  {
+   "title": "Hardware and power",
+   "url": "/d/bstar-hardware",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Hardware and power"
+  },
+  {
+   "title": "Services",
+   "url": "/d/bstar-services",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Services"
+  },
+  {
+   "title": "Storage",
+   "url": "/d/bstar-storage",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Storage"
+  },
+  {
+   "title": "Network",
+   "url": "/d/bstar-network",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Network"
+  },
+  {
+   "title": "Updates",
+   "url": "/d/bstar-updates",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Updates and security"
+  },
+  {
+   "title": "Hub",
+   "url": "http://pollux/",
+   "type": "link",
+   "targetBlank": true,
+   "icon": "external link"
+  },
+  {
+   "title": "Chat",
+   "url": "http://pollux:3000",
+   "type": "link",
+   "targetBlank": true,
+   "icon": "external link"
+  },
+  {
+   "title": "Gateway",
+   "url": "http://pollux:4000/ui",
+   "type": "link",
+   "targetBlank": true,
+   "icon": "external link"
+  }
+ ],
+ "panels": [
+  {
+   "id": 1,
+   "type": "table",
+   "title": "Models used",
+   "description": "Models loaded in the time range at the top right and still in the configuration. Writes at, Reads at: tokens per second while the engine worked, in real use, so many short replies pull them down. Bench: writing speed in the latest make bench. From cache: the share of prompts it didn't have to read again. Guesses kept: how many of the drafted tokens were right (more is faster). Only llama.cpp reports those two. Picture, video and music models write no tokens.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace((max by (instance, model, name) (bstar_model_loaded) * 0) and on (instance, model) (sum by (instance, model) (sum_over_time(bstar_model_loaded[$__range])) > 0) and on (instance, model) last_over_time(bstar_model_loaded[2d]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "refId": "B",
+     "expr": "label_replace((sum by (instance, model) (sum_over_time(bstar_model_loaded[$__range])) * 15) and on (instance, model) (sum by (instance, model) (sum_over_time(bstar_model_loaded[$__range])) > 0) and on (instance, model) last_over_time(bstar_model_loaded[2d]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "refId": "C",
+     "expr": "label_replace((sum by (instance, model) (increase(bstar_llm_tokens_predicted_total[$__range])) > 0) and on (instance, model) (sum by (instance, model) (sum_over_time(bstar_model_loaded[$__range])) > 0) and on (instance, model) last_over_time(bstar_model_loaded[2d]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "refId": "D",
+     "expr": "label_replace((sum by (instance, model) (increase(bstar_llm_prompt_tokens_total[$__range])) > 0) and on (instance, model) (sum by (instance, model) (sum_over_time(bstar_model_loaded[$__range])) > 0) and on (instance, model) last_over_time(bstar_model_loaded[2d]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "refId": "E",
+     "expr": "label_replace((sum by (instance, model) (increase(bstar_llm_tokens_predicted_total[$__range])) / (sum by (instance, model) (increase(bstar_llm_tokens_predicted_seconds_total[$__range])) > 0)) and on (instance, model) (sum by (instance, model) (sum_over_time(bstar_model_loaded[$__range])) > 0) and on (instance, model) last_over_time(bstar_model_loaded[2d]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "refId": "F",
+     "expr": "label_replace((avg by (instance, model) (bstar_bench_tokens_per_second{phase=\"generation\"})) and on (instance, model) (sum by (instance, model) (sum_over_time(bstar_model_loaded[$__range])) > 0) and on (instance, model) last_over_time(bstar_model_loaded[2d]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "refId": "G",
+     "expr": "label_replace((sum by (instance, model) (increase(bstar_llm_prompt_tokens_total[$__range])) / (sum by (instance, model) (increase(bstar_llm_prompt_seconds_total[$__range])) > 0)) and on (instance, model) (sum by (instance, model) (sum_over_time(bstar_model_loaded[$__range])) > 0) and on (instance, model) last_over_time(bstar_model_loaded[2d]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "refId": "H",
+     "expr": "label_replace((100 * sum by (instance, model) (increase(bstar_llm_prompt_tokens_cached_total[$__range])) / (sum by (instance, model) (increase(bstar_llm_prompt_tokens_cached_total[$__range])) + sum by (instance, model) (increase(bstar_llm_prompt_tokens_total[$__range])) > 0)) and on (instance, model) (sum by (instance, model) (sum_over_time(bstar_model_loaded[$__range])) > 0) and on (instance, model) last_over_time(bstar_model_loaded[2d]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "refId": "I",
+     "expr": "label_replace((100 * sum by (instance, model) (increase(bstar_llm_spec_decode_num_accepted_tokens_total[$__range])) / (sum by (instance, model) (increase(bstar_llm_spec_decode_num_draft_tokens_total[$__range])) > 0)) and on (instance, model) (sum by (instance, model) (sum_over_time(bstar_model_loaded[$__range])) > 0) and on (instance, model) last_over_time(bstar_model_loaded[2d]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    },
+    {
+     "refId": "J",
+     "expr": "label_replace((max by (instance, model) (max_over_time(bstar_model_gpu_memory_bytes[$__range]))) and on (instance, model) (sum by (instance, model) (sum_over_time(bstar_model_loaded[$__range])) > 0) and on (instance, model) last_over_time(bstar_model_loaded[2d]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "\u2013",
+     "custom": {
+      "align": "auto"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Box"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 90
+       },
+       {
+        "id": "custom.filterable",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Model"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 290
+       },
+       {
+        "id": "custom.filterable",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Known as"
+      },
+      "properties": [
+       {
+        "id": "custom.minWidth",
+        "value": 250
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Loaded for"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dtdurations"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "custom.width",
+        "value": 105
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Written"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "custom.width",
+        "value": 85
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Read"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "short"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       },
+       {
+        "id": "custom.width",
+        "value": 85
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Writes at"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "suffix: tok/s"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "custom.width",
+        "value": 95
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Bench"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "suffix: tok/s"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "custom.width",
+        "value": 90
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Reads at"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "suffix: tok/s"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "custom.width",
+        "value": 105
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "From cache"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "custom.width",
+        "value": 100
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Guesses kept"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "custom.width",
+        "value": 110
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Memory, peak"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "bytes"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "custom.width",
+        "value": 115
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "cellHeight": "sm",
+    "sortBy": [
+     {
+      "displayName": "Loaded for",
+      "desc": true
+     }
+    ]
+   },
+   "transformations": [
+    {
+     "id": "merge",
+     "options": {}
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "instance": true,
+       "Value #A": true
+      },
+      "renameByName": {
+       "box": "Box",
+       "model": "Model",
+       "name": "Known as",
+       "Value #B": "Loaded for",
+       "Value #C": "Written",
+       "Value #D": "Read",
+       "Value #E": "Writes at",
+       "Value #F": "Bench",
+       "Value #G": "Reads at",
+       "Value #H": "From cache",
+       "Value #I": "Guesses kept",
+       "Value #J": "Memory, peak"
+      },
+      "indexByName": {
+       "box": 0,
+       "model": 1,
+       "name": 2,
+       "Value #A": 3,
+       "Value #B": 4,
+       "Value #C": 5,
+       "Value #D": 6,
+       "Value #E": 7,
+       "Value #F": 8,
+       "Value #G": 9,
+       "Value #H": 10,
+       "Value #I": 11,
+       "Value #J": 12
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "type": "row",
+   "title": "Memory",
+   "collapsed": false,
+   "panels": [],
+   "gridPos": {
+    "x": 0,
+    "y": 10,
+    "w": 24,
+    "h": 1
+   }
+  },
+  {
+   "id": 3,
+   "type": "state-timeline",
+   "title": "castor: models in memory",
+   "description": "The 12 models loaded longest in this time range. A gap: not loaded. Colour: everyday blue, no refusals pink, agents and special jobs violet, large models yellow, pictures orange, video green, music teal, helpers grey.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 11,
+    "w": 12,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "bstar_model_loaded{instance=~\"castor:.*\"} == 1 and on (model) topk(12, sum by (model) (sum_over_time(bstar_model_loaded{instance=~\"castor:.*\"}[$__range] @ end())))",
+     "legendFormat": "{{model}}"
+    },
+    {
+     "refId": "B",
+     "expr": "bstar_cluster_serving{instance=~\"castor:.*\"} == 1",
+     "legendFormat": "cluster mode"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "Nothing was loaded",
+     "custom": {
+      "fillOpacity": 85,
+      "lineWidth": 0
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "loaded"
+        }
+       }
+      }
+     ],
+     "color": {
+      "mode": "palette-classic-by-name"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/qwen4-35b/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E24D8B"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/35b-a3b|35b-code/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#338CED"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/flash-next|nemochonk|minimax-m|gpt-oss|deepseek|coder-next/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#D28E05"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/-pi|cyber|thinkingcap/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#9887EF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/image|rapid|ideogram|chroma/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E76624"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/minimax-h3|ltx|wan-/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#0AAC23"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/music/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#00A888"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/embedding|reranker|qwen3.5-4b|^router/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8E939C"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showValue": "never",
+    "rowHeight": 0.6,
+    "mergeValues": true,
+    "legend": {
+     "showLegend": false
+    }
+   }
+  },
+  {
+   "id": 4,
+   "type": "timeseries",
+   "title": "castor: GPU memory by model",
+   "description": "What each loaded model holds, stacked. The top of the axis is the GPU's 114 GiB limit. Other: not llama-swap's, so cluster mode or a test started by hand (white). Colour: everyday blue, no refusals pink, agents and special jobs violet, large models yellow, pictures orange, video green, music teal, helpers grey.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 20,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "bstar_model_gpu_memory_bytes{instance=~\"castor:.*\"} > 0",
+     "legendFormat": "{{model}}"
+    },
+    {
+     "refId": "B",
+     "expr": "bstar_gpu_memory_other_bytes{instance=~\"castor:.*\"} > 0",
+     "legendFormat": "other: {{process}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes",
+     "custom": {
+      "lineWidth": 0,
+      "fillOpacity": 75,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "normal"
+      }
+     },
+     "min": 0,
+     "max": 122406567936,
+     "decimals": 0,
+     "color": {
+      "mode": "palette-classic-by-name"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/qwen4-35b/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E24D8B"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/35b-a3b|35b-code/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#338CED"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/flash-next|nemochonk|minimax-m|gpt-oss|deepseek|coder-next/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#D28E05"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/-pi|cyber|thinkingcap/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#9887EF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/image|rapid|ideogram|chroma/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E76624"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/minimax-h3|ltx|wan-/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#0AAC23"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/music/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#00A888"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/embedding|reranker|qwen3.5-4b|^router/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8E939C"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^other:/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#D5D8DD"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true,
+     "width": 260
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "type": "state-timeline",
+   "title": "pollux: models in memory",
+   "description": "The 12 models loaded longest in this time range. A gap: not loaded. Colour: everyday blue, no refusals pink, agents and special jobs violet, large models yellow, pictures orange, video green, music teal, helpers grey.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 11,
+    "w": 12,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "bstar_model_loaded{instance=~\"pollux:.*\"} == 1 and on (model) topk(12, sum by (model) (sum_over_time(bstar_model_loaded{instance=~\"pollux:.*\"}[$__range] @ end())))",
+     "legendFormat": "{{model}}"
+    },
+    {
+     "refId": "B",
+     "expr": "bstar_cluster_serving{instance=~\"pollux:.*\"} == 1",
+     "legendFormat": "cluster mode"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "Nothing was loaded",
+     "custom": {
+      "fillOpacity": 85,
+      "lineWidth": 0
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "loaded"
+        }
+       }
+      }
+     ],
+     "color": {
+      "mode": "palette-classic-by-name"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/qwen4-35b/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E24D8B"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/35b-a3b|35b-code/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#338CED"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/flash-next|nemochonk|minimax-m|gpt-oss|deepseek|coder-next/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#D28E05"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/-pi|cyber|thinkingcap/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#9887EF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/image|rapid|ideogram|chroma/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E76624"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/minimax-h3|ltx|wan-/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#0AAC23"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/music/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#00A888"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/embedding|reranker|qwen3.5-4b|^router/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8E939C"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showValue": "never",
+    "rowHeight": 0.6,
+    "mergeValues": true,
+    "legend": {
+     "showLegend": false
+    }
+   }
+  },
+  {
+   "id": 6,
+   "type": "timeseries",
+   "title": "pollux: GPU memory by model",
+   "description": "What each loaded model holds, stacked. The top of the axis is the GPU's 114 GiB limit. Other: not llama-swap's, so cluster mode or a test started by hand (white). Colour: everyday blue, no refusals pink, agents and special jobs violet, large models yellow, pictures orange, video green, music teal, helpers grey.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 20,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "bstar_model_gpu_memory_bytes{instance=~\"pollux:.*\"} > 0",
+     "legendFormat": "{{model}}"
+    },
+    {
+     "refId": "B",
+     "expr": "bstar_gpu_memory_other_bytes{instance=~\"pollux:.*\"} > 0",
+     "legendFormat": "other: {{process}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes",
+     "custom": {
+      "lineWidth": 0,
+      "fillOpacity": 75,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "normal"
+      }
+     },
+     "min": 0,
+     "max": 122406567936,
+     "decimals": 0,
+     "color": {
+      "mode": "palette-classic-by-name"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/qwen4-35b/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E24D8B"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/35b-a3b|35b-code/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#338CED"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/flash-next|nemochonk|minimax-m|gpt-oss|deepseek|coder-next/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#D28E05"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/-pi|cyber|thinkingcap/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#9887EF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/image|rapid|ideogram|chroma/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E76624"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/minimax-h3|ltx|wan-/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#0AAC23"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/music/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#00A888"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/embedding|reranker|qwen3.5-4b|^router/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8E939C"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^other:/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#D5D8DD"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true,
+     "width": 260
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 7,
+   "type": "row",
+   "title": "Speed",
+   "collapsed": false,
+   "panels": [],
+   "gridPos": {
+    "x": 0,
+    "y": 28,
+    "w": 24,
+    "h": 1
+   }
+  },
+  {
+   "id": 8,
+   "type": "timeseries",
+   "title": "castor: writing speed",
+   "description": "Tokens per second while it was writing; idle time doesn't count. One dot per step in which it wrote 20 tokens or more. Colour: everyday blue, no refusals pink, agents and special jobs violet, large models yellow, pictures orange, video green, music teal, helpers grey.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 29,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "(sum by (model) (increase(bstar_llm_tokens_predicted_total{instance=~\"castor:.*\"}[$__rate_interval])) >= 20) / (sum by (model) (increase(bstar_llm_tokens_predicted_seconds_total{instance=~\"castor:.*\"}[$__rate_interval])) > 0)",
+     "legendFormat": "{{model}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "suffix: tok/s",
+     "custom": {
+      "drawStyle": "points",
+      "pointSize": 7,
+      "showPoints": "always"
+     },
+     "min": 0,
+     "decimals": 0,
+     "noValue": "Nothing in this time range",
+     "color": {
+      "mode": "palette-classic-by-name"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/qwen4-35b/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E24D8B"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/35b-a3b|35b-code/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#338CED"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/flash-next|nemochonk|minimax-m|gpt-oss|deepseek|coder-next/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#D28E05"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/-pi|cyber|thinkingcap/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#9887EF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/image|rapid|ideogram|chroma/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E76624"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/minimax-h3|ltx|wan-/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#0AAC23"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/music/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#00A888"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/embedding|reranker|qwen3.5-4b|^router/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8E939C"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "mean"
+     ],
+     "sortBy": "Mean",
+     "sortDesc": true,
+     "width": 260
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1m"
+  },
+  {
+   "id": 9,
+   "type": "timeseries",
+   "title": "castor: prompt reading speed",
+   "description": "Tokens per second while it was reading prompts. One dot per step in which it read 200 tokens or more. Long prompts read faster than short ones. Colour: everyday blue, no refusals pink, agents and special jobs violet, large models yellow, pictures orange, video green, music teal, helpers grey.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 37,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "(sum by (model) (increase(bstar_llm_prompt_tokens_total{instance=~\"castor:.*\"}[$__rate_interval])) >= 200) / (sum by (model) (increase(bstar_llm_prompt_seconds_total{instance=~\"castor:.*\"}[$__rate_interval])) > 0)",
+     "legendFormat": "{{model}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "suffix: tok/s",
+     "custom": {
+      "drawStyle": "points",
+      "pointSize": 7,
+      "showPoints": "always"
+     },
+     "min": 0,
+     "decimals": 0,
+     "noValue": "Nothing in this time range",
+     "color": {
+      "mode": "palette-classic-by-name"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/qwen4-35b/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E24D8B"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/35b-a3b|35b-code/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#338CED"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/flash-next|nemochonk|minimax-m|gpt-oss|deepseek|coder-next/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#D28E05"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/-pi|cyber|thinkingcap/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#9887EF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/image|rapid|ideogram|chroma/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E76624"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/minimax-h3|ltx|wan-/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#0AAC23"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/music/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#00A888"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/embedding|reranker|qwen3.5-4b|^router/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8E939C"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "mean"
+     ],
+     "sortBy": "Mean",
+     "sortDesc": true,
+     "width": 260
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1m"
+  },
+  {
+   "id": 10,
+   "type": "timeseries",
+   "title": "pollux: writing speed",
+   "description": "Tokens per second while it was writing; idle time doesn't count. One dot per step in which it wrote 20 tokens or more. Colour: everyday blue, no refusals pink, agents and special jobs violet, large models yellow, pictures orange, video green, music teal, helpers grey.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 29,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "(sum by (model) (increase(bstar_llm_tokens_predicted_total{instance=~\"pollux:.*\"}[$__rate_interval])) >= 20) / (sum by (model) (increase(bstar_llm_tokens_predicted_seconds_total{instance=~\"pollux:.*\"}[$__rate_interval])) > 0)",
+     "legendFormat": "{{model}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "suffix: tok/s",
+     "custom": {
+      "drawStyle": "points",
+      "pointSize": 7,
+      "showPoints": "always"
+     },
+     "min": 0,
+     "decimals": 0,
+     "noValue": "Nothing in this time range",
+     "color": {
+      "mode": "palette-classic-by-name"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/qwen4-35b/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E24D8B"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/35b-a3b|35b-code/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#338CED"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/flash-next|nemochonk|minimax-m|gpt-oss|deepseek|coder-next/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#D28E05"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/-pi|cyber|thinkingcap/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#9887EF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/image|rapid|ideogram|chroma/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E76624"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/minimax-h3|ltx|wan-/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#0AAC23"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/music/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#00A888"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/embedding|reranker|qwen3.5-4b|^router/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8E939C"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "mean"
+     ],
+     "sortBy": "Mean",
+     "sortDesc": true,
+     "width": 260
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1m"
+  },
+  {
+   "id": 11,
+   "type": "timeseries",
+   "title": "pollux: prompt reading speed",
+   "description": "Tokens per second while it was reading prompts. One dot per step in which it read 200 tokens or more. Long prompts read faster than short ones. Colour: everyday blue, no refusals pink, agents and special jobs violet, large models yellow, pictures orange, video green, music teal, helpers grey.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 37,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "(sum by (model) (increase(bstar_llm_prompt_tokens_total{instance=~\"pollux:.*\"}[$__rate_interval])) >= 200) / (sum by (model) (increase(bstar_llm_prompt_seconds_total{instance=~\"pollux:.*\"}[$__rate_interval])) > 0)",
+     "legendFormat": "{{model}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "suffix: tok/s",
+     "custom": {
+      "drawStyle": "points",
+      "pointSize": 7,
+      "showPoints": "always"
+     },
+     "min": 0,
+     "decimals": 0,
+     "noValue": "Nothing in this time range",
+     "color": {
+      "mode": "palette-classic-by-name"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/qwen4-35b/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E24D8B"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/35b-a3b|35b-code/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#338CED"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/flash-next|nemochonk|minimax-m|gpt-oss|deepseek|coder-next/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#D28E05"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/-pi|cyber|thinkingcap/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#9887EF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/image|rapid|ideogram|chroma/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E76624"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/minimax-h3|ltx|wan-/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#0AAC23"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/music/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#00A888"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/embedding|reranker|qwen3.5-4b|^router/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8E939C"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "mean"
+     ],
+     "sortBy": "Mean",
+     "sortDesc": true,
+     "width": 260
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1m"
+  },
+  {
+   "id": 12,
+   "type": "row",
+   "title": "How much they are used",
+   "collapsed": false,
+   "panels": [],
+   "gridPos": {
+    "x": 0,
+    "y": 45,
+    "w": 24,
+    "h": 1
+   }
+  },
+  {
+   "id": 13,
+   "type": "timeseries",
+   "title": "Tokens written per day",
+   "description": "The last two weeks, every model. Today's bar is still growing.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 46,
+    "w": 8,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(sum by (instance) (increase(bstar_llm_tokens_predicted_total[1d] offset -1d)), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 0,
+      "fillOpacity": 80,
+      "barAlignment": 1,
+      "barWidthFactor": 0.7,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "normal"
+      }
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^castor/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^pollux/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d",
+   "timeFrom": "14d"
+  },
+  {
+   "id": 14,
+   "type": "timeseries",
+   "title": "Tokens read per day",
+   "description": "The last two weeks: prompts the models had to read, without what they had cached. Today's bar is still growing.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 46,
+    "w": 8,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(sum by (instance) (increase(bstar_llm_prompt_tokens_total[1d] offset -1d)), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 0,
+      "fillOpacity": 80,
+      "barAlignment": 1,
+      "barWidthFactor": 0.7,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "normal"
+      }
+     },
+     "min": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^castor/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^pollux/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "1d",
+   "timeFrom": "14d"
+  },
+  {
+   "id": 15,
+   "type": "timeseries",
+   "title": "Requests at once",
+   "description": "Requests the model servers are answering, and those waiting for a free slot (dashed).",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 46,
+    "w": 8,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(sum by (instance) (bstar_live_requests_open), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} running"
+    },
+    {
+     "refId": "B",
+     "expr": "label_replace(sum by (instance) (bstar_llm_requests_deferred) > 0, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} waiting"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 20,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "decimals": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^castor/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^pollux/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": ".* waiting"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          6,
+          4
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  }
+ ]
+}

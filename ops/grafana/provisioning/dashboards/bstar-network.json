@@ -1,0 +1,714 @@
+{
+ "uid": "bstar-network",
+ "title": "Network",
+ "tags": [
+  "binarystar"
+ ],
+ "schemaVersion": 39,
+ "refresh": "30s",
+ "time": {
+  "from": "now-24h",
+  "to": "now"
+ },
+ "graphTooltip": 1,
+ "description": "Traffic, link speeds, Wi-Fi and cables.",
+ "templating": {
+  "list": [
+   {
+    "name": "ds",
+    "label": "Data source",
+    "type": "datasource",
+    "query": "prometheus",
+    "hide": 2
+   }
+  ]
+ },
+ "links": [
+  {
+   "title": "Overview",
+   "url": "/d/binarystar",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Binary Star"
+  },
+  {
+   "title": "Models",
+   "url": "/d/bstar-models",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Models"
+  },
+  {
+   "title": "Hardware and power",
+   "url": "/d/bstar-hardware",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Hardware and power"
+  },
+  {
+   "title": "Services",
+   "url": "/d/bstar-services",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Services"
+  },
+  {
+   "title": "Storage",
+   "url": "/d/bstar-storage",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Storage"
+  },
+  {
+   "title": "Network",
+   "url": "/d/bstar-network",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Network"
+  },
+  {
+   "title": "Updates",
+   "url": "/d/bstar-updates",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Updates and security"
+  },
+  {
+   "title": "Hub",
+   "url": "http://pollux/",
+   "type": "link",
+   "targetBlank": true,
+   "icon": "external link"
+  },
+  {
+   "title": "Chat",
+   "url": "http://pollux:3000",
+   "type": "link",
+   "targetBlank": true,
+   "icon": "external link"
+  },
+  {
+   "title": "Gateway",
+   "url": "http://pollux:4000/ui",
+   "type": "link",
+   "targetBlank": true,
+   "icon": "external link"
+  }
+ ],
+ "panels": [
+  {
+   "id": 1,
+   "type": "timeseries",
+   "title": "castor: traffic per port",
+   "description": "Above the line: in. Below: out. On pollux, castor's internet traffic shows twice, in on the link and out on the router cable, because pollux passes it on.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 9,
+    "h": 11
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rate(node_network_receive_bytes_total{instance=~\"castor:.*\",device=~\"enp.*|wlp.*\"}[2m]) * 8 * on(instance, device) group_left(role) topk by (instance, device) (1, max by (instance, device, role) (bstar_net_port{instance=~\"castor:.*\",role!=\"unplugged\"}))",
+     "legendFormat": "{{role}} in"
+    },
+    {
+     "refId": "B",
+     "expr": "rate(node_network_transmit_bytes_total{instance=~\"castor:.*\",device=~\"enp.*|wlp.*\"}[2m]) * 8 * on(instance, device) group_left(role) topk by (instance, device) (1, max by (instance, device, role) (bstar_net_port{instance=~\"castor:.*\",role!=\"unplugged\"}))",
+     "legendFormat": "{{role}} out"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bps",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^link/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#338CED"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^router/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E76624"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^wifi/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#00A888"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": ".* out$"
+      },
+      "properties": [
+       {
+        "id": "custom.transform",
+        "value": "negative-Y"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "type": "timeseries",
+   "title": "pollux: traffic per port",
+   "description": "Above the line: in. Below: out. On pollux, castor's internet traffic shows twice, in on the link and out on the router cable, because pollux passes it on.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 9,
+    "y": 0,
+    "w": 9,
+    "h": 11
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rate(node_network_receive_bytes_total{instance=~\"pollux:.*\",device=~\"enp.*|wlp.*\"}[2m]) * 8 * on(instance, device) group_left(role) topk by (instance, device) (1, max by (instance, device, role) (bstar_net_port{instance=~\"pollux:.*\",role!=\"unplugged\"}))",
+     "legendFormat": "{{role}} in"
+    },
+    {
+     "refId": "B",
+     "expr": "rate(node_network_transmit_bytes_total{instance=~\"pollux:.*\",device=~\"enp.*|wlp.*\"}[2m]) * 8 * on(instance, device) group_left(role) topk by (instance, device) (1, max by (instance, device, role) (bstar_net_port{instance=~\"pollux:.*\",role!=\"unplugged\"}))",
+     "legendFormat": "{{role}} out"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bps",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^link/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#338CED"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^router/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E76624"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^wifi/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#00A888"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": ".* out$"
+      },
+      "properties": [
+       {
+        "id": "custom.transform",
+        "value": "negative-Y"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "type": "stat",
+   "title": "Link speed",
+   "description": "What each connected port negotiated: 10 Gb/s on the link, 1 Gb/s on a router cable, and Wi-Fi's current receive rate. A router cable at 100 Mb/s means a damaged cable or port.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 18,
+    "y": 0,
+    "w": 6,
+    "h": 11
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace((node_network_speed_bytes{device=~\"enp.*|wlp.*\"} * 8 > 0) * on(instance, device) group_left(role) topk by (instance, device) (1, max by (instance, device, role) (bstar_net_port{role!=\"unplugged\"})), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} {{role}}"
+    },
+    {
+     "refId": "B",
+     "expr": "label_replace(max by (instance, device) (node_wifi_station_receive_bits_per_second), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} Wi-Fi"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bps",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "text"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^castor/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^pollux/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "orientation": "horizontal"
+   }
+  },
+  {
+   "id": 4,
+   "type": "timeseries",
+   "title": "How full each port is",
+   "description": "Traffic as a share of the port's link speed. Near 100%, that port is what limits downloads and copies.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 11,
+    "w": 8,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(100 * rate(node_network_receive_bytes_total{device=~\"enp.*|wlp.*\"}[2m]) * 8 / (node_network_speed_bytes{device=~\"enp.*|wlp.*\"} * 8 > 0) * on(instance, device) group_left(role) topk by (instance, device) (1, max by (instance, device, role) (bstar_net_port{role!=\"unplugged\"})), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} {{role}} in"
+    },
+    {
+     "refId": "B",
+     "expr": "label_replace(100 * rate(node_network_transmit_bytes_total{device=~\"enp.*|wlp.*\"}[2m]) * 8 / (node_network_speed_bytes{device=~\"enp.*|wlp.*\"} * 8 > 0) * on(instance, device) group_left(role) topk by (instance, device) (1, max by (instance, device, role) (bstar_net_port{role!=\"unplugged\"})), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} {{role}} out"
+    },
+    {
+     "refId": "C",
+     "expr": "label_replace(100 * rate(node_network_receive_bytes_total{device=~\"wlp.*\"}[2m]) * 8 / on(instance, device) max by (instance, device) (node_wifi_station_receive_bits_per_second), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} Wi-Fi in"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "max": 100
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^castor/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^pollux/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/ router /i"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          10,
+          6
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/ wi-?fi /i"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          2,
+          5
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "type": "timeseries",
+   "title": "Wi-Fi signal",
+   "description": "Above -50 is excellent, -67 still good; below -70 Wi-Fi gets slow and drops out.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 11,
+    "w": 8,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(max by (instance) (node_wifi_station_signal_dbm), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "dBm",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": -90,
+     "max": -10
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^castor/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^pollux/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 6,
+   "type": "timeseries",
+   "title": "Cable drops and errors",
+   "description": "Per 10 minutes. A drop is the cable losing its link (unplugging counts too). Drops or errors that keep coming on a cable nobody touched mean a bad cable or port.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 11,
+    "w": 8,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(increase(node_network_carrier_changes_total{device=~\"enp.*\"}[10m]) / 2 > 0, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} {{device}} drops"
+    },
+    {
+     "refId": "B",
+     "expr": "label_replace(increase(node_network_transmit_errs_total{device=~\"enp.*|wlp.*\"}[10m]) + increase(node_network_receive_errs_total{device=~\"enp.*|wlp.*\"}[10m]) > 0, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} {{device}} errors"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 1,
+      "fillOpacity": 40,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "noValue": "None"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^castor/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^pollux/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  }
+ ]
+}

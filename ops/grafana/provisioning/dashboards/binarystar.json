@@ -7,11 +7,11 @@
  "schemaVersion": 39,
  "refresh": "10s",
  "time": {
-  "from": "now-3h",
+  "from": "now-24h",
   "to": "now"
  },
  "graphTooltip": 1,
- "description": "Two MS-S1 MAX boxes serving local LLMs: what is loaded, how fast, what it costs, storage, network, updates and vulnerabilities.",
+ "description": "Whether anything needs attention, and what both boxes are doing now.",
  "templating": {
   "list": [
    {
@@ -20,28 +20,73 @@
     "type": "datasource",
     "query": "prometheus",
     "hide": 2
-   },
-   {
-    "name": "box",
-    "label": "Box",
-    "type": "custom",
-    "query": "castor,pollux",
-    "multi": true,
-    "includeAll": true,
-    "current": {
-     "selected": true,
-     "text": [
-      "All"
-     ],
-     "value": [
-      "$__all"
-     ]
-    },
-    "options": []
    }
   ]
  },
  "links": [
+  {
+   "title": "Overview",
+   "url": "/d/binarystar",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Binary Star"
+  },
+  {
+   "title": "Models",
+   "url": "/d/bstar-models",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Models"
+  },
+  {
+   "title": "Hardware and power",
+   "url": "/d/bstar-hardware",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Hardware and power"
+  },
+  {
+   "title": "Services",
+   "url": "/d/bstar-services",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Services"
+  },
+  {
+   "title": "Storage",
+   "url": "/d/bstar-storage",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Storage"
+  },
+  {
+   "title": "Network",
+   "url": "/d/bstar-network",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Network"
+  },
+  {
+   "title": "Updates",
+   "url": "/d/bstar-updates",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Updates and security"
+  },
   {
    "title": "Hub",
    "url": "http://pollux/",
@@ -50,7 +95,7 @@
    "icon": "external link"
   },
   {
-   "title": "Open WebUI",
+   "title": "Chat",
    "url": "http://pollux:3000",
    "type": "link",
    "targetBlank": true,
@@ -73,27 +118,86 @@
    "gridPos": {
     "x": 0,
     "y": 0,
-    "w": 24,
+    "w": 5,
     "h": 3
    },
    "options": {
     "mode": "html",
-    "content": "<img src=\"/public/img/binarystar-lockup.svg\" alt=\"Binary Star\" height=\"64\">"
+    "content": "<img src=\"/public/img/binarystar-lockup.svg\" alt=\"Binary Star\" height=\"56\">"
    }
   },
   {
    "id": 2,
-   "type": "row",
-   "title": "$box",
-   "collapsed": false,
-   "panels": [],
-   "gridPos": {
-    "x": 0,
-    "y": 3,
-    "w": 24,
-    "h": 1
+   "type": "stat",
+   "title": "Needs attention",
+   "description": "Boxes, memory, temperature, drives, containers, cables, downloads, updates, vulnerabilities and backups. Yellow: look at it. Red: fix it now. The page for each subject has the details.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
    },
-   "repeat": "box"
+   "gridPos": {
+    "x": 5,
+    "y": 0,
+    "w": 19,
+    "h": 3
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "max by (box, issue) (label_replace(label_replace((up{job=\"node\"} == 0) * 0 + 2, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"is down\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace(((up{job=\"llama-swap\"} == 0) unless on () (max(bstar_cluster_serving) == 1)) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"model server stopped\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((avg_over_time(node_hwmon_temp_celsius{chip=~\"0000:00:08_1.*\",sensor=\"temp1\"}[10m]) > 95) * 0 + 2, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"GPU over 95 \u00b0C for 10 minutes\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}) > 85) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"drive over 85% full\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}) > 95) * 0 + 2, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"drive over 95% full\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((node_memory_MemAvailable_bytes < 2 * 2^30) * 0 + 2, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"under 2 GiB of memory left\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((increase(node_vmstat_oom_kill[1d]) > 0) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"ran out of memory in the last day\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace(bstar_container_info{state!=\"running\", container!=\"llm\"} * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"$1 is not running\", \"container\", \"(.*)\")) or max by (box, issue) (label_replace(label_replace((increase(bstar_container_restarts[1h]) > 2) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"$1 keeps restarting\", \"container\", \"(.*)\")) or max by (box, issue) (label_replace(label_replace((node_network_speed_bytes * 8 < 1e9 and node_network_speed_bytes > 0 and on (instance, device) bstar_net_port{role=\"router\"}) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"router cable slower than 1 Gb/s\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((node_network_speed_bytes * 8 < 1e10 and node_network_speed_bytes > 0 and on (instance, device) bstar_net_port{role=\"link\"}) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"link slower than 10 Gb/s\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((bstar_download_state{state=\"failed\"} == 1 unless on (instance, model, pattern) bstar_download_state{state=\"failed\"} offset 1d == 1) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"a download failed\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((min_over_time(bstar_apt_upgradable{kind=\"security\"}[2d]) > 0) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"security updates stuck for 2 days\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((bstar_image_vulnerabilities{severity=\"CRITICAL\"} > 0) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"critical vulnerability with a fix\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((bstar_reboot_required == 1) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"needs a reboot\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((bstar_autoupdate_held > 0) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"automatic updates stopped\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((time() - bstar_updates_last_run_seconds > 10800) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"update check is late\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((time() - bstar_exporter_last_run_seconds > 900.0) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"readings are over 15 minutes old\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((time() - bstar_backup_last_success_timestamp_seconds > 129600) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"no backup for 36 hours\", \"\", \"\")) or label_replace(label_replace((100 * (1 - max(bstar_nas_avail_bytes) / max(bstar_nas_size_bytes)) > 90) * 0 + 1, \"box\", \"NAS\", \"\", \"\"), \"issue\", \"over 90% full\", \"\", \"\")",
+     "legendFormat": "{{box}}: {{issue}}",
+     "instant": true,
+     "range": false
+    },
+    {
+     "refId": "B",
+     "expr": "(count(up{job=\"node\"}) >= 2) * 0 unless on () (max by (box, issue) (label_replace(label_replace((up{job=\"node\"} == 0) * 0 + 2, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"is down\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace(((up{job=\"llama-swap\"} == 0) unless on () (max(bstar_cluster_serving) == 1)) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"model server stopped\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((avg_over_time(node_hwmon_temp_celsius{chip=~\"0000:00:08_1.*\",sensor=\"temp1\"}[10m]) > 95) * 0 + 2, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"GPU over 95 \u00b0C for 10 minutes\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}) > 85) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"drive over 85% full\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}) > 95) * 0 + 2, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"drive over 95% full\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((node_memory_MemAvailable_bytes < 2 * 2^30) * 0 + 2, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"under 2 GiB of memory left\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((increase(node_vmstat_oom_kill[1d]) > 0) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"ran out of memory in the last day\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace(bstar_container_info{state!=\"running\", container!=\"llm\"} * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"$1 is not running\", \"container\", \"(.*)\")) or max by (box, issue) (label_replace(label_replace((increase(bstar_container_restarts[1h]) > 2) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"$1 keeps restarting\", \"container\", \"(.*)\")) or max by (box, issue) (label_replace(label_replace((node_network_speed_bytes * 8 < 1e9 and node_network_speed_bytes > 0 and on (instance, device) bstar_net_port{role=\"router\"}) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"router cable slower than 1 Gb/s\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((node_network_speed_bytes * 8 < 1e10 and node_network_speed_bytes > 0 and on (instance, device) bstar_net_port{role=\"link\"}) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"link slower than 10 Gb/s\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((bstar_download_state{state=\"failed\"} == 1 unless on (instance, model, pattern) bstar_download_state{state=\"failed\"} offset 1d == 1) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"a download failed\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((min_over_time(bstar_apt_upgradable{kind=\"security\"}[2d]) > 0) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"security updates stuck for 2 days\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((bstar_image_vulnerabilities{severity=\"CRITICAL\"} > 0) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"critical vulnerability with a fix\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((bstar_reboot_required == 1) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"needs a reboot\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((bstar_autoupdate_held > 0) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"automatic updates stopped\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((time() - bstar_updates_last_run_seconds > 10800) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"update check is late\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((time() - bstar_exporter_last_run_seconds > 900.0) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"readings are over 15 minutes old\", \"\", \"\")) or max by (box, issue) (label_replace(label_replace((time() - bstar_backup_last_success_timestamp_seconds > 129600) * 0 + 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"), \"issue\", \"no backup for 36 hours\", \"\", \"\")) or label_replace(label_replace((100 * (1 - max(bstar_nas_avail_bytes) / max(bstar_nas_size_bytes)) > 90) * 0 + 1, \"box\", \"NAS\", \"\", \"\"), \"issue\", \"over 90% full\", \"\", \"\"))",
+     "legendFormat": "Nothing needs attention",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "No readings",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "yellow",
+        "value": 1
+       },
+       {
+        "color": "red",
+        "value": 2
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "name",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "orientation": "vertical",
+    "text": {
+     "titleSize": 18,
+     "valueSize": 18
+    }
+   }
   },
   {
    "id": 3,
@@ -102,19 +206,19 @@
    "transparent": true,
    "gridPos": {
     "x": 0,
-    "y": 4,
+    "y": 3,
     "w": 2,
-    "h": 5
+    "h": 4
    },
    "options": {
     "mode": "html",
-    "content": "<img src=\"/public/img/node-$box.svg\" alt=\"$box\" width=\"80\" height=\"80\">"
+    "content": "<img src=\"/public/img/node-castor.svg\" alt=\"castor\" width=\"72\" height=\"72\">"
    }
   },
   {
    "id": 4,
    "type": "stat",
-   "title": "Status",
+   "title": "castor",
    "description": "Up when the box and its model server answer. No models: the box is up and its model server is stopped (cluster mode, or a test that needs the whole GPU).",
    "datasource": {
     "type": "prometheus",
@@ -122,14 +226,14 @@
    },
    "gridPos": {
     "x": 2,
-    "y": 4,
+    "y": 3,
     "w": 3,
-    "h": 5
+    "h": 4
    },
    "targets": [
     {
      "refId": "A",
-     "expr": "max(up{instance=~\"$box:.*\",job=\"node\"}) * (1 + max(up{instance=~\"$box:.*\",job=\"llama-swap\"}))",
+     "expr": "max(up{instance=~\"castor:.*\",job=\"node\"}) * (1 + max(up{instance=~\"castor:.*\",job=\"llama-swap\"}))",
      "legendFormat": "",
      "instant": true,
      "range": false
@@ -142,21 +246,21 @@
        "type": "value",
        "options": {
         "0": {
-         "text": "DOWN",
+         "text": "Down",
          "color": "red"
         },
         "1": {
-         "text": "NO MODELS",
+         "text": "No models",
          "color": "orange"
         },
         "2": {
-         "text": "UP",
+         "text": "Up",
          "color": "green"
         }
        }
       }
      ],
-     "noValue": "DOWN",
+     "noValue": "Down",
      "thresholds": {
       "mode": "absolute",
       "steps": [
@@ -184,53 +288,56 @@
      ],
      "values": false
     },
-    "colorMode": "background",
+    "colorMode": "value",
     "graphMode": "none",
     "textMode": "auto",
     "justifyMode": "center",
-    "wideLayout": true
+    "wideLayout": true,
+    "text": {
+     "valueSize": 28
+    }
    }
   },
   {
    "id": 5,
    "type": "stat",
    "title": "Loaded now",
-   "description": "Models llama-swap has in memory. It loads one on the first request and unloads it when idle.",
+   "description": "Models in memory. One loads on its first request and unloads when idle.",
    "datasource": {
     "type": "prometheus",
     "uid": "${ds}"
    },
    "gridPos": {
     "x": 5,
-    "y": 4,
-    "w": 6,
-    "h": 5
+    "y": 3,
+    "w": 7,
+    "h": 4
    },
    "targets": [
     {
      "refId": "A",
-     "expr": "bstar_model_loaded{instance=~\"$box:.*\"} == 1",
+     "expr": "bstar_model_loaded{instance=~\"castor:.*\"} == 1",
      "legendFormat": "{{name}}",
      "instant": true,
      "range": false
     },
     {
      "refId": "B",
-     "expr": "bstar_cluster_serving{instance=~\"$box:.*\"} == 1",
+     "expr": "bstar_cluster_serving{instance=~\"castor:.*\"} == 1",
      "legendFormat": "Cluster mode: one model on both boxes",
      "instant": true,
      "range": false
     },
     {
      "refId": "C",
-     "expr": "bstar_llamaswap_up{instance=~\"$box:.*\"} == 0",
+     "expr": "bstar_llamaswap_up{instance=~\"castor:.*\"} == 0",
      "legendFormat": "Model server stopped",
      "instant": true,
      "range": false
     },
     {
      "refId": "D",
-     "expr": "sum(bstar_model_loaded{instance=~\"$box:.*\"}) == 0",
+     "expr": "sum(bstar_model_loaded{instance=~\"castor:.*\"}) == 0",
      "legendFormat": "Nothing loaded",
      "instant": true,
      "range": false
@@ -241,7 +348,7 @@
      "noValue": "Nothing loaded",
      "color": {
       "mode": "fixed",
-      "fixedColor": "#2B7BD0"
+      "fixedColor": "text"
      }
     },
     "overrides": []
@@ -253,33 +360,285 @@
      ],
      "values": false
     },
-    "colorMode": "background",
+    "colorMode": "value",
     "graphMode": "none",
     "textMode": "name",
     "justifyMode": "center",
     "wideLayout": true,
-    "orientation": "horizontal"
-   }
+    "orientation": "horizontal",
+    "text": {
+     "titleSize": 16,
+     "valueSize": 16
+    }
+   },
+   "links": [
+    {
+     "title": "Open Models",
+     "url": "/d/bstar-models?${__url_time_range}"
+    }
+   ]
   },
   {
    "id": 6,
-   "type": "gauge",
-   "title": "GPU memory",
-   "description": "Of the 114 GiB the kernel lets the GPU use (host/setup.sh, GTT_GB).",
+   "type": "text",
+   "title": "",
+   "transparent": true,
+   "gridPos": {
+    "x": 12,
+    "y": 3,
+    "w": 2,
+    "h": 4
+   },
+   "options": {
+    "mode": "html",
+    "content": "<img src=\"/public/img/node-pollux.svg\" alt=\"pollux\" width=\"72\" height=\"72\">"
+   }
+  },
+  {
+   "id": 7,
+   "type": "stat",
+   "title": "pollux",
+   "description": "Up when the box and its model server answer. No models: the box is up and its model server is stopped (cluster mode, or a test that needs the whole GPU).",
    "datasource": {
     "type": "prometheus",
     "uid": "${ds}"
    },
    "gridPos": {
-    "x": 11,
-    "y": 4,
+    "x": 14,
+    "y": 3,
     "w": 3,
-    "h": 5
+    "h": 4
    },
    "targets": [
     {
      "refId": "A",
-     "expr": "bstar_gpu_memory_used_bytes{instance=~\"$box:.*\"}",
+     "expr": "max(up{instance=~\"pollux:.*\",job=\"node\"}) * (1 + max(up{instance=~\"pollux:.*\",job=\"llama-swap\"}))",
+     "legendFormat": "",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "Down",
+         "color": "red"
+        },
+        "1": {
+         "text": "No models",
+         "color": "orange"
+        },
+        "2": {
+         "text": "Up",
+         "color": "green"
+        }
+       }
+      }
+     ],
+     "noValue": "Down",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       },
+       {
+        "color": "green",
+        "value": 2
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "text": {
+     "valueSize": 28
+    }
+   }
+  },
+  {
+   "id": 8,
+   "type": "stat",
+   "title": "Loaded now",
+   "description": "Models in memory. One loads on its first request and unloads when idle.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 17,
+    "y": 3,
+    "w": 7,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "bstar_model_loaded{instance=~\"pollux:.*\"} == 1",
+     "legendFormat": "{{name}}",
+     "instant": true,
+     "range": false
+    },
+    {
+     "refId": "B",
+     "expr": "bstar_cluster_serving{instance=~\"pollux:.*\"} == 1",
+     "legendFormat": "Cluster mode: one model on both boxes",
+     "instant": true,
+     "range": false
+    },
+    {
+     "refId": "C",
+     "expr": "bstar_llamaswap_up{instance=~\"pollux:.*\"} == 0",
+     "legendFormat": "Model server stopped",
+     "instant": true,
+     "range": false
+    },
+    {
+     "refId": "D",
+     "expr": "sum(bstar_model_loaded{instance=~\"pollux:.*\"}) == 0",
+     "legendFormat": "Nothing loaded",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "Nothing loaded",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "text"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "name",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "orientation": "horizontal",
+    "text": {
+     "titleSize": 16,
+     "valueSize": 16
+    }
+   },
+   "links": [
+    {
+     "title": "Open Models",
+     "url": "/d/bstar-models?${__url_time_range}"
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "type": "stat",
+   "title": "Writing now",
+   "description": "Tokens per second over the last 10 seconds, counted while the reply is written.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 7,
+    "w": 3,
+    "h": 3
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum(rate(bstar_live_tokens_written_total{instance=~\"castor:.*\"}[10s]))",
+     "legendFormat": ""
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "idle",
+     "decimals": 0,
+     "unit": "suffix: tok/s",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#8CCBFF"
+     },
+     "mappings": [
+      {
+       "type": "range",
+       "options": {
+        "from": 0,
+        "to": 0.05,
+        "result": {
+         "text": "idle"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "text": {
+     "valueSize": 26
+    }
+   }
+  },
+  {
+   "id": 10,
+   "type": "stat",
+   "title": "GPU memory",
+   "description": "Of the 114 GiB the kernel lets the GPU use. Orange over 100 GiB, red over 110.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 3,
+    "y": 7,
+    "w": 3,
+    "h": 3
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "bstar_gpu_memory_used_bytes{instance=~\"castor:.*\"}",
      "legendFormat": ""
     }
    ],
@@ -293,7 +652,7 @@
       "mode": "absolute",
       "steps": [
        {
-        "color": "green",
+        "color": "#8CCBFF",
         "value": null
        },
        {
@@ -310,33 +669,41 @@
     "overrides": []
    },
    "options": {
-    "showThresholdMarkers": true,
     "reduceOptions": {
      "calcs": [
       "lastNotNull"
-     ]
+     ],
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "text": {
+     "valueSize": 26
     }
    }
   },
   {
-   "id": 7,
-   "type": "gauge",
+   "id": 11,
+   "type": "stat",
    "title": "GPU temperature",
-   "description": "",
+   "description": "Orange over 85 \u00b0C, normal under full load. Red over 95 \u00b0C.",
    "datasource": {
     "type": "prometheus",
     "uid": "${ds}"
    },
    "gridPos": {
-    "x": 14,
-    "y": 4,
+    "x": 6,
+    "y": 7,
     "w": 3,
-    "h": 5
+    "h": 3
    },
    "targets": [
     {
      "refId": "A",
-     "expr": "node_hwmon_temp_celsius{instance=~\"$box:.*\",chip=~\"0000:00:08_1.*\",sensor=\"temp1\"}",
+     "expr": "node_hwmon_temp_celsius{instance=~\"castor:.*\",chip=~\"0000:00:08_1.*\",sensor=\"temp1\"}",
      "legendFormat": ""
     }
    ],
@@ -345,64 +712,24 @@
      "unit": "celsius",
      "min": 20,
      "max": 100,
+     "decimals": 0,
      "thresholds": {
       "mode": "absolute",
       "steps": [
        {
-        "color": "green",
+        "color": "#8CCBFF",
         "value": null
        },
        {
         "color": "orange",
-        "value": 75
+        "value": 85
        },
        {
         "color": "red",
-        "value": 90
+        "value": 95
        }
       ]
      }
-    },
-    "overrides": []
-   },
-   "options": {
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ]
-    }
-   }
-  },
-  {
-   "id": 8,
-   "type": "stat",
-   "title": "GPU power",
-   "description": "",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 17,
-    "y": 4,
-    "w": 3,
-    "h": 5
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "node_hwmon_power_average_watt{instance=~\"$box:.*\",chip=~\"0000:00:08_1.*\"}",
-     "legendFormat": ""
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "watt",
-     "color": {
-      "mode": "fixed",
-      "fixedColor": "#F5A742"
-     },
-     "decimals": 0
     },
     "overrides": []
    },
@@ -414,51 +741,48 @@
      "values": false
     },
     "colorMode": "value",
-    "graphMode": "area",
+    "graphMode": "none",
     "textMode": "auto",
     "justifyMode": "center",
-    "wideLayout": true
-   }
+    "wideLayout": true,
+    "text": {
+     "valueSize": 26
+    }
+   },
+   "links": [
+    {
+     "title": "Open Hardware and power",
+     "url": "/d/bstar-hardware?${__url_time_range}"
+    }
+   ]
   },
   {
-   "id": 9,
+   "id": 12,
    "type": "stat",
-   "title": "Writing now",
-   "description": "Tokens per second written over the last 10 seconds, as the engines count them (the hub reads them every second while a model works; Prometheus collects them every 2 s).",
+   "title": "GPU power",
+   "description": "The chip's own sensor.",
    "datasource": {
     "type": "prometheus",
     "uid": "${ds}"
    },
    "gridPos": {
-    "x": 20,
-    "y": 4,
-    "w": 4,
-    "h": 5
+    "x": 9,
+    "y": 7,
+    "w": 3,
+    "h": 3
    },
    "targets": [
     {
      "refId": "A",
-     "expr": "sum(rate(bstar_live_tokens_written_total{instance=~\"$box:.*\"}[10s]))",
+     "expr": "node_hwmon_power_average_watt{instance=~\"castor:.*\",chip=~\"0000:00:08_1.*\"}",
      "legendFormat": ""
     }
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "suffix: tok/s",
-     "noValue": "idle",
-     "decimals": 1,
-     "mappings": [
-      {
-       "type": "range",
-       "options": {
-        "from": 0,
-        "to": 0.05,
-        "result": {
-         "text": "idle"
-        }
-       }
-      }
-     ],
+     "unit": "watt",
+     "decimals": 0,
+     "min": 0,
      "color": {
       "mode": "fixed",
       "fixedColor": "#8CCBFF"
@@ -474,159 +798,301 @@
      "values": false
     },
     "colorMode": "value",
-    "graphMode": "area",
+    "graphMode": "none",
     "textMode": "auto",
     "justifyMode": "center",
-    "wideLayout": true
+    "wideLayout": true,
+    "text": {
+     "valueSize": 26
+    }
+   },
+   "links": [
+    {
+     "title": "Open Hardware and power",
+     "url": "/d/bstar-hardware?${__url_time_range}"
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "type": "stat",
+   "title": "Writing now",
+   "description": "Tokens per second over the last 10 seconds, counted while the reply is written.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 7,
+    "w": 3,
+    "h": 3
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum(rate(bstar_live_tokens_written_total{instance=~\"pollux:.*\"}[10s]))",
+     "legendFormat": ""
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "idle",
+     "decimals": 0,
+     "unit": "suffix: tok/s",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#F5A742"
+     },
+     "mappings": [
+      {
+       "type": "range",
+       "options": {
+        "from": 0,
+        "to": 0.05,
+        "result": {
+         "text": "idle"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "text": {
+     "valueSize": 26
+    }
    }
   },
   {
-   "id": 10,
-   "type": "timeseries",
-   "title": "Writing speed",
-   "description": "Tokens written per second, idle time included, so over days it shows how much was written rather than how fast. The Models table has each model's own speed. Only models that wrote something are drawn.",
+   "id": 14,
+   "type": "stat",
+   "title": "GPU memory",
+   "description": "Of the 114 GiB the kernel lets the GPU use. Orange over 100 GiB, red over 110.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 15,
+    "y": 7,
+    "w": 3,
+    "h": 3
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "bstar_gpu_memory_used_bytes{instance=~\"pollux:.*\"}",
+     "legendFormat": ""
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes",
+     "min": 0,
+     "max": 122406567936,
+     "decimals": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#F5A742",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 107374182400
+       },
+       {
+        "color": "red",
+        "value": 118111600640
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "text": {
+     "valueSize": 26
+    }
+   }
+  },
+  {
+   "id": 15,
+   "type": "stat",
+   "title": "GPU temperature",
+   "description": "Orange over 85 \u00b0C, normal under full load. Red over 95 \u00b0C.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 18,
+    "y": 7,
+    "w": 3,
+    "h": 3
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "node_hwmon_temp_celsius{instance=~\"pollux:.*\",chip=~\"0000:00:08_1.*\",sensor=\"temp1\"}",
+     "legendFormat": ""
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "celsius",
+     "min": 20,
+     "max": 100,
+     "decimals": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#F5A742",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 85
+       },
+       {
+        "color": "red",
+        "value": 95
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "text": {
+     "valueSize": 26
+    }
+   },
+   "links": [
+    {
+     "title": "Open Hardware and power",
+     "url": "/d/bstar-hardware?${__url_time_range}"
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "type": "stat",
+   "title": "GPU power",
+   "description": "The chip's own sensor.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 21,
+    "y": 7,
+    "w": 3,
+    "h": 3
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "node_hwmon_power_average_watt{instance=~\"pollux:.*\",chip=~\"0000:00:08_1.*\"}",
+     "legendFormat": ""
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "watt",
+     "decimals": 0,
+     "min": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#F5A742"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "auto",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "text": {
+     "valueSize": 26
+    }
+   },
+   "links": [
+    {
+     "title": "Open Hardware and power",
+     "url": "/d/bstar-hardware?${__url_time_range}"
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "type": "state-timeline",
+   "title": "castor: models in memory",
+   "description": "The 7 models loaded longest in this time range. A gap: not loaded. Colour: everyday blue, no refusals pink, agents and special jobs violet, large models yellow, pictures orange, video green, music teal, helpers grey.",
    "datasource": {
     "type": "prometheus",
     "uid": "${ds}"
    },
    "gridPos": {
     "x": 0,
-    "y": 9,
-    "w": 8,
-    "h": 9
+    "y": 10,
+    "w": 12,
+    "h": 7
    },
    "targets": [
     {
      "refId": "A",
-     "expr": "(sum by (model) (rate(bstar_live_tokens_written_total{instance=~\"$box:.*\"}[$__rate_interval])) or sum by (model) (rate(bstar_llm_tokens_predicted_total{instance=~\"$box:.*\"}[$__rate_interval]))) > 0",
-     "legendFormat": "{{model}}"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "suffix: tok/s",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 12,
-      "gradientMode": "opacity",
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     },
-     "min": 0,
-     "decimals": 0,
-     "color": {
-      "mode": "palette-classic-by-name"
-     }
-    },
-    "overrides": []
-   },
-   "options": {
-    "legend": {
-     "displayMode": "table",
-     "placement": "bottom",
-     "calcs": [
-      "max"
-     ],
-     "sortBy": "Max",
-     "sortDesc": true
-    },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
-    }
-   },
-   "interval": "6s"
-  },
-  {
-   "id": 11,
-   "type": "timeseries",
-   "title": "GPU memory by model",
-   "description": "What each loaded model holds, stacked. The top of the axis is the GPU's 114 GiB limit. Outside llama-swap: cluster mode, or a test started by hand.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 8,
-    "y": 9,
-    "w": 8,
-    "h": 9
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "bstar_model_gpu_memory_bytes{instance=~\"$box:.*\"} > 0",
+     "expr": "bstar_model_loaded{instance=~\"castor:.*\"} == 1 and on (model) topk(7, sum by (model) (sum_over_time(bstar_model_loaded{instance=~\"castor:.*\"}[$__range] @ end())))",
      "legendFormat": "{{model}}"
     },
     {
      "refId": "B",
-     "expr": "bstar_gpu_memory_other_bytes{instance=~\"$box:.*\"} > 0",
-     "legendFormat": "outside llama-swap: {{process}}"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "bytes",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 45,
-      "gradientMode": "opacity",
-      "showPoints": "never",
-      "stacking": {
-       "mode": "normal"
-      }
-     },
-     "min": 0,
-     "max": 122406567936,
-     "decimals": 0,
-     "color": {
-      "mode": "palette-classic-by-name"
-     }
-    },
-    "overrides": []
-   },
-   "options": {
-    "legend": {
-     "displayMode": "table",
-     "placement": "bottom",
-     "calcs": [
-      "max"
-     ],
-     "sortBy": "Max",
-     "sortDesc": true
-    },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
-    }
-   }
-  },
-  {
-   "id": 12,
-   "type": "state-timeline",
-   "title": "Which model was loaded",
-   "description": "The ten models loaded longest in this time range. A gap: not loaded.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 16,
-    "y": 9,
-    "w": 8,
-    "h": 9
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "bstar_model_loaded{instance=~\"$box:.*\"} == 1 and on (model) topk(10, sum by (model) (sum_over_time(bstar_model_loaded{instance=~\"$box:.*\"}[$__range] @ end())))",
-     "legendFormat": "{{model}}"
-    },
-    {
-     "refId": "B",
-     "expr": "bstar_cluster_serving{instance=~\"$box:.*\"} == 1",
+     "expr": "bstar_cluster_serving{instance=~\"castor:.*\"} == 1",
      "legendFormat": "cluster mode"
     }
    ],
@@ -634,7 +1100,7 @@
     "defaults": {
      "noValue": "Nothing was loaded",
      "custom": {
-      "fillOpacity": 80,
+      "fillOpacity": 85,
       "lineWidth": 0
      },
      "mappings": [
@@ -651,11 +1117,132 @@
       "mode": "palette-classic-by-name"
      }
     },
-    "overrides": []
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/qwen4-35b/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E24D8B"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/35b-a3b|35b-code/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#338CED"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/flash-next|nemochonk|minimax-m|gpt-oss|deepseek|coder-next/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#D28E05"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/-pi|cyber|thinkingcap/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#9887EF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/image|rapid|ideogram|chroma/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E76624"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/minimax-h3|ltx|wan-/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#0AAC23"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/music/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#00A888"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/embedding|reranker|qwen3.5-4b|^router/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8E939C"
+        }
+       }
+      ]
+     }
+    ]
    },
    "options": {
     "showValue": "never",
-    "rowHeight": 0.7,
+    "rowHeight": 0.6,
     "mergeValues": true,
     "legend": {
      "showLegend": false
@@ -663,327 +1250,448 @@
    }
   },
   {
-   "id": 13,
-   "type": "row",
-   "title": "Models",
-   "collapsed": false,
-   "panels": [],
-   "gridPos": {
-    "x": 0,
-    "y": 18,
-    "w": 24,
-    "h": 1
-   }
-  },
-  {
-   "id": 14,
-   "type": "table",
-   "title": "Every model we used",
-   "description": "Over the time range at the top right, for models still in the configuration. Writing and reading speed: tokens over the time the engine spent on them, in real use, so many short replies pull them down. Image, video and music models write no tokens. Bench: the latest make bench, if there was one.",
+   "id": 18,
+   "type": "state-timeline",
+   "title": "pollux: models in memory",
+   "description": "The 7 models loaded longest in this time range. A gap: not loaded. Colour: everyday blue, no refusals pink, agents and special jobs violet, large models yellow, pictures orange, video green, music teal, helpers grey.",
    "datasource": {
     "type": "prometheus",
     "uid": "${ds}"
    },
    "gridPos": {
-    "x": 0,
-    "y": 19,
-    "w": 16,
-    "h": 12
+    "x": 12,
+    "y": 10,
+    "w": 12,
+    "h": 7
    },
    "targets": [
     {
      "refId": "A",
-     "expr": "label_replace((sum by (instance, model) (sum_over_time(bstar_model_loaded[$__range])) * 15 > 0) and on (instance, model) last_over_time(bstar_model_loaded[2d]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
+     "expr": "bstar_model_loaded{instance=~\"pollux:.*\"} == 1 and on (model) topk(7, sum by (model) (sum_over_time(bstar_model_loaded{instance=~\"pollux:.*\"}[$__range] @ end())))",
+     "legendFormat": "{{model}}"
     },
     {
      "refId": "B",
-     "expr": "label_replace((sum by (instance, model) (increase(bstar_llm_tokens_predicted_total[$__range])) > 0) and on (instance, model) last_over_time(bstar_model_loaded[2d]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "C",
-     "expr": "label_replace((sum by (instance, model) (increase(bstar_llm_prompt_tokens_total[$__range])) > 0) and on (instance, model) last_over_time(bstar_model_loaded[2d]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "D",
-     "expr": "label_replace((sum by (instance, model) (increase(bstar_llm_tokens_predicted_total[$__range])) / (sum by (instance, model) (increase(bstar_llm_tokens_predicted_seconds_total[$__range])) > 0)) and on (instance, model) last_over_time(bstar_model_loaded[2d]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "E",
-     "expr": "label_replace((sum by (instance, model) (increase(bstar_llm_prompt_tokens_total[$__range])) / (sum by (instance, model) (increase(bstar_llm_prompt_seconds_total[$__range])) > 0)) and on (instance, model) last_over_time(bstar_model_loaded[2d]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "F",
-     "expr": "label_replace((max by (instance, model) (max_over_time(bstar_model_gpu_memory_bytes[$__range]))) and on (instance, model) last_over_time(bstar_model_loaded[2d]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "G",
-     "expr": "label_replace((avg by (instance, model) (bstar_bench_tokens_per_second{phase=\"generation\"})) and on (instance, model) last_over_time(bstar_model_loaded[2d]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
+     "expr": "bstar_cluster_serving{instance=~\"pollux:.*\"} == 1",
+     "legendFormat": "cluster mode"
     }
    ],
    "fieldConfig": {
     "defaults": {
-     "noValue": "\u2013",
+     "noValue": "Nothing was loaded",
      "custom": {
-      "align": "auto"
+      "fillOpacity": 85,
+      "lineWidth": 0
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "loaded"
+        }
+       }
+      }
+     ],
+     "color": {
+      "mode": "palette-classic-by-name"
      }
     },
     "overrides": [
      {
       "matcher": {
-       "id": "byName",
-       "options": "Box"
+       "id": "byRegexp",
+       "options": "/qwen4-35b/"
       },
       "properties": [
-       {
-        "id": "custom.width",
-        "value": 70
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Model"
-      },
-      "properties": [
-       {
-        "id": "custom.minWidth",
-        "value": 230
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Loaded for"
-      },
-      "properties": [
-       {
-        "id": "unit",
-        "value": "dtdurations"
-       },
-       {
-        "id": "decimals",
-        "value": 0
-       },
-       {
-        "id": "custom.width",
-        "value": 130
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Written"
-      },
-      "properties": [
-       {
-        "id": "unit",
-        "value": "short"
-       },
-       {
-        "id": "decimals",
-        "value": 1
-       },
-       {
-        "id": "custom.width",
-        "value": 90
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Read"
-      },
-      "properties": [
-       {
-        "id": "unit",
-        "value": "short"
-       },
-       {
-        "id": "decimals",
-        "value": 1
-       },
-       {
-        "id": "custom.width",
-        "value": 90
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Writing"
-      },
-      "properties": [
-       {
-        "id": "unit",
-        "value": "suffix: tok/s"
-       },
-       {
-        "id": "decimals",
-        "value": 0
-       },
        {
         "id": "color",
         "value": {
          "mode": "fixed",
-         "fixedColor": "#8CCBFF"
+         "fixedColor": "#E24D8B"
         }
-       },
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/35b-a3b|35b-code/"
+      },
+      "properties": [
        {
-        "id": "custom.cellOptions",
+        "id": "color",
         "value": {
-         "type": "color-text"
+         "mode": "fixed",
+         "fixedColor": "#338CED"
         }
-       },
-       {
-        "id": "custom.width",
-        "value": 110
        }
       ]
      },
      {
       "matcher": {
-       "id": "byName",
-       "options": "Reading"
+       "id": "byRegexp",
+       "options": "/flash-next|nemochonk|minimax-m|gpt-oss|deepseek|coder-next/"
       },
       "properties": [
        {
-        "id": "unit",
-        "value": "suffix: tok/s"
-       },
-       {
-        "id": "decimals",
-        "value": 0
-       },
-       {
-        "id": "custom.width",
-        "value": 110
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#D28E05"
+        }
        }
       ]
      },
      {
       "matcher": {
-       "id": "byName",
-       "options": "Memory, peak"
+       "id": "byRegexp",
+       "options": "/-pi|cyber|thinkingcap/"
       },
       "properties": [
        {
-        "id": "unit",
-        "value": "bytes"
-       },
-       {
-        "id": "decimals",
-        "value": 0
-       },
-       {
-        "id": "custom.width",
-        "value": 115
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#9887EF"
+        }
        }
       ]
      },
      {
       "matcher": {
-       "id": "byName",
-       "options": "Bench"
+       "id": "byRegexp",
+       "options": "/image|rapid|ideogram|chroma/"
       },
       "properties": [
        {
-        "id": "unit",
-        "value": "suffix: tok/s"
-       },
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E76624"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/minimax-h3|ltx|wan-/"
+      },
+      "properties": [
        {
-        "id": "decimals",
-        "value": 0
-       },
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#0AAC23"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/music/"
+      },
+      "properties": [
        {
-        "id": "custom.width",
-        "value": 90
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#00A888"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/embedding|reranker|qwen3.5-4b|^router/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8E939C"
+        }
        }
       ]
      }
     ]
    },
    "options": {
-    "cellHeight": "sm",
-    "sortBy": [
+    "showValue": "never",
+    "rowHeight": 0.6,
+    "mergeValues": true,
+    "legend": {
+     "showLegend": false
+    }
+   }
+  },
+  {
+   "id": 19,
+   "type": "timeseries",
+   "title": "GPU power",
+   "description": "The chip's own sensor.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 17,
+    "w": 8,
+    "h": 6
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(node_hwmon_power_average_watt{chip=~\"0000:00:08_1.*\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "watt",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 12,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": [
      {
-      "displayName": "Loaded for",
-      "desc": true
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^castor/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^pollux/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
      }
     ]
    },
-   "transformations": [
-    {
-     "id": "merge",
-     "options": {}
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
     },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "links": [
     {
-     "id": "organize",
-     "options": {
-      "excludeByName": {
-       "Time": true,
-       "instance": true
-      },
-      "renameByName": {
-       "box": "Box",
-       "model": "Model",
-       "Value #A": "Loaded for",
-       "Value #B": "Written",
-       "Value #C": "Read",
-       "Value #D": "Writing",
-       "Value #E": "Reading",
-       "Value #F": "Memory, peak",
-       "Value #G": "Bench"
-      },
-      "indexByName": {
-       "box": 0,
-       "model": 1,
-       "Value #A": 2,
-       "Value #B": 3,
-       "Value #C": 4,
-       "Value #D": 5,
-       "Value #E": 6,
-       "Value #F": 7,
-       "Value #G": 8
-      }
-     }
+     "title": "Open Hardware and power",
+     "url": "/d/bstar-hardware?${__url_time_range}"
     }
    ]
   },
   {
-   "id": 15,
+   "id": 20,
+   "type": "timeseries",
+   "title": "GPU temperature",
+   "description": "Up to about 90 \u00b0C is normal under full load.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 17,
+    "w": 8,
+    "h": 6
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(node_hwmon_temp_celsius{chip=~\"0000:00:08_1.*\",sensor=\"temp1\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "celsius",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 12,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 20,
+     "max": 100
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^castor/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^pollux/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "links": [
+    {
+     "title": "Open Hardware and power",
+     "url": "/d/bstar-hardware?${__url_time_range}"
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "type": "timeseries",
+   "title": "GPU memory",
+   "description": "The top of the axis is the GPU's 114 GiB limit. The Models page shows which model holds what.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 17,
+    "w": 8,
+    "h": 6
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(bstar_gpu_memory_used_bytes, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 12,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "max": 122406567936,
+     "decimals": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^castor/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/^pollux/"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "links": [
+    {
+     "title": "Open Models",
+     "url": "/d/bstar-models?${__url_time_range}"
+    }
+   ]
+  },
+  {
+   "id": 22,
    "type": "timeseries",
    "title": "Tokens written per day",
    "description": "The last two weeks, every model. Today's bar is still growing.",
@@ -992,10 +1700,10 @@
     "uid": "${ds}"
    },
    "gridPos": {
-    "x": 16,
-    "y": 19,
+    "x": 0,
+    "y": 23,
     "w": 8,
-    "h": 6
+    "h": 7
    },
    "targets": [
     {
@@ -1064,228 +1772,21 @@
     }
    },
    "interval": "1d",
-   "timeFrom": "14d",
-   "hideTimeOverride": false
+   "timeFrom": "14d"
   },
   {
-   "id": 16,
+   "id": 23,
    "type": "timeseries",
-   "title": "Requests at once",
-   "description": "Requests the model servers are answering, and those waiting for a free slot.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 16,
-    "y": 25,
-    "w": 8,
-    "h": 6
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(sum by (instance) (bstar_live_requests_open), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} running"
-    },
-    {
-     "refId": "B",
-     "expr": "label_replace(sum by (instance) (bstar_llm_requests_deferred) > 0, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} waiting"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "short",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 20,
-      "gradientMode": "opacity",
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     },
-     "min": 0,
-     "decimals": 0
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^castor/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#8CCBFF"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^pollux/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#F5A742"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": ".* waiting"
-      },
-      "properties": [
-       {
-        "id": "custom.lineStyle",
-        "value": {
-         "fill": "dash",
-         "dash": [
-          6,
-          4
-         ]
-        }
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
-    }
-   }
-  },
-  {
-   "id": 17,
-   "type": "row",
-   "title": "Power and hardware",
-   "collapsed": false,
-   "panels": [],
-   "gridPos": {
-    "x": 0,
-    "y": 31,
-    "w": 24,
-    "h": 1
-   }
-  },
-  {
-   "id": 18,
-   "type": "stat",
-   "title": "Electricity a month",
-   "description": "What the last 30 days cost at the peak and off-peak prices in .env, estimated at the wall (hub/cost.py). Without taxes and fixed charges.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 32,
-    "w": 5,
-    "h": 7
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "sum(bstar_power_month_dollars)",
-     "legendFormat": "both",
-     "instant": true,
-     "range": false
-    },
-    {
-     "refId": "B",
-     "expr": "label_replace(bstar_power_month_dollars, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}}",
-     "instant": true,
-     "range": false
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "currencyUSD",
-     "decimals": 0,
-     "noValue": "no prices set",
-     "color": {
-      "mode": "fixed",
-      "fixedColor": "text"
-     }
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^castor/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#8CCBFF"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^pollux/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#F5A742"
-        }
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ],
-     "values": false
-    },
-    "colorMode": "value",
-    "graphMode": "none",
-    "textMode": "value_and_name",
-    "justifyMode": "center",
-    "wideLayout": true,
-    "orientation": "horizontal"
-   }
-  },
-  {
-   "id": 19,
-   "type": "timeseries",
-   "title": "Energy per day",
+   "title": "Electricity used per day",
    "description": "The last two weeks, estimated at the wall from the chip's power sensor. Today's bar is still growing.",
    "datasource": {
     "type": "prometheus",
     "uid": "${ds}"
    },
    "gridPos": {
-    "x": 5,
-    "y": 32,
-    "w": 7,
+    "x": 8,
+    "y": 23,
+    "w": 8,
     "h": 7
    },
    "targets": [
@@ -1359,405 +1860,45 @@
    "timeFrom": "14d"
   },
   {
-   "id": 20,
-   "type": "timeseries",
-   "title": "GPU power",
-   "description": "The chip's own sensor.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 12,
-    "y": 32,
-    "w": 6,
-    "h": 7
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(node_hwmon_power_average_watt{chip=~\"0000:00:08_1.*\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}}"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "watt",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 12,
-      "gradientMode": "opacity",
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     },
-     "min": 0
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^castor/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#8CCBFF"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^pollux/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#F5A742"
-        }
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
-    }
-   }
-  },
-  {
-   "id": 21,
-   "type": "timeseries",
-   "title": "GPU use",
-   "description": "",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 18,
-    "y": 32,
-    "w": 6,
-    "h": 7
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(bstar_gpu_busy_percent, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}}"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "percent",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 12,
-      "gradientMode": "opacity",
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     },
-     "min": 0,
-     "max": 100
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^castor/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#8CCBFF"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^pollux/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#F5A742"
-        }
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
-    }
-   }
-  },
-  {
-   "id": 22,
-   "type": "timeseries",
-   "title": "GPU and CPU temperature",
-   "description": "",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 39,
-    "w": 6,
-    "h": 7
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(node_hwmon_temp_celsius{chip=~\"0000:00:08_1.*\",sensor=\"temp1\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} GPU"
-    },
-    {
-     "refId": "B",
-     "expr": "label_replace(node_hwmon_temp_celsius{chip=\"pci0000:00_0000:00:18_3\",sensor=\"temp1\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} CPU"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "celsius",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 0,
-      "gradientMode": "opacity",
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     }
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^castor/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#8CCBFF"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^pollux/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#F5A742"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": ".* CPU"
-      },
-      "properties": [
-       {
-        "id": "custom.lineStyle",
-        "value": {
-         "fill": "dash",
-         "dash": [
-          6,
-          4
-         ]
-        }
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
-    }
-   }
-  },
-  {
-   "id": 23,
-   "type": "timeseries",
-   "title": "Drive and 10 GbE temperature",
-   "description": "",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 6,
-    "y": 39,
-    "w": 6,
-    "h": 7
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(node_hwmon_temp_celsius{chip=\"nvme_nvme0\",sensor=\"temp1\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} drive"
-    },
-    {
-     "refId": "B",
-     "expr": "label_replace(node_hwmon_temp_celsius{chip=~\"r8169.*6200.*\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} 10 GbE"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "celsius",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 0,
-      "gradientMode": "opacity",
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     }
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^castor/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#8CCBFF"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^pollux/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#F5A742"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": ".* 10 GbE"
-      },
-      "properties": [
-       {
-        "id": "custom.lineStyle",
-        "value": {
-         "fill": "dash",
-         "dash": [
-          6,
-          4
-         ]
-        }
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
-    }
-   }
-  },
-  {
    "id": 24,
-   "type": "timeseries",
-   "title": "System memory available",
-   "description": "What the GPU's share leaves for the OS and containers.",
+   "type": "stat",
+   "title": "Electricity a month",
+   "description": "What the last 30 days cost at the peak and off-peak prices in .env, estimated at the wall (hub/cost.py). Without taxes and fixed charges.",
    "datasource": {
     "type": "prometheus",
     "uid": "${ds}"
    },
    "gridPos": {
-    "x": 12,
-    "y": 39,
-    "w": 6,
+    "x": 16,
+    "y": 23,
+    "w": 4,
     "h": 7
    },
    "targets": [
     {
      "refId": "A",
-     "expr": "label_replace(node_memory_MemAvailable_bytes, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}}"
+     "expr": "sum(bstar_power_month_dollars)",
+     "legendFormat": "both",
+     "instant": true,
+     "range": false
+    },
+    {
+     "refId": "B",
+     "expr": "label_replace(bstar_power_month_dollars, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}}",
+     "instant": true,
+     "range": false
     }
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "bytes",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 12,
-      "gradientMode": "opacity",
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     },
-     "min": 0
+     "unit": "currencyUSD",
+     "decimals": 0,
+     "noValue": "no prices set",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "text"
+     }
     },
     "overrides": [
      {
@@ -1793,464 +1934,53 @@
     ]
    },
    "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
     },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "justifyMode": "center",
+    "wideLayout": true,
+    "orientation": "horizontal",
+    "text": {
+     "titleSize": 16,
+     "valueSize": 26
     }
    }
   },
   {
    "id": 25,
-   "type": "timeseries",
-   "title": "CPU use",
-   "description": "",
+   "type": "bargauge",
+   "title": "Space used",
+   "description": "Yellow over 75%, orange over 85%, red over 95%.",
    "datasource": {
     "type": "prometheus",
     "uid": "${ds}"
    },
    "gridPos": {
-    "x": 18,
-    "y": 39,
-    "w": 6,
+    "x": 20,
+    "y": 23,
+    "w": 4,
     "h": 7
    },
    "targets": [
     {
      "refId": "A",
-     "expr": "label_replace(100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]))), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}}"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "percent",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 12,
-      "gradientMode": "opacity",
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     },
-     "min": 0,
-     "max": 100
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^castor/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#8CCBFF"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^pollux/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#F5A742"
-        }
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
-    }
-   }
-  },
-  {
-   "id": 26,
-   "type": "row",
-   "title": "Containers",
-   "collapsed": false,
-   "panels": [],
-   "gridPos": {
-    "x": 0,
-    "y": 46,
-    "w": 24,
-    "h": 1
-   }
-  },
-  {
-   "id": 27,
-   "type": "table",
-   "title": "Every container",
-   "description": "Anything not running comes first, then the largest. CPU: 100% is one core. Version: what the image says it is.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 47,
-    "w": 14,
-    "h": 11
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(max by (instance, container, state) (bstar_container_info), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "B",
-     "expr": "label_replace(max by (instance, container) (bstar_container_memory_bytes), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "C",
-     "expr": "label_replace(100 * sum by (instance, container) (rate(bstar_container_cpu_seconds_total[5m])) and on (instance, container) bstar_container_info, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "D",
-     "expr": "label_replace(round(sum by (instance, container) (increase(bstar_container_restarts[1d]))) and on (instance, container) bstar_container_info, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "E",
-     "expr": "label_replace(max by (instance, container, version) (bstar_container_image_info), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "noValue": "\u2013"
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Box"
-      },
-      "properties": [
-       {
-        "id": "custom.width",
-        "value": 70
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Container"
-      },
-      "properties": [
-       {
-        "id": "custom.minWidth",
-        "value": 170
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "State"
-      },
-      "properties": [
-       {
-        "id": "custom.width",
-        "value": 90
-       },
-       {
-        "id": "custom.cellOptions",
-        "value": {
-         "type": "color-text"
-        }
-       },
-       {
-        "id": "mappings",
-        "value": [
-         {
-          "type": "value",
-          "options": {
-           "running": {
-            "color": "green"
-           },
-           "exited": {
-            "color": "red"
-           },
-           "restarting": {
-            "color": "red"
-           },
-           "dead": {
-            "color": "red"
-           }
-          }
-         }
-        ]
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "RAM"
-      },
-      "properties": [
-       {
-        "id": "unit",
-        "value": "bytes"
-       },
-       {
-        "id": "decimals",
-        "value": 1
-       },
-       {
-        "id": "custom.width",
-        "value": 100
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "CPU"
-      },
-      "properties": [
-       {
-        "id": "unit",
-        "value": "percent"
-       },
-       {
-        "id": "decimals",
-        "value": 1
-       },
-       {
-        "id": "custom.width",
-        "value": 90
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Restarts, 1 day"
-      },
-      "properties": [
-       {
-        "id": "custom.width",
-        "value": 125
-       },
-       {
-        "id": "decimals",
-        "value": 0
-       },
-       {
-        "id": "custom.cellOptions",
-        "value": {
-         "type": "color-text"
-        }
-       },
-       {
-        "id": "color",
-        "value": {
-         "mode": "thresholds"
-        }
-       },
-       {
-        "id": "thresholds",
-        "value": {
-         "mode": "absolute",
-         "steps": [
-          {
-           "color": "text",
-           "value": null
-          },
-          {
-           "color": "orange",
-           "value": 1
-          }
-         ]
-        }
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "cellHeight": "sm",
-    "sortBy": [
-     {
-      "displayName": "State",
-      "desc": false
-     },
-     {
-      "displayName": "RAM",
-      "desc": true
-     }
-    ]
-   },
-   "transformations": [
-    {
-     "id": "merge",
-     "options": {}
-    },
-    {
-     "id": "organize",
-     "options": {
-      "excludeByName": {
-       "Time": true,
-       "instance": true,
-       "Value #A": true,
-       "Value #E": true
-      },
-      "renameByName": {
-       "box": "Box",
-       "container": "Container",
-       "state": "State",
-       "Value #B": "RAM",
-       "Value #C": "CPU",
-       "Value #D": "Restarts, 1 day",
-       "version": "Version"
-      },
-      "indexByName": {
-       "box": 0,
-       "container": 1,
-       "state": 2,
-       "Value #B": 3,
-       "Value #C": 4,
-       "Value #D": 5,
-       "version": 6
-      }
-     }
-    }
-   ]
-  },
-  {
-   "id": 28,
-   "type": "timeseries",
-   "title": "RAM by container",
-   "description": "The eight largest over this time range. One that only climbs is leaking.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 14,
-    "y": 47,
-    "w": 10,
-    "h": 11
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(bstar_container_memory_bytes and on (instance, container) topk(8, max by (instance, container) (avg_over_time(bstar_container_memory_bytes[$__range] @ end()))), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} {{container}}"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "bytes",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 0,
-      "showPoints": "never",
-      "spanNulls": 3600000
-     },
-     "min": 0,
-     "decimals": 1,
-     "color": {
-      "mode": "palette-classic-by-name"
-     }
-    },
-    "overrides": []
-   },
-   "options": {
-    "legend": {
-     "displayMode": "table",
-     "placement": "bottom",
-     "calcs": [
-      "max"
-     ],
-     "sortBy": "Max",
-     "sortDesc": true
-    },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
-    }
-   }
-  },
-  {
-   "id": 29,
-   "type": "row",
-   "title": "Storage",
-   "collapsed": false,
-   "panels": [],
-   "gridPos": {
-    "x": 0,
-    "y": 58,
-    "w": 24,
-    "h": 1
-   }
-  },
-  {
-   "id": 30,
-   "type": "gauge",
-   "title": "Space used",
-   "description": "",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 59,
-    "w": 7,
-    "h": 8
-   },
-   "targets": [
-    {
-     "refId": "A",
      "expr": "label_replace(100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} drive"
+     "legendFormat": "{{box}} drive",
+     "instant": true,
+     "range": false
     },
     {
      "refId": "B",
      "expr": "100 * (1 - max(bstar_nas_avail_bytes) / max(bstar_nas_size_bytes))",
-     "legendFormat": "NAS"
+     "legendFormat": "NAS",
+     "instant": true,
+     "range": false
     }
    ],
    "fieldConfig": {
@@ -2267,12 +1997,16 @@
         "value": null
        },
        {
-        "color": "orange",
+        "color": "yellow",
         "value": 75
        },
        {
+        "color": "orange",
+        "value": 85
+       },
+       {
         "color": "red",
-        "value": 90
+        "value": 95
        }
       ]
      }
@@ -2280,2304 +2014,21 @@
     "overrides": []
    },
    "options": {
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ]
-    },
-    "showThresholdMarkers": true
-   }
-  },
-  {
-   "id": 31,
-   "type": "stat",
-   "title": "Free space",
-   "description": "",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 7,
-    "y": 59,
-    "w": 5,
-    "h": 8
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(node_filesystem_avail_bytes{mountpoint=\"/\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}}"
-    },
-    {
-     "refId": "B",
-     "expr": "max(bstar_nas_avail_bytes)",
-     "legendFormat": "NAS"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "bytes",
-     "decimals": 1,
-     "color": {
-      "mode": "fixed",
-      "fixedColor": "green"
-     }
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^castor/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#8CCBFF"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^pollux/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#F5A742"
-        }
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ],
-     "values": false
-    },
-    "colorMode": "value",
-    "graphMode": "area",
-    "textMode": "value_and_name",
-    "justifyMode": "center",
-    "wideLayout": true,
-    "orientation": "horizontal"
-   }
-  },
-  {
-   "id": 32,
-   "type": "table",
-   "title": "Every model, and where it is stored",
-   "description": "Sizes on each box's drive and on the NAS. An empty cell: not there.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 12,
-    "y": 59,
-    "w": 12,
-    "h": 8
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "sum by (model, loc) (label_replace(bstar_model_bytes{where=\"local\"}, \"loc\", \"$1\", \"instance\", \"([a-z]+):.*\")) or label_replace(max by (model) (bstar_model_bytes{where=\"nas\"}), \"loc\", \"NAS\", \"\", \"\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "bytes",
-     "decimals": 1,
-     "noValue": "\u2013",
-     "custom": {
-      "cellOptions": {
-       "type": "color-text"
-      }
-     },
-     "color": {
-      "mode": "fixed",
-      "fixedColor": "text"
-     }
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "NAS"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "green"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Model"
-      },
-      "properties": [
-       {
-        "id": "custom.width",
-        "value": 430
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "cellHeight": "sm",
-    "sortBy": [
-     {
-      "displayName": "castor",
-      "desc": true
-     }
-    ]
-   },
-   "transformations": [
-    {
-     "id": "groupingToMatrix",
-     "options": {
-      "columnField": "loc",
-      "rowField": "model",
-      "valueField": "Value",
-      "emptyValue": "null"
-     }
-    },
-    {
-     "id": "organize",
-     "options": {
-      "renameByName": {
-       "model\\loc": "Model"
-      },
-      "indexByName": {
-       "model\\loc": 0,
-       "castor": 1,
-       "pollux": 2,
-       "NAS": 3
-      }
-     }
-    }
-   ]
-  },
-  {
-   "id": 33,
-   "type": "bargauge",
-   "title": "What fills the drives",
-   "description": "The 14 largest models on the two drives. The table above has them all.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 67,
-    "w": 12,
-    "h": 11
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "sort_desc(topk(14, label_replace(bstar_model_bytes{where=\"local\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")))",
-     "legendFormat": "{{box}} \u00b7 {{model}}",
-     "instant": true,
-     "range": false
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "bytes",
-     "min": 0,
-     "decimals": 0,
-     "color": {
-      "mode": "continuous-GrYlRd"
-     }
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^castor/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#8CCBFF"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^pollux/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#F5A742"
-        }
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
     "orientation": "horizontal",
-    "displayMode": "gradient",
+    "displayMode": "basic",
     "showUnfilled": true,
-    "namePlacement": "left",
+    "namePlacement": "top",
     "valueMode": "color",
     "reduceOptions": {
      "calcs": [
       "lastNotNull"
      ]
     }
-   }
-  },
-  {
-   "id": 34,
-   "type": "timeseries",
-   "title": "Drive reads and writes",
-   "description": "Reads spike when a model loads; writes come from downloads and copies.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
    },
-   "gridPos": {
-    "x": 12,
-    "y": 67,
-    "w": 12,
-    "h": 11
-   },
-   "targets": [
+   "links": [
     {
-     "refId": "A",
-     "expr": "label_replace(rate(node_disk_read_bytes_total{device=~\"nvme.n.\"}[1m]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} read"
-    },
-    {
-     "refId": "B",
-     "expr": "label_replace(rate(node_disk_written_bytes_total{device=~\"nvme.n.\"}[1m]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} write"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "Bps",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 12,
-      "gradientMode": "opacity",
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     }
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^castor/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#8CCBFF"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^pollux/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#F5A742"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": ".* write"
-      },
-      "properties": [
-       {
-        "id": "custom.transform",
-        "value": "negative-Y"
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
-    }
-   }
-  },
-  {
-   "id": 35,
-   "type": "table",
-   "title": "Downloads",
-   "description": "Downloads that are running, waiting or failed in the last day. Stalled: partial files untouched for 5 minutes; pull.sh retries by itself. Failed: gave up or was stopped; run it again to resume.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 78,
-    "w": 14,
-    "h": 7
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(bstar_download_state{state=~\"downloading|stalled|waiting|failed\"} == 1 unless on (instance, model, pattern) bstar_download_state{state=~\"waiting|failed\"} offset 1d == 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "B",
-     "expr": "label_replace(100 * bstar_download_bytes / bstar_download_total_bytes and on (instance, model, pattern) (bstar_download_state{state=~\"downloading|stalled|waiting|failed\"} == 1 unless on (instance, model, pattern) bstar_download_state{state=~\"waiting|failed\"} offset 1d == 1), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "C",
-     "expr": "label_replace(bstar_download_total_bytes and on (instance, model, pattern) (bstar_download_state{state=~\"downloading|stalled|waiting|failed\"} == 1 unless on (instance, model, pattern) bstar_download_state{state=~\"waiting|failed\"} offset 1d == 1), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "D",
-     "expr": "label_replace(rate(bstar_download_bytes[5m]) and on (instance, model, pattern) (bstar_download_state{state=~\"downloading|stalled|waiting|failed\"} == 1 unless on (instance, model, pattern) bstar_download_state{state=~\"waiting|failed\"} offset 1d == 1), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "E",
-     "expr": "label_replace((bstar_download_total_bytes - bstar_download_bytes) / (rate(bstar_download_bytes[10m]) > 0) and on (instance, model, pattern) (bstar_download_state{state=~\"downloading|stalled|waiting|failed\"} == 1 unless on (instance, model, pattern) bstar_download_state{state=~\"waiting|failed\"} offset 1d == 1), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "noValue": "No downloads running"
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "State"
-      },
-      "properties": [
-       {
-        "id": "custom.cellOptions",
-        "value": {
-         "type": "color-text"
-        }
-       },
-       {
-        "id": "custom.width",
-        "value": 110
-       },
-       {
-        "id": "mappings",
-        "value": [
-         {
-          "type": "value",
-          "options": {
-           "downloading": {
-            "text": "Downloading",
-            "color": "blue"
-           },
-           "stalled": {
-            "text": "Stalled",
-            "color": "red"
-           },
-           "waiting": {
-            "text": "Waiting",
-            "color": "text"
-           },
-           "failed": {
-            "text": "Failed",
-            "color": "orange"
-           }
-          }
-         }
-        ]
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Progress"
-      },
-      "properties": [
-       {
-        "id": "unit",
-        "value": "percent"
-       },
-       {
-        "id": "min",
-        "value": 0
-       },
-       {
-        "id": "max",
-        "value": 100
-       },
-       {
-        "id": "decimals",
-        "value": 1
-       },
-       {
-        "id": "color",
-        "value": {
-         "mode": "continuous-BlPu"
-        }
-       },
-       {
-        "id": "custom.cellOptions",
-        "value": {
-         "type": "gauge",
-         "mode": "gradient",
-         "valueDisplayMode": "text"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Size"
-      },
-      "properties": [
-       {
-        "id": "unit",
-        "value": "bytes"
-       },
-       {
-        "id": "decimals",
-        "value": 1
-       },
-       {
-        "id": "custom.width",
-        "value": 100
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Speed"
-      },
-      "properties": [
-       {
-        "id": "unit",
-        "value": "Bps"
-       },
-       {
-        "id": "decimals",
-        "value": 1
-       },
-       {
-        "id": "custom.width",
-        "value": 100
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Time left"
-      },
-      "properties": [
-       {
-        "id": "unit",
-        "value": "s"
-       },
-       {
-        "id": "decimals",
-        "value": 0
-       },
-       {
-        "id": "custom.width",
-        "value": 100
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Box"
-      },
-      "properties": [
-       {
-        "id": "custom.width",
-        "value": 80
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "showHeader": true,
-    "cellHeight": "sm"
-   },
-   "transformations": [
-    {
-     "id": "merge",
-     "options": {}
-    },
-    {
-     "id": "organize",
-     "options": {
-      "excludeByName": {
-       "Time": true,
-       "instance": true,
-       "job": true,
-       "pattern": true,
-       "__name__": true,
-       "Value #A": true
-      },
-      "indexByName": {
-       "box": 0,
-       "model": 1,
-       "state": 2,
-       "Value #B": 3,
-       "Value #C": 4,
-       "Value #D": 5,
-       "Value #E": 6
-      },
-      "renameByName": {
-       "box": "Box",
-       "model": "Model",
-       "state": "State",
-       "Value #B": "Progress",
-       "Value #C": "Size",
-       "Value #D": "Speed",
-       "Value #E": "Time left"
-      }
-     }
-    }
-   ]
-  },
-  {
-   "id": 36,
-   "type": "timeseries",
-   "title": "Download speed and Wi-Fi traffic",
-   "description": "If Wi-Fi in is high but downloads are slow, something else on the box is using the network.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 14,
-    "y": 78,
-    "w": 10,
-    "h": 7
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(rate(bstar_download_bytes[$__rate_interval]) > 0, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} \u00b7 {{model}}"
-    },
-    {
-     "refId": "B",
-     "expr": "label_replace(rate(node_network_receive_bytes_total{device=~\"wlp.*\"}[$__rate_interval]), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} Wi-Fi in (everything)"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "Bps",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 12,
-      "gradientMode": "opacity",
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     }
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^castor/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#8CCBFF"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^pollux/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#F5A742"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": ".*Wi-Fi.*"
-      },
-      "properties": [
-       {
-        "id": "custom.lineStyle",
-        "value": {
-         "fill": "dash",
-         "dash": [
-          6,
-          4
-         ]
-        }
-       },
-       {
-        "id": "custom.fillOpacity",
-        "value": 0
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
-    }
-   }
-  },
-  {
-   "id": 37,
-   "type": "row",
-   "title": "Network",
-   "collapsed": false,
-   "panels": [],
-   "gridPos": {
-    "x": 0,
-    "y": 85,
-    "w": 24,
-    "h": 1
-   }
-  },
-  {
-   "id": 38,
-   "type": "timeseries",
-   "title": "Traffic per port",
-   "description": "Above the line: in. Below: out. Link solid, router dashed, Wi-Fi dotted. On pollux, castor's internet traffic shows twice, in on the link and out on the router cable, because pollux passes it on.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 86,
-    "w": 16,
-    "h": 8
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(rate(node_network_receive_bytes_total{device=~\"enp.*|wlp.*\"}[2m]) * 8 * on(instance, device) group_left(role) topk by (instance, device) (1, max by (instance, device, role) (bstar_net_port{role!=\"unplugged\"})), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} {{role}} in"
-    },
-    {
-     "refId": "B",
-     "expr": "label_replace(rate(node_network_transmit_bytes_total{device=~\"enp.*|wlp.*\"}[2m]) * 8 * on(instance, device) group_left(role) topk by (instance, device) (1, max by (instance, device, role) (bstar_net_port{role!=\"unplugged\"})), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} {{role}} out"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "bps",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 0,
-      "gradientMode": "opacity",
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     }
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^castor/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#8CCBFF"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^pollux/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#F5A742"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/ router /i"
-      },
-      "properties": [
-       {
-        "id": "custom.lineStyle",
-        "value": {
-         "fill": "dash",
-         "dash": [
-          10,
-          6
-         ]
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/ wi-?fi /i"
-      },
-      "properties": [
-       {
-        "id": "custom.lineStyle",
-        "value": {
-         "fill": "dash",
-         "dash": [
-          2,
-          5
-         ]
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": ".* out$"
-      },
-      "properties": [
-       {
-        "id": "custom.transform",
-        "value": "negative-Y"
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
-    }
-   }
-  },
-  {
-   "id": 39,
-   "type": "stat",
-   "title": "Link speed",
-   "description": "What each connected port negotiated: 10 Gb/s on the link, 1 Gb/s on a router cable, and Wi-Fi's current receive rate. A router cable at 100 Mb/s means a damaged cable or port.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 16,
-    "y": 86,
-    "w": 8,
-    "h": 8
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace((node_network_speed_bytes{device=~\"enp.*|wlp.*\"} * 8 > 0) * on(instance, device) group_left(role) topk by (instance, device) (1, max by (instance, device, role) (bstar_net_port{role!=\"unplugged\"})), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} {{role}}"
-    },
-    {
-     "refId": "B",
-     "expr": "label_replace(max by (instance, device) (node_wifi_station_receive_bits_per_second), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} Wi-Fi"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "bps",
-     "decimals": 0,
-     "color": {
-      "mode": "fixed",
-      "fixedColor": "text"
-     }
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^castor/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#8CCBFF"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^pollux/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#F5A742"
-        }
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ],
-     "values": false
-    },
-    "colorMode": "value",
-    "graphMode": "none",
-    "textMode": "value_and_name",
-    "justifyMode": "center",
-    "wideLayout": true,
-    "orientation": "horizontal"
-   }
-  },
-  {
-   "id": 40,
-   "type": "timeseries",
-   "title": "How full each port is",
-   "description": "Traffic as a share of the port's link speed. Near 100%, that port is what limits downloads and copies.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 94,
-    "w": 8,
-    "h": 7
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(100 * rate(node_network_receive_bytes_total{device=~\"enp.*|wlp.*\"}[2m]) * 8 / (node_network_speed_bytes{device=~\"enp.*|wlp.*\"} * 8 > 0) * on(instance, device) group_left(role) topk by (instance, device) (1, max by (instance, device, role) (bstar_net_port{role!=\"unplugged\"})), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} {{role}} in"
-    },
-    {
-     "refId": "B",
-     "expr": "label_replace(100 * rate(node_network_transmit_bytes_total{device=~\"enp.*|wlp.*\"}[2m]) * 8 / (node_network_speed_bytes{device=~\"enp.*|wlp.*\"} * 8 > 0) * on(instance, device) group_left(role) topk by (instance, device) (1, max by (instance, device, role) (bstar_net_port{role!=\"unplugged\"})), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} {{role}} out"
-    },
-    {
-     "refId": "C",
-     "expr": "label_replace(100 * rate(node_network_receive_bytes_total{device=~\"wlp.*\"}[2m]) * 8 / on(instance, device) max by (instance, device) (node_wifi_station_receive_bits_per_second), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} Wi-Fi in"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "percent",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 0,
-      "gradientMode": "opacity",
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     },
-     "min": 0,
-     "max": 100
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^castor/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#8CCBFF"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^pollux/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#F5A742"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/ router /i"
-      },
-      "properties": [
-       {
-        "id": "custom.lineStyle",
-        "value": {
-         "fill": "dash",
-         "dash": [
-          10,
-          6
-         ]
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/ wi-?fi /i"
-      },
-      "properties": [
-       {
-        "id": "custom.lineStyle",
-        "value": {
-         "fill": "dash",
-         "dash": [
-          2,
-          5
-         ]
-        }
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
-    }
-   }
-  },
-  {
-   "id": 41,
-   "type": "timeseries",
-   "title": "Wi-Fi signal",
-   "description": "Above -50 is excellent, -67 still good; below -70 Wi-Fi gets slow and drops out.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 8,
-    "y": 94,
-    "w": 8,
-    "h": 7
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(max by (instance) (node_wifi_station_signal_dbm), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}}"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "dBm",
-     "custom": {
-      "lineWidth": 2,
-      "fillOpacity": 0,
-      "gradientMode": "opacity",
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     },
-     "min": -90,
-     "max": -10
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^castor/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#8CCBFF"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^pollux/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#F5A742"
-        }
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
-    }
-   }
-  },
-  {
-   "id": 42,
-   "type": "timeseries",
-   "title": "Cable drops and errors",
-   "description": "Per 10 minutes. A drop is the cable losing its link (unplugging counts too). Drops or errors that keep coming on a cable nobody touched mean a bad cable or port.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 16,
-    "y": 94,
-    "w": 8,
-    "h": 7
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(increase(node_network_carrier_changes_total{device=~\"enp.*\"}[10m]) / 2 > 0, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} {{device}} drops"
-    },
-    {
-     "refId": "B",
-     "expr": "label_replace(increase(node_network_transmit_errs_total{device=~\"enp.*|wlp.*\"}[10m]) + increase(node_network_receive_errs_total{device=~\"enp.*|wlp.*\"}[10m]) > 0, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} {{device}} errors"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "short",
-     "custom": {
-      "drawStyle": "bars",
-      "lineWidth": 1,
-      "fillOpacity": 40,
-      "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
-     },
-     "min": 0,
-     "noValue": "None"
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^castor/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#8CCBFF"
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": "/^pollux/"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "fixed",
-         "fixedColor": "#F5A742"
-        }
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "legend": {
-     "displayMode": "list",
-     "placement": "bottom"
-    },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
-    }
-   }
-  },
-  {
-   "id": 43,
-   "type": "row",
-   "title": "Updates and security",
-   "collapsed": false,
-   "panels": [],
-   "gridPos": {
-    "x": 0,
-    "y": 101,
-    "w": 24,
-    "h": 1
-   }
-  },
-  {
-   "id": 44,
-   "type": "stat",
-   "title": "Security updates waiting",
-   "description": "Ubuntu packages whose waiting update is a security fix. unattended-upgrades installs these every day, so more than a day or two means it is stuck (an email goes out after two days).",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 102,
-    "w": 5,
-    "h": 5
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(bstar_apt_upgradable{kind=\"security\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}}",
-     "instant": true,
-     "range": false
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "decimals": 0,
-     "noValue": "\u2013",
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "green",
-        "value": null
-       },
-       {
-        "color": "red",
-        "value": 1
-       }
-      ]
-     }
-    },
-    "overrides": []
-   },
-   "options": {
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ],
-     "values": false
-    },
-    "colorMode": "value",
-    "graphMode": "none",
-    "textMode": "value_and_name",
-    "justifyMode": "center",
-    "wideLayout": true
-   }
-  },
-  {
-   "id": 45,
-   "type": "stat",
-   "title": "Other updates waiting",
-   "description": "Bug-fix updates that wait for sudo apt upgrade.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 5,
-    "y": 102,
-    "w": 5,
-    "h": 5
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(bstar_apt_upgradable{kind=\"other\"}, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}}",
-     "instant": true,
-     "range": false
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "decimals": 0,
-     "noValue": "\u2013",
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "green",
-        "value": null
-       },
-       {
-        "color": "yellow",
-        "value": 20
-       }
-      ]
-     }
-    },
-    "overrides": []
-   },
-   "options": {
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ],
-     "values": false
-    },
-    "colorMode": "value",
-    "graphMode": "none",
-    "textMode": "value_and_name",
-    "justifyMode": "center",
-    "wideLayout": true
-   }
-  },
-  {
-   "id": 46,
-   "type": "stat",
-   "title": "Reboot needed",
-   "description": "An installed update (often the kernel) takes effect only after a reboot. An email goes out after a week.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 10,
-    "y": 102,
-    "w": 4,
-    "h": 5
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(bstar_reboot_required, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}}",
-     "instant": true,
-     "range": false
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "noValue": "\u2013",
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "green",
-        "value": null
-       },
-       {
-        "color": "orange",
-        "value": 1
-       }
-      ]
-     },
-     "mappings": [
-      {
-       "type": "value",
-       "options": {
-        "0": {
-         "text": "no"
-        },
-        "1": {
-         "text": "yes"
-        }
-       }
-      }
-     ]
-    },
-    "overrides": []
-   },
-   "options": {
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ],
-     "values": false
-    },
-    "colorMode": "value",
-    "graphMode": "none",
-    "textMode": "value_and_name",
-    "justifyMode": "center",
-    "wideLayout": true
-   }
-  },
-  {
-   "id": 47,
-   "type": "stat",
-   "title": "Firmware updates",
-   "description": "Devices with a firmware update (fwupdmgr get-upgrades).",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 14,
-    "y": 102,
-    "w": 4,
-    "h": 5
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(bstar_firmware_updates, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}}",
-     "instant": true,
-     "range": false
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "decimals": 0,
-     "noValue": "\u2013",
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "green",
-        "value": null
-       },
-       {
-        "color": "yellow",
-        "value": 1
-       }
-      ]
-     }
-    },
-    "overrides": []
-   },
-   "options": {
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ],
-     "values": false
-    },
-    "colorMode": "value",
-    "graphMode": "none",
-    "textMode": "value_and_name",
-    "justifyMode": "center",
-    "wideLayout": true
-   }
-  },
-  {
-   "id": 48,
-   "type": "stat",
-   "title": "Last checked",
-   "description": "How long ago the hourly update check and the weekly vulnerability scan last finished on each box, and the nightly backup to the NAS. An email goes out if a check is 3 hours late or a scan 9 days.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 18,
-    "y": 102,
-    "w": 6,
-    "h": 5
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(time() - bstar_updates_last_run_seconds, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} check",
-     "instant": true,
-     "range": false
-    },
-    {
-     "refId": "B",
-     "expr": "label_replace(time() - bstar_vulnscan_last_run_seconds, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "{{box}} scan",
-     "instant": true,
-     "range": false
-    },
-    {
-     "refId": "C",
-     "expr": "time() - max(bstar_backup_last_success_timestamp_seconds)",
-     "legendFormat": "backup",
-     "instant": true,
-     "range": false
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "dtdurations",
-     "noValue": "\u2013",
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "green",
-        "value": null
-       },
-       {
-        "color": "orange",
-        "value": 10800
-       }
-      ]
-     }
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byRegexp",
-       "options": ".* scan"
-      },
-      "properties": [
-       {
-        "id": "thresholds",
-        "value": {
-         "mode": "absolute",
-         "steps": [
-          {
-           "color": "green",
-           "value": null
-          },
-          {
-           "color": "orange",
-           "value": 777600
-          }
-         ]
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "backup"
-      },
-      "properties": [
-       {
-        "id": "thresholds",
-        "value": {
-         "mode": "absolute",
-         "steps": [
-          {
-           "color": "green",
-           "value": null
-          },
-          {
-           "color": "orange",
-           "value": 129600
-          }
-         ]
-        }
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ],
-     "values": false
-    },
-    "colorMode": "value",
-    "graphMode": "none",
-    "textMode": "value_and_name",
-    "justifyMode": "center",
-    "wideLayout": true
-   }
-  },
-  {
-   "id": 49,
-   "type": "table",
-   "title": "Fixable vulnerabilities, by image",
-   "description": "Only images that have any. Known vulnerabilities in each running image that a newer package already fixes (Trivy, every Sunday night). Usually fixed by a newer build of the image: see the Renovate pull requests on GitHub. Details on each box in /var/lib/bstar-updates/trivy/. An email goes out for any critical one.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 107,
-    "w": 14,
-    "h": 9
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "max by (box, image) (label_replace(bstar_image_vulnerabilities{severity=\"CRITICAL\"} > 0, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"))",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "B",
-     "expr": "max by (box, image) (label_replace(bstar_image_vulnerabilities{severity=\"HIGH\"} > 0, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"))",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "C",
-     "expr": "max by (box, image) (label_replace(bstar_image_vulnerabilities{severity=\"MEDIUM\"} > 0, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"))",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "noValue": "\u2013",
-     "custom": {
-      "cellOptions": {
-       "type": "color-text"
-      }
-     },
-     "color": {
-      "mode": "fixed",
-      "fixedColor": "text"
-     }
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Critical"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "thresholds"
-        }
-       },
-       {
-        "id": "thresholds",
-        "value": {
-         "mode": "absolute",
-         "steps": [
-          {
-           "color": "text",
-           "value": null
-          },
-          {
-           "color": "red",
-           "value": 1
-          }
-         ]
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "High"
-      },
-      "properties": [
-       {
-        "id": "color",
-        "value": {
-         "mode": "thresholds"
-        }
-       },
-       {
-        "id": "thresholds",
-        "value": {
-         "mode": "absolute",
-         "steps": [
-          {
-           "color": "text",
-           "value": null
-          },
-          {
-           "color": "orange",
-           "value": 1
-          }
-         ]
-        }
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Image"
-      },
-      "properties": [
-       {
-        "id": "custom.width",
-        "value": 380
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "cellHeight": "sm",
-    "sortBy": [
-     {
-      "displayName": "Critical",
-      "desc": true
-     }
-    ]
-   },
-   "transformations": [
-    {
-     "id": "merge",
-     "options": {}
-    },
-    {
-     "id": "organize",
-     "options": {
-      "excludeByName": {
-       "Time": true
-      },
-      "renameByName": {
-       "box": "Box",
-       "image": "Image",
-       "Value #A": "Critical",
-       "Value #B": "High",
-       "Value #C": "Medium"
-      },
-      "indexByName": {
-       "box": 0,
-       "image": 1,
-       "Value #A": 2,
-       "Value #B": 3,
-       "Value #C": 4
-      }
-     }
-    }
-   ]
-  },
-  {
-   "id": 50,
-   "type": "table",
-   "title": "Images with a newer build, or waiting for a restart",
-   "description": "Newer upstream: the registry has a newer build of the tag the box runs (checked every 6 hours, without pulling). Restart needed: the newer image is already on the box, but the container still runs the old one.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 14,
-    "y": 107,
-    "w": 10,
-    "h": 9
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "max by (box, container, image) (label_replace(bstar_image_outdated == 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"))",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "B",
-     "expr": "max by (box, container, image) (label_replace(bstar_container_restart_needed == 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"))",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "noValue": "\u2013",
-     "mappings": [
-      {
-       "type": "value",
-       "options": {
-        "1": {
-         "text": "yes"
-        }
-       }
-      }
-     ]
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Box"
-      },
-      "properties": [
-       {
-        "id": "custom.width",
-        "value": 70
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Container"
-      },
-      "properties": [
-       {
-        "id": "custom.width",
-        "value": 130
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Newer upstream"
-      },
-      "properties": [
-       {
-        "id": "custom.width",
-        "value": 125
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Restart needed"
-      },
-      "properties": [
-       {
-        "id": "custom.width",
-        "value": 120
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "cellHeight": "sm"
-   },
-   "transformations": [
-    {
-     "id": "merge",
-     "options": {}
-    },
-    {
-     "id": "organize",
-     "options": {
-      "excludeByName": {
-       "Time": true
-      },
-      "renameByName": {
-       "box": "Box",
-       "container": "Container",
-       "image": "Image",
-       "Value #A": "Newer upstream",
-       "Value #B": "Restart needed"
-      },
-      "indexByName": {
-       "box": 0,
-       "container": 1,
-       "image": 2,
-       "Value #A": 3,
-       "Value #B": 4
-      }
-     }
-    }
-   ]
-  },
-  {
-   "id": 51,
-   "type": "table",
-   "title": "Models that differ from Hugging Face",
-   "description": "Empty: every copy is current. Checked daily, file by file: same size and SHA-256 as the repo on Hugging Face. Newer upstream: the repo changed a file after this copy was written (download it again from the fetcher page). Differs: the copy is not what upstream has and upstream is not newer. Original model: base_model links followed to the start. Details: sudo ./host/updates.py status.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 116,
-    "w": 24,
-    "h": 7
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "max by (box, model, status) (label_replace(bstar_model_upstream_status{status=~\"updated|removed|differs|no_access|error\"} == 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"))",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "B",
-     "expr": "max by (box, model) (label_replace(bstar_model_upstream_changed_files and on (instance, model) (bstar_model_upstream_status{status=~\"updated|removed|differs|no_access|error\"} == 1), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\"))",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "C",
-     "expr": "max by (box, model) (label_replace(bstar_model_downloaded_seconds and on (instance, model) (bstar_model_upstream_status{status=~\"updated|removed|differs|no_access|error\"} == 1), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")) * 1000",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "D",
-     "expr": "max by (box, model) (label_replace(bstar_model_upstream_updated_seconds and on (instance, model) (bstar_model_upstream_status{status=~\"updated|removed|differs|no_access|error\"} == 1), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")) * 1000",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    },
-    {
-     "refId": "E",
-     "expr": "max by (box, model, base) (label_replace(bstar_model_base_updated_seconds > 0 and on (instance, model) (bstar_model_upstream_status{status=~\"updated|removed|differs|no_access|error\"} == 1), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")) * 1000",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "noValue": "\u2013"
-    },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Status"
-      },
-      "properties": [
-       {
-        "id": "mappings",
-        "value": [
-         {
-          "type": "value",
-          "options": {
-           "updated": {
-            "text": "Newer upstream",
-            "color": "orange"
-           },
-           "removed": {
-            "text": "File gone upstream",
-            "color": "orange"
-           },
-           "differs": {
-            "text": "Differs from upstream",
-            "color": "red"
-           },
-           "current": {
-            "text": "Current",
-            "color": "green"
-           },
-           "other_source": {
-            "text": "From another repo",
-            "color": "text"
-           },
-           "local": {
-            "text": "Local only",
-            "color": "text"
-           },
-           "not_on_hf": {
-            "text": "Not on Hugging Face",
-            "color": "text"
-           },
-           "no_access": {
-            "text": "No access",
-            "color": "text"
-           },
-           "error": {
-            "text": "Check failed",
-            "color": "red"
-           }
-          }
-         }
-        ]
-       },
-       {
-        "id": "custom.cellOptions",
-        "value": {
-         "type": "color-text"
-        }
-       },
-       {
-        "id": "custom.width",
-        "value": 170
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Changed files"
-      },
-      "properties": [
-       {
-        "id": "custom.width",
-        "value": 110
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Downloaded"
-      },
-      "properties": [
-       {
-        "id": "unit",
-        "value": "dateTimeFromNow"
-       },
-       {
-        "id": "custom.width",
-        "value": 120
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Repo changed"
-      },
-      "properties": [
-       {
-        "id": "unit",
-        "value": "dateTimeFromNow"
-       },
-       {
-        "id": "custom.width",
-        "value": 120
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Original changed"
-      },
-      "properties": [
-       {
-        "id": "unit",
-        "value": "dateTimeFromNow"
-       },
-       {
-        "id": "custom.width",
-        "value": 130
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "Box"
-      },
-      "properties": [
-       {
-        "id": "custom.width",
-        "value": 80
-       }
-      ]
-     }
-    ]
-   },
-   "options": {
-    "cellHeight": "sm",
-    "sortBy": [
-     {
-      "displayName": "Box",
-      "desc": false
-     }
-    ]
-   },
-   "transformations": [
-    {
-     "id": "merge",
-     "options": {}
-    },
-    {
-     "id": "organize",
-     "options": {
-      "excludeByName": {
-       "Time": true,
-       "Value #A": true
-      },
-      "renameByName": {
-       "box": "Box",
-       "model": "Model",
-       "status": "Status",
-       "base": "Original model",
-       "Value #B": "Changed files",
-       "Value #C": "Downloaded",
-       "Value #D": "Repo changed",
-       "Value #E": "Original changed"
-      },
-      "indexByName": {
-       "box": 0,
-       "model": 1,
-       "status": 2,
-       "Value #B": 3,
-       "Value #C": 4,
-       "Value #D": 5,
-       "base": 6,
-       "Value #E": 7
-      }
-     }
-    }
-   ]
-  },
-  {
-   "id": 52,
-   "type": "table",
-   "title": "Versions",
-   "description": "The main pieces on each box. Renovate (GitHub, the \"Versions and updates\" issue) says which have a newer release.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 123,
-    "w": 10,
-    "h": 10
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(bstar_version_info, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "noValue": "\u2013"
-    },
-    "overrides": []
-   },
-   "options": {
-    "cellHeight": "sm"
-   },
-   "transformations": [
-    {
-     "id": "groupingToMatrix",
-     "options": {
-      "columnField": "box",
-      "rowField": "component",
-      "valueField": "version",
-      "emptyValue": "null"
-     }
-    },
-    {
-     "id": "organize",
-     "options": {
-      "renameByName": {
-       "component\\box": "Component"
-      },
-      "indexByName": {
-       "component\\box": 0,
-       "castor": 1,
-       "pollux": 2
-      }
-     }
-    }
-   ]
-  },
-  {
-   "id": 53,
-   "type": "table",
-   "title": "Versions a box's .env pins differently from the repo",
-   "description": "Renovate keeps .env.example in the repo current; each box's .env sets what that box actually builds and runs. Empty: they agree.",
-   "datasource": {
-    "type": "prometheus",
-    "uid": "${ds}"
-   },
-   "gridPos": {
-    "x": 10,
-    "y": 123,
-    "w": 14,
-    "h": 10
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "label_replace(bstar_pin_drift == 1, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
-     "legendFormat": "",
-     "instant": true,
-     "range": false,
-     "format": "table"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "noValue": "\u2013"
-    },
-    "overrides": []
-   },
-   "options": {
-    "cellHeight": "sm"
-   },
-   "transformations": [
-    {
-     "id": "organize",
-     "options": {
-      "excludeByName": {
-       "Time": true,
-       "Value": true,
-       "__name__": true,
-       "instance": true,
-       "job": true
-      },
-      "renameByName": {
-       "box": "Box",
-       "key": "Setting",
-       "env": "In the box's .env",
-       "repo": "In .env.example"
-      },
-      "indexByName": {
-       "box": 0,
-       "key": 1,
-       "env": 2,
-       "repo": 3
-      }
-     }
+     "title": "Open Storage",
+     "url": "/d/bstar-storage?${__url_time_range}"
     }
    ]
   }

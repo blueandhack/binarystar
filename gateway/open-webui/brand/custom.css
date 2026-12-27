@@ -97,7 +97,6 @@ body{font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 a{text-decoration-thickness:1px;text-underline-offset:2px}
 
 /* The hub's micro-label: mono, uppercase, tracked. */
-#activity-heading,
 [aria-label="Chat history"] h2,
 [aria-label="Chat history"] [role=listitem]>h3,
 #response-message-model-name,
@@ -108,7 +107,6 @@ a{text-decoration-thickness:1px;text-underline-offset:2px}
 [aria-label="Chat history"] h2 button{text-transform:inherit}
 /* Figures that change (ages, counts, shortcuts) in the mono. */
 [aria-label="Chat history"] [role=listitem] .shrink-0.text-\[0\.625rem\],
-#activity-heading~* .tabular-nums,
 .hover-reveal>span{font-family:var(--font-mono);letter-spacing:.02em}
 .hover-reveal>span{background:none!important;border:1px solid var(--bstar-hair)}
 
@@ -134,8 +132,8 @@ a{text-decoration-thickness:1px;text-underline-offset:2px}
    buttons: before the first message the toggle shows its tick, after it Save Chat appears, but not
    while a reply runs, so temporary-chat.js marks html.bstar-temporary while the chat is open. */
 /* On a new chat, where the toggle is, turning it on or off moves nothing (it did: Open WebUI put a
-   "Temporary Chat" line above the greeting, and the tag took a margin over the box, so the greeting,
-   Activity and the box jumped). That line, which the tag says already, is hidden, and the tag hangs
+   "Temporary Chat" line above the greeting, and the tag took a margin over the box, so the greeting
+   and the box jumped). That line, which the tag says already, is hidden, and the tag hangs
    in a gap kept over the box either way. In a chat the box keeps the margin, so the tag never
    covers the last of a reply. */
 #chat-pane div.text-center>.mb-0\.5:has(>.text-xs.w-fit>svg:first-child),
@@ -266,12 +264,12 @@ html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-
 .chat-assistant .flex-wrap.gap-2:has(>div:nth-child(2) img[data-cy=image]) img[data-cy=image]{display:block;width:100%;height:auto;max-height:none}
 .chat-assistant .flex-wrap.gap-2:has(>div:nth-child(2) img[data-cy=image]) button:has(>img[data-cy=image]):is(:hover,:focus-visible)>img{outline:1px solid var(--app-fg);outline-offset:-1px}
 
-/* Activity on the home screen: a section head with a 1px ink rule, hairlines between rows. */
-div:has(>#activity-heading){padding-bottom:6px;border-bottom:1px solid var(--bstar-ink);margin-bottom:0}
-#activity-heading,[aria-label="Chat history"] h2,[aria-label="Chat history"] h2 *{color:var(--bstar-ink)!important}
+/* No Activity on the new chat page: it listed every scheduled run and saved model version, a log
+   nobody reads there. Its grid rows are implicit, so the page closes up and stays centred. */
+.isolate.grid:has(>* #message-input-container)>:has(#activity-heading){display:none}
+[aria-label="Chat history"] h2,[aria-label="Chat history"] h2 *{color:var(--bstar-ink)!important}
 [aria-label="Chat history"] h2 *{font-size:inherit!important}
 [aria-label="Chat history"] [role=listitem]>h3{color:var(--bstar-mute)!important}
-div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
 
 /* Messages. What you sent sits on paper2 behind a 2px ink bar; answers are set like the hub's text. */
 .user-message .rounded-3xl{background:var(--bstar-paper2)!important;border-inline-start:2px solid var(--bstar-ink)}
@@ -318,12 +316,12 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  html{font-size:calc(18px * var(--app-text-scale,1))}
  html,body{overscroll-behavior:none}
  html{touch-action:manipulation;-webkit-text-size-adjust:100%}
- #activity-heading,[aria-label="Chat history"] h2,[aria-label="Chat history"] [role=listitem]>h3,
+ [aria-label="Chat history"] h2,[aria-label="Chat history"] [role=listitem]>h3,
  #response-message-model-name,.markdown-prose thead,.tabs :is([role=tablist],[role=group])>span,
  nav[aria-label=Breadcrumb] ol{font-size:11.5px!important}
 
  /* A control answers the moment a finger lands; long-pressing one opens no callout. */
- :is(button,[role=button],[role^=menuitem],[role=option],[role=tab],[aria-label="Chat history"] a,div:has(>#activity-heading)+ul a):active{opacity:.55;transition:none}
+ :is(button,[role=button],[role^=menuitem],[role=option],[role=tab],[aria-label="Chat history"] a):active{opacity:.55;transition:none}
  :is(button,[role=button],[role=tab],[role^=menuitem],[role=option],[aria-label="Chat history"],[data-main-chat-pane]>nav){
   -webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 
@@ -554,13 +552,6 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
     broke its sentence into a ruled block) */
  [aria-label^="Get information on"]{min-width:44px;min-height:44px}
 
- /* Home: the activity rows (each li, held to 32 px and shrunk to share the list's height, takes
-    its 44 px row: otherwise the rows overlapped and their rules ran through the text) */
- div:has(>#activity-heading)+ul>li{max-height:none;flex:none}
- .group\/widget:has(#activity-heading){overflow-y:auto}
- div:has(>#activity-heading)+ul a{height:auto!important;min-height:44px;padding-block:10px;align-items:flex-start}
- div:has(>#activity-heading) button{min-width:44px;min-height:44px}
-
  /* Side panel: every row 44-48 px, its ⋯ menus 44 px squares */
  [aria-label="Chat history"] :is(a,button){min-height:44px;min-width:44px}
  [aria-label="Chat history"] div:has(>h2){height:44px!important}
@@ -691,19 +682,15 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  #chat-pane .text-3xl h2,#chat-pane .text-3xl h2 .line-clamp-1{display:block;-webkit-line-clamp:unset;line-clamp:none}
 
  /* The message box, an app's. On a new chat it waits at the bottom, under the thumb and where it
-    stays once the chat begins, with the greeting and Activity above it (Open WebUI centres it on
+    stays once the chat begins, with the greeting above it (Open WebUI centres it on
     the page, as on a desktop). The model it talks to gets the box's top line, named in full in
     the mono, so the row under the text keeps its width for the icons.
-    The new chat page is a grid of widgets (the greeting, the message box, Activity), each placed
-    and sized on rows of 1 px for a desktop, so on a phone Activity was squeezed into a fixed
-    height, its rows overlapping, and the box sat mid-page. Here the grid is one column of
+    The new chat page is a grid of widgets (the greeting, the message box), each placed
+    and sized on rows of 1 px for a desktop, so on a phone the box sat mid-page. Here the grid is one column of
     widgets at their own height, starting below the top bar (which the page scrolls under), the
     box last and held at the bottom, and Edit Home (Open WebUI's pencil, left in the bottom corner
     under the box) at the top right, the greeting kept clear of it.
-    Open WebUI writes each widget's stacking order and a 10 px gap on it (Activity 1, the box 0), so
-    the box's order is forced, or Activity's rows drew over it and it looked see-through. While you
-    type, Activity goes: the keyboard leaves the greeting and the box room, and the box no longer
-    sits mid-page over the list. */
+    Open WebUI writes each widget's stacking order and a 10 px gap on it, so the box's are forced. */
  #chat-pane div.text-center:has(.isolate.grid #message-input-container){position:relative;display:flex;flex-direction:column;
   align-self:stretch;min-height:100%;margin:0;padding:48px 4px 0}
  #chat-pane div.text-center>div:has(>.text-start>.isolate.grid #message-input-container),
@@ -711,9 +698,7 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  .isolate.grid:has(>* #message-input-container){display:flex;flex-direction:column;flex:1}
  .isolate.grid:has(>* #message-input-container)>*{height:auto!important;flex:none;order:2;margin-bottom:0!important}
  .isolate.grid:has(>* #message-input-container) .h-full{height:auto}
- .isolate.grid:has(>* #message-input-container)>:has(.text-3xl){order:1;margin-top:auto;padding-inline:36px}
- .isolate.grid:has(>* #message-input-container)>:has(#activity-heading){margin-block:16px auto}
- .isolate.grid:has(>* #message-input-container:focus-within)>:has(#activity-heading){display:none}
+ .isolate.grid:has(>* #message-input-container)>:has(.text-3xl){order:1;margin-block:auto!important;padding-inline:36px}
  .isolate.grid:has(>* #message-input-container)>:has(#message-input-container){order:3;position:sticky;bottom:0;z-index:20!important;
   margin-top:16px;padding:0 0 max(.5rem,calc(env(safe-area-inset-bottom)/2));background:var(--app-bg)}
  #chat-pane div.text-center>.absolute:has(button[aria-label="Edit Home"]){top:60px;bottom:auto;inset-inline:auto 4px;width:auto;z-index:21}
@@ -866,7 +851,7 @@ div:has(>#activity-heading)+ul>li+li{border-top:1px solid var(--bstar-hair)}
  .app-dropdown-menu :is([aria-label="Choose image model"],[aria-label="Choose video model"])[data-model] svg{flex:none}
  /* Nothing is cut short on a phone. Open WebUI ends a line it has no room for with "…" (and our
     sheets and players did too), which on a desktop the pointer's tooltip or a wider window gives
-    back; on a phone, with nothing to hover, the rest was just gone: Activity's rows, a chat's or a
+    back; on a phone, with nothing to hover, the rest was just gone: a chat's or a
     model's name, a model's description, a song's style. Text wraps instead, whole, and the row it
     sits in grows to hold it. Two places keep their lines, where more would push what's under them:
     the message box's model bar, and the top bar, whose chat name takes two. The next message Open
