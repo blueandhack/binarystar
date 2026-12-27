@@ -220,6 +220,20 @@
      "legendFormat": "Cluster mode: one model on both boxes",
      "instant": true,
      "range": false
+    },
+    {
+     "refId": "C",
+     "expr": "bstar_llamaswap_up{instance=~\"$box:.*\"} == 0",
+     "legendFormat": "Model server stopped",
+     "instant": true,
+     "range": false
+    },
+    {
+     "refId": "D",
+     "expr": "sum(bstar_model_loaded{instance=~\"$box:.*\"}) == 0",
+     "legendFormat": "Nothing loaded",
+     "instant": true,
+     "range": false
     }
    ],
    "fieldConfig": {
@@ -841,26 +855,21 @@
         "value": 0
        },
        {
-        "id": "min",
-        "value": 0
-       },
-       {
         "id": "color",
         "value": {
-         "mode": "continuous-BlPu"
+         "mode": "fixed",
+         "fixedColor": "#8CCBFF"
         }
        },
        {
         "id": "custom.cellOptions",
         "value": {
-         "type": "gauge",
-         "mode": "basic",
-         "valueDisplayMode": "text"
+         "type": "color-text"
         }
        },
        {
         "id": "custom.width",
-        "value": 190
+        "value": 110
        }
       ]
      },
@@ -1015,7 +1024,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -1030,7 +1039,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {
@@ -1104,7 +1113,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -1119,7 +1128,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {
@@ -1220,7 +1229,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -1235,7 +1244,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {
@@ -1307,7 +1316,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -1322,7 +1331,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {
@@ -1389,7 +1398,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -1404,7 +1413,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {
@@ -1470,7 +1479,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -1485,7 +1494,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {
@@ -1554,7 +1563,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -1569,7 +1578,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {
@@ -1656,7 +1665,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -1671,7 +1680,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {
@@ -1754,7 +1763,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -1769,7 +1778,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {
@@ -1835,7 +1844,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -1850,7 +1859,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {
@@ -1922,7 +1931,7 @@
     },
     {
      "refId": "C",
-     "expr": "label_replace(100 * sum by (instance, container) (rate(bstar_container_cpu_seconds_total[5m])), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "expr": "label_replace(100 * sum by (instance, container) (rate(bstar_container_cpu_seconds_total[5m])) and on (instance, container) bstar_container_info, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
      "legendFormat": "",
      "instant": true,
      "range": false,
@@ -1930,7 +1939,7 @@
     },
     {
      "refId": "D",
-     "expr": "label_replace(round(sum by (instance, container) (increase(bstar_container_restarts[1d]))), \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "expr": "label_replace(round(sum by (instance, container) (increase(bstar_container_restarts[1d]))) and on (instance, container) bstar_container_info, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
      "legendFormat": "",
      "instant": true,
      "range": false,
@@ -2177,11 +2186,8 @@
      "custom": {
       "lineWidth": 2,
       "fillOpacity": 0,
-      "gradientMode": "opacity",
       "showPoints": "never",
-      "stacking": {
-       "mode": "none"
-      }
+      "spanNulls": 3600000
      },
      "min": 0,
      "decimals": 1,
@@ -2322,7 +2328,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -2337,7 +2343,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {
@@ -2508,7 +2514,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -2523,7 +2529,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {
@@ -2594,7 +2600,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -2609,7 +2615,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {
@@ -2950,7 +2956,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -2965,7 +2971,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {
@@ -3069,7 +3075,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -3084,7 +3090,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {
@@ -3161,7 +3167,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -3176,7 +3182,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {
@@ -3256,7 +3262,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -3271,7 +3277,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {
@@ -3337,7 +3343,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -3352,7 +3358,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {
@@ -3423,7 +3429,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^castor"
+       "options": "/^castor/"
       },
       "properties": [
        {
@@ -3438,7 +3444,7 @@
      {
       "matcher": {
        "id": "byRegexp",
-       "options": "^pollux"
+       "options": "/^pollux/"
       },
       "properties": [
        {

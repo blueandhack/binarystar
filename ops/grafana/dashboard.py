@@ -94,7 +94,7 @@ def ovr(name, **props):  # field override by display name
 CASTOR, POLLUX, CASTOR_DEEP = "#8CCBFF", "#F5A742", "#2B7BD0"
 
 
-def by_box(fmt="^{}"):  # colour each series by its box; fmt is a regex around the box name
+def by_box(fmt="/^{}/"):  # colour each series by its box; without the slashes Grafana wants the whole name to match
     return [{"matcher": {"id": "byRegexp", "options": fmt.format(b)},
              "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": c}}]}
             for b, c in (("castor", CASTOR), ("pollux", POLLUX))]
@@ -137,7 +137,9 @@ P.append(stat("Status", (2, y, 3, 5),
                         "noValue": "DOWN", "thresholds": thresholds(("red", None), ("orange", 1), ("green", 2))}))
 P.append(stat("Loaded now", (5, y, 6, 5),
               targets((B("bstar_model_loaded") + " == 1", "{{name}}"),
-                      (B("bstar_cluster_serving") + " == 1", "Cluster mode: one model on both boxes"), instant=True),
+                      (B("bstar_cluster_serving") + " == 1", "Cluster mode: one model on both boxes"),
+                      (B("bstar_llamaswap_up") + " == 0", "Model server stopped"),
+                      (f'sum({B("bstar_model_loaded")}) == 0', "Nothing loaded"), instant=True),
               desc="Models llama-swap has in memory. It loads one on the first request and unloads it when idle.",
               color="background", text="name", options={"orientation": "horizontal"},
               defaults={"noValue": "Nothing loaded", "color": {"mode": "fixed", "fixedColor": CASTOR_DEEP}}))
@@ -214,8 +216,8 @@ P.append(panel("table", "Every model we used", (0, y, 16, 12),
                           ovr("Loaded for", unit="dtdurations", decimals=0, custom__width=130),
                           ovr("Written", unit="short", decimals=1, custom__width=90),
                           ovr("Read", unit="short", decimals=1, custom__width=90),
-                          ovr("Writing", unit="suffix: tok/s", decimals=0, min=0, color={"mode": "continuous-BlPu"},
-                              custom__cellOptions={"type": "gauge", "mode": "basic", "valueDisplayMode": "text"}, custom__width=190),
+                          ovr("Writing", unit="suffix: tok/s", decimals=0, color={"mode": "fixed", "fixedColor": CASTOR},
+                              custom__cellOptions={"type": "color-text"}, custom__width=110),
                           ovr("Reading", unit="suffix: tok/s", decimals=0, custom__width=110),
                           ovr("Memory, peak", unit="bytes", decimals=0, custom__width=115),
                           ovr("Bench", unit="suffix: tok/s", decimals=0, custom__width=90)],
@@ -285,8 +287,8 @@ P.append(row("Containers", y)); y += 1
 P.append(panel("table", "Every container", (0, y, 14, 11),
                targets((box("max by (instance, container, state) (bstar_container_info)"), ""),
                        (box("max by (instance, container) (bstar_container_memory_bytes)"), ""),
-                       (box("100 * sum by (instance, container) (rate(bstar_container_cpu_seconds_total[5m]))"), ""),
-                       (box("round(sum by (instance, container) (increase(bstar_container_restarts[1d])))"), ""),
+                       (box("100 * sum by (instance, container) (rate(bstar_container_cpu_seconds_total[5m])) and on (instance, container) bstar_container_info"), ""),
+                       (box("round(sum by (instance, container) (increase(bstar_container_restarts[1d]))) and on (instance, container) bstar_container_info"), ""),
                        (box("max by (instance, container, version) (bstar_container_image_info)"), ""),
                        instant=True, table=True),
                desc="Anything not running comes first, then the largest. CPU: 100% is one core. Version: what the image says it is.",
@@ -315,7 +317,8 @@ P.append(ts("RAM by container", (14, y, 10, 11),
                         "topk(8, max by (instance, container) (avg_over_time(bstar_container_memory_bytes[$__range] @ end())))"),
                     "{{box}} {{container}}")],
             "bytes", "The eight largest over this time range. One that only climbs is leaking.", fill=0, legend=SIDE,
-            defaults={"min": 0, "decimals": 1, **BY_NAME}))
+            defaults={"min": 0, "decimals": 1, **BY_NAME,
+                      "custom": {"lineWidth": 2, "fillOpacity": 0, "showPoints": "never", "spanNulls": 3600000}}))
 y += 11
 
 # ---------------------------------------------------------------- storage
