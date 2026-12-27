@@ -345,7 +345,7 @@ P.append(panel("table", "Every model, and where it is stored", (12, y, 12, 8),
                                                                "indexByName": {"model\\loc": 0, "castor": 1, "pollux": 2, "NAS": 3}}}],
                defaults={"decimals": 1, "noValue": "–", "custom": {"cellOptions": {"type": "color-text"}},
                          "color": {"mode": "fixed", "fixedColor": "text"}},
-               overrides=[ovr("NAS", color={"mode": "fixed", "fixedColor": "green"}), ovr("Model", custom__width=330)],
+               overrides=[ovr("NAS", color={"mode": "fixed", "fixedColor": "green"}), ovr("Model", custom__width=430)],
                options={"cellHeight": "sm", "sortBy": [{"displayName": "castor", "desc": True}]}))
 y += 8
 P.append(panel("bargauge", "What fills the drives", (0, y, 12, 11),
@@ -382,7 +382,7 @@ P.append(panel("table", "Downloads", (0, y, 14, 7),
                        "indexByName": {"box": 0, "model": 1, "state": 2, "Value #B": 3, "Value #C": 4, "Value #D": 5, "Value #E": 6},
                        "renameByName": {"box": "Box", "model": "Model", "state": "State", "Value #B": "Progress",
                                         "Value #C": "Size", "Value #D": "Speed", "Value #E": "Time left"}}}],
-               defaults={"noValue": "–"},
+               defaults={"noValue": "No downloads running"},
                overrides=[ovr("State", custom__cellOptions={"type": "color-text"}, custom__width=110,
                               mappings=[{"type": "value", "options": {
                                   "downloading": {"text": "Downloading", "color": "blue"}, "stalled": {"text": "Stalled", "color": "red"},
@@ -409,13 +409,17 @@ PORTS = '{device=~"enp.*|wlp.*"}'
 # One role per port at a time: a cable that changed port has two for a moment, which fails the whole graph.
 ROLE = (' * on(instance, device) group_left(role) topk by (instance, device) (1, '
         'max by (instance, device, role) (bstar_net_port{role!="unplugged"}))')
+# A box's lines share its colour, so the port tells them apart: link solid, router dashed, Wi-Fi dotted
+STYLE = [{"matcher": {"id": "byRegexp", "options": f"/ {name} /i"},
+          "properties": [{"id": "custom.lineStyle", "value": {"fill": "dash", "dash": dash}}]}
+         for name, dash in (("router", [10, 6]), ("wi-?fi", [2, 5]))]
 P.append(row("Network", y)); y += 1
 P.append(ts("Traffic per port", (0, y, 16, 8),
             targets((box(f'rate(node_network_receive_bytes_total{PORTS}[2m]) * 8' + ROLE), "{{box}} {{role}} in"),
                     (box(f'rate(node_network_transmit_bytes_total{PORTS}[2m]) * 8' + ROLE), "{{box}} {{role}} out")),
-            "bps", "Above the line: in. Below: out. On pollux, castor's internet traffic shows twice, in on the link "
+            "bps", "Above the line: in. Below: out. Link solid, router dashed, Wi-Fi dotted. On pollux, castor's internet traffic shows twice, in on the link "
                    "and out on the router cable, because pollux passes it on.", fill=0,
-            overrides=by_box() + [{"matcher": {"id": "byRegexp", "options": ".* out$"},
+            overrides=by_box() + STYLE + [{"matcher": {"id": "byRegexp", "options": ".* out$"},
                                    "properties": [{"id": "custom.transform", "value": "negative-Y"}]}]))
 P.append(stat("Link speed", (16, y, 8, 8),
               targets((box(f'(node_network_speed_bytes{PORTS} * 8 > 0)' + ROLE), "{{box}} {{role}}"),
@@ -433,7 +437,7 @@ P.append(ts("How full each port is", (0, y, 8, 7),
                     (box('100 * rate(node_network_receive_bytes_total{device=~"wlp.*"}[2m]) * 8 / on(instance, device) '
                          'max by (instance, device) (node_wifi_station_receive_bits_per_second)'), "{{box}} Wi-Fi in")),
             "percent", "Traffic as a share of the port's link speed. Near 100%, that port is what limits downloads and copies.",
-            fill=0, defaults={"min": 0, "max": 100}, overrides=by_box()))
+            fill=0, defaults={"min": 0, "max": 100}, overrides=by_box() + STYLE))
 P.append(ts("Wi-Fi signal", (8, y, 8, 7),
             [target(box('max by (instance) (node_wifi_station_signal_dbm)'), "{{box}}")],
             "dBm", "Above -50 is excellent, -67 still good; below -70 Wi-Fi gets slow and drops out.",
@@ -510,6 +514,8 @@ P.append(panel("table", "Images with a newer build, or waiting for a restart", (
                targets(("max by (box, container, image) (" + box("bstar_image_outdated == 1") + ")", ""),
                        ("max by (box, container, image) (" + box("bstar_container_restart_needed == 1") + ")", ""),
                        instant=True, table=True),
+               overrides=[ovr("Box", custom__width=70), ovr("Container", custom__width=130), ovr("Newer upstream", custom__width=125),
+                          ovr("Restart needed", custom__width=120)],
                desc="Newer upstream: the registry has a newer build of the tag the box runs (checked every 6 hours, without pulling). "
                     "Restart needed: the newer image is already on the box, but the container still runs the old one.",
                defaults={"noValue": "–", "mappings": [{"type": "value", "options": {"1": {"text": "yes"}}}]},

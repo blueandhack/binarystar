@@ -2436,7 +2436,7 @@
       "properties": [
        {
         "id": "custom.width",
-        "value": 330
+        "value": 430
        }
       ]
      }
@@ -2711,7 +2711,7 @@
    ],
    "fieldConfig": {
     "defaults": {
-     "noValue": "\u2013"
+     "noValue": "No downloads running"
     },
     "overrides": [
      {
@@ -3035,7 +3035,7 @@
    "id": 38,
    "type": "timeseries",
    "title": "Traffic per port",
-   "description": "Above the line: in. Below: out. On pollux, castor's internet traffic shows twice, in on the link and out on the router cable, because pollux passes it on.",
+   "description": "Above the line: in. Below: out. Link solid, router dashed, Wi-Fi dotted. On pollux, castor's internet traffic shows twice, in on the link and out on the router cable, because pollux passes it on.",
    "datasource": {
     "type": "prometheus",
     "uid": "${ds}"
@@ -3098,6 +3098,42 @@
         "value": {
          "mode": "fixed",
          "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/ router /i"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          10,
+          6
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/ wi-?fi /i"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          2,
+          5
+         ]
         }
        }
       ]
@@ -3285,6 +3321,42 @@
         "value": {
          "mode": "fixed",
          "fixedColor": "#F5A742"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/ router /i"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          10,
+          6
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byRegexp",
+       "options": "/ wi-?fi /i"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          2,
+          5
+         ]
         }
        }
       ]
@@ -4061,7 +4133,56 @@
       }
      ]
     },
-    "overrides": []
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Box"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 70
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Container"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Newer upstream"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 125
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Restart needed"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 120
+       }
+      ]
+     }
+    ]
    },
    "options": {
     "cellHeight": "sm"
