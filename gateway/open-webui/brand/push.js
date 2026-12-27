@@ -42,7 +42,8 @@
 #bstar-push .bp-test:hover:not(:disabled){background:var(--app-fg);color:var(--app-bg)}
 #bstar-push .bp-gm{display:grid;gap:6px;margin-top:10px}
 #bstar-push .bp-bk-list{display:grid;gap:4px}
-#bstar-push .bp-bk .bp-label{flex:1;min-width:0;overflow-wrap:anywhere}
+#bstar-push .bp-bk{flex-wrap:wrap}
+#bstar-push .bp-bk .bp-label{flex:1 1 170px;min-width:0;overflow-wrap:anywhere}
 #bstar-push .bp-bk-bad,#bstar-push p.bp-bk-why.bp-bad{color:var(--bstar-red)}
 #bstar-push p.bp-gm-why.bp-bad,#bstar-push p.bp-home-why.bp-bad{color:var(--bstar-red)}
 #bstar-push .bp-home-in{flex:1;min-width:0;padding:4px 8px;border:1px solid var(--app-fg);background:transparent;color:inherit;font:12px/1.4 inherit}
@@ -95,7 +96,7 @@
       bk = r.ok ? await r.json() : { failed: 'HTTP ' + r.status };
     } catch (e) { bk = { failed: e.message }; }
   }
-  // Connect and Sign in again open Plaid's page (gateway/open-webui/banks.py), which comes back to /bank-callback;
+  // Connect, Sign in and Change accounts open Plaid's page (gateway/open-webui/banks.py), which comes back to /bank-callback;
   // Remove (tap twice) deletes the bank at Plaid and on pollux.
   async function bank(want, id = '') {
     if (bkBusy) return;
@@ -142,6 +143,7 @@
         row.append(x);
       };
       if (b.repair) button(T('Sign in', '登录', '登入'), 'repair');
+      else button(T('Change accounts', '更改账户', '變更帳戶'), 'accounts');
       button(bkSure === b.id && Date.now() - bkSureAt < 6000 ? T('Tap again to remove', '再点一次移除', '再點一次移除') : T('Remove', '移除', '移除'), 'disconnect');
       return row;
     }));

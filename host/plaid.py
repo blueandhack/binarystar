@@ -22,7 +22,8 @@ chat page checks that the browser is signed in to that account. A link finished 
 removed at Plaid, not kept.
 
 Plaid's free Trial allows 10 connections ever: removing one does not give it back. So this counts them,
-stops at 10, and repairs a broken one in place (update mode) instead of making a new one. The sandbox, with
+stops at 10, and repairs a broken one, or changes which of its accounts are shared, in place (update mode)
+instead of making a new one. The sandbox, with
 its made-up banks, has no such limit.
 
   sudo ./host/plaid.py client    make plaid-client: sandbox or production, the client ID and the secret
@@ -224,10 +225,10 @@ def publish(c, user=None, **fields):
 # ---- reading the banks ---------------------------------------------------------------------------------
 
 def transactions(c, token):
-    """Every transaction Plaid has for a bank, and its accounts with their balances: from the start each time,
-    so there is no cursor to lose. (rows by id, accounts, whether the whole history is in)"""
+    """Every transaction Plaid has for a bank: from the start each time, so there is no cursor to lose.
+    (rows by id, whether the whole history is in)"""
     for attempt in range(3):
-        rows, accts, cursor, status = {}, [], "", ""
+        rows, cursor, status = {}, "", ""
         try:
             while True:
                 r = call(c, "/transactions/sync", access_token=token, count=500, **({"cursor": cursor} if cursor else {}))
@@ -235,9 +236,9 @@ def transactions(c, token):
                     rows[t["transaction_id"]] = t
                 for t in r.get("removed", []):
                     rows.pop(t["transaction_id"], None)
-                accts, status = r.get("accounts") or accts, r.get("transactions_update_status") or status
+                status = r.get("transactions_update_status") or status
                 if not r.get("has_more"):
-                    return rows, accts, status == "HISTORICAL_UPDATE_COMPLETE"
+                    return rows, status == "HISTORICAL_UPDATE_COMPLETE"
                 if r["next_cursor"] == cursor:
                     raise ValueError("Plaid's pages don't move on")
                 cursor = r["next_cursor"]
@@ -270,9 +271,13 @@ def read_banks(c, user):
         key = short(item["item_id"])
         one = {"id": key, "name": item["name"], "error": None, "repair": False}
         try:
-            rows, accts, complete = transactions(c, item["access_token"])
-            one.update(accounts=[account_row(a) for a in accts], complete=complete and time.time() - item["t"] > SETTLE, t=int(time.time()),
-                       transactions=sorted(map(transaction_row, rows.values()), key=lambda x: x["date"], reverse=True))
+            rows, complete = transactions(c, item["access_token"])
+            # sync names only accounts that have transactions; this is every one the person shares now, and
+            # what was read from one they no longer share goes
+            accts = call(c, "/accounts/get", access_token=item["access_token"])["accounts"]
+            shared = {a["account_id"] for a in accts}
+            one.update(accounts=[account_row(a) for a in accts], complete=complete and time.time() - since(item) > SETTLE, t=int(time.time()),
+                       transactions=sorted((transaction_row(t) for t in rows.values() if t["account_id"] in shared), key=lambda x: x["date"], reverse=True))
         except (ValueError, OSError, KeyError) as e:
             code = getattr(e, "code", "")
             log(f"{user[:8]}: {item['name']}: {e}")
@@ -287,13 +292,18 @@ def read_banks(c, user):
         drop_data(user)
 
 
+def since(item):
+    """When a bank last began sending older transactions: connected, or its accounts changed."""
+    return max(item["t"], item.get("changed", 0))
+
+
 def read_again():
-    """A new bank's older transactions reach Plaid seconds to hours after it is connected. Until they are in,
+    """A new bank's (or account's) older transactions reach Plaid seconds to hours after it is connected. Until they are in,
     read again soon, each time after a longer wait, and not only at the timer's next turn."""
     ages = []
     for user in accounts():
         waiting = {i["id"] for i in read_json(data_file(user)).get("items", []) if not i.get("complete") and not i.get("error")}
-        ages += [time.time() - i["t"] for i in banks(user) if short(i["item_id"]) in waiting]
+        ages += [time.time() - since(i) for i in banks(user) if short(i["item_id"]) in waiting]
     if ages and min(ages) < READ_AGAIN:
         r = subprocess.run(["systemd-run", "--quiet", "--collect", f"--on-active={max(10, int(min(ages) / 2))}", "--timer-property=AccuracySec=1s",
                             "systemctl", "start", "bstar-plaid.service"], capture_output=True)
@@ -340,8 +350,8 @@ def refresh():
 
 # ---- connecting ----------------------------------------------------------------------------------------
 
-def start(c, user, item=None):
-    """A link to Plaid's page, to connect a new bank or (item) sign in again to one."""
+def start(c, user, item=None, choose=False):
+    """A link to Plaid's page, to connect a new bank or (item) sign in again to one, or choose its accounts."""
     if not item and c["env"] == "production":
         waiting = sum(not read_json(f).get("item") for f in LINKS.glob("*.json"))
         if c.get("made", 0) + waiting >= TRIAL_ITEMS:
@@ -353,6 +363,8 @@ def start(c, user, item=None):
                             "url_lifetime_seconds": LINK_LIFE}}
     if item:        # update mode: no products, the same connection
         body["access_token"] = item["access_token"]
+        if choose:
+            body["update"] = {"account_selection_enabled": True}
     else:
         body.update(products=["transactions"], transactions={"days_requested": HISTORY_DAYS})
     r = call(c, "/link/token/create", **body)
@@ -384,8 +396,10 @@ def finish(c, user, state):
         raise ValueError("this link has run out, or was another account's: nothing changed")
     if link.get("item"):
         f.unlink(missing_ok=True)
+        # either way the person may have shared more accounts: many banks always ask
+        save_banks(user, [{**i, "changed": int(time.time())} if i["item_id"] == link["item"] else i for i in banks(user)])
         read_banks(c, user)
-        return log(f"{user[:8]}: signed in to a bank again")
+        return log(f"{user[:8]}: signed in to a bank again, or changed its accounts")
     new = []
     for _ in range(5):          # Plaid may need a moment after sending the browser back
         new = results(c, link)
@@ -460,6 +474,8 @@ def request():
                     url = start(c, user)
                 elif action == "repair":
                     url = start(c, user, find_bank(user, str(ask.get("bank") or "")))
+                elif action == "accounts":
+                    url = start(c, user, find_bank(user, str(ask.get("bank") or "")), choose=True)
                 elif action == "finish":
                     finish(c, user, str(ask.get("state") or ""))
                 elif action == "disconnect":

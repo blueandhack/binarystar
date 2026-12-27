@@ -33,6 +33,7 @@ class Plaid:
     def __init__(self):
         self.calls, self.links, self.items, self.broken, self.pages = [], {}, {}, {}, {}
         self.status = "HISTORICAL_UPDATE_COMPLETE"
+        self.shared = ["a1"]
 
     def __call__(self, c, path, **b):
         self.calls.append((path, b))
@@ -53,13 +54,14 @@ class Plaid:
         if path == "/item/remove":
             del self.items[token]
             return {}
+        if path == "/accounts/get":
+            return {"accounts": [{"account_id": a, "name": "Checking", "mask": "0001", "type": "depository", "subtype": "checking",
+                                  "balances": {"current": 10, "available": 9, "iso_currency_code": "USD"}} for a in self.shared]}
         if path == "/transactions/sync":
             page = int(b.get("cursor") or 0)
             pages = self.pages.get(token) or [[self.row("t1", 5)]]
             return {"added": pages[page], "modified": [], "removed": [], "has_more": page + 1 < len(pages), "next_cursor": str(page + 1),
-                    "transactions_update_status": self.status,
-                    "accounts": [{"account_id": "a1", "name": "Checking", "mask": "0001", "type": "depository", "subtype": "checking",
-                                  "balances": {"current": 10, "available": 9, "iso_currency_code": "USD"}}]}
+                    "transactions_update_status": self.status}
         raise AssertionError(path)
 
     @staticmethod
@@ -202,6 +204,25 @@ class PlaidTest(unittest.TestCase):
         self.assertEqual((got["error"], got["banks"][0]["repair"], got["banks"][0]["error"]), (None, False, ""))
         self.assertEqual(self.creds[p.CLIENT]["made"], 10)
 
+    def test_change_accounts(self):
+        key = self.connect()["banks"][0]["id"]
+        self.assertIn("isn't connected", self.ask("accounts", OTHER, bank=key)["error"])
+        self.creds[p.PREFIX + ME]["items"][0]["t"] -= p.SETTLE + 1
+        p.refresh()
+        read = lambda: json.loads(p.data_file(ME).read_text())["items"][0]
+        self.assertTrue(read()["complete"])
+        url = self.ask("accounts", bank=key)["url"]
+        body = self.plaid.links[url.rsplit("/", 1)[1]]["body"]
+        self.assertEqual((body["access_token"], body["update"], "products" in body), ("access-item-1", {"account_selection_enabled": True}, False))
+        self.plaid.shared = ["a1", "a2"]        # one more, with no transactions yet
+        got = self.ask("finish", state=self.state(url))
+        self.assertEqual((got["error"], got["banks"][0]["accounts"], len(got["banks"])), (None, 2, 1))
+        self.assertFalse(read()["complete"])    # the new account's older transactions are still to come
+        self.plaid.shared = ["a2"]              # the first no longer shared: what was read from it goes
+        self.ask("finish", state=self.state(self.ask("accounts", bank=key)["url"]))
+        self.assertEqual(([a["id"] for a in read()["accounts"]], read()["transactions"]), (["a2"], []))
+        self.assertEqual(self.creds[p.CLIENT]["made"], 1)
+
     def test_disconnect(self):
         key = self.connect()["banks"][0]["id"]
         self.connect("public-2")
@@ -232,7 +253,7 @@ class Sandbox(PlaidTest):
             self.assertIsNone(self.connect(f"public-{n}")["error"])
         self.assertEqual(self.creds[p.CLIENT]["made"], 0)
 
-    test_connect_reads_the_bank = test_repair_uses_no_connection = test_disconnect = None
+    test_connect_reads_the_bank = test_repair_uses_no_connection = test_change_accounts = test_disconnect = None
 
 
 if __name__ == "__main__":

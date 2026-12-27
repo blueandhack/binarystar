@@ -1,4 +1,4 @@
-"""Each account's banks on the chat page (Settings > Preferences, brand/push.js): connect, repair, remove.
+"""Each account's banks on the chat page (Settings > Preferences, brand/push.js): connect, repair, change, remove.
 
 host/plaid.py does the work as root on pollux and keeps every Plaid key and token; this side holds none. An
 ask is a file in /binarystar/plaid-asks (gateway/state/plaid-asks) that its path unit carries out;
@@ -7,6 +7,7 @@ ask is a file in /binarystar/plaid-asks (gateway/state/plaid-asks) that its path
 GET  /api/binarystar/banks              set up or not, this account's banks and any problem, connections used
 POST /api/binarystar/banks/connect      the address of Plaid's page, for the browser to open
 POST /api/binarystar/banks/repair       {"bank": id}: the same, to sign in to that bank again
+POST /api/binarystar/banks/accounts     {"bank": id}: the same, to change which of its accounts are shared
 POST /api/binarystar/banks/disconnect   {"bank": id}: remove it at Plaid and here
 GET  /bank-callback                     Plaid's way back
 
@@ -72,7 +73,7 @@ async def banks(user=Depends(get_verified_user)):
 
 @router.post("/api/binarystar/banks/{action}")
 async def change(action: str, form: Bank, user=Depends(get_verified_user)):
-    if action not in ("connect", "repair", "disconnect"):
+    if action not in ("connect", "repair", "accounts", "disconnect"):
         raise HTTPException(404, "no such action")
     if not (await run_in_threadpool(_state)).get("client"):
         raise HTTPException(409, "no Plaid keys yet: an admin runs make plaid-client on pollux")
