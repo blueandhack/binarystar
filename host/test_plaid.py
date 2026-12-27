@@ -19,6 +19,7 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import plaid as p  # noqa: E402
 
+READ_AGAIN = p.read_again
 ME, OTHER = "00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"
 
 
@@ -93,6 +94,9 @@ class PlaidTest(unittest.TestCase):
         q = mock.patch.object(p.time, "sleep", lambda s: None)
         q.start()
         self.addCleanup(q.stop)
+        q = mock.patch.object(p, "read_again")
+        q.start()       # it runs a command; its own test puts it back
+        self.addCleanup(q.stop)
         self.said = []
         p.ASKS.mkdir()
 
@@ -116,7 +120,7 @@ class PlaidTest(unittest.TestCase):
         data = p.data_file(ME)
         self.assertEqual(oct(data.stat().st_mode & 0o777), "0o600")
         item = json.loads(data.read_text())["items"][0]
-        self.assertEqual((item["accounts"][0]["current"], item["transactions"][0]["amount"], item["complete"]), (10, 5, True))
+        self.assertEqual((item["accounts"][0]["current"], item["transactions"][0]["amount"], item["complete"]), (10, 5, False))     # too new to believe Plaid
         self.assertEqual(self.creds[p.CLIENT]["made"], 1)
         body = self.plaid.links["link-0"]["body"]
         self.assertEqual((body["products"], body["transactions"]), (["transactions"], {"days_requested": 730}))
@@ -124,7 +128,7 @@ class PlaidTest(unittest.TestCase):
     def test_a_new_banks_history_is_read_soon(self):
         planned = []
         run = types.SimpleNamespace(run=lambda cmd, **kw: planned.append(cmd) or types.SimpleNamespace(returncode=0))
-        with mock.patch.object(p, "subprocess", run):
+        with mock.patch.object(p, "subprocess", run), mock.patch.object(p, "read_again", READ_AGAIN):
             self.plaid.status = "INITIAL_UPDATE_COMPLETE"
             self.connect()
             self.assertEqual((len(planned), planned[0][0], planned[0][-1]), (1, "systemd-run", "bstar-plaid.service"))
@@ -136,8 +140,12 @@ class PlaidTest(unittest.TestCase):
             self.assertEqual(len(planned), 2)
             self.creds[p.PREFIX + ME]["items"][0]["t"] = int(time.time())
             self.plaid.status = "HISTORICAL_UPDATE_COMPLETE"
+            p.refresh()         # Plaid says it is all in, but too soon to be believed
+            self.assertEqual(len(planned), 3)
+            self.creds[p.PREFIX + ME]["items"][0]["t"] -= p.SETTLE + 1
             p.refresh()
-            self.assertEqual(len(planned), 2)
+            self.assertEqual(len(planned), 3)
+            self.assertTrue(json.loads(p.data_file(ME).read_text())["items"][0]["complete"])
 
     def test_nothing_secret_leaves_root(self):
         url = self.ask("connect")["url"]

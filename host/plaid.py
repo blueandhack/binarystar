@@ -54,6 +54,7 @@ HOSTS = {"sandbox": "https://sandbox.plaid.com", "production": "https://producti
 TRIAL_ITEMS = 10
 HISTORY_DAYS = 730                      # fixed when a bank is connected: Plaid can't extend it later
 LINK_LIFE = 1800                        # seconds a link to Plaid's page works
+SETTLE = 600                            # Plaid says a new history is complete seconds before its rows come
 READ_AGAIN = 4 * 3600                   # how long a new bank's history is waited for; then the timer is enough
 REPAIR = {"ITEM_LOGIN_REQUIRED", "PENDING_EXPIRATION", "PENDING_DISCONNECT", "ACCESS_NOT_GRANTED"}
 
@@ -270,7 +271,7 @@ def read_banks(c, user):
         one = {"id": key, "name": item["name"], "error": None, "repair": False}
         try:
             rows, accts, complete = transactions(c, item["access_token"])
-            one.update(accounts=[account_row(a) for a in accts], complete=complete, t=int(time.time()),
+            one.update(accounts=[account_row(a) for a in accts], complete=complete and time.time() - item["t"] > SETTLE, t=int(time.time()),
                        transactions=sorted(map(transaction_row, rows.values()), key=lambda x: x["date"], reverse=True))
         except (ValueError, OSError, KeyError) as e:
             code = getattr(e, "code", "")
