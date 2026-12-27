@@ -18,6 +18,7 @@ After [Phase 2](../start/two-nodes.md), the chat menu offers the models below an
 | Second opinion: gpt-oss 120B | `gpt-oss-120b` | To check an answer with a different model family. |
 | No refusals: Qwen4 35B | `qwen4-35b` | Everyday refused or hedged (see [Uncensored models](../knowledge/uncensored.md)). |
 | No refusals, think harder: Qwen3.8 Flash-Next | `qwen3.8-flash-next-uncensored` | A second attempt after a refusal on a difficult question. Keep prompts short. |
+| Fewer refusals, careful: Mistral 5 Nano 95B | `nemochonk-nano-95b-uncensored` | Admins only. [Unbound](../knowledge/nemochonk.md#unbound): Careful with most refusals removed, though it still steers away from some requests. |
 | Security work: Qwen4 35B Cyber | `qwen4-35b-cyber` | Authorized red-teaming, exploits, threat intel. |
 
 Tap **All** to filter by **Everyday**, **No refusals** or **Specialists**. Admins can show additional models under **Settings → Admin → Models**. These include the pollux copies, [Pi variants](terminal.md#pi), `qwen3.8-flash-next-1m`, `minimax-m2.5` and `cluster`. Hiding a menu entry leaves its API route available.

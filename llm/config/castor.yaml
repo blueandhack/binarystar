@@ -267,6 +267,24 @@ models:
       -md /models/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf
       -c 262144 -ub 2048 -b 2048 --spec-type draft-mtp --spec-draft-n-max 2
 
+  nemochonk-nano-95b-uncensored:
+    name: "Fewer refusals, careful: Mistral 5 Nano 95B"
+    description: "Careful's Mistral 5 Nano with most refusals removed: as accurate and as fast (~43 tok/s) in our tests, but it still steers away from some requests. 256k context, reads images."
+    capabilities:
+      context: 262144
+      in: [text, image]
+      tools: true
+    # nokeepai's Unbound edit of Mistral 5 Nano, MXFP4_MOE, with its own vision file and draft head.
+    # Same settings as nemochonk-nano-95b, tested 2026-12-27 (docs/pages/knowledge/nemochonk.md, "Unbound").
+    # Admins only on the chat page (gateway/webui-models.py, ADMIN_ONLY).
+    capacities: {mem: 64}     # 63.8 GPU at 256k with the vision file and draft head, after one text and one picture request
+    cmd: |
+      ${server}
+      -m /models/nokeepai/Mistral-5-Nano-95B-A7B-Unbound-GGUF/MXFP4_MOE/Mistral-5-Nano-95B-A7B-Unbound-MXFP4_MOE-00001-of-00002.gguf
+      --mmproj /models/nokeepai/Mistral-5-Nano-95B-A7B-Unbound-GGUF/mmproj-BF16.gguf
+      -md /models/nokeepai/Mistral-5-Nano-95B-A7B-Unbound-GGUF/MTP/mtp-Mistral-5-Nano-95B-A7B-Unbound-MXFP4.gguf
+      -c 262144 -ub 2048 -b 2048 --spec-type draft-mtp --spec-draft-n-max 2
+
   minimax-m2.5:
     name: "Agent: MiniMax M2.5 230B"
     description: "Large agent model that thinks before answering. The slowest here (~30 tok/s); 32k context."
@@ -291,7 +309,7 @@ models:
 # memory"). Each model declares its size in GiB (capacities.mem). Any set of models whose sizes add
 # up to at most the pool stays loaded together. A model that doesn't fit unloads the cheapest set of idle models (lowest summed
 # evict_cost, then the fewest); a request waits rather than unload a model that is still answering.
-# Two Qwen4s fit together (88) and three don't (132); Mistral 5 Nano (64) fits beside one Qwen4 (108);
+# Two Qwen4s fit together (88) and three don't (132); either Mistral 5 Nano (64) fits beside one Qwen4 (108);
 # Flash-Next and MiniMax need castor to themselves.
 # The Qwen4s run with an 8-bit context cache ("kv8", llm/halogen/ctl.py), 44 each: at full precision
 # (54 each, 108) two left castor too little memory for their lookup tables, and on 2026-12-14 the kernel

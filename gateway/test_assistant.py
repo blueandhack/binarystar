@@ -629,6 +629,12 @@ class ModelMenu(unittest.TestCase):
         self.assertEqual(set(self.page["ORDER"]) - set(self.boxes), {"assistant", "arena"})
         self.assertEqual(set(self.page["ARENA"]["routes"]) - set(self.boxes), set())
 
+    def test_admin_only_models_reach_no_one_else(self):
+        only = self.page["ADMIN_ONLY"]
+        self.assertEqual(set(only) - set(self.boxes), set())
+        self.assertFalse(set(only) & {*self.page["ARENA"]["routes"], self.page["DEFAULT"], self.page["ASSISTANT"]["base"]})
+        self.assertIn('access_grants=[] if m["admin_only"] else', self.page["INSIDE"])
+
     def test_a_model_is_off_only_when_every_box_it_runs_on_is(self):
         api = types.SimpleNamespace(get=lambda path: lambda f: f)
         fakes = {"fastapi": types.SimpleNamespace(APIRouter=lambda: api, Depends=lambda f: None),
