@@ -11,7 +11,7 @@ nothing here can move money.
 The chat page only asks, as files in gateway/state/plaid-asks/, which a path unit carries out as root.
 Plaid's client ID and secret (bstar-plaid-client) and each account's access tokens (bstar-plaid-u-<account>)
 are encrypted with this box's TPM and host key in /etc/credstore.encrypted, never in .env, a file in the
-repo, a command line or a log. They never reach a container. A timer runs `refresh` every 4 hours: for each
+repo, a command line or a log. They never reach a container. A timer runs `refresh` every 4 hours, and sooner while a new bank's history is still coming: for each
 account it writes the balances and up to two years of transactions to
 /run/binarystar/plaid/<account>/bank.json (RAM, root only), which the assistant container reads; after a
 reboot there are none until the timer runs. gateway/state/plaid/users.json says how each bank is, for the
@@ -54,6 +54,7 @@ HOSTS = {"sandbox": "https://sandbox.plaid.com", "production": "https://producti
 TRIAL_ITEMS = 10
 HISTORY_DAYS = 730                      # fixed when a bank is connected: Plaid can't extend it later
 LINK_LIFE = 1800                        # seconds a link to Plaid's page works
+READ_AGAIN = 4 * 3600                   # how long a new bank's history is waited for; then the timer is enough
 REPAIR = {"ITEM_LOGIN_REQUIRED", "PENDING_EXPIRATION", "PENDING_DISCONNECT", "ACCESS_NOT_GRANTED"}
 
 UNITS = {
@@ -285,6 +286,20 @@ def read_banks(c, user):
         drop_data(user)
 
 
+def read_again():
+    """A new bank's older transactions reach Plaid seconds to hours after it is connected. Until they are in,
+    read again soon, each time after a longer wait, and not only at the timer's next turn."""
+    ages = []
+    for user in accounts():
+        waiting = {i["id"] for i in read_json(data_file(user)).get("items", []) if not i.get("complete") and not i.get("error")}
+        ages += [time.time() - i["t"] for i in banks(user) if short(i["item_id"]) in waiting]
+    if ages and min(ages) < READ_AGAIN:
+        r = subprocess.run(["systemd-run", "--quiet", "--collect", f"--on-active={max(10, int(min(ages) / 2))}", "--timer-property=AccuracySec=1s",
+                            "systemctl", "start", "bstar-plaid.service"], capture_output=True)
+        if r.returncode != 0:
+            log("can't plan the next read: " + r.stderr.decode()[-200:])
+
+
 def drop_data(user):
     data_file(user).unlink(missing_ok=True)
     with contextlib.suppress(OSError):
@@ -318,6 +333,7 @@ def refresh():
             except ValueError as e:
                 log(f"{user[:8]}: {e}")
         publish(c)
+        read_again()
         log(f"read the banks of {len(live)} account(s)" if live else "no account has connected a bank")
 
 
@@ -453,6 +469,8 @@ def request():
                 error = str(e)
                 log(f"{user[:8]} {action}: {e}")
             publish(c, user, done=nonce, url=url, error=error)
+            if action == "finish" and c:
+                read_again()
 
 
 # ---- setting up ----------------------------------------------------------------------------------------

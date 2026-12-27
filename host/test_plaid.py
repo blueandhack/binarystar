@@ -31,6 +31,7 @@ class Plaid:
 
     def __init__(self):
         self.calls, self.links, self.items, self.broken, self.pages = [], {}, {}, {}, {}
+        self.status = "HISTORICAL_UPDATE_COMPLETE"
 
     def __call__(self, c, path, **b):
         self.calls.append((path, b))
@@ -55,7 +56,7 @@ class Plaid:
             page = int(b.get("cursor") or 0)
             pages = self.pages.get(token) or [[self.row("t1", 5)]]
             return {"added": pages[page], "modified": [], "removed": [], "has_more": page + 1 < len(pages), "next_cursor": str(page + 1),
-                    "transactions_update_status": "HISTORICAL_UPDATE_COMPLETE",
+                    "transactions_update_status": self.status,
                     "accounts": [{"account_id": "a1", "name": "Checking", "mask": "0001", "type": "depository", "subtype": "checking",
                                   "balances": {"current": 10, "available": 9, "iso_currency_code": "USD"}}]}
         raise AssertionError(path)
@@ -119,6 +120,24 @@ class PlaidTest(unittest.TestCase):
         self.assertEqual(self.creds[p.CLIENT]["made"], 1)
         body = self.plaid.links["link-0"]["body"]
         self.assertEqual((body["products"], body["transactions"]), (["transactions"], {"days_requested": 730}))
+
+    def test_a_new_banks_history_is_read_soon(self):
+        planned = []
+        run = types.SimpleNamespace(run=lambda cmd, **kw: planned.append(cmd) or types.SimpleNamespace(returncode=0))
+        with mock.patch.object(p, "subprocess", run):
+            self.plaid.status = "INITIAL_UPDATE_COMPLETE"
+            self.connect()
+            self.assertEqual((len(planned), planned[0][0], planned[0][-1]), (1, "systemd-run", "bstar-plaid.service"))
+            self.assertIn("--on-active=10", planned[0])
+            p.refresh()
+            self.assertEqual(len(planned), 2)
+            self.creds[p.PREFIX + ME]["items"][0]["t"] -= p.READ_AGAIN + 1     # too long: the timer is enough
+            p.refresh()
+            self.assertEqual(len(planned), 2)
+            self.creds[p.PREFIX + ME]["items"][0]["t"] = int(time.time())
+            self.plaid.status = "HISTORICAL_UPDATE_COMPLETE"
+            p.refresh()
+            self.assertEqual(len(planned), 2)
 
     def test_nothing_secret_leaves_root(self):
         url = self.ask("connect")["url"]

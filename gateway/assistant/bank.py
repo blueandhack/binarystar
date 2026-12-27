@@ -50,14 +50,16 @@ def bank_data():
 
 def rows(b):
     """Every transaction, newest first, with its account's label; its name is cut to plain text."""
-    labels = {a["id"]: a["label"] for i in b["items"] for a in i["accounts"]}
-    out = [{**t, "name": scrub(t["name"], 80), "label": labels.get(t["account"], "?")} for i in b["items"] for t in i["transactions"]]
+    accts = {a["id"]: a for i in b["items"] for a in i["accounts"]}
+    out = [{**t, "name": scrub(t["name"], 80), "label": accts.get(t["account"], {}).get("label", "?"),
+            "on_card": accts.get(t["account"], {}).get("type") == "credit"} for i in b["items"] for t in i["transactions"]]
     return sorted(out, key=lambda t: t["date"], reverse=True)
 
 
 def spent(t):
-    """Whether a transaction is spending. A refund is too, with a negative amount: it takes away from it."""
-    return t["category"] not in NOT_SPENT and t["detail"] != CARD_PAYMENT
+    """Whether a transaction is spending. A refund is too, with a negative amount: it takes away from it.
+    A loan payment on a card's own account is that card being paid, whatever Plaid's detail calls it."""
+    return t["category"] not in NOT_SPENT and t["detail"] != CARD_PAYMENT and not (t["on_card"] and t["category"] == "LOAN_PAYMENTS")
 
 
 def notes(b):

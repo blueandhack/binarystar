@@ -539,6 +539,7 @@ class Banks(AssistantTest):
                                                                     detail="LOAN_PAYMENTS_MORTGAGE_PAYMENT", account="chk"),
                    paid("Card payment", 500, category="LOAN_PAYMENTS", detail="LOAN_PAYMENTS_CREDIT_CARD_PAYMENT", account="chk"),
                    paid("Payment thank you", -500, category="LOAN_PAYMENTS", detail="LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"),
+                   paid("Autopay", -300, category="LOAN_PAYMENTS", detail="LOAN_PAYMENTS_OTHER_PAYMENT"),     # on the card itself
                    paid("Payroll", -4000, category="INCOME", account="chk"), paid("To savings", 700, category="TRANSFER_OUT", account="chk"),
                    paid("Long ago", 9, days_ago=40)])
         out = find("bank_spending")(days=7)
