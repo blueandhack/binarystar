@@ -15,12 +15,15 @@ Prometheus polls both hubs every 2 seconds for live token counts. Its other jobs
 
 Prometheus scrapes llama-swap's `/metrics` on both boxes (system readings, and GPU readings while a model is loaded) and node_exporter (CPU, memory, drive, network, and GPU temperature and power from hwmon). `make bench MODEL=<id>` results land in `ops/textfile/bench.prom` as `bstar_bench_tokens_per_second`. Grafana (`http://pollux:3001`, user `admin`, password `GRAFANA_ADMIN_PASSWORD`) opens with the **Binary Star** dashboard:
 
-- **One section per box:** up or down, which model is loaded, GPU memory against the 114 GiB limit, GPU temperature and power, live writing speed, tokens per second, and a timeline of which model was loaded when.
-- **Downloads:** progress, speed and time left for each `pull.sh` download, plus Wi-Fi traffic so you can tell a slow internet from a busy box.
-- **Storage:** space used and free on each drive and the NAS, every model and where it is stored, what fills each drive, and drive reads and writes. Reads spike when a model loads.
+- **One section per box:** up, down or no models (the box is up and its model server is stopped), what is loaded, GPU memory against the 114 GiB limit, temperature, power, writing speed, GPU memory by model, and a timeline of the ten models loaded longest.
+- **Models:** a table of every model used in the time range, with how long it was loaded, tokens written and read, its real writing and reading speed, peak memory and its latest `make bench` result; tokens per day; and requests running and waiting.
+- **Power and hardware:** what the electricity costs a month (from the [hub](../guides/hub.md), which has the prices), energy per day, GPU power and use, temperatures, memory and CPU.
+- **Containers:** state, RAM, CPU, restarts and version of each, and the eight largest over time.
+- **Storage:** space used and free on each drive and the NAS, every model and where it is stored, the largest models, drive reads (up) and writes (down), and downloads that are running, waiting or failed.
 - **Network:** traffic on each port (router cable, link, Wi-Fi, named by what they are, since the link and the router cable can be in either Ethernet port), how full each port is against its link speed, each port's link speed, Wi-Fi signal, and cable drops and errors. A router cable that shows 100 Mb/s, or drops nobody caused, needs replacing.
-- **Hardware:** GPU, CPU, temperatures and memory over time.
-- **Speed tests:** the latest `make bench` result per model.
+- **Updates and security:** updates waiting, reboots, vulnerabilities, the last backup, models that differ from Hugging Face, and versions.
+
+A model removed from the configuration leaves the Models table two days later. The graphs over time still show it in the ranges when it ran.
 
 ## Exporters
 
