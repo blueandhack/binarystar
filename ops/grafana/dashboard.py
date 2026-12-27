@@ -218,7 +218,8 @@ ISSUES = " or ".join([
 P.append({"id": next(_id), "type": "text", "title": "", "transparent": True, "gridPos": {"x": 0, "y": y, "w": 5, "h": 3},
           "options": {"mode": "html", "content": '<img src="/public/img/binarystar-lockup.svg" alt="Binary Star" height="56">'}})
 P.append(stat("Needs attention", (5, y, 19, 3),
-              targets((ISSUES, "{{box}}: {{issue}}"), (f"vector(0) unless on () ({ISSUES})", "Nothing needs attention"), instant=True),
+              targets((ISSUES, "{{box}}: {{issue}}"), # all clear only while both boxes report: no readings is not good news
+                      (f'(count(up{{job="node"}}) >= {len(BOXES)}) * 0 unless on () ({ISSUES})', "Nothing needs attention"), instant=True),
               desc="Boxes, memory, temperature, drives, containers, cables, downloads, updates, vulnerabilities and backups. "
                    "Yellow: look at it. Red: fix it now. The page for each subject has the details.",
               text="name", options={"orientation": "vertical", "text": {"titleSize": 18, "valueSize": 18}},
