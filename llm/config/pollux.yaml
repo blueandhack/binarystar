@@ -153,10 +153,11 @@ models:
     # castor's /srv/models/local; built there, README "Pi-adapted Qwen4") and ctl.py settings, so
     # thinking is on by default. Checked on pollux the same day: 155/101 tok/s code/prose (thinking
     # off), tool calls, 1M context and images as the engine reports them. Like the other Qwen4s here
-    # it doesn't fit beside a second one.
+    # it doesn't fit beside a second one. Since 2026-12-27 the adapter's 2026-12-18 version, as on
+    # castor; to go back, drop the 2 from the folder in cmd.
     capacities: {mem: 54}     # 35.2 GPU + 18.5 weights in the file cache, measured on pollux
     evict_cost: 1
-    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-pi
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/local/halogen-qwen4-35b-a3b-pi2
     checkEndpoint: /v1/models
     unloadTimeout: 60
 

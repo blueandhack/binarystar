@@ -98,13 +98,21 @@ MODELS = {
     # quant` on pi sessions and this repo's text. Same settings as the official Qwen4: thinking on by
     # default (the adapter was trained and measured with it on), 1M context, the stock vision tower
     # (the LoRA touches only attention, so it reads images). Folder as for Cyber above.
+    # pi2 has the adapter as retrained on 2026-12-18 (served since 2026-12-27); pi has the first one,
+    # kept to go back to.
+    "local/halogen-qwen4-35b-a3b-pi2": {
+        "tokenizer": True,
+        "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-pi2.hgn", "HALOGEN_VISION_TOWER": "1",
+                "HALOGEN_CTX": "1048576"},
+        "variants": QWEN4_VARIANTS,
+    },
     "local/halogen-qwen4-35b-a3b-pi": {
         "tokenizer": True,
         "env": {"HALOGEN_CHECKPOINT": "/models/qwen4-35b-a3b-pi.hgn", "HALOGEN_VISION_TOWER": "1",
                 "HALOGEN_CTX": "1048576"},
         "variants": QWEN4_VARIANTS,
     },
-    # The same with SC117's abliteration too (qwen4-35b-pi-uncensored): both LoRAs merged in one pass
+    # The first adapter with SC117's abliteration too (qwen4-35b-pi-uncensored): both LoRAs merged in one pass
     # by models/merge_lora.py --dither. Thinking on by default, as above (qwen4-35b has it off).
     "local/halogen-qwen4-35b-a3b-pi-abliterated": {
         "tokenizer": True,
