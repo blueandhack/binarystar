@@ -84,7 +84,7 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
   `host/vpn.py` by a path unit and a timer on pollux, `host/gmail.py` and `host/plaid.py` by timers and path units on pollux, `host/cluster.py` by a path unit and a boot unit (the hub's Cluster row), and the package `host/upgrades/` by a path unit and timers (the hub's Upgrades list), so a copied file takes effect at its next run; rerun
   `sudo ./host/<script>.py install` (`sudo python3 host/upgrades install`) only when its `UNITS` change. The hub's Deploy button (`host/upgrades`) deploys
   merged Renovate changes the same way, and refuses a file that isn't a committed version. When a Renovate pull request changes a pin in `.env.example`, set the same value in each
-  box's `.env` before rebuilding, or the Grafana row of `.env` pins that differ will list it.
+  box's `.env` before rebuilding, or Grafana's Updates and security page will list it among the `.env` pins that differ.
 - `host/uplink.sh` and `host/firewall.sh` run as services from a copy in `/usr/local/sbin`.
   `sudo ./host/firewall.sh install` reloads the firewall at once. Reinstalling `uplink.sh` briefly
   resets the routing between the boxes, so do it only for a change to its logic.

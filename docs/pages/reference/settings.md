@@ -15,6 +15,9 @@ Copy [`.env.example`](https://github.com/blueandhack/binarystar/blob/main/.env.e
 | App routing | `gateway/litellm.yaml` | `make gateway` on pollux |
 | Open WebUI’s gateway key | `OPENWEBUI_LITELLM_KEY` on pollux | Run `make gateway` and check the [saved connection](../start/two-nodes.md#switch-open-webui-from-phase-1) |
 | Search and code tools | `SEARXNG_SECRET`, `JUPYTER_TOKEN`, `OPEN_TERMINAL_API_KEY` on pollux | `make gateway` |
+| The Assistant’s key | `ASSISTANT_KEY` on pollux | `make gateway` |
+| Google and Plaid access for the Assistant | `make gmail-client` and `make plaid-client` on pollux, kept encrypted outside `.env` | Each account then connects its own [Gmail](../guides/assistant.md#connect-gmail) and [banks](../guides/assistant.md#banks) |
+| Electricity prices | `POWER_PRICES`, `POWER_PEAK`, `POWER_SUMMER` on both boxes | `make hub` updates the [Power cost row](../guides/hub.md) |
 | NAS backup folder and retention | `BACKUP_DIR`, `BACKUP_KEEP` on pollux | Read on the next [backup](../operations/backups.md) |
 | Chat and app secrets | `WEBUI_SECRET_KEY`, `LITELLM_MASTER_KEY` on pollux | `make gateway` |
 | Database and dashboard passwords | `POSTGRES_PASSWORD`, `GRAFANA_ADMIN_PASSWORD` | Follow [password rotation](../operations/monitoring.md#changing-passwords) for an existing installation |

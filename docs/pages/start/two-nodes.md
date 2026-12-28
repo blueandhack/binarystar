@@ -49,12 +49,13 @@ The presets in `models/pull.sh` cover part of the active model list in `llm/conf
 | --- | --- |
 | `./models/pull.sh castor` | MiniMax M2.5 Q3_K_M, plus Qwen3-Coder-Next and alternative Qwen4 files |
 | `./models/pull.sh halogen` on castor | Both Flash-Next contexts (`qwen3.8-flash-next` and `qwen3.8-flash-next-1m`) and stock Qwen4 |
-| `./models/pull.sh pollux` | gpt-oss, uncensored Flash-Next, the embedder, reranker, chat helper, speech recognition, stock Qwen4 and five [image models](../guides/images.md#model-loading-and-downloads) |
+| `./models/pull.sh pollux` | gpt-oss, uncensored Flash-Next, the embedder, reranker, chat helper, speech recognition, stock Qwen4, [ACE Music](../guides/music.md) and five [image models](../guides/images.md#model-loading-and-downloads) |
 | `$MODELS_DIR/local/` | [Swift-Qwen4](../knowledge/swift.md#build), [Pi variants](../knowledge/pi.md) and [other custom checkpoints](../knowledge/uncensored.md) built separately or copied from the [NAS](../operations/storage.md) |
+| Separate downloads on castor | [Mistral 5 Nano](../knowledge/nemochonk.md#setup) and its [Unbound variant](../knowledge/nemochonk.md#unbound), which have no preset. Use the [Models page](../guides/models.md). |
 | Separate downloads on pollux | [Rapid, additional image weights, poses and references](../guides/images.md#model-loading-and-downloads) and [video models](../guides/video.md) |
 
 For Everyday, both boxes expect `local/halogen-qwen4-35b-a3b-swift` under `MODELS_DIR`. The stock Halogen download goes to a different folder. If you only have the stock weights, keep using Second opinion or follow the [stock Qwen4 instructions](../knowledge/swift.md#going-back).
 
-LiteLLM routes only `qwen4-35b-a3b` and `qwen4-35b` to the less busy of two copies, preferring castor on a tie. Install the matching files on **both** boxes before relying on either shared ID. The corresponding `-pollux` IDs always select pollux. See [Choosing a model](../guides/choosing.md) for the menu and [Sharing memory](../architecture/memory.md) for which models can stay loaded together.
+LiteLLM routes `qwen4-35b-a3b`, `qwen4-35b-code` and `qwen4-35b` to the less busy of two copies, preferring castor on a tie. Install the matching files on **both** boxes before relying on a shared ID. Everyday (code) uses Everyday’s folder plus [one drafter file](../knowledge/block-drafter.md#setup). The corresponding `-pollux` IDs always select pollux. See [Choosing a model](../guides/choosing.md) for the menu and [Sharing memory](../architecture/memory.md) for which models can stay loaded together.
 
 Next, [connect an app](../guides/clients.md), set up [monitoring](../operations/monitoring.md) or try [cluster mode](cluster.md).

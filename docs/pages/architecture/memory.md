@@ -11,17 +11,28 @@ On each [MINISFORUM MS-S1 MAX](../start/hardware.md), the Ryzen AI Max+ 395 CPU 
 | Box | Pool | Example that fits | Example that needs a swap |
 | --- | ---: | --- | --- |
 | [Castor](#castor) | 110 GiB | Two Qwen4s (88 GiB) | Three Qwen4s (132 GiB) |
-| [Pollux](#pollux) | 90 GiB | Qwen4 and Qwen-Image 2.1 Turbo (88 GiB) | Qwen4 and LTX-2.5 (98 GiB) |
+| [Pollux](#pollux) | 90 GiB | Everyday and MiniMax H3 (90 GiB) | Everyday and MiniMax H3 NSFW (99 GiB) |
 
-For example, gpt-oss-120b in MXFP4 uses a 67 GiB budget on pollux. Z-Image Turbo adds 14 GiB, so both can stay loaded at 81 GiB. Adding the 54 GiB Qwen4 copy to gpt-oss-120b would require 121 GiB. See [how these models perform](../knowledge/index.md) and [which model to choose](../guides/choosing.md).
+For example, gpt-oss-120b in MXFP4 uses a 67 GiB budget on pollux. Z-Image Turbo adds 14 GiB, so both can stay loaded at 81 GiB. Adding Everyday (44 GiB) to gpt-oss-120b would require 111 GiB. See [how these models perform](../knowledge/index.md) and [which model to choose](../guides/choosing.md).
 
 Chat models expire after an idle hour in Phase 2. Image and video models expire after 15 idle minutes. Phase 1 loads one model at a time with a 30-minute timeout.
 
 ## Castor
 
-On castor the pool is 110 GiB; castor has 122 GiB free with nothing loaded, and the rest caches Halogen's lookup tables and runs the box. Measured 2026-12-11, each model alone after one request: `qwen4-35b-a3b`, `qwen4-35b` and `qwen4-35b-cyber` 54 each (on Halogen 0.23.1, and again on 0.23.2; `qwen4-35b-pi` and `qwen4-35b-pi-uncensored` too, measured 2026-12-13; `qwen4-35b-thinkingcap` 44 with its context at 8 bits, measured 2026-12-16; `qwen4-35b-code` 43, measured 2026-12-24), `qwen3.8-flash-next` 91, `qwen3.8-flash-next-1m` 101, `minimax-m2.5` 108, `nemochonk-nano-95b` 64 on llama.cpp at 256k context with its vision file and draft head (measured 2026-12-21; 70 at 1M), so it stays loaded beside one Qwen4 (108) but not two. `nemochonk-nano-95b-uncensored` takes 64 too (measured 2026-12-27).
+On castor the pool is 110 GiB; castor has 122 GiB free with nothing loaded, and the rest caches Halogen's lookup tables and runs the box. Each model was measured alone after a request:
 
-Since 2026-12-15 castor's five Qwen4s keep their context at 8 bits (`HALOGEN_KV8`, the `kv8` variant in `llm/halogen/ctl.py`), which takes each from 54 to 44 (24.9 GPU and 18.4 of weight files, measured on Halogen 0.23.4). So any two Qwen4s stay loaded together (88) but not three (132), while Flash-Next and MiniMax take the box to themselves. At full precision two Qwen4s (108) left castor too little memory for their lookup tables, and on 2026-12-14 the kernel stalled compacting memory until Halogen stopped answering (see [Design decisions](../knowledge/decisions.md#two-qwen4s-on-castor-with-an-8-bit-context)).
+| Model on castor | Reserves | Measured |
+| --- | ---: | --- |
+| `qwen4-35b-a3b`, `qwen4-35b`, `qwen4-35b-cyber`, `qwen4-35b-pi`, `qwen4-35b-pi-uncensored` | 44 GiB each | 2026-12-15 |
+| `qwen4-35b-thinkingcap` | 44 GiB | 2026-12-16 |
+| `qwen4-35b-code` | 43 GiB | 2026-12-24 |
+| `nemochonk-nano-95b` (256k context, vision file and draft head) | 64 GiB | 2026-12-21 |
+| `nemochonk-nano-95b-uncensored` | 64 GiB | 2026-12-27 |
+| `qwen3.8-flash-next` | 91 GiB | 2026-12-11 |
+| `qwen3.8-flash-next-1m` | 101 GiB | 2026-12-11 |
+| `minimax-m2.5` | 108 GiB | 2026-12-11 |
+
+All seven Qwen4s on castor keep their context at 8 bits (`HALOGEN_KV8`, the `kv8` variants in `llm/halogen/ctl.py`). That took each from 54 to 44 (24.9 GPU and 18.4 of weight files, measured on Halogen 0.23.4). So any two Qwen4s stay loaded together (88) but not three (132). Either Mistral 5 Nano stays loaded beside one Qwen4 (108) but not two. Flash-Next and MiniMax take the box to themselves. At full precision two Qwen4s (108) left castor too little memory for their lookup tables, and on 2026-12-14 the kernel stalled compacting memory until Halogen stopped answering (see [Design decisions](../knowledge/decisions.md#two-qwen4s-on-castor-with-an-8-bit-context)).
 
 Switching the second Qwen4 takes 14-18 s with its files in the file cache (about 1 s to stop the old engine, the rest the new one starting) and about 24 s without them. Halogen reserves a model's whole context pool when it loads, in contiguous 2 MiB blocks, and its chats share it: a 1M pool serves one 1M-token prompt or eight shorter chats, but it doesn't grow or shrink while the model runs.
 

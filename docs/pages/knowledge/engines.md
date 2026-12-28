@@ -31,7 +31,7 @@ The same test on the original Qwen3.8-Flash-Next used Halogen. The results were 
 
 On 2026-12-14, [Swift-Qwen4](swift.md) replaced stock Qwen4 under the same Everyday ID, `qwen4-35b-a3b`. Earlier tests of that ID used the stock checkpoint. The separate `qwen4-35b` ID uses the [uncensored variant](uncensored.md).
 
-Castor’s five Qwen4 models run on Halogen with [8-bit context](decisions.md#two-qwen4s-on-castor-with-an-8-bit-context). Each has a 1,048,576-token pool shared across up to eight conversations and can read images. The router budgets 44 GiB per model, with space outside the pool for the 19 GiB lookup tables.
+Castor’s seven Qwen4 models run on Halogen with [8-bit context](decisions.md#two-qwen4s-on-castor-with-an-8-bit-context). Each has a 1,048,576-token pool shared across up to eight conversations and can read images. The router budgets 44 GiB per model (43 for Everyday (code)), with space outside the pool for the 19 GiB lookup tables.
 
 Everyday thinks briefly before answering unless the request turns that off (`"reasoning_effort": "none"`, or `chat_template_kwargs: {enable_thinking: false}`). The thinking comes back in `reasoning_content`. The stock model’s Loom package is kept on the NAS, and `castor.yaml` has the lines to go back to Loom.
 
@@ -53,6 +53,8 @@ Halogen 0.23.1 (since 2026-12-11) made whole-file edits faster with the same fil
 `qwen3.8-flash-next` 111 / 64 / 144 (131 on 0.22.4). Each Qwen4 needs 1.2 GiB more working memory (54 GiB, see [Sharing memory](../architecture/memory.md)); Flash-Next's size is unchanged. Reaching 200 tok/s on new text would take a better draft head or fewer bits a weight, not a setting: a sweep on 0.22.4 found Halogen's own choice of guessing depth (2, up to 7 when it pays) faster than any fixed `HALOGEN_MTP_DEPTH` from 2 to 7 (128-146 on code, prose down to 66); `HALOGEN_CONC_MODE=0` gave code +4% but prose -11% and edits -4%; one slot, a 256k context, `HALOGEN_WIDE_PASS=0` and `HALOGEN_DECODE_PREFETCH=0` changed nothing.
 
 Halogen 0.23.2 (since 2026-12-12) serves several chats at once faster, with the same files and the same memory. On castor, `qwen4-35b-a3b` with the same test (0.23.1, 0.23.2, 0.23.2, 0.23.1 in turn): two chats at once 231 tok/s in all (221 on 0.23.1), four at once 292 (272), 76 each (71); alone 163 on code (160), 105 on prose (104), 282 on the edit (275, still exact); prompt reading about 3,940 tok/s on both. Flash-Next's files did not change.
+
+Halogen 0.25.0 (since 2026-12-27, on both boxes) runs at the same speed as 0.24.2 and holds the same GPU memory, and tool calls work. The other engines moved the same day: the llama.cpp toolbox to its 2026-12-27 build and stable-diffusion.cpp to master-1352. On llama.cpp, `qwen3.8-flash-next-uncensored` writes short answers about 12% slower (85.5 to about 75 tok/s over 8 repeats) and code faster (43.4 to 47.3); both Mistral 5 Nanos stay within the noise. A five-second LTX-2.5 clip took 91 s against 99, and MiniMax H3 took the same time as before. The models on ComfyUI, Wan 2.2 and the peak memory of 10-second videos were not tested again.
 
 `qwen3.8-flash-next` on castor runs on Halogen. It holds 89 GiB plus a 48 GiB lookup table in the file cache, so nothing else loads beside it; the first request waits about 45 s for it to load. 256k context, its native length. `qwen3.8-flash-next-1m` is the same model stretched to 1M (see [Long prompts](engines.md#long-prompts)).
 

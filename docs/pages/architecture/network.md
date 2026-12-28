@@ -30,7 +30,7 @@ Both boxes cabled: each uses its own. Measured with a cable on pollux pulled and
 
 Measured 2026-12-06 with the cable on pollux: Hugging Face downloads 108–110 MB/s on both boxes (castor through pollux), NAS writes 76 MB/s, NAS ping 0.2–1 ms (was 60 ms). Copies to the NAS are capped just under the link (`nas.sh`: 60 MB/s on a cable, 12 MB/s on Wi-Fi), because an uncapped rsync to NFS buffers tens of GB in memory and stalls every other write on the box.
 
-Each box's card in the hub has a **Network** line: each connected port, its link speed, and traffic now in and out, in bits per second like the link speed (↗ marks the port internet traffic leaves by; the tooltip adds Wi-Fi's signal). Its sparkline is the last hour on that port. On a phone it leaves out Wi-Fi when Wi-Fi isn't the way out. Grafana's **Network** row has the history.
+Each box's card in the hub has a **Network** line: each connected port, its link speed, and traffic now in and out, in bits per second like the link speed (↗ marks the port internet traffic leaves by; the tooltip adds Wi-Fi's signal). Its sparkline is the last hour on that port. On a phone it leaves out Wi-Fi when Wi-Fi isn't the way out. Grafana's **Network** page has the history.
 
 ## Throughput and stalls
 

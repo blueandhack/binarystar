@@ -5,6 +5,8 @@ description: "Compare Qwen model variants on AMD Strix Halo, including the quant
 
 # Uncensored models
 
+This page covers the Qwen models. For Mistral 5 Nano with most refusals removed, see [Unbound](nemochonk.md#unbound).
+
 Two models answer without refusing: `qwen4-35b` on castor (Qwen4 35B, SC117's abliterated build, on Halogen since 2026-12-09) for speed, with a copy on pollux as `qwen4-35b-pollux` (since 2026-12-11; the checkpoint built on castor, copied to pollux's `/srv/models/local`) for while castor is busy, and `qwen3.8-flash-next-uncensored` on pollux (SC117's abliterated Qwen3.8-Flash-Next) for hard questions. Both were made by removing the refusal direction from the original weights (abliteration), not by retraining.
 
 `qwen4-35b-cyber` on castor (sergiogmn's Qwen4-35B-A3B-Cyber, on Halogen since 2026-12-10) is narrower: the same kind of edit, aimed at refusals on offensive-security requests (red-teaming, exploit reproduction, threat intelligence) and kept away from coding skill.

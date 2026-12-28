@@ -18,5 +18,5 @@ Open [the hub](hub.md) to see which models are running and reach the chat page. 
 ## Make media
 
 - [Generate an image or edit a photo](images.md).
-- [Make a short video with sound](video.md).
+- [Make a short video](video.md), with sound or from a clip of your own.
 - [Write a song or produce an instrumental track](music.md).

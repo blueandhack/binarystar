@@ -17,6 +17,8 @@ Run commands from `~/binarystar` with the box’s own `.env` in place. `make hel
 | `make logs` | Either box | Follow the model server log |
 | `./host/updates.py status` | Either box | Show [pending updates](../operations/updates.md) |
 | `./ops/backup.sh status` | Pollux | Check [backup history](../operations/backups.md) |
+| `make assistant-check` | Pollux | Check that [the Assistant works](../guides/assistant.md#upgrades-of-open-webui-and-open-terminal) with this Open WebUI and Open Terminal |
+| `make test` | Either box | Run the offline tests. On a Mac, run the lines of the `test` target. |
 
 ## Apply changes
 
@@ -37,6 +39,20 @@ Run commands from `~/binarystar` with the box’s own `.env` in place. `make hel
 | `make monitor` | Pollux | Start or update [monitoring](../operations/monitoring.md) |
 | `make backup` | Pollux | Back up Open WebUI and LiteLLM to the NAS |
 | `make bench MODEL=<id>` | Serving box | Run the [benchmark](../knowledge/speed.md) |
+| `make down` | Either box | Stop everything this repo started on that box |
+
+## Connect accounts and services
+
+Each command asks for what it needs, or reads it from standard input. Keys and tokens for Google, Plaid and GitHub stay encrypted with the box’s TPM.
+
+| Command | Where | Effect |
+| --- | --- | --- |
+| `make gmail-client` | Pollux | Store the [Google OAuth client](../guides/assistant.md#once-your-google-oauth-client) that accounts connect Gmail with |
+| `make gmail-logout` | Pollux | Revoke and delete every account’s Google access |
+| `make plaid-client` | Pollux | Store the Plaid keys that accounts connect [banks](../guides/assistant.md#banks) with |
+| `make plaid-logout` | Pollux | Remove every account’s banks |
+| `make private-exit < pollux.conf` | Pollux | Set up the [private exit](../guides/vpn.md#the-private-exit). `ARGS=--remove` removes it. |
+| `make github-token` | Both | Store the [token for the hub’s Approve button](../operations/updates.md#the-github-token-for-approve). `ARGS=--remove` deletes it. |
 
 ## Install host services
 
@@ -52,4 +68,6 @@ Run these once where needed. `make up` starts the containers. These targets inst
 | `make autoupdate` | Both | Schedule nightly [Docker and Tailscale updates](../operations/updates.md#docker-and-tailscale) |
 | `make cleanup` | Both | Schedule weekly [image cleanup](../operations/updates.md#old-images) |
 | `make vpn-switch` | Pollux | Enable the [VPN switch and tunnel rotation](../guides/vpn.md#turning-the-vpn-off-and-on) |
+| `make cluster-switch` | Both | Enable the hub’s [Cluster row](../start/cluster.md#deepseek-v41-flash) |
+| `make strix` | Both | Build the [DeepSeek engine](../start/cluster.md#deepseek-v41-flash) for cluster mode, about 20 minutes |
 | `sudo ./ops/backup.sh install` | Pollux | Schedule [nightly backups](../operations/backups.md) to the NAS |

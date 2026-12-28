@@ -116,14 +116,14 @@
     <section class="chapter" id="system" aria-labelledby="system-title">
       <h2 id="system-title">Local LLMs</h2>
       <div>
-        <p class="summary">Qwen4 35B and gpt-oss-120b each fit on one 128 GB mini PC. DeepSeek V4.1 Flash uses both.</p>
+        <p class="summary">Qwen4 35B, Mistral 5 Nano 95B and gpt-oss-120b each fit on one 128 GB mini PC. DeepSeek V4.1 Flash uses both.</p>
         <div role="group" aria-label="Serving mode" class="switch" hidden>
           <button aria-pressed="true" aria-controls="independent">Independent</button>
           <button aria-pressed="false" aria-controls="cluster">Cluster</button>
         </div>
         <article id="independent">
           <h3>Independent mode</h3>
-          <p>Open WebUI and coding agents share one OpenAI-compatible API through LiteLLM on pollux. For the default Swift-Qwen4 model, LiteLLM sends the request to the less busy copy. Castor wins a tie. Each machine manages its own memory with llama-swap.</p>
+          <p>Open WebUI and coding agents share one OpenAI-compatible API through LiteLLM on pollux. For the default Swift-Qwen4 model, LiteLLM sends the request to the less busy copy. Castor wins a tie. If one box’s model server stops, the other answers. Each machine manages its own memory with llama-swap.</p>
           <a class="more" href="/docs/start/two-nodes/">Set up LiteLLM on two nodes <span aria-hidden="true">→</span></a>
         </article>
         <article id="cluster">
@@ -137,11 +137,12 @@
     <section class="chapter" aria-labelledby="use-title">
       <h2 id="use-title">Using the lab</h2>
       <div class="guides">
-        <a href="/docs/guides/choosing/">Compare Qwen4, Qwen3.8 and gpt-oss <span aria-hidden="true">↗</span></a>
+        <a href="/docs/guides/choosing/">Compare Qwen4, Mistral 5 Nano and gpt-oss <span aria-hidden="true">↗</span></a>
+        <a href="/docs/guides/assistant/">Get a morning brief from your mail and calendar <span aria-hidden="true">↗</span></a>
         <a href="/docs/reference/model-credits/">Find model cards, checkpoints and credits <span aria-hidden="true">↗</span></a>
         <a href="/docs/guides/terminal/">Run code in the models’ terminal <span aria-hidden="true">↗</span></a>
-        <a href="/docs/guides/images/">Generate and edit images with Qwen-Image <span aria-hidden="true">↗</span></a>
-        <a href="/docs/guides/video/">Make videos with MiniMax H3 or LTX-2.5 <span aria-hidden="true">↗</span></a>
+        <a href="/docs/guides/images/">Generate and edit images with Qwen-Image or Ideogram <span aria-hidden="true">↗</span></a>
+        <a href="/docs/guides/video/">Make videos with MiniMax H3, LTX-2.5 or Wan 2.2 <span aria-hidden="true">↗</span></a>
         <a href="/docs/guides/music/">Create songs with ACE Music <span aria-hidden="true">↗</span></a>
         <a href="/docs/guides/hub/">Watch live requests in the hub <span aria-hidden="true">↗</span></a>
       </div>
@@ -161,7 +162,7 @@
             <tr><th scope="row">llama.cpp</th><td>65</td><td>69</td><td><strong>354</strong></td></tr>
           </tbody>
         </table>
-        <p class="note">Measured December 6, 2026 with thinking off. Halogen used ht4 weights. The other engines used UD-Q4_K_XL. All four reproduced the file edit exactly. A separate <a href="/docs/knowledge/swift/">Swift-Qwen4 test</a> covers the current chat default.</p>
+        <p class="note">Measured December 6, 2026 with thinking off. Halogen used ht4 weights. The other engines used UD-Q4_K_XL. All four reproduced the file edit exactly. A separate <a href="/docs/knowledge/swift/">Swift-Qwen4 test</a> covers the current chat default. With Halogen’s <a href="/docs/knowledge/block-drafter/">block drafter</a>, it averaged 172 tokens per second on code and 316 on file edits in a December 24 test with other prompts.</p>
         <a class="more" href="/docs/knowledge/engines/">Compare all four Qwen4 engines <span aria-hidden="true">→</span></a>
         <p class="note">For a two-node comparison, see the <a href="/docs/knowledge/deepseek/">DeepSeek V4.1 Flash benchmarks</a> with llama.cpp RPC and the Strix Halo engine.</p>
       </div>

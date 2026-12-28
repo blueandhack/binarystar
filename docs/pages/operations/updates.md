@@ -19,7 +19,7 @@ sudo ./host/updates.py models     # check the models now
 systemctl list-timers 'bstar-*'   # when they run next
 ```
 
-They write to `ops/textfile/` (`bstar_updates.prom`, `bstar_vulns.prom`, `bstar_models.prom`). Each box's card in the hub gets an **Updates** line (with "model update" when a model has newer files upstream), the hub's Upkeep table a **Models upstream** row, and Grafana an **Updates and security** row: updates waiting, reboot, firmware, vulnerabilities by image, images with a newer build, every model against Hugging Face, versions on each box and `.env` pins that differ from the repo.
+They write to `ops/textfile/` (`bstar_updates.prom`, `bstar_vulns.prom`, `bstar_models.prom`). Each box's card in the hub gets an **Updates** line (with "model update" when a model has newer files upstream), the hub's Upkeep table a **Models upstream** row, and Grafana an **Updates and security** page: updates waiting, reboot, firmware, vulnerabilities by image, images with a newer build, every model against Hugging Face, versions on each box and `.env` pins that differ from the repo.
 
 ## Image fixes
 

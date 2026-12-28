@@ -28,6 +28,7 @@ description: "Find the code and configuration for llama-swap, LiteLLM, Open WebU
 | `host/test_vpn.py` | `host/vpn.py`'s offline tests (`make test`): the switch, the tunnels' moves, the private exit's file | both |
 | `host/cluster.py` | The hub's Cluster row: [DeepSeek cluster mode](../start/cluster.md#deepseek-v41-flash) on or off, and the boxes' own models after a reboot | both |
 | `host/test_cluster.py` | `host/cluster.py`'s offline tests (`make test`): starting and stopping each box's half, failures, the boot check | both |
+| `host/test_plaid.py` | `host/plaid.py`'s offline tests (`make test`) | both |
 | `host/cleanup.py` | Weekly: removes the images no container uses and no compose file, Dockerfile or `.env` pin names any more, the ones each pull and rebuild leaves behind (`make cleanup`), and the build cache beyond the box's limit | both |
 | `host/test_cleanup.py` | `host/cleanup.py`'s offline tests (`make test`): the build cache limit | both |
 | `host/memory.py` | Every 15 s: GPU memory each loaded model holds, and every container's state, health, uptime, restarts, CPU and RAM, for the hub (`make memory`) | both |
@@ -39,13 +40,16 @@ description: "Find the code and configuration for llama-swap, LiteLLM, Open WebU
 | `gateway/assistant-check.py` | [Does the Assistant still work](../guides/assistant.md#upgrades-of-open-webui-and-open-terminal) with this Open WebUI and Open Terminal; upgrades run it before and after (`make assistant-check`) | pollux |
 | `gateway/comfyui/` and `llm/comfyui/` | [Image workflows](../guides/images.md) and the engine that runs them | pollux |
 | `gateway/videos.py` | [Video jobs](../guides/video.md) and MP4 conversion | pollux |
+| `gateway/test_videos.py` | The video bridge's offline tests (`make test`) | pollux |
+| `gateway/stt/` | [Speech to text](../guides/chat.md#voice-and-https) for the chat page, on the CPU | pollux |
+| `gateway/compose.vpn.yaml` and `gateway/compose.private.yaml` | The [VPN tunnels](../guides/vpn.md) and the private exit, added to the gateway when they are set up | pollux |
 | `gateway/assistant/` | The [Assistant's](../guides/assistant.md) tools (a package: a module per feature; its `__init__.py` lists them by layer), its watcher, and the push to the chat page's app | pollux |
 | `gateway/test_assistant.py` | The Assistant's offline tests (`make test`) | pollux |
 | `gateway/filereader.py` | Reads an email attachment as text or fresh pictures for the assistant, in a container with no network, after ClamAV has scanned it ([Attachments](../guides/assistant.md#attachments)) | pollux |
 | `host/gmail.py` | Each account's [Gmail access](../guides/assistant.md#connect-gmail) for its Assistant, to read and to save drafts (Connect, Disconnect in the chat page's Settings), kept encrypted with the TPM, and the token timer | pollux |
 | `host/plaid.py` | Each account's [banks](../guides/assistant.md#banks) for its Assistant, read-only through Plaid (Connect, Remove in the chat page's Settings), the keys and tokens kept encrypted with the TPM, and the reading timer | pollux |
-| `cluster/` | [Phase 3](../start/cluster.md): one huge model split across both boxes over llama.cpp RPC, on castor `:8081` | both |
-| `ops/` | node_exporter on both, Prometheus (`:9090`) and Grafana (`:3001`) on pollux | both / pollux |
+| `cluster/` | [Phase 3](../start/cluster.md): one huge model split across both boxes, on castor `:8081`: DeepSeek on the Strix Halo engine (`cluster/strix/`), the others over llama.cpp RPC | both |
+| `ops/` | node_exporter on both, Prometheus (`:9090`) and Grafana (`:3001`) on pollux. `ops/grafana/dashboard.py` writes the [dashboard pages](../operations/monitoring.md#dashboard-and-image) | both / pollux |
 | `ops/backup.sh` | [Nightly backups](../operations/backups.md) of Open WebUI and LiteLLM | pollux |
 | `docs/` | Public homepage in `home/`, handbook in `pages/`, navigation in `zensical.toml` and strict build in `build.py` | local or GitHub Actions |
 | `bench/` | Speed test of a model against your own prompts | anywhere |

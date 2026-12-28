@@ -33,6 +33,7 @@ With **Image** on, a native chat requests the built-in image tool on the first c
 | Heading | Name in the menu | Model | Pick it for |
 |---|---|---|---|
 | Everyday | Qwen-Image 2.1 (default) | `qwen-image-2.1` | Nearly everything: new pictures in about 20 s, lettering that comes out right, edits and combinations. What **Default** uses. |
+| Everyday | Ideogram 4.6: lettering, clean edits | `ideogram-4.6` | Edits that leave the rest of the picture exactly as it was, and lettering. About 35 s for a new picture, 45 s for an edit. |
 | Photo looks | Z-Image Turbo: photo, spells | `z-image-turbo` | Lettering and photographic redraws from one picture. |
 | Photo looks | Qwen Rapid: photo edits | `qwen-rapid-sfw` | Edits that should look more photographed. |
 | Photo looks | UnCanny Chroma: film photo | `chroma-uncanny` | Film photos and single-picture redraws. About 100 s from text, no lettering. |
@@ -40,7 +41,7 @@ With **Image** on, a native chat requests the built-in image tool on the first c
 | Adults only | Qwen-Image 2.1 NSFW | `qwen-image-2.1-nsfw` | Admins only. About four minutes for a new picture. Combining references takes longer. |
 | Adults only | Qwen Rapid NSFW | `qwen-rapid-nsfw` | Admins only: explicit pictures from Phr00t's NSFW merge. |
 
-**+** → **Video** works the same way: MiniMax H3 (the default, about 2.5 minutes for 5 s), LTX-2.5 (about 100 s), [Wan 2.2 for silent video and video-to-video editing](video.md#wan-22) and, for admins, [MiniMax H3 with HMNSFW V3](video.md#minimax-h3-with-hmnsfw-v3).
+**+** → **Video** works the same way: MiniMax H3 (the default, about 2.5 minutes for 5 s), LTX-2.5 (about 100 s), [Wan 2.2 for silent video and video-to-video editing](video.md#wan-22) and, for admins, [MiniMax H3 with HMNSFW V3](video.md#minimax-h3-with-hmnsfw-v3), [Singularity](video.md#singularity) and the [Animate models](video.md#wan-animate).
 
 ## Progress and time left
 
@@ -100,7 +101,7 @@ Clicking a picture in a chat opens Binary Star's viewer instead of Open WebUI's 
 
 For the model cards and conversions behind each download, see [image model credits](../reference/model-credits.md#images).
 
-An image model unloads after 15 idle minutes. It stays loaded beside pollux's chat model and the other image models as long as they fit in pollux's memory (see [Sharing memory](../architecture/memory.md)): Qwen4 with any one image model, gpt-oss-120b with Z-Image, UnCanny or Ideogram.
+An image model unloads after 15 idle minutes. It stays loaded beside pollux's chat model and the other image models as long as they fit in pollux's memory (see [Sharing memory](../architecture/memory.md)): Everyday with any one image model, gpt-oss-120b with Z-Image, UnCanny or Ideogram.
 
 Otherwise it takes the place of what it doesn't fit beside, image models first. The hub's model list has **Load** and **Unload** buttons for the image models, so a picture can be ready before you ask for it, or its memory freed at once; the same buttons work from either box's hub.
 

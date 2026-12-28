@@ -6,7 +6,7 @@ keywords: ["AMD Ryzen AI Max+ 395", "Strix Halo", "Radeon 8060S", "LLM benchmark
 
 # Strix Halo benchmarks on the MS-S1 MAX {#engineering-notes}
 
-Each [MINISFORUM MS-S1 MAX](../start/hardware.md) has an AMD Ryzen AI Max+ 395 processor, Radeon 8060S graphics and 128 GB of unified memory. Qwen4 35B and gpt-oss-120b each run on a single mini PC. DeepSeek V4.1 Flash splits one model across two PCs over 10 GbE.
+Each [MINISFORUM MS-S1 MAX](../start/hardware.md) has an AMD Ryzen AI Max+ 395 processor, Radeon 8060S graphics and 128 GB of unified memory. Qwen4 35B, Mistral 5 Nano 95B and gpt-oss-120b each run on a single mini PC. DeepSeek V4.1 Flash splits one model across two PCs over 10 GbE.
 
 ## How fast do local LLMs run?
 
@@ -16,6 +16,8 @@ These December 2026 tests measured output tokens per second with one request at 
 | --- | ---: | --- | --- |
 | [Qwen4 35B](engines.md) | 137–140 | Generate code | One node, Halogen ht4 |
 | [Qwen4 35B](engines.md) | 65 | Generate code | One node, llama.cpp UD-Q4_K_XL |
+| [Swift-Qwen4 35B, block drafter](block-drafter.md#speed) | 172 | Generate code | One node, Halogen 0.24.2 (Everyday (code)) |
+| [Mistral 5 Nano 95B](nemochonk.md#speed) | 44 | Generate code | One node, llama.cpp with its draft head |
 | [gpt-oss-120b](speed.md#baseline-results) | 54 | Write new text | One node, llama.cpp |
 | [DeepSeek V4.1 Flash](deepseek.md#speed) | 57.5 | Generate code | Two nodes, Strix Halo engine with cluster settings |
 | [DeepSeek V4.1 Flash](deepseek.md#speed) | 15.6 | Generate code | Two nodes, llama.cpp RPC |

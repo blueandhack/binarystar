@@ -42,7 +42,7 @@ See [ACE Music credits and files](../reference/model-credits.md#video-and-music)
 2. It writes the song's music tokens, about 25 a second of music, at about 44 a second.
 3. The diffusion model turns them into sound in 15 steps, and the decoder into audio.
 
-It needs 7 GiB loaded and 28 GiB at its peak, a 4-minute song's 15 steps. It keeps that much until it unloads, after 15 idle minutes ([Sharing memory](../architecture/memory.md)). That fits beside pollux's Qwen4 but not beside an image model too. It has **Load** and **Unload** buttons on the hub, and unloading it during a song loses the song.
+It needs 7 GiB loaded and 28 GiB at its peak, a 4-minute song's 15 steps. It keeps that much until it unloads, after 15 idle minutes ([Sharing memory](../architecture/memory.md)). That fits beside Everyday on pollux, but of the image models only Z-Image Turbo fits as a third. It has **Load** and **Unload** buttons on the hub, and unloading it during a song loses the song.
 
 `gateway/open-webui/music.py` is the tool: Open WebUI has video and pictures but no music, so `patch.py` adds it to the built-in tools. It runs the workflow through llama-swap (`/upstream/ace-music`, which loads the model as for any request), follows ComfyUI's progress, and saves the MP3 as a file of the reply, like a video.
 

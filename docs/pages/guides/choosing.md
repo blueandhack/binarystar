@@ -1,7 +1,7 @@
 ---
 title: "Choose a local LLM for chat, coding and vision"
-description: "Compare Qwen4 35B, ThinkingCap, Qwen3.8 Flash-Next and gpt-oss-120b. Match Open WebUI names to API IDs and see which machine answers."
-keywords: ["Swift-Qwen4", "Qwen4 35B", "Qwen3.8 Flash-Next", "gpt-oss-120b", "Open WebUI"]
+description: "Compare Qwen4 35B, Mistral 5 Nano, Qwen3.8 Flash-Next and gpt-oss-120b. Match Open WebUI names to API IDs and see which machine answers."
+keywords: ["Swift-Qwen4", "Qwen4 35B", "Mistral 5 Nano", "Qwen3.8 Flash-Next", "gpt-oss-120b", "Open WebUI"]
 ---
 
 # Choosing a local LLM for chat, coding or vision {#choosing-a-model}

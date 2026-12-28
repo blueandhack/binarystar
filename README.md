@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-Binary Star serves local language models to chat and coding agents through one OpenAI-compatible endpoint. Open WebUI also runs tools, edits images, makes short videos with sound and generates music. The two MINISFORUM MS-S1 MAX boxes, **castor** and **pollux**, each have an AMD Ryzen AI Max+ 395 (Strix Halo), Radeon 8060S graphics and 128 GB of unified memory.
+Binary Star serves local language models to chat and coding agents through one OpenAI-compatible endpoint. Open WebUI also runs tools, makes and edits images, makes short videos and songs, and gives each account an [Assistant](docs/pages/guides/assistant.md) for mail, calendar and briefs. The two MINISFORUM MS-S1 MAX boxes, **castor** and **pollux**, each have an AMD Ryzen AI Max+ 395 (Strix Halo), Radeon 8060S graphics and 128 GB of unified memory.
 
 [Project home](https://binarystarlab.com/) · **[Read the documentation](https://binarystarlab.com/docs/)** · [Install](docs/pages/start/hardware.md) · [Connect an app](docs/pages/guides/clients.md) · [Troubleshoot](docs/pages/operations/troubleshooting.md)
 
@@ -23,7 +23,7 @@ Open WebUI or API client
            └── private 10 GbE link ─── llama-swap on castor ── local models
 ```
 
-Pollux hosts chat, the gateway and monitoring. Both boxes serve models and run the same hub. For `qwen4-35b-a3b` and `qwen4-35b`, LiteLLM picks the less busy copy and prefers castor on a tie.
+Pollux hosts chat, the gateway and monitoring. Both boxes serve models and run the same hub. For `qwen4-35b-a3b`, `qwen4-35b-code` and `qwen4-35b`, LiteLLM picks the less busy copy and prefers castor on a tie. If one box’s model server is stopped, [the other answers](docs/pages/guides/choosing.md#which-box-answers).
 
 The lab measures about 215 GB/s of memory bandwidth per box. A model that fits on one box runs faster there. Compare [Qwen4 on one box](docs/pages/knowledge/engines.md) with [DeepSeek V4.1 Flash on two](docs/pages/knowledge/deepseek.md). [Cluster mode](docs/pages/start/cluster.md) puts both boxes to work when a model needs the extra memory.
 
@@ -43,6 +43,7 @@ Open [pollux.local](http://pollux.local/) or [castor.local](http://castor.local/
 - **Connect** lists model IDs, endpoints and client examples. Apps use `http://pollux:4000/v1` with their own key.
 - **Models** lets you [download, copy and serve models](docs/pages/guides/models.md).
 - **Containers** and **Upkeep** show service health, versions and pending upgrades.
+- **Assistant** shows each chat account’s connections and daily check.
 
 From the Mac or either box, run `./host/status.py --watch` to check both hosts every 30 seconds.
 
@@ -52,12 +53,12 @@ From the Mac or either box, run `./host/status.py --watch` to check both hosts e
 | --- | --- |
 | Hardware | [3D-printable two-tier shelf for the MS-S1 MAX](shelf/README.md) |
 | Architecture | [Layout](docs/pages/architecture/layout.md) · [Network](docs/pages/architecture/network.md) · [Firewall](docs/pages/architecture/access.md) · [Sharing memory](docs/pages/architecture/memory.md) |
-| Chat | [Choosing a model](docs/pages/guides/choosing.md) · [Chat page settings](docs/pages/guides/chat.md) · [The models’ terminal](docs/pages/guides/terminal.md) · [Temporary chats](docs/pages/guides/temporary-chats.md) · [VPN for the chat page’s tools](docs/pages/guides/vpn.md) |
+| Chat | [Choosing a model](docs/pages/guides/choosing.md) · [Chat page settings](docs/pages/guides/chat.md) · [The Assistant](docs/pages/guides/assistant.md) · [The models’ terminal](docs/pages/guides/terminal.md) · [Temporary chats](docs/pages/guides/temporary-chats.md) · [VPN for the chat page’s tools](docs/pages/guides/vpn.md) |
 | Media | [Images](docs/pages/guides/images.md) · [Video](docs/pages/guides/video.md) · [Music](docs/pages/guides/music.md) |
-| Operations | [Hub](docs/pages/guides/hub.md) · [NAS storage](docs/pages/operations/storage.md) · [Backups](docs/pages/operations/backups.md) · [Updates and vulnerabilities](docs/pages/operations/updates.md) |
+| Operations | [Hub](docs/pages/guides/hub.md) · [Monitoring](docs/pages/operations/monitoring.md) · [NAS storage](docs/pages/operations/storage.md) · [Backups](docs/pages/operations/backups.md) · [Updates and vulnerabilities](docs/pages/operations/updates.md) |
 | Reference | [Commands](docs/pages/reference/commands.md) · [Configuration](docs/pages/reference/settings.md) · [Endpoints](docs/pages/reference/endpoints.md) |
 | Benchmarks | [Speed](docs/pages/knowledge/speed.md) · [Edits](docs/pages/knowledge/edits.md) · [Engines](docs/pages/knowledge/engines.md) · [Images](docs/pages/knowledge/image-tests.md) · [Video](docs/pages/knowledge/video-tests.md) · [Music](docs/pages/knowledge/ace-music.md) |
-| Engineering notes | [Design decisions](docs/pages/knowledge/decisions.md) · [Uncensored models](docs/pages/knowledge/uncensored.md) · [Pi-adapted Qwen4](docs/pages/knowledge/pi.md) · [Swift](docs/pages/knowledge/swift.md) · [Block drafter](docs/pages/knowledge/block-drafter.md) · [ThinkingCap](docs/pages/knowledge/thinkingcap.md) · [Mistral 5 Nano](docs/pages/knowledge/nemochonk.md) · [Experiments](docs/pages/knowledge/experiments.md) |
+| Engineering notes | [Design decisions](docs/pages/knowledge/decisions.md) · [Uncensored models](docs/pages/knowledge/uncensored.md) · [Pi-adapted Qwen4](docs/pages/knowledge/pi.md) · [Swift](docs/pages/knowledge/swift.md) · [Block drafter](docs/pages/knowledge/block-drafter.md) · [ThinkingCap](docs/pages/knowledge/thinkingcap.md) · [Mistral 5 Nano](docs/pages/knowledge/nemochonk.md) · [DeepSeek V4.1 Flash](docs/pages/knowledge/deepseek.md) · [Experiments](docs/pages/knowledge/experiments.md) |
 
 ## Preview the docs
 
