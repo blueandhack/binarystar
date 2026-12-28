@@ -24,6 +24,8 @@ None has a content filter: neither stable-diffusion.cpp nor ComfyUI runs a safet
 
 **Which edit to use.** All eight models take a picture. For a specific change such as adding a scarf, choose a Qwen model or Ideogram. They can also combine uploads and **References**, up to four pictures in one edit. **Pose** uses two pictures in a separate pass.
 
+**Editing a batch.** Attach the pictures to one message and ask, for example, “Give these photos a watercolor look, one by one.” The chat page processes them in upload order and returns one result per picture. It reuses the same selected references and pose for each edit. If the uploads and references exceed four inputs in one pass, the chat page automatically edits each upload separately. Two uploads with three references produce two results. To combine pictures into one, keep the total at four or fewer and describe the composition.
+
 Z-Image Turbo and UnCanny Chroma use one upload or one catalog picture as the starting canvas. Describe the whole result you want. The chat page sets denoising strength to 0.65, so details can change across the picture. Paint a mask to restrict the area to redraw. These models cannot combine pictures or transfer a pose.
 
 With **Image** on, a native chat requests the built-in image tool on the first call, even when you just type a scene description. The model can then answer normally after the picture arrives. Turn **Image** off to discuss a picture without starting a render. If **Video** is on too, the chat model chooses which tool to use.

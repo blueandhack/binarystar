@@ -414,9 +414,10 @@ class PictureModels(unittest.IsolatedAsyncioTestCase):
             spec.loader.exec_module(module)
             setattr(self, name, module)
 
-    async def picture(self, model, images=(), refs=(), pose=None):
+    async def picture(self, model, images=(), refs=(), pose=None, separate=False):
         return await self.references.make_picture("request", "caller", {}, model=model, prompt="fox",
-                                                  images=list(images), refs=refs, pose=pose, size="1344x768")
+                                                  images=list(images), refs=refs, pose=pose, size="1344x768",
+                                                  separate=separate)
 
     def test_image_mode_requests_the_tool_only_on_the_first_call(self):
         spec = {"type": "function", "function": {"name": "generate_image", "parameters": {}}}
@@ -508,8 +509,41 @@ class PictureModels(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.calls[-1].image, ["scarf"])
             with self.assertRaisesRegex(ValueError, "multiple pictures"):
                 await self.picture(model, ["fox"], ["scarf"])
-        with self.assertRaisesRegex(ValueError, "four pictures"):
-            await self.picture(self.rapid, ["one", "two"], ["a", "b", "c"])
+            await self.picture(model, ["one", "two"])
+            self.assertEqual([f.image for f in self.calls[-2:]], [["one"], ["two"]])
+
+    async def test_batch_keeps_every_upload_in_order(self):
+        sources = [f"picture-{i}" for i in range(6)]
+        results = await self.picture(self.rapid, sources)
+        self.assertEqual([f.image for f in self.calls], [[s] for s in sources])
+        self.assertEqual(results, [{"url": f"result-{i}"} for i in range(1, 7)])
+        self.assertTrue(all(f.model == self.rapid for f in self.calls))
+
+    async def test_reference_slots_are_per_render(self):
+        refs = ["red", "blue", "green"]
+        await self.picture(self.rapid, ["one", "two"], refs)
+        self.assertEqual([f.image for f in self.calls], [["one", *refs], ["two", *refs]])
+        await self.picture(self.rapid, ["one", "two"], refs[:2])
+        self.assertEqual(self.calls[-1].image, ["one", "two", "red", "blue"])
+        self.assertEqual(len(self.calls), 3)
+
+    async def test_separate_edits_keep_each_pose_with_its_picture(self):
+        message = {"user_message": {"content": [{"type": "text", "text": "Edit these one by one"}]}}
+        results = await self.picture(self.rapid, ["a", "b"], ["scarf"], self.pose,
+                                     separate=self.references.separate_edits(message))
+        self.assertEqual([f.image for f in self.calls],
+                         [["a", "scarf"], ["result-1", self.pose], ["b", "scarf"], ["result-3", self.pose]])
+        self.assertEqual(results, [{"url": "result-2"}, {"url": "result-4"}])
+        self.assertTrue(self.references.separate_edits("逐张处理"))
+        self.assertFalse(self.references.separate_edits("Combine both pictures into a landscape"))
+
+    async def test_upload_fallback_does_not_collect_old_turns(self):
+        files = [{"type": "image", "url": f"photo-{i}"} for i in range(6)]
+        metadata = {"files": files, "user_message": {"files": [files[-1]]}}
+        self.assertEqual(await self.references.given_images(None, metadata), ["photo-5"])
+        metadata["user_message"] = {"content": "draw a boat"}
+        self.assertIsNone(await self.references.given_images(None, metadata))
+        self.assertEqual(await self.references.given_images(None, {"files": files}), [f["url"] for f in files])
 
     async def test_video_uses_this_turn_and_checks_catalog_access(self):
         from unittest.mock import AsyncMock

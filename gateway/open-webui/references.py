@@ -138,8 +138,10 @@ def _is_picture(f) -> bool:
 
 def uploaded_images(metadata: dict | None) -> list:
     """The pictures attached to this message (its uploads), as the image tool takes them."""
-    message = (metadata or {}).get("user_message") or {}
-    files = message.get("files") if isinstance(message, dict) and message.get("files") else (metadata or {}).get("files")
+    # Top-level files can include uploads from earlier turns. Only use them
+    # for clients that did not supply a current message at all.
+    message = (metadata or {}).get("user_message")
+    files = (message if isinstance(message, dict) else metadata or {}).get("files")
     return [f["url"] for f in files or [] if _is_picture(f)]
 
 
@@ -631,27 +633,45 @@ def sd_edit_mask(data, files, masked_image, redraw):
     files.append(("mask", ("mask.png", png, "image/png")))
 
 
-async def make_picture(request, user, metadata, *, model, prompt, images, refs, pose, size=None, edit_size=None):
-    """Run the image tool and legacy chat path alike. Keep an explicit pick through every pass.
-    Only the everyday model has the special sized-reference and pose workflows. Open WebUI's
-    strict mode still checks access and capabilities, but never substitutes another model.
-    """
+def separate_edits(message):
+    """Read the user's instruction before the chat model rewrites it as a drawing prompt."""
+    if isinstance(message, dict):
+        message = _message_text(message)
+    return bool(re.search(r"\bone[ -](?:by[ -]one|at a time)\b|\b(?:separately|individually)\b|逐[张張]|一[张張]一[张張]",
+                          strip_notes(message or ""), re.I))
+
+
+async def make_picture(request, user, metadata, *, model, prompt, images, refs, pose, size=None, edit_size=None,
+                       separate=False):
+    """Limit inputs per render. Keep small compositions together and run batches in upload order."""
+    first, atlas_pose = _split(refs)
+    redraw = (model or "").split(":")[-1] in ("z-image-turbo", "chroma-uncanny")
+    if redraw and (pose or atlas_pose or len(first) > 1 or (images and first)):
+        raise ValueError("This model cannot edit with multiple pictures or transfer a pose. Choose Qwen or Ideogram.")
+
+    # Each batch member gets its own copy of the request and the same references.
+    # Complete all its pose passes before starting the next picture on the GPU.
+    batch = len(images) > 1 and (separate or redraw or (pose and not first) or len(images) + len(first) > 4)
+    groups = ([image] for image in images) if batch else [images]
+    results = []
+    for sources in groups:
+        results.extend(await _make_one(request, user, metadata, model=model, prompt=prompt, images=sources,
+                                       first=first, ref_size=getattr(refs, "size", None), atlas_pose=atlas_pose,
+                                       pose=pose, size=size, edit_size=edit_size))
+    return results
+
+
+async def _make_one(request, user, metadata, *, model, prompt, images, first, ref_size, atlas_pose, pose, size, edit_size):
+    """Keep an explicit pick through every pass, with WebUI's strict access and capability checks."""
     from open_webui.routers.images import CreateImageForm, EditImageForm, image_edits, image_generations
     from open_webui.utils.binarystar_poses import pose_form
     from open_webui.utils.images.connections import resolve_image_model
 
     editor = None if model in (EVERYDAY, "qwen-image-2.1") else model
     job = dict(request=request, user=user, metadata=metadata, strict=True)
-    first, atlas_pose = _split(refs)
-    if (model or "").split(":")[-1] in ("z-image-turbo", "chroma-uncanny") and (
-            pose or atlas_pose or len(images) + len(first) > 1):
-        raise ValueError("This model cannot edit with multiple pictures or transfer a pose. Choose Qwen or Ideogram.")
-    if len(images) + len(first) > 4:
-        raise ValueError("Use up to four pictures including references.")
-    if pose and not first and len(images) > 1:
-        raise ValueError("Attach one character picture to transfer a pose.")
     if first:
-        ref_size = None if images else getattr(refs, "size", None)
+        if images:
+            ref_size = None
         form = EditImageForm(prompt=prompt + (STYLE if images else ""), image=images + first,
                              model=editor or (SIZED if ref_size else EVERYDAY), size=ref_size)
         result = await image_edits(form_data=form, **job)

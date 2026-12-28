@@ -326,7 +326,7 @@ for rel in ("tools/builtin.py", "utils/middleware.py"):
     edit(rel, "from open_webui.utils.images.connections import get_requested_image_model\n",
          "from open_webui.utils.images.connections import get_requested_image_model, get_requested_image_size\n"
          "from open_webui.utils.binarystar_poses import requested_pose\n"
-         "from open_webui.utils.binarystar_references import adult_refusal, make_picture, reference_images\n")
+         "from open_webui.utils.binarystar_references import adult_refusal, make_picture, reference_images, separate_edits\n")
 edit("tools/builtin.py",
      "from open_webui.routers.images import (\n    CreateImageForm,\n    EditImageForm,\n"
      "    get_image_data_url,\n    image_edits,\n    image_generations,\n)\n",
@@ -365,10 +365,23 @@ edit("tools/builtin.py",
             __request__, user, metadata, model=model, prompt=prompt, images=resolved_images,
             refs=await reference_images(__metadata__), pose=requested_pose(__metadata__),
             size=get_requested_image_size(__metadata__) or size, edit_size=size,
+            separate=separate_edits(__metadata__),
         )
 """)
 
 # Legacy function calling uses the message as its prompt. Remove the + menu's notes from it.
+# WebUI returns newest first. Don't fold an earlier turn into the new uploads.
+edit("utils/middleware.py",
+     """    # Limit to first 2 sets of images
+    # We may want to change this in the future to allow more images
+    input_images = []
+    for idx, images in enumerate(message_images):
+        if idx >= 2:
+            break
+        for image in images:
+            input_images.append(image)
+""",
+     "    input_images = message_images[0] if message_images else []\n")
 edit("utils/middleware.py",
      "\n    prompt = user_message\n",
      "\n    prompt = strip_notes(user_message)\n    strip_message_notes(form_data.get('messages'))\n")
@@ -392,13 +405,15 @@ for call, form, inputs in (("image_edits", "EditImageForm(prompt=prompt, image=i
          "            images = await make_picture(\n"
          "                request, user, image_metadata, model=get_requested_image_model(metadata),\n"
          f"                prompt=prompt, images={inputs}, refs=refs, pose=pose, size=get_requested_image_size(metadata),\n"
+         "                separate=separate_edits(user_message),\n"
          "            )\n")
 edit("tools/builtin.py",
      "    :param image_urls: Source image URLs or absolute file paths to modify or use as composition inputs (optional)\n",
      "    :param image_urls: Source image URLs or absolute file paths to modify or use as composition inputs (optional;\n"
      "        a picture in the chat has its address written beside it as [picture address: ...], and a picture a tool\n"
      "        made has its url in the tool's result: copy one of those exactly. Leave it out for a picture the user\n"
-     "        attached to this message, which is then used. Never invent an address)\n")
+     "        attached to this message. For a batch of uploads, call once with the common edit and omit image_urls.\n"
+     "        The tool edits them in order when the user asks for separate results. Never invent an address)\n")
 # The prompt is not marked required. llama.cpp's tool-call grammar makes a model write the required
 # parameters first, and Qwen3.8 Flash-Next starts with image_urls: forced into <parameter=prompt>, it
 # closed it empty, then repeated image_urls and size (half the calls, an edit with no instruction; once
