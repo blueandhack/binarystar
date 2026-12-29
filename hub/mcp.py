@@ -37,8 +37,10 @@ def lab_status():
         if b.get("disk_size"):
             lines.append(f"  model disk: {b['disk_free'] / GiB:.0f} GiB free of {b['disk_size'] / GiB:.0f}")
         cm = b.get("cluster_mode") or {}
+        if b.get("engine_test"):
+            lines.append(f"  an engine test (strix-halo-engine {b['engine_test']}) has the box: its models are offline")
         lines.append("  cluster mode: " + (("on" + (" (DeepSeek V4.1 Flash)" if cm.get("model") == "deepseek" and cm.get("state") == "on" else ""))
-                                           if b.get("cluster") else "starting DeepSeek V4.1 Flash" if cm.get("state") == "starting" else "off"))
+                                           if b.get("cluster") and not b.get("engine_test") else "starting DeepSeek V4.1 Flash" if cm.get("state") == "starting" else "off"))
         u = b.get("updates")
         if u:
             lines.append(f"  updates: {u['security']} security and {u['other']} other Ubuntu updates waiting"

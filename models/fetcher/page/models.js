@@ -97,6 +97,7 @@ function draw(){const infos=Object.values(STATE).map(s=>s.info),all=Object.value
 // every 3 s otherwise. Nothing shows when the page is opened without the hub (no /api/live).
 const LIVE={},fmtN=v=>v>=1e5?Math.round(v/1e3)+'k':Math.round(v).toLocaleString('en-US'),tps=v=>v>=100?Math.round(v)+'':v.toFixed(1);
 function liveLine(b){const l=LIVE[b];if(!l)return '';if(l.down)return 'Live: no answer';
+ if(l.engine_test&&!l.llm)return '<b>Engine test</b> · models offline';
  if(l.cluster&&!l.llm)return '<b>Cluster mode</b> · lent to the cluster';
  const ms=Object.entries(l.live||{}),more=a=>a.length>1?` · +${a.length-1}`:'';
  const wr=ms.filter(([,m])=>m.written).sort((a,b)=>(b[1].tps||0)-(a[1].tps||0));

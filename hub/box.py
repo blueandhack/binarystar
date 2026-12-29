@@ -42,6 +42,25 @@ def listening(ports):
     return found
 
 
+
+def engine_test():
+    """The tag of the strix-halo-engine image a container runs that cluster/ didn't start (it names its halves
+    binarystar-cluster and binarystar-rpc), or None. Such a test holds the box, but nothing answers on :8081.
+    From host/memory.py's list, every 15 s; an old list says nothing."""
+    try:
+        if time.time() - NETDEV.stat().st_mtime > 120:
+            return None
+        text = NETDEV.read_text()
+    except OSError:
+        return None
+    found = {}
+    for labels in re.findall(r"^bstar_container_info\{(.*)\} 1$", text, re.M):
+        c = dict(re.findall(r'(\w+)="([^"]*)"', labels))
+        if c.get("state") == "running" and re.search(r"(^|/)strix:", c.get("image", "")):
+            found[c.get("container")] = c["image"].rsplit(":", 1)[1]
+    return None if not found or found.keys() & {"binarystar-cluster", "binarystar-rpc"} else next(iter(found.values()))
+
+
 def updates():
     """A summary of host/updates.py's last check and scan (README, "Updates"), or None before the first."""
     vals = {}
@@ -101,6 +120,7 @@ def local():
     # castor serves the cluster model on :8081; pollux lends its GPU through a half that listens for castor
     out["cluster"] = tcp("127.0.0.1", 8081, 0.5) or bool(listening(CLUSTER_HALF_PORTS))
     out["cluster_mode"] = cluster_mode()
+    out["engine_test"] = engine_test()
     for dev in sorted(pathlib.Path("/sys/class/drm").glob("card[0-9]/device")):
         try:
             out["gpu_used"] = int((dev / "mem_info_gtt_used").read_text())
@@ -175,7 +195,8 @@ def live_status():
     token counts, the models with a request open, and those loaded."""
     def pick(b):
         return {"live": b.get("live") or {}, "open": [q["model"] for q in b.get("inflight") or [] if not q.get("done")],
-                "loaded": b.get("loaded") or [], "llm": b.get("llm"), "cluster": b.get("cluster")}
+                "loaded": b.get("loaded") or [], "llm": b.get("llm"), "cluster": b.get("cluster"),
+                "engine_test": b.get("engine_test")}
     out = {BOX: pick(local_now())}
     if PEER_URL:
         out[OTHER] = pick(SNAP["peer"]) if SNAP["peer"] and time.time() - SNAP["peer_t"] < 20 else {"down": True}

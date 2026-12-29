@@ -234,6 +234,22 @@ class Readings(Scratch):
         with patch(TEXTFILE=self.dir / "none"):
             self.assertIsNone(find("updates")())
 
+    def test_engine_test(self):
+        f = self.dir / "bstar_memory.prom"
+        row = 'bstar_container_info{{container="{}",image="{}",state="{}",health="",project="",policy="no"}} 1\n'.format
+        got = find("engine_test")
+        with patch(NETDEV=f):
+            self.assertIsNone(got())                                      # no list yet
+            for want, rows in (("abc", [row("ds-strix", "binarystar/strix:abc", "running"), row("hub", "python:3", "running")]),
+                               (None, [row("binarystar-rpc", "binarystar/strix:abc", "running")]),    # cluster mode
+                               (None, [row("ds-strix", "binarystar/strix:abc", "exited")]),
+                               (None, [row("llm", "binarystar/llm:castor", "running")])):
+                f.write_text("".join(rows))
+                self.assertEqual(got(), want, rows)
+            f.write_text(row("ds-strix", "binarystar/strix:abc", "running"))
+            os.utime(f, (1, 1))                                           # host/memory.py stopped
+            self.assertIsNone(got())
+
     def test_engine(self):
         engine = find("engine")
         self.assertEqual(engine("/app/llama-server -m x.gguf"), "llama.cpp")
