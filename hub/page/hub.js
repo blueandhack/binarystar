@@ -437,7 +437,7 @@ function drawDiagram(){
    <rect class="mk ${box}" x="${X+16}" y="${yy-8}" width="7" height="7" ${r.ld?'opacity=".35"':''}${r.other?' style="fill:var(--faint)"':''}/><text class="mid${r.other?' oth':''}" x="${X+32}" y="${yy}">${esc(r.id)}</text>`+
    (two?`<text class="mspd${wr?' wr':''}" x="${R}" y="${yy}" text-anchor="end">${sp}</text>
    <text class="meng" x="${X+32}" y="${yy+16}">${esc(eng)}${wt?` · <tspan class="mwt">${wt}</tspan>`:''}${ch?` · ${ch}`:''}</text><text class="mgb" x="${R}" y="${yy+16}" text-anchor="end">${gt}</text></g>`
-   :`<text class="meng${wt?' mwt':''}" x="${X+244}" y="${yy}">${wt||esc(eng)}</text>
+   :`<text class="meng${wt?' mwt':''}" x="${X+(eng==='strix-halo-engine'&&!wt?228:244)}" y="${yy}">${wt||esc(eng)}</text>
    <text class="mgb" x="${X+392}" y="${yy}" text-anchor="end">${gt}</text>
    <text class="mspd${wr?' wr':''}" x="${R}" y="${yy}" text-anchor="end">${sp}</text></g>`)+
    (i<shown.length-1?`<line class="hair" x1="${X+16}" y1="${yy+rh-14}" x2="${R}" y2="${yy+rh-14}"/>`:'')});
