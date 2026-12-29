@@ -52,7 +52,7 @@ python3 gateway/open-webui/check_palettes.py
 
 Turn on **Web Search** in the chat box's **+** menu. Models with tool calling then decide for themselves when to search and which pages to read, and cite them. The searches go through SearXNG, a self-hosted search engine in the `searxng` container.
 
-It has no published port: only Open WebUI reaches it, at `http://searxng:8080`. It passes each query on to public engines (DuckDuckGo, Google and others), so what you search for leaves home, but no account or key is needed. `make gateway` turns it on in Open WebUI unless a search engine was already chosen under Admin → Settings → Web Search.
+It has no published port: only Open WebUI reaches it, at `http://searxng:8080`. It passes each query on to public engines (DuckDuckGo, Google and others), so what you search for leaves home, but no account or key is needed. The icons beside a reply's sources come from the chat page itself, so your browser doesn't tell Google which sites an answer used (`gateway/open-webui/local_icons.py`). `make gateway` turns it on in Open WebUI unless a search engine was already chosen under Admin → Settings → Web Search.
 
 Its settings are in `gateway/searxng/settings.yml`, and `SEARXNG_SECRET` goes in `.env` (`openssl rand -hex 32`). Wikipedia, Wikidata and OpenStreetMap stay off because they need a contact URL, which `general.contact_url` in that file sets.
 
