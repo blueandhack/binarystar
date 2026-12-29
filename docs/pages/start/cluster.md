@@ -19,11 +19,11 @@ The server uses the prompt batching and ngram settings from `${fast}`. In a test
 
 ## DeepSeek V4.1 Flash
 
-DeepSeek V4.1 Flash runs on a different engine from the other two: [hyukudan's](https://github.com/hyukudan/strix-halo-engine-lab), built here from a pinned commit. It is the fastest cluster model by far, about 57 tokens/s on code for one chat (the [tests](../knowledge/deepseek.md)). Both boxes keep their own copy of the model, and the two halves talk over the private link.
+DeepSeek V4.1 Flash runs on a different engine from the other two: [hyukudan's](https://github.com/hyukudan/strix-halo-engine-lab), built here from a pinned commit. It is the fastest cluster model by far, about 53 tokens/s on code for one chat (the [tests](../knowledge/deepseek.md)). Both boxes keep their own copy of the model, and the two halves talk over the private link.
 
 Once, on each box:
 
-1. Run `make strix` to build the engine image (`STRIX_IMAGE`, about 20 minutes). It needs `STRIX_COMMIT` and `STRIX_IMAGE` in `.env`, copied from `.env.example`. To build it only once, copy the image to the other box instead: `docker save binarystar/strix:aeed68ca18 | ssh pollux-link docker load`.
+1. Run `make strix` to build the engine image (`STRIX_IMAGE`, about 20 minutes). It needs `STRIX_COMMIT` and `STRIX_IMAGE` in `.env`, copied from `.env.example`. To build it only once, copy the image to the other box instead: `docker save binarystar/strix:d34f3598fd | ssh pollux-link docker load`.
 2. Run `./models/pull.sh deepseek` (421 GB). To download it only once, run it on one box and copy the folder to the other over the link: `rsync -a /srv/models/hyukudan/ pollux-link:/srv/models/hyukudan/`.
 
 Then, once on each box, run `make cluster-switch`. It installs `host/cluster.py`, which the hub's Cluster row uses.
@@ -41,7 +41,7 @@ Without the hub, the same by hand:
 3. It is ready when `curl -fsS http://localhost:8081/health` answers on castor.
 4. To switch it off, run `./cluster/down.sh` on each box, as for the other cluster models.
 
-Each half holds about 112 GiB of the 114 GiB GPU limit, so nothing else loads beside it: not even pollux's helper and embedding models, so chat titles and document search wait too. One chat at a time gets DSpark's speculative decoding. While more are running, the engine takes plain steps, about 14 tokens/s each. That limit works around an engine bug that put stray tokens into replies when several chats drafted at once ([the details](../knowledge/deepseek.md#the-stray-tokens)). Remove it only after an engine commit fixes [the upstream issue](https://github.com/hyukudan/strix-halo-engine-lab/issues/1590).
+Each half holds about 112 GiB of the 114 GiB GPU limit, so nothing else loads beside it: not even pollux's helper and embedding models, so chat titles and document search wait too. One chat at a time gets DSpark's speculative decoding. While more are running, the engine takes plain steps, about 14 tokens/s each. That limit works around an engine bug that put stray tokens into replies when several chats drafted at once ([the details](../knowledge/deepseek.md#the-stray-tokens)). The commit in use since 2026-12-29 passed one check without it, but [the upstream issue](https://github.com/hyukudan/strix-halo-engine-lab/issues/1590) is still open, so the limit stays.
 
 ## Measured performance
 

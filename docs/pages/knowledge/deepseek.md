@@ -6,7 +6,7 @@ keywords: ["DeepSeek V4.1 Flash", "MINISFORUM MS-S1 MAX", "Strix Halo", "llama.c
 
 # DeepSeek V4.1 Flash benchmarks on two MS-S1 MAX nodes {#deepseek-v41-flash-on-both-boxes}
 
-DeepSeek V4.1 Flash (checkpoint 1214) is too big for one box, even at 2 to 3 bits a weight. Since 2026-12-18 it runs in [cluster mode](../start/cluster.md#deepseek-v41-flash) on [hyukudan's engine](https://github.com/hyukudan/strix-halo-engine-lab), with hyukudan's rot-lut S2 pack: 3.7 times llama.cpp's speed on code, about twice on prose. This page records the tests behind it.
+DeepSeek V4.1 Flash (checkpoint 1214) is too big for one box, even at 2 to 3 bits a weight. Since 2026-12-18 it runs in [cluster mode](../start/cluster.md#deepseek-v41-flash) on [hyukudan's engine](https://github.com/hyukudan/strix-halo-engine-lab), with hyukudan's rot-lut S2 pack: 3.4 times llama.cpp's speed on code, about twice on prose. This page records the tests behind it.
 
 ## Speed
 
@@ -20,6 +20,7 @@ One request at a time, temperature 0, thinking off, unless the row says otherwis
 | hyukudan's engine, DSpark as shipped (2026-12-18) | 56.9 | 29.7 | 53.0 | 49.2 |
 | hyukudan's engine, no speculation | 24.5 | | | |
 | **hyukudan's engine with cluster mode's settings** | **57.5** | | | about 56 (14 each, no speculation) |
+| **the same settings on engine commit `d34f3598fd`, in use since 2026-12-29** | **53.2** | **33.0** | **49.4** | about 54 (13.6 each, no speculation) |
 | hyukudan's figures, USB4 with GPU-direct (model card) | 50.1 | 38.6 | | 90 to 103 for 8 |
 
 On real HumanEval answers with thinking on, one at a time, the engine averaged 42 tok/s. A 56,675-token prompt was read in 54 s (about 1,050 tok/s), and the answer found a code hidden in the middle of it.
@@ -57,7 +58,24 @@ HumanEval at temperature 0, four at a time unless noted, on engine commit `aeed6
 
 Which problems fail changes from run to run, even at temperature 0. Examples: `Empty sum should be equal to<｜box｜> 0`, `def rescale_to_unit国营彩票? Wait no.`, `name 'rettourd' is not defined`.
 
-So it is neither sampling nor the pack nor the turbo profile. It happens only when two or more requests are drafting in the same step. One request with DSpark is clean, and so are four requests without speculation, each of which adds one row a step. `--dspark-max-inflight 1` makes the engine draft only while one request is in flight, and take plain steps when more are. Cluster mode runs with it (cluster/deepseek.sh). `STRIX_DS41_LOOKUP=0` turns off the other drafter, which copies from the conversation. It was set in the same test, so whether it is needed is not known. Reported upstream as [hyukudan/strix-halo-engine-lab#1590](https://github.com/hyukudan/strix-halo-engine-lab/issues/1590). When a commit fixes it, rerun the HumanEval check four at a time before dropping the two settings.
+So it is neither sampling nor the pack nor the turbo profile. It happens only when two or more requests are drafting in the same step. One request with DSpark is clean, and so are four requests without speculation, each of which adds one row a step. `--dspark-max-inflight 1` makes the engine draft only while one request is in flight, and take plain steps when more are. Cluster mode runs with it (cluster/deepseek.sh). `STRIX_DS41_LOOKUP=0` turns off the other drafter, which copies from the conversation. It was set in the same test, so whether it is needed is not known. Reported upstream as [hyukudan/strix-halo-engine-lab#1590](https://github.com/hyukudan/strix-halo-engine-lab/issues/1590). Commit `d34f3598fd` passed the check without the two settings once, but [that doesn't settle it](#engine-update-2026-12-29).
+
+## Engine update, 2026-12-29 {#engine-update-2026-12-29}
+
+Cluster mode moved from engine commit `aeed68ca18` to `d34f3598fd`, about 2,100 commits later. Both were tested the same morning with cluster mode's settings. HumanEval ran at temperature 0, thinking on, four at a time.
+
+| | `aeed68ca18` | `d34f3598fd` | `d34f3598fd`, drafting for up to 8 chats |
+|---|---|---|---|
+| Code / prose / edit, tok/s | 55.8 / 30.2 / 53.8 | 53.2 / 33.0 / 49.4 | |
+| A cached chat gains about 10,000 tokens | the pair stopped | right answer, 17 s | |
+| A cached chat gains about 22,000 tokens | | right answer, 38 s | |
+| HumanEval | 60 of 60 (2026-12-18) | 60 of 60 | 60 of 60 |
+| Speed per chat, four at a time | 14.0 (2026-12-18) | 13.6 | 15.5 |
+
+- **The crash** is the reason for the move. On the old commit, a chat with a cached start that then gained more than one 4,096-token prompt piece, such as a pasted file, stopped both halves with `rows outside 1..max_rows or positions beyond max_positions` ([#1589](https://github.com/hyukudan/strix-halo-engine-lab/issues/1589)). The new commit reads the rest in pieces.
+- **Arithmetic.** The new commit also corrects where a small constant enters the normalisation in DeepSeek's residual connections ([#1592](https://github.com/hyukudan/strix-halo-engine-lab/issues/1592)), so its answers differ from the old commit's. The prose and edit replies had different lengths on the two commits, which makes those two speeds a rough comparison.
+- **Stray tokens.** Without the two settings (`--dspark-max-inflight 8`, lookup allowed), all 60 answers were the same as with them, and none had a stray token. The upstream issue is still open and no commit names it. The old commit wrote 19.6 tok/s per chat in the run that failed, against 15.5 here, so the new one may only draft less often with several chats. The two settings stay: they cost about 12% with four chats.
+- **Not rerun:** MMLU-Pro. The [quality table](#quality) is the old commit's.
 
 ## Running it
 

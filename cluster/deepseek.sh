@@ -42,7 +42,7 @@ for d in /dev/kfd /dev/dri/renderD*; do groups+=(--group-add "$(stat -c %g "$d")
 #    deepseek41.slim.checkpoint and deepseek41.slim.pack.
 #  - --dspark-max-inflight 1 and STRIX_DS41_LOOKUP=0: with two or more requests drafting in one
 #    step, the engine let wrong tokens through (upstream issue #1590). One request at a time keeps
-#    DSpark (about 57 tok/s on code); with more in flight it takes plain steps and stays correct.
+#    DSpark (about 53 tok/s on code); with more in flight it takes plain steps and stays correct.
 # --oom-score-adj 1000: if memory runs out, the kernel kills this first (see llm/compose.yaml).
 docker run -d --name "$name" --network host --oom-score-adj 1000 \
   --device /dev/kfd --device /dev/dri "${groups[@]}" --ulimit memlock=-1:-1 --security-opt seccomp=unconfined \
