@@ -2,6 +2,7 @@
 # Model ids here are the names clients send; keep them the same in castor/pollux.yaml.
 healthCheckTimeout: 600        # big models take minutes to load from disk
 logLevel: info
+captureBuffer: 0   # keep no copy of prompts and replies (the default keeps 5 MB, and :8080 has no login)
 globalTTL: 1800                # unload after 30 idle minutes
 
 # Every chat model adds ${fast}:

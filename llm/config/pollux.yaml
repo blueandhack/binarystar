@@ -3,6 +3,7 @@
 # other models stay loaded together is decided by memory: see routing at the end.
 healthCheckTimeout: 600
 logLevel: info
+captureBuffer: 0   # keep no copy of prompts and replies (the default keeps 5 MB, and :8080 has no login)
 globalTTL: 3600
 
 # Every chat model adds ${fast}:
