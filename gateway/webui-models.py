@@ -40,7 +40,7 @@ ICONS = REPO / "gateway" / "open-webui" / "brand" / "model-icons"
 BOXES = {"castor": f"http://{os.environ.get('CASTOR_LINK_IP', 'castor')}:8080",
          "pollux": "http://127.0.0.1:8080"}
 EXTRA = [{"id": "cluster", "box": "cluster", "name": "Cluster: one huge model on both boxes",
-          "description": "Answers only while cluster mode is on (README, Phase 3): DeepSeek V4.1 Flash (~57 tok/s "
+          "description": "Answers only while cluster mode is on (README, Phase 3): DeepSeek V4.1 Flash (~53 tok/s "
                          "on code, one chat at a time), Qwen3.5 397B or MiniMax REAP 139B across both boxes."}]
 HIDDEN = {"qwen3-embedding-0.6b", "qwen3-reranker-0.6b", "qwen3.5-4b"}
 # The chat menu is short and sorted by task (README, "Choosing a model"): six models whose names say when to

@@ -574,7 +574,7 @@ function clusterRow(n){const b=B(n),c=b.cluster_mode,none=t=>`<div class="one m 
    :`<span class="ink">on</span><span class="mute"> · started by hand (./cluster/)</span>`;btn='off'}
  else if(Date.now()-CLC<6000){txt='<span class="red">takes every model on both boxes offline</span>';btn='confirm'}
  else{txt=`<span class="ink">off</span><span class="mute"> · ${c.error?`<span class="red">last try: ${esc(c.error)}</span>`:'DeepSeek V4.1 Flash on both boxes'}</span>`;btn='on'}
- const tip=c.error?'Last try: '+c.error:'DeepSeek V4.1 Flash across both boxes: ~57 tok/s on code for one chat, the gateway\'s cluster model. Its models are offline meanwhile.';
+ const tip=c.error?'Last try: '+c.error:'DeepSeek V4.1 Flash across both boxes: ~53 tok/s on code for one chat, the gateway\'s cluster model. Its models are offline meanwhile.';
  const bt=CLP||c.state==='stopping'||!btn?'<button class="act" disabled>Switching</button>'
   :btn==='on'?`<button class="act" data-cl="ask" title="Stops every model on both boxes for DeepSeek (about 10 min to load)">Turn on</button>`
   :btn==='confirm'?'<button class="act" data-cl="deepseek">Confirm</button>'
