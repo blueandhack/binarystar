@@ -132,7 +132,9 @@ PY
       "bstar_backup_bytes $bytes" \
       '# HELP bstar_backup_duration_seconds How long the last backup took.' \
       '# TYPE bstar_backup_duration_seconds gauge' \
-      "bstar_backup_duration_seconds $secs" >"$prom.tmp" && mv "$prom.tmp" "$prom"
+      "bstar_backup_duration_seconds $secs" >"$prom.tmp"
+    chmod 644 "$prom.tmp"      # node-exporter reads it as nobody, and the umask above is 077
+    mv "$prom.tmp" "$prom"
   fi
   echo "backup: $dest ($(du -sh "$dest" | cut -f1), ${secs}s)"
 }
