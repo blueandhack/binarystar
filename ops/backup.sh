@@ -5,31 +5,56 @@
 #   sudo ./ops/backup.sh install        # run it every night at about 04:00 (bstar-backup.timer)
 #   sudo ./ops/backup.sh uninstall      # stop the nightly runs; the backups stay on the NAS
 #   ./ops/backup.sh status              # the last run and the backups on the NAS
+#   ./ops/backup.sh key > <file>        # once: make the key pair; the private key goes to <file>
 #
 # Each run makes one folder, $BACKUP_DIR/<box>/<date>/, holding
 #
-#   open-webui.tar.gz   Open WebUI's data: chats, users, settings, memories, knowledge, uploaded
+#   open-webui.tar.gz.gpg   Open WebUI's data: chats, users, settings, memories, knowledge, uploaded
 #                       files and the document-search index. The databases (webui.db, the index's
 #                       chroma.sqlite3) are copied with SQLite's backup call, so a copy taken while
 #                       someone chats is still whole. Skip cache/ (downloaded models and audio)
 #                       and temporary-chats/ (unsaved media in RAM).
-#   litellm.sql.gz      pg_dump of LiteLLM's database: app keys and usage logs.
+#   litellm.sql.gz.gpg      pg_dump of LiteLLM's database: app keys and usage logs.
 #
 # and keeps the newest $BACKUP_KEEP (14) folders. BACKUP_DIR defaults to $NAS_MODELS_DIR/backups;
 # set either in .env. The run stops, and changes nothing, if the NAS isn't mounted. It also writes
 # bstar_backup_* readings to ops/textfile for Prometheus.
 #
-# To restore, see docs/pages/operations/backups.md. Unpack the archive into the stopped WebUI's volume;
-# load litellm.sql.gz with psql into an emptied litellm schema.
+# Both files are encrypted for the public key in ops/backup-key.asc (gitignored). The private key is not
+# on this box, so neither the NAS nor a stolen pollux can open them; keep it safe, because without it
+# they can't be restored. With no public key the run stops rather than write a readable copy.
+#
+# To restore, see docs/pages/operations/backups.md.
 set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 UNIT=bstar-backup
+PUBKEY=$REPO/ops/backup-key.asc
 
 envval() { sed -n "s/^$1=//p" "$REPO/.env" 2>/dev/null | tail -1; }
 
+# Encrypt $1 into $2 for the public key. A throwaway keyring: nothing is kept in the user's own.
+seal() {
+  gpg --homedir "$ring" --batch --quiet --no-autostart --trust-model always --compress-algo none \
+    --recipient-file "$PUBKEY" --output "$2" --encrypt "$1"
+}
+
+do_key() {
+  [ ! -e "$PUBKEY" ] || { echo "backup: $PUBKEY exists; backups made with it need its private key. Move it away first" >&2; exit 1; }
+  [ ! -t 1 ] || { echo "backup: send the private key to a file: ./ops/backup.sh key > <file>" >&2; exit 1; }
+  umask 077
+  ring=$(mktemp -d /dev/shm/bstar-key.XXXXXX)      # RAM: the private key never touches this disk
+  trap 'gpgconf --homedir "$ring" --kill all 2>/dev/null; rm -rf "$ring"' EXIT
+  gpg --homedir "$ring" --batch --quiet --passphrase '' --quick-generate-key "Binary Star backup" rsa4096 encrypt never 2>/dev/null
+  gpg --homedir "$ring" --batch --armor --export >"$PUBKEY.new"
+  gpg --homedir "$ring" --batch --armor --export-secret-keys
+  mv "$PUBKEY.new" "$PUBKEY"
+  echo "backup: public key in $PUBKEY; keep the private key in a password manager" >&2
+}
+
 do_run() {
   local node nas dir keep stamp dest tmp start
+  [ -s "$PUBKEY" ] || { echo "backup: no $PUBKEY, so nothing to encrypt with; run: ./ops/backup.sh key > <file>" >&2; exit 1; }
   node=$(envval NODE); node=${node:-$(hostname -s)}
   nas=$(envval NAS_MODELS_DIR); nas=${nas:-/mnt/nas/models}
   dir=$(envval BACKUP_DIR); dir=${dir:-$nas/backups}
@@ -51,10 +76,14 @@ do_run() {
   dest="$dir/$node/$stamp"
   tmp="$dir/$node/.$stamp.partial"
   rm -rf "$tmp"; mkdir -p "$tmp"
+  # The readable copy stays on this box, for this user only, until it is encrypted.
+  umask 077
+  stage=$(mktemp -d /var/tmp/bstar-backup.XXXXXX); ring="$stage/ring"; mkdir "$ring"
+  trap 'rm -rf "$stage"' EXIT
 
   # Inside the container: copy the databases with SQLite's backup call, then stream a tar of the
   # copies plus uploads/ and the index's other files to stdout.
-  docker exec -i open-webui python3 - >"$tmp/open-webui.tar.gz" <<'PY'
+  docker exec -i open-webui python3 - >"$stage/open-webui.tar.gz" <<'PY'
 import os, sqlite3, sys, tarfile, tempfile
 DATA = "/app/backend/data"
 # tar.add crosses mounts. Keep unsaved media on tmpfs. Save Chat moves kept files to uploads/.
@@ -80,9 +109,11 @@ with tempfile.TemporaryDirectory() as t, tarfile.open(fileobj=sys.stdout.buffer,
         else:
             tar.add(path, name)
 PY
-  docker exec litellm-db pg_dump -U litellm litellm | gzip >"$tmp/litellm.sql.gz"
+  docker exec litellm-db pg_dump -U litellm litellm | gzip >"$stage/litellm.sql.gz"
 
-  gzip -t "$tmp/open-webui.tar.gz" "$tmp/litellm.sql.gz"
+  gzip -t "$stage/open-webui.tar.gz" "$stage/litellm.sql.gz"
+  local f
+  for f in open-webui.tar.gz litellm.sql.gz; do seal "$stage/$f" "$tmp/$f.gpg"; done
   rm -rf "$dest"; mv "$tmp" "$dest"
 
   # Keep the newest $keep dated folders.
@@ -161,5 +192,6 @@ case "${1:-}" in
   install) do_install ;;
   uninstall) do_uninstall ;;
   status) do_status ;;
-  *) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  key) do_key ;;
+  *) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

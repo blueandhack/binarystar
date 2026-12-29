@@ -13,9 +13,19 @@ make backup                       # back up now
 ./ops/backup.sh status            # last run, next run, and the backups on the NAS
 ```
 
+## The encryption key
+
+Backups are encrypted before they reach the NAS. pollux holds only the public key, `ops/backup-key.asc`, so neither the NAS nor pollux can open them. Make the pair once, from your computer, before the first backup:
+
+```sh
+(umask 077; ssh pollux '~/binarystar/ops/backup.sh key' > ~/binarystar-backup-private.asc)
+```
+
+**Keep that private key in a password manager.** Without it no encrypted backup can be restored. Without a public key the backup stops and writes nothing. Backups named `.gz` with no `.gpg` were made before encryption and are readable by anyone who can open the share.
+
 ## What the backup includes
 
-Each night makes a folder `/mnt/nas/models/backups/pollux/<date>/`, holding `open-webui.tar.gz` (chats, users, settings, memories, knowledge, uploaded files and the document-search index) and `litellm.sql.gz`. The databases are copied with SQLite's backup call and `pg_dump`, so a copy taken mid-chat is still whole.
+Each night makes a folder `/mnt/nas/models/backups/pollux/<date>/`, holding `open-webui.tar.gz.gpg` (chats, users, settings, memories, knowledge, uploaded files and the document-search index) and `litellm.sql.gz.gpg`. The databases are copied with SQLite's backup call and `pg_dump`, so a copy taken mid-chat is still whole.
 
 The 2.6 GB of models Open WebUI downloads for itself (`cache/`) are left out. The newest 14 folders are kept. Set `BACKUP_DIR` or `BACKUP_KEEP` in `.env` to change the folder or the count. If the NAS isn't mounted, the run fails and writes nothing. Each successful run records its time and size in `ops/textfile/backup.prom` (`bstar_backup_last_success_timestamp_seconds`).
 
@@ -23,7 +33,7 @@ A second successful run on the same date replaces that date’s folder. The back
 
 **Temporary chats.** The backup skips `temporary-chats/` and the audio caches under `cache/`. If you choose **Save Chat**, Open WebUI moves the files it keeps to `uploads/`, where the next backup includes them. See [Temporary chats](../guides/temporary-chats.md) for retention details.
 
-Older backups could include temporary media present during the run. The fix leaves existing archives unchanged. To check one without extracting files or displaying filenames, set `b` to its directory and count entries below `temporary-chats/`. An empty directory alone counts as zero.
+Older backups could include temporary media present during the run. The fix leaves existing archives unchanged. To check one without extracting files or displaying filenames, set `b` to its directory (decrypt an encrypted one first, as under [Restore](#restore-on-pollux)) and count entries below `temporary-chats/`. An empty directory alone counts as zero.
 
 ```sh
 b="/mnt/nas/models/backups/pollux/<date>"
@@ -33,12 +43,31 @@ tar -tzf "$b/open-webui.tar.gz" | awk '/^temporary-chats\/.+/ && !/\/$/ {n++} EN
 
 ## Restore on pollux
 
+First decrypt the chosen backup into a private folder on pollux. The key goes into RAM and is removed right after. On your computer:
+
+```sh
+ssh pollux 'umask 077; mkdir -p /dev/shm/bk && cat > /dev/shm/bk/key.asc' < ~/binarystar-backup-private.asc
+```
+
+On pollux:
+
+```sh
+umask 077; mkdir -p ~/restore /dev/shm/bk/ring
+gpg --homedir /dev/shm/bk/ring --batch --import /dev/shm/bk/key.asc
+for f in open-webui.tar.gz litellm.sql.gz; do
+  gpg --homedir /dev/shm/bk/ring --batch -o ~/restore/$f -d "/mnt/nas/models/backups/pollux/<date>/$f.gpg"
+done
+gpgconf --homedir /dev/shm/bk/ring --kill all; rm -rf /dev/shm/bk
+```
+
+Delete `~/restore` when you are done.
+
 **Restoring replaces current data.** Verify the backup directory, both files and your current backup before stopping the services. Replace `<date>` with the chosen backup date.
 
 The restore skips temporary files because the in-memory records needed to open them are gone. Run these commands from `~/binarystar` on pollux.
 
 ```sh
-b="/mnt/nas/models/backups/pollux/<date>"
+b="$HOME/restore"
 docker stop open-webui
 docker run --rm -v gateway_open-webui:/data -v "$b":/b:ro alpine \
   sh -c 'find /data -mindepth 1 -maxdepth 1 ! -name cache -exec rm -rf {} + && tar -xzf /b/open-webui.tar.gz --exclude="temporary-chats" --exclude="temporary-chats/*" -C /data'

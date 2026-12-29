@@ -1,6 +1,7 @@
 .env
 *.local.yaml
 ops/textfile/*.prom
+ops/backup-key.asc
 bench/results/
 build/
 __pycache__/
