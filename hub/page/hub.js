@@ -78,7 +78,7 @@ function issues(){const out=[],add=(sev,text,pg='status')=>out.push({sev,text,pg
   if(b.down){add('crit',`${n} is not answering`);continue}
   for(const p of (b.assistant||{}).people||[])if(p.uses&&p.check&&!p.check.ok)add('bad',`${p.name||'an account'}: the Assistant's check failed · ${p.check.failed.map(f=>f.name).join(', ')}`,'assistant');
   for(const p of (b.assistant||{}).people||[])if(p.gmail.connected&&p.gmail.error)add('warn',`${p.name||'an account'}: Google refused its Gmail · Connect again in their Settings`,'assistant');
-  if(!b.llm&&!b.cluster)add('crit',`${n}: model server down`);
+  if(!b.llm&&!b.cluster)add('crit',`${n}: model server down${STRIX(n)?' · strix-halo-engine has the box':''}`);
   const g=gpu(n);if(g.total&&g.used/g.total>.97)add('warn',`${n}: GPU memory ${Math.round(100*g.used/g.total)}% full`);
   if(b.disk_size&&b.disk_free/b.disk_size<.08)add('warn',`${n}: drive ${Math.round(100*(1-b.disk_free/b.disk_size))}% full`);
   const u=b.updates;if(u){if(u.critical)add('crit',`${n}: ${cnt(u.critical,'critical vulnerability','critical vulnerabilities')} with a fix`,'upkeep');
@@ -206,7 +206,7 @@ const GLX=[1040,1066,1092,1118],PXX=990;   // where each tunnel's line leaves th
 // written short: no "v" before a dotted number, SearXNG's date without its commit.
 const VER=s=>String(s||'').replace(/^1\.1\.1-dev /,'').replace(/^v(?=\d+\.)/,'').replace(/^(\d{4}\.\d+\.\d+)-\w+$/,'$1');
 const verOf=n=>{const p=PB(n.box),vs=p.versions||{},ct=p.ct||{};
- if(n.swap)return VER(vs['llama-swap']);if(n.engine)return VER(vs.halogen);if(n.id==='cluster'){const c=B('castor').cluster_mode||{};return c.model==='deepseek'&&c.state!=='off'&&c.engine?'strix '+c.engine:VER(vs['llama.cpp'])}
+ if(n.swap)return VER(vs['llama-swap']);if(n.engine)return VER(vs.halogen);if(n.id==='cluster'){const t=STRIX('castor');return t?'strix '+t:VER(vs['llama.cpp'])}
  return VER(((n.ct&&ct[n.ct[0]])||{}).version)};   // its own container's: a tunnel's tools have theirs
 function setVer(id,t){const el=$(id),bg=$(id+'-bg');if(!el||el.textContent===t)return;el.textContent=t;if(!bg)return;
  const b=t?el.getBBox():{x:0,y:0,width:0,height:0};bg.setAttribute('x',b.x-3);bg.setAttribute('y',b.y);bg.setAttribute('width',b.width&&b.width+6);bg.setAttribute('height',b.height)}
@@ -256,6 +256,10 @@ const pos=n=>{if(!NAR())return n;const [x,y,w,h]=n.nx;return {...n,x,y,w,h,t:n.n
 const memBox=box=>{const sw=pos(N.find(n=>n.swap===box));return NAR()?{X:22,Y:sw.y+240,W:356,max:5,two:1}:{X:656,Y:sw.y,W:514,max:5}};
 // The model containers halogen-ctl started: halogen-<model> (Halogen, Gufo) and comfyui-<model> (ComfyUI).
 const ENG=box=>Object.entries(CT(box)||{}).filter(([k,c])=>/^(halogen|comfyui)-/.test(k)&&!/^halogen-(ctl|quant)/.test(k)&&c.state==='running').map(([k])=>k.replace(/^(halogen|comfyui)-/,''));
+// strix-halo-engine, DeepSeek's two-box engine: the tag (its commit) of the image it runs from on this box, or
+// ''. Read from the containers, so it shows when it was started by hand too, not only by the Cluster row.
+const STRIX=box=>{const c=Object.values(CT(box)||{}).find(c=>c.state==='running'&&/(^|\/)strix:/.test(c.image||'')),m=B(box).cluster_mode||{};
+ return c?c.image.split(':').pop():m.model==='deepseek'&&m.state!=='off'?m.engine||'':''};
 function ctUp(box,k){const c=CT(box);if(!c)return true;const x=c[k];return !!x&&x.state==='running'&&x.health!=='unhealthy'}
 function nodeState(n){if(n.ext)return 'ext';
  if(n.backup){const t=(PM().backup||{}).ts;return !t?'off':ST.time-t<36*3600?'up':'down'}
@@ -404,22 +408,22 @@ function drawDiagram(){
  for(const [id,,,,by] of E){const el=$('e-'+id),v=by?fl[by]||0:0;if(!el)continue;el.classList.toggle('on',v>0);
   const d=v>=2e5?'.35s':v>=2e4?'.55s':'.9s';if(v>0&&el.style.animationDuration!==d)el.style.animationDuration=d}
  for(const box of BOXES){const b=B(box),p=PB(box),sw=pos(N.find(n=>n.swap===box)),x=sw.x+14,y=sw.y;
-  const st=b.down?['bad','No answer']:!b.llm?(b.cluster?['idle','Lent to cluster']:['bad','Down']):writing(box)?(Object.values(b.live||{}).some(m=>m.reading&&!m.written)&&!Object.values(b.live||{}).some(m=>m.written)?['gen','Reading']:['gen','Writing']):(b.starting||[]).length?['ld','Loading']:['idle','Idle'];
+  const st=b.down?['bad','No answer']:!b.llm?(b.cluster||STRIX(box)?['idle','Lent to cluster']:['bad','Down']):writing(box)?(Object.values(b.live||{}).some(m=>m.reading&&!m.written)&&!Object.values(b.live||{}).some(m=>m.written)?['gen','Reading']:['gen','Writing']):(b.starting||[]).length?['ld','Loading']:['idle','Idle'];
   const engines=[...new Set((b.loaded||[]).concat(b.starting||[]).map(m=>(b.engines||{})[m]).filter(Boolean))];
   put('dsw-'+box,`<line class="hair" x1="${sw.x}" y1="${y+54}" x2="${sw.x+sw.w}" y2="${y+54}"/>
    <text class="d1 ${st[0]}" x="${x}" y="${y+78}">${st[1]}</text>
    <text class="d2" x="${x}" y="${y+100}">${st[1]==='Reading'&&readBox(box)?(r=>`${fmtN(r.read)} read`+(r.tps!=null?` · ${tps(r.tps)}/s`:''))(readBox(box)):tps(nowTps(box))+' tok/s out'}</text>
    <text class="d2" x="${x}" y="${y+118}">${LIVE(box)?LIVE(box).filter(q=>!q.done).length:p.inflight||0} running · ${p.queued||0} queued</text>
-   <text class="d2" id="dse-${box}" x="${x}" y="${y+138}" style="fill:var(--mute)">${esc(engines.join(' · ')||'no engine running')}</text>`);
+   <text class="d2" id="dse-${box}" x="${x}" y="${y+138}" style="fill:var(--mute)">${esc(engines.join(' · ')||(STRIX(box)?'strix-halo-engine':'no engine running'))}</text>`);
   // as many engines as fit inside the box, then how many more
   const el=$('dse-'+box);if(el)for(let k=engines.length-1;k>0&&el.getComputedTextLength()>sw.w-28;k--)el.textContent=engines.slice(0,k).join(' · ')+` +${engines.length-k}`;
   const g=gpu(box);
   let rows=(b.loaded||[]).map(id=>({id,on:1})).concat((b.starting||[]).filter(id=>!(b.loaded||[]).includes(id)).map(id=>({id,ld:1})));
-  const ceng=(b.cluster_mode||{}).model==='deepseek'&&(b.cluster_mode||{}).state!=='off'?'strix pair':'llama.cpp RPC';
+  const ceng=STRIX(box)?'strix-halo-engine':'llama.cpp RPC';
   if(box==='castor'&&b.cluster)rows.unshift({id:'cluster',on:1,eng:ceng});
   const mem=MEM(box);
   for(const id of Object.keys(mem.g))if(!rows.some(r=>r.id===id))rows.push({id,on:1,eng:id==='cluster'?ceng:''});
-  for(const [pn,v] of Object.entries(mem.o))rows.push({id:pn,on:1,eng:'not a model',gb:v,other:1});
+  for(const [pn,v] of Object.entries(mem.o))rows.push({id:pn,on:1,eng:/^strix-/.test(pn)?'strix-halo-engine':'not a model',gb:v,other:1});
   const {X,Y,W,max,two}=memBox(box),R=X+W-16,more=rows.length>max?rows.length-(max-1):0,shown=more?rows.slice(0,max-1):rows,rh=two?36:22;
   let h=`<text class="mh" x="${X+16}" y="${Y+23}">In memory</text><text class="mhr" x="${R}" y="${Y+23}" text-anchor="end">${g.used!=null?gib(g.used)+' / '+gib(g.total):''}</text>
    <line class="rule" x1="${X}" y1="${Y+34.5}" x2="${X+W}" y2="${Y+34.5}"/>`;
@@ -833,7 +837,7 @@ function drawUpkeep(){const bk=PM().backup||{};
   ['Exporter',(n,u,p)=>p.exporter_age==null?'—':p.exporter_age>300?`<span class="bad">silent ${ago(p.exporter_age)}</span>`:'<span class="good">reporting</span>']];
  setText('hymeta',bk.ts?`backup ${ago(ST.time-bk.ts)} ago · ${gb(bk.bytes)}`:'');
  put('hygiene',`<div class="tr th cap"><span></span>${BOXES.map(n=>`<span>${mark(n,'ph',11)}${n}</span>`).join('')}</div>`+rows.map(([k,f])=>`<div class="tr"><div>${k}</div>${BOXES.map(n=>`<div class="m ink">${mark(n,'ph',11)}${cell(n,f)}</div>`).join('')}</div>`).join(''));
- const pref=['ubuntu','kernel','docker','tailscale','llama-swap','llama.cpp','llama.cpp toolbox','halogen','gufo','loom','stable-diffusion.cpp'];
+ const pref=['ubuntu','kernel','docker','tailscale','llama-swap','llama.cpp','llama.cpp toolbox','halogen','gufo','loom','strix-halo-engine','stable-diffusion.cpp'];
  const vs=BOXES.map(n=>PB(n).versions||{}),keys=[...new Set(vs.flatMap(v=>Object.keys(v)))].sort((a,b)=>{const i=pref.indexOf(a),j=pref.indexOf(b);return (i<0?99:i)-(j<0?99:j)||a.localeCompare(b)});
  put('versions',`<div class="tr th cap"><span>Component</span>${BOXES.map(n=>`<span>${mark(n,'ph',11)}${n}</span>`).join('')}</div>`+(keys.length?keys.map(k=>{const a=vs[0][k],b=vs[1][k],d=a&&b&&a!==b;
   return `<div class="tr"><div>${esc(k)}</div>${[a,b].map((v,i)=>`<div class="m ${d?'diff':'ink'}" title="${esc(v||'')}">${mark(BOXES[i],'ph',11)}${esc(v||'—')}</div>`).join('')}</div>`}).join(''):'<div class="tr"><div>Prometheus not answering</div><div></div><div></div></div>'))}

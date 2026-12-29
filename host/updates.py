@@ -374,6 +374,13 @@ def versions(out):
             ref, _, digest = env[k].partition("@")
             tag = ref.rsplit(":", 1)[1] if ":" in ref.rsplit("/", 1)[-1] else ""
             v[name] = tag or (digest[7:19] if digest else "") or ref     # as a label would read: no digest beside a tag
+    # DeepSeek's two-box engine has no version numbers: the commit its image was built from (make strix
+    # labels it), and no row on a box that hasn't built it.
+    if env.get("STRIX_IMAGE"):
+        rc, t, _ = sh("docker", "image", "inspect", "-f",
+                      '{{index .Config.Labels "org.opencontainers.image.revision"}}', env["STRIX_IMAGE"])
+        if rc == 0 and t.strip() not in ("", "<no value>"):
+            v["strix-halo-engine"] = t.strip()[:10]
     for comp, ver in v.items():
         if ver:
             out.add("bstar_version_info", 1, {"component": comp, "version": ver}, "Versions of the main pieces on this box")
