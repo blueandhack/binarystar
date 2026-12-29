@@ -32,6 +32,8 @@ To switch it on, use the Cluster row of either box on the hub: click **Turn on**
 
 **Turn off** on either row puts both boxes back on their models in a few seconds. Each model then loads at its first request, as after a restart: Everyday's first chat waited 26 s in the test on 2026-12-18. It also ends the other cluster models when they were started by hand. A reboot ends cluster mode too: each box starts its own models again.
 
+The row says *engine test running, not on :8081* when the engine runs in a container that `cluster/` didn't start, such as a benchmark. That is not cluster mode, so port 8081 doesn't answer, and the row has no button until the test ends.
+
 Without the hub, the same by hand:
 
 1. On pollux, run `./cluster/rpc-worker.sh deepseek`. Its half waits for castor.
