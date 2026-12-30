@@ -158,8 +158,8 @@ def models(out):
 
 def llama_metrics(out, url, model):
     """Re-export llama-server's own counters (tokens, requests) with a model label.
-    Loom's token counters are re-exported under the llama.cpp names, so the token-rate panels
-    show its models too. Loom gives no generation time, so the writing-speed panel does not."""
+    Loom's and StrixFold's token counters are re-exported under the llama.cpp names, so the token-rate
+    panels show their models too. Neither gives a generation time, so the writing-speed panel does not."""
     try:
         text = fetch(url)
     except Exception:
@@ -182,8 +182,12 @@ def llama_metrics(out, url, model):
 
 LLAMA_LINE = re.compile(r"^llamacpp:([a-zA-Z_][a-zA-Z0-9_]*)(?:\{(.*)\})?\s+(\S+)$")
 # loom_serve_model_output_tokens_total{model="...",kind="text",incarnation="1"} 135
-LOOM_LINE = re.compile(r"^loom_serve_model_(input_tokens_total|output_tokens_total)\{[^}]*\}\s+(\S+)$")
-LOOM_NAMES = {"input_tokens_total": "prompt_tokens_total", "output_tokens_total": "tokens_predicted_total"}
+# Loom, and StrixFold (tensorfold: DeepSeek in cluster mode)
+LOOM_LINE = re.compile(r"^(?:loom_serve_model_|tensorfold:)(input_tokens_total|output_tokens_total|prompt_tokens_total"
+                       r"|generation_tokens_total|requests_running|requests_waiting)(?:\{[^}]*\})?\s+(\S+)$")
+LOOM_NAMES = {"input_tokens_total": "prompt_tokens_total", "output_tokens_total": "tokens_predicted_total",
+              "prompt_tokens_total": "prompt_tokens_total", "generation_tokens_total": "tokens_predicted_total",
+              "requests_running": "requests_processing", "requests_waiting": "requests_deferred"}
 LABEL = re.compile(r'([a-zA-Z_][a-zA-Z0-9_]*)="((?:[^"\\]|\\.)*)"')
 
 
