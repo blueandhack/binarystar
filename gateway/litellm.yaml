@@ -43,12 +43,14 @@ model_list:
     litellm_params: { model: openai/qwen4-35b-pi-uncensored-pollux, api_base: "http://pollux:8080/v1", api_key: none }
   - model_name: qwen3.8-flash-next-uncensored
     litellm_params: { model: openai/qwen3.8-flash-next-uncensored, api_base: "http://pollux:8080/v1", api_key: none }
+  # Not retried here: in cluster mode they are off, Open WebUI tries the embedding three times itself, and with
+  # both retrying each chat message waited half a minute (memories are looked up before the model is asked).
   - model_name: qwen3-embedding-0.6b
-    litellm_params: { model: openai/qwen3-embedding-0.6b, api_base: "http://pollux:8080/v1", api_key: none }
+    litellm_params: { model: openai/qwen3-embedding-0.6b, api_base: "http://pollux:8080/v1", api_key: none, num_retries: 0, max_retries: 0 }
     model_info: { mode: embedding }
   # llama.cpp's /rerank speaks the same format as vLLM's, so LiteLLM's hosted_vllm passes it through.
   - model_name: qwen3-reranker-0.6b
-    litellm_params: { model: hosted_vllm/qwen3-reranker-0.6b, api_base: "http://pollux:8080", api_key: none }
+    litellm_params: { model: hosted_vllm/qwen3-reranker-0.6b, api_base: "http://pollux:8080", api_key: none, num_retries: 0, max_retries: 0 }
     model_info: { mode: rerank }
   - model_name: qwen3.5-4b
     litellm_params: { model: openai/qwen3.5-4b, api_base: "http://pollux:8080/v1", api_key: none }
