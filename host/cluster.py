@@ -255,7 +255,7 @@ def start():
     status(want="deepseek", state="starting", since=begun, model="deepseek", error=None, again=None,
            engine=env("STRIXFOLD_IMAGE" if fold else "STRIX_IMAGE").rpartition(":")[2],
            engine_name="StrixFold" if fold else "strix-halo-engine", ready_min=1 if fold else 10,
-           tps=73 if fold else 53)
+           tps=78 if fold else 53)
     script = "serve.sh" if NODE == "castor" else "rpc-worker.sh"
     r = run(str(REPO / "cluster" / script), "deepseek")
     if r.returncode:

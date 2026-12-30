@@ -41,7 +41,7 @@ BOXES = {"castor": f"http://{os.environ.get('CASTOR_LINK_IP', 'castor')}:8080",
          "pollux": "http://127.0.0.1:8080"}
 EXTRA = [{"id": "cluster", "box": "cluster", "name": "No refusals: DeepSeek V4.1 Flash on both boxes",
           "description": "Answers only while cluster mode is on (the hub's Cluster row), when the other models are offline. "
-                         "~73 tok/s on code, up to four chats at once. The same name serves Qwen3.5 397B or MiniMax REAP 139B when they are started by hand."}]
+                         "~78 tok/s on code, up to four chats at once. The same name serves Qwen3.5 397B or MiniMax REAP 139B when they are started by hand."}]
 HIDDEN = {"qwen3-embedding-0.6b", "qwen3-reranker-0.6b", "qwen3.5-4b"}
 # The chat menu is short and sorted by task (README, "Choosing a model"): six models whose names say when to
 # pick them (llm/config: "Everyday: ...", "Think harder: ...") and the blind comparison. The rest are chat
