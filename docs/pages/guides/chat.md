@@ -48,6 +48,12 @@ Every palette is checked for typical and colour-blind eyes by `gateway/open-webu
 python3 gateway/open-webui/check_palettes.py
 ```
 
+## How long DeepSeek thinks
+
+With the [cluster mode](../start/cluster.md) model chosen, a **Thinking** button stands beside its name in the message box (`gateway/open-webui/brand/thinking.js`, since 2026-12-30). It has six levels: Off, Low, Medium, High, Extra high and Max. Off, the default, answers right away. High is the level DeepSeek's own template uses when none is given. The levels are hints, not limits: on an easy question they all think about as long.
+
+The choice counts from the next message, in every chat with that model, and each browser keeps its own. It goes with the message as `reasoning_effort`, in place of **Reasoning Effort** under the message box's **Model controls** and in Settings, so for this model those two do nothing. Other models have no button. To give one a button, check which levels its engine takes, then add it to `MODELS` in that file.
+
 ## Web search in the chat page
 
 Turn on **Web Search** in the chat box's **+** menu. Models with tool calling then decide for themselves when to search and which pages to read, and cite them. The searches go through SearXNG, a self-hosted search engine in the `searxng` container.

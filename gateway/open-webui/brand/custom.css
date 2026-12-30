@@ -233,6 +233,21 @@ html:has([aria-label=Status][aria-expanded=true]) [data-dropdown]>.app-dropdown-
 :is(#bstar-image-size,#bstar-image-pose,#bstar-image-refs,#bstar-video-size){
  width:auto!important;margin-inline-start:15px;padding-inline-start:8px!important;border-inline-start:1px solid var(--bstar-hair);border-radius:0!important}
 
+/* How long the model thinks (thinking.js): a button beside the model's name, for a model with levels, and
+   its menu, each level with what it is for. On a phone the menu is a sheet, as the others are. */
+.bstar-thinking{flex:none;align-self:center;padding:4px 6px;font-size:.8125rem;line-height:1.25rem;white-space:nowrap;color:var(--bstar-ink);cursor:pointer}
+.bstar-thinking:is(:hover,[aria-expanded=true]){background:var(--bstar-paper2)}
+.bstar-thinking-menu{position:fixed;z-index:9999}
+.bstar-thinking-menu .app-dropdown-menu{width:18.5rem;max-width:calc(100vw - 16px);padding:2px}
+.bstar-thinking-menu [role=menuitemradio]{display:grid;grid-template-columns:14px 5.25rem 1fr;gap:8px;align-items:baseline;width:100%;
+ padding:5px 8px;text-align:start;font-size:.8125rem;line-height:1.25rem;color:var(--bstar-ink);cursor:pointer}
+.bstar-thinking-menu [role=menuitemradio]::before{content:"";align-self:center;width:8px;height:8px;border:1px solid var(--bstar-mute)}
+.bstar-thinking-menu [aria-checked=true]::before{background:var(--bstar-ink);border-color:var(--bstar-ink)}
+.bstar-thinking-menu [role=menuitemradio]>:last-child{color:var(--bstar-mute);font-size:.75rem}
+.bstar-thinking-menu [role=menuitemradio]:is(:hover,:focus-visible){background:var(--bstar-paper2)}
+@media (pointer:coarse) and (max-width:767px){.bstar-thinking-menu [role=menuitemradio]{min-height:52px;padding-inline:16px;align-items:center;
+ font-size:16px;grid-template-columns:14px 6.5rem 1fr}.bstar-thinking-menu [role=menuitemradio]>:last-child{font-size:14px}}
+
 /* A picture's or video's progress under its status line (progress.js): a 2px ink bar on a hairline,
    and the numbers in mono. With no percent yet, a short piece of the bar runs along it. */
 .bstar-progress{max-width:360px;margin:4px 0 6px}
