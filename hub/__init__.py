@@ -19,7 +19,7 @@ Its modules, each importing only from those listed before it:
 
     base        this box and the other, SNAP (what the collectors last read), JSON files, to_peer()
     signin      the password, sessions, and which names and addresses may ask
-    live        llama-swap's open requests and the tokens each model is writing this second
+    live        the open requests and the tokens each model is writing this second, cluster mode's too
     models      the Load and Unload buttons
     vpn         the chat tools' VPN, and the private exit with its tools for the chat page
     assistant   pollux's Assistant: counts and states per account, and its page's buttons

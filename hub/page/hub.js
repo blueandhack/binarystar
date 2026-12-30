@@ -338,7 +338,7 @@ function busy(n){const p=PB(n);return (p.inflight||0)>0||(p.gen_tps||0)>.5}
 // requests llama-swap is passing to a model, from its event stream. A tool shares its tunnel's
 // network, so a tunnel's bytes are its tool's. Open WebUI and apps both reach LiteLLM; while both
 // are busy at once, apps light only when LiteLLM moves clearly more than Open WebUI does. Cluster
-// mode bypasses llama-swap, so its line follows Prometheus. A hub too old to send these falls back
+// mode bypasses llama-swap: its line follows its own open requests, or Prometheus where it has no live count. A hub too old to send these falls back
 // to Prometheus' requests and tokens for the model lines.
 const QUIET={'vpn-search':8e3,'vpn-read':8e3,'vpn-code':8e3,'tunnel-1':8e3,'tunnel-2':8e3,'tunnel-3':8e3,'tunnel-4':8e3,'tunnel-private':8e3,resolver:200},HAL=['Halogen','Gufo','ComfyUI'];   // the engines halogen-ctl starts
 // Requests that skip LiteLLM: Open WebUI's pictures (/v1/images/...), its music and the videos
@@ -348,11 +348,11 @@ const TR=(box,c)=>{const v=((B(box).traffic||{})[c])||0;return v>(QUIET[c]??3e3)
 const LIVE=n=>B(n).inflight;
 // Writing speed now, from the box's live token counts (live.py, collect_live: each busy model's slots,
 // read every second). Prometheus' average, a minute long and late, only where there is no count:
-// cluster mode, which bypasses llama-swap, a request whose model has no slots yet (or never: images
+// cluster mode on an engine that doesn't count (cluster_live says StrixFold does), a request whose model has no slots yet (or never: images
 // and video), or a hub too old to send one.
 const OPEN=n=>LIVE(n)?LIVE(n).filter(q=>!q.done):null;
 function nowTps(n){const b=B(n),lv=b.live,o=OPEN(n);
- if(!lv||!o||(n==='castor'&&b.cluster))return PB(n).gen_tps||0;
+ if(!lv||!o||(n==='castor'&&b.cluster&&!b.cluster_live))return PB(n).gen_tps||0;
  if(!o.length)return 0;
  const ms=Object.values(lv).filter(m=>m.tps!=null);
  return ms.length?ms.reduce((a,m)=>a+m.tps,0):o.some(q=>!lv[q.model])?PB(n).gen_tps||0:0}
@@ -364,11 +364,14 @@ const writtenBox=n=>{const lv=B(n).live;return lv?Object.values(lv).reduce((a,m)
 // say how long the prompt is, so no share of it).
 const readBox=n=>{const ms=Object.values(B(n).live||{}).filter(m=>m.reading);
  return ms.length?{read:ms.reduce((a,m)=>a+(m.read||0),0),tps:ms.some(m=>m.read_tps!=null)?ms.reduce((a,m)=>a+(m.read_tps||0),0):null}:null};
+// Cluster mode's own requests, on the box that answers them, and the speed of its last reply.
+const clOpen=n=>(LIVE(n)||[]).filter(q=>q.model==='cluster');
+const lastTps=(n,id)=>id==='cluster'?B(n).cluster_last:(PB(n).speed||{})[id];
 const writing=n=>{const l=LIVE(n),b=B(n);return l?l.some(q=>(b.loaded||[]).includes(q.model)):busy(n)};
 function flows(){const f={},cl=!!B('castor').cluster,o=TR('pollux','open-webui'),mx=a=>Math.max(0,...a);
  const viaGw=n=>{const l=LIVE(n);return l?l.filter(q=>!DIRECT.test(q.path||'')):null};
  const srv=n=>{const l=viaGw(n);return (l?l.length:busy(n))?Math.max(((B(n).traffic||{}).llm)||0,1):0};
- f.pollux=srv('pollux');f.castor=cl?0:srv('castor');f.cluster=cl&&busy('castor')?1:0;f.models=mx([f.pollux,f.castor,f.cluster]);
+ f.pollux=srv('pollux');f.castor=cl?0:srv('castor');f.cluster=cl&&(B('castor').cluster_live?clOpen('castor').length:busy('castor'))?1:0;f.models=mx([f.pollux,f.castor,f.cluster]);
  f.direct=(LIVE('pollux')||[]).some(q=>DIRECT.test(q.path||''))?Math.max(o,TR('pollux','videos'),1):0;
  // LiteLLM's own bytes, less its Postgres writes (usage logs, after each request), which have their own
  // line; a model's open request is open through LiteLLM too, even while it moves no bytes (a long prompt)
@@ -415,11 +418,12 @@ function drawDiagram(){
  for(const [id,,,,by] of E){const el=$('e-'+id),v=by?fl[by]||0:0;if(!el)continue;el.classList.toggle('on',v>0);
   const d=v>=2e5?'.35s':v>=2e4?'.55s':'.9s';if(v>0&&el.style.animationDuration!==d)el.style.animationDuration=d}
  for(const box of BOXES){const b=B(box),p=PB(box),sw=pos(N.find(n=>n.swap===box)),x=sw.x+14,y=sw.y;
-  const st=b.down?['bad','No answer']:!b.llm?(ETEST(box)?['idle','Engine test']:b.cluster||STRIX(box)?['idle','Lent to cluster']:['bad','Down']):writing(box)?(Object.values(b.live||{}).some(m=>m.reading&&!m.written)&&!Object.values(b.live||{}).some(m=>m.written)?['gen','Reading']:['gen','Writing']):(b.starting||[]).length?['ld','Loading']:['idle','Idle'];
+  const rd0=readBox(box),onlyRd=rd0&&!writtenBox(box);
+  const st=b.down?['bad','No answer']:!b.llm&&clOpen(box).length?['gen',onlyRd?'Reading':'Writing']:!b.llm?(ETEST(box)?['idle','Engine test']:b.cluster||STRIX(box)?['idle','Lent to cluster']:['bad','Down']):writing(box)?(Object.values(b.live||{}).some(m=>m.reading&&!m.written)&&!Object.values(b.live||{}).some(m=>m.written)?['gen','Reading']:['gen','Writing']):(b.starting||[]).length?['ld','Loading']:['idle','Idle'];
   const engines=[...new Set((b.loaded||[]).concat(b.starting||[]).map(m=>(b.engines||{})[m]).filter(Boolean))];
   put('dsw-'+box,`<line class="hair" x1="${sw.x}" y1="${y+54}" x2="${sw.x+sw.w}" y2="${y+54}"/>
    <text class="d1 ${st[0]}" x="${x}" y="${y+78}">${st[1]}</text>
-   <text class="d2" x="${x}" y="${y+100}">${st[1]==='Reading'&&readBox(box)?(r=>`${fmtN(r.read)} read`+(r.tps!=null?` · ${tps(r.tps)}/s`:''))(readBox(box)):tps(nowTps(box))+' tok/s out'}</text>
+   <text class="d2" x="${x}" y="${y+100}">${st[1]==='Reading'&&rd0?(r=>r.read?`${fmtN(r.read)} read`+(r.tps!=null?` · ${tps(r.tps)}/s`:''):r.tps!=null?tps(r.tps)+' tok/s in':'its prompt')(rd0):tps(nowTps(box))+' tok/s out'}</text>
    <text class="d2" x="${x}" y="${y+118}">${LIVE(box)?LIVE(box).filter(q=>!q.done).length:p.inflight||0} running · ${p.queued||0} queued</text>
    <text class="d2" id="dse-${box}" x="${x}" y="${y+138}" style="fill:var(--mute)">${esc(engines.join(' · ')||(STRIX(box)?STRIXN(box):'no engine running'))}</text>`);
   // as many engines as fit inside the box, then how many more
@@ -438,9 +442,9 @@ function drawDiagram(){
    :`<text class="meng" x="${X+16}" y="${Y+60}">${esc(box)} is not answering: ${esc((b.error||'').slice(0,70))}</text>`;
   else if(!rows.length)h+=two?`<text class="meng" x="${X+16}" y="${Y+60}">Nothing loaded. The first request for a model</text><text class="meng" x="${X+16}" y="${Y+78}">loads it (5–60 s).</text>`
    :`<text class="meng" x="${X+16}" y="${Y+60}">Nothing loaded. The first request for a model loads it (5–60 s).</text>`;
-  shown.forEach((r,i)=>{const yy=Y+58+i*rh,spd=p.speed&&p.speed[r.id],kv=p.kv&&p.kv[r.id],wr=(p.busy&&p.busy[r.id])||(LIVE(box)||[]).some(q=>q.model===r.id),
-    gm=r.gb??mem.g[r.id],eng=r.eng||(b.engines||{})[r.id]||'',lv=liveOf(box,r.id),rd=lv&&lv.reading&&!lv.written,sp=r.ld?'loading…':lv&&lv.tps!=null&&lv.written?tps(lv.tps)+' tok/s':rd?(lv.read_tps!=null&&lv.read?tps(lv.read_tps)+' tok/s in':'reading…'):spd?tps(spd)+' tok/s':'',gt=gm!=null?gib(gm):'',wt=lv&&lv.written?fmtN(lv.written)+' tokens':rd&&lv.read?fmtN(lv.read)+' read':'',ch=rd&&lv.cached?fmtN(lv.cached)+' cached':'';
-   h+=`<g><title>${esc([r.id,eng,gm!=null?gib(gm)+' of GPU memory':'',rd?`reading its prompt: ${fmtN(lv.read||0)} tokens read`+(lv.cached?`, ${fmtN(lv.cached)} from the prompt cache`:''):wr?'writing'+(lv&&lv.written?`: ${lv.written} tokens so far`:''):'',kv?`KV cache ${Math.round(kv*100)}% full`:''].filter(Boolean).join(' · '))}</title>
+  shown.forEach((r,i)=>{const yy=Y+58+i*rh,spd=lastTps(box,r.id),kv=p.kv&&p.kv[r.id],wr=(p.busy&&p.busy[r.id])||(LIVE(box)||[]).some(q=>q.model===r.id),
+    gm=r.gb??mem.g[r.id],eng=r.eng||(b.engines||{})[r.id]||'',lv=liveOf(box,r.id),rd=lv&&lv.reading&&!lv.written,sp=r.ld?'loading…':lv&&lv.tps!=null&&lv.written?tps(lv.tps)+' tok/s':rd?(lv.read_tps!=null&&(lv.read||r.id==='cluster')?tps(lv.read_tps)+' tok/s in':'reading…'):spd?tps(spd)+' tok/s':'',gt=gm!=null?gib(gm):'',wt=lv&&lv.written?fmtN(lv.written)+' tokens':rd&&lv.read?fmtN(lv.read)+' read':'',ch=rd&&lv.cached?fmtN(lv.cached)+' cached':'';
+   h+=`<g><title>${esc([r.id,eng,gm!=null?gib(gm)+' of GPU memory':'',rd?'reading its prompt'+(lv.read?`: ${fmtN(lv.read)} tokens read`:'')+(lv.cached?`, ${fmtN(lv.cached)} from the prompt cache`:''):wr?'writing'+(lv&&lv.written?`: ${lv.written} tokens so far`:''):'',kv?`KV cache ${Math.round(kv*100)}% full`:''].filter(Boolean).join(' · '))}</title>
    <rect class="mk ${box}" x="${X+16}" y="${yy-8}" width="7" height="7" ${r.ld?'opacity=".35"':''}${r.other?' style="fill:var(--faint)"':''}/><text class="mid${r.other?' oth':''}" x="${X+32}" y="${yy}">${esc(r.t||r.id)}</text>`+
    (two?`<text class="mspd${wr?' wr':''}" x="${R}" y="${yy}" text-anchor="end">${sp}</text>
    <text class="meng" x="${X+32}" y="${yy+16}">${esc(eng)}${wt?` · <tspan class="mwt">${wt}</tspan>`:''}${ch?` · ${ch}`:''}</text><text class="mgb" x="${R}" y="${yy+16}" text-anchor="end">${gt}</text></g>`
@@ -650,7 +654,7 @@ function drawModels(){const every=allModels(),bench=PM().bench||{};
  setText('mmeta',`${every.length} models · ${every.filter(m=>m.on).length} in memory · click one for how to call it, under it`);
  put('ktabs',KINDS.filter(([k])=>k==='all'||n(k)).map(([k,l])=>`<button role="tab" aria-selected="${k===KIND}" data-kind="${k}">${l}<i>${n(k)}</i></button>`).join(''));
  const head=`<div class="tr th cap"><span></span><span>Model</span><span>API id</span><span>Box</span><span class="r">Context</span><span class="r">tok/s</span><span>State</span><span></span></div>`;
- const rows=ms.map(m=>{const p=PB(m.box),lt=liveOf(m.box,m.id),live=lt&&lt.tps!=null&&lt.written?lt.tps:m.on&&p.speed&&p.speed[m.id],bn=bench[m.id]&&bench[m.id].generation,c=CONTROL.includes(m.id);
+ const rows=ms.map(m=>{const p=PB(m.box),lt=liveOf(m.box,m.id),live=lt&&lt.tps!=null&&lt.written?lt.tps:m.on&&lastTps(m.box,m.id),bn=bench[m.id]&&bench[m.id].generation,c=CONTROL.includes(m.id);
   const spd=live?`<span class="ink" title="${lt&&lt.tps!=null&&lt.written?'writing now':'last request'}">${tps(live)}</span>`:bn?`<span class="mute" title="make bench">${tps(bn)}</span>`:'<span class="faint">—</span>';
   const caps=[m.tools?'tools':'',m.vision?'sees images':''].filter(Boolean).join(' · ');
   const st=m.gone?'<span class="state bad">unreachable</span>':m.on?'<span class="state on">in memory</span>':m.ld?'<span class="state on">loading…</span>':m.id==='cluster'?'<span class="state">cluster only</span>':'<span class="state">on disk</span>';

@@ -1,5 +1,5 @@
-"""What the models are doing this second: llama-swap's open requests, and the tokens each working slot
-has written and read, for the page, the Models page and Prometheus (/metrics).
+"""What the models are doing this second: the open requests (llama-swap's and cluster mode's), and the
+tokens each working slot has written and read, for the page, the Models page and Prometheus (/metrics).
 """
 import json
 import re
@@ -134,10 +134,71 @@ def collect_live():
         time.sleep(max(0.2, 1 - (time.time() - t0)))
 
 
+# Cluster mode bypasses llama-swap: castor's half answers on :8081. StrixFold counts for itself, in /metrics
+# (tensorfold:..., each reply's tokens as it writes them) and /health ("live": its speeds over the last 2 s).
+# The other cluster engines don't, so for them ok stays False and the page falls back to Prometheus.
+CLUSTER_URL = "http://127.0.0.1:8081"
+CLUSTER_LIVE = {"ok": False, "open": 0, "since": 0.0, "last": None, "tok": None}
+CLUSTER_SEEN = {}   # the engine's totals at the last look
+
+
+def read_cluster():
+    """One look at StrixFold's counts, into CLUSTER_LIVE: ok (it counts), open (requests answered or
+    waiting, since when), last (tok/s of the last finished reply) and tok, as a model's LIVE_TOK."""
+    with urllib.request.urlopen(CLUSTER_URL + "/metrics", timeout=2) as r:
+        text = r.read().decode("utf-8", "replace")
+    m = {k: float(v) for k, v in re.findall(r"^tensorfold:(\w+) ([\d.eE+-]+)$", text, re.M)}
+    if "generation_tokens_running" not in m:
+        raise ValueError("no StrixFold counts")
+    running, waiting = int(m["requests_running"]), int(m["requests_waiting"])
+    written = int(m["generation_tokens_running"])
+    now = {"out": m["generation_tokens_total"] + written, "in": m["prompt_tokens_total"],
+           "done": m["generation_tokens_total"], "secs": m.get("request_decode_seconds_sum", 0)}
+    was = dict(CLUSTER_SEEN)
+    CLUSTER_SEEN.clear()
+    CLUSTER_SEEN.update(now)
+    last = CLUSTER_LIVE["last"]
+    if was and now["done"] >= was["done"]:          # less: the engine restarted
+        tot = LIVE_TOTAL.setdefault("cluster", [0, 0])
+        tot[0] += max(0, int(now["out"] - was["out"]))
+        tot[1] += max(0, int(now["in"] - was["in"]))
+        if now["secs"] - was["secs"] > 0.2:         # a reply of a few tokens says nothing of the speed
+            last = round((now["done"] - was["done"]) / (now["secs"] - was["secs"]), 1)
+    tok = None
+    if running:
+        live = get_json(CLUSTER_URL + "/health", 2).get("live") or {}
+        read_tps = live.get("prefill_tokens_per_second")
+        reading = 0 if written else running         # it says how many are open, not which are still reading
+        tok = {"tps": live.get("decode_tokens_per_second"), "written": written, "reading": reading, "read": 0,
+               "cached": 0, "read_tps": read_tps if reading and read_tps else None, "slots": running}
+    n = running + waiting
+    CLUSTER_LIVE.update(ok=True, open=n, since=(CLUSTER_LIVE["since"] or time.time()) if n else 0.0, last=last, tok=tok)
+
+
+def collect_cluster():
+    while True:
+        t0 = time.time()
+        try:
+            if not (SNAP["local"] or {}).get("cluster"):
+                raise ValueError("cluster mode is off")
+            read_cluster()
+        except Exception:
+            CLUSTER_SEEN.clear()
+            CLUSTER_LIVE.update(ok=False, open=0, since=0.0, last=None, tok=None)
+        time.sleep(max(0.2, (1 if CLUSTER_LIVE["ok"] else 3) - (time.time() - t0)))
+
+
+def live_tokens():
+    """{model: its live counts}, cluster mode's with them."""
+    return {**LIVE_TOK, **({"cluster": CLUSTER_LIVE["tok"]} if CLUSTER_LIVE["tok"] else {})}
+
+
 def open_requests():
-    """llama-swap's open requests now (and those finished in the last LINGER seconds)."""
+    """The open requests now: llama-swap's (and those finished in the last LINGER seconds) and cluster mode's."""
     now = time.time()
-    return [{"model": q["model"], "path": q["path"], "age": int(now - q["t"]), "done": "end" in q}
+    cluster = [{"model": "cluster", "path": "/v1/chat/completions", "age": int(now - CLUSTER_LIVE["since"]), "done": False}
+               ] * CLUSTER_LIVE["open"]
+    return cluster + [{"model": q["model"], "path": q["path"], "age": int(now - q["t"]), "done": "end" in q}
             for q in list(INFLIGHT.values()) if now - q["t"] < 3600 and now - q.get("end", now) <= LINGER]
 
 
@@ -146,17 +207,17 @@ def live_metrics():
     prompt tokens read as the engines count them, so Grafana's rate of them is the speed of the last
     seconds, not the minute-late average of the totals llama.cpp adds to only when a reply ends."""
     q = lambda v: str(v).replace("\\", "\\\\").replace('"', '\\"')
-    out = ["# HELP bstar_live_tokens_written_total Tokens written, counted by the engine as it writes (hub, /slots).",
+    out = ["# HELP bstar_live_tokens_written_total Tokens written, counted by the engine as it writes (hub).",
            "# TYPE bstar_live_tokens_written_total counter"]
     out += [f'bstar_live_tokens_written_total{{model="{q(m)}"}} {t[0]}' for m, t in sorted(LIVE_TOTAL.items())]
-    out += ["# HELP bstar_live_prompt_tokens_read_total Prompt tokens read, counted by the engine as it reads (hub, /slots).",
+    out += ["# HELP bstar_live_prompt_tokens_read_total Prompt tokens read, counted by the engine as it reads (hub).",
             "# TYPE bstar_live_prompt_tokens_read_total counter"]
     out += [f'bstar_live_prompt_tokens_read_total{{model="{q(m)}"}} {t[1]}' for m, t in sorted(LIVE_TOTAL.items())]
     open_ = {}
     for r in open_requests():
         if not r["done"]:
             open_[r["model"]] = open_.get(r["model"], 0) + 1
-    out += ["# HELP bstar_live_requests_open Requests llama-swap is passing to the model now.",
+    out += ["# HELP bstar_live_requests_open Requests the model is answering now.",
             "# TYPE bstar_live_requests_open gauge"]
     out += [f'bstar_live_requests_open{{model="{q(m)}"}} {open_.get(m, 0)}' for m in sorted(set(open_) | set(LIVE_TOTAL))]
     return "\n".join(out) + "\n"

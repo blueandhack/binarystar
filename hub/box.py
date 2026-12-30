@@ -9,7 +9,7 @@ import struct
 import time
 
 from .base import BOX, NAS_HOST, OTHER, PEER_IP, PEER_URL, PORTS, SNAP, TEXTFILE, get_json, tcp
-from .live import LIVE_TOK, open_requests
+from .live import CLUSTER_LIVE, live_tokens, open_requests
 from .models import PENDING
 from .vpn import vpn
 from .assistant import assistant_page, gmail, memory, reminders
@@ -208,7 +208,8 @@ def live_status():
 
 def local_now():
     """The last snapshot of this box, with what changes by the second read now: open requests, live tokens."""
-    return {**(SNAP["local"] or local()), "inflight": open_requests(), "live": dict(LIVE_TOK), "live_t": time.time()}
+    return {**(SNAP["local"] or local()), "inflight": open_requests(), "live": live_tokens(),
+            "cluster_live": CLUSTER_LIVE["ok"], "cluster_last": CLUSTER_LIVE["last"], "live_t": time.time()}
 
 
 def engine(cmd):

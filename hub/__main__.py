@@ -5,7 +5,7 @@ import threading
 from . import server
 from .base import BOX, PEER, PEER_URL, PORT, PORTS
 from .signin import PASSWORD_HASH, hub_key, set_password
-from .live import collect_inflight, collect_live
+from .live import collect_cluster, collect_inflight, collect_live
 from .prom import PROM, collect_prom
 from .cost import collect_cost
 from .box import collect_chat_https, collect_local, collect_peer
@@ -19,6 +19,8 @@ if not PASSWORD_HASH:
 threading.Thread(target=collect_local, daemon=True).start()
 threading.Thread(target=collect_inflight, daemon=True).start()
 threading.Thread(target=collect_live, daemon=True).start()
+if 8081 in PORTS.get(BOX, []):
+    threading.Thread(target=collect_cluster, daemon=True).start()
 if 3000 in PORTS.get(BOX, []):
     threading.Thread(target=collect_chat_https, daemon=True).start()
 if PEER_URL:

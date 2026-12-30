@@ -274,6 +274,36 @@ class Readings(Scratch):
         self.assertIn('bstar_live_requests_open{model="say \\"hi\\""} 0', text)
         self.assertTrue(text.endswith("\n"))
 
+    def test_cluster_live(self):
+        text = ("# HELP x\ntensorfold:requests_running {}\ntensorfold:requests_waiting {}\ntensorfold:generation_tokens_running {}\n"
+                "tensorfold:prompt_tokens_total {}\ntensorfold:generation_tokens_total {}\n"
+                'tensorfold:request_decode_seconds_bucket{{le="1"}} 9\ntensorfold:request_decode_seconds_sum {}\n').format
+        said, live, total = {"m": ""}, {"decode_tokens_per_second": 77.5, "prefill_tokens_per_second": 1800.0}, {}
+        opener = types.SimpleNamespace(request=types.SimpleNamespace(urlopen=lambda url, timeout: io.BytesIO(said["m"].encode())),
+                                       parse=urllib.parse)
+        state = {"ok": False, "open": 0, "since": 0.0, "last": None, "tok": None}
+
+        def look(*counts):
+            said["m"] = text(*counts)
+            find("read_cluster")()
+            return state["tok"]
+        with patch(CLUSTER_LIVE=state, CLUSTER_SEEN={}, LIVE_TOTAL=total, LIVE_TOK={}, INFLIGHT={}, urllib=opener,
+                   get_json=lambda url, timeout: {"live": live}):
+            self.assertIsNone(look(0, 0, 0, 100, 1000, 20))
+            self.assertEqual((state["ok"], find("open_requests")(), find("live_tokens")()), (True, [], {}))
+            tok = look(1, 2, 0, 100, 1000, 20)                      # one reading its prompt, two waiting
+            self.assertEqual((tok["reading"], tok["read_tps"], tok["written"]), (1, 1800.0, 0))
+            self.assertEqual([q["model"] for q in find("open_requests")()], ["cluster"] * 3)
+            tok = look(1, 0, 50, 100, 1000, 20)
+            self.assertEqual((tok["tps"], tok["written"], tok["reading"]), (77.5, 50, 0))
+            self.assertEqual(find("live_tokens")()["cluster"], tok)
+            self.assertIsNone(look(0, 0, 0, 400, 1150, 22))         # 150 tokens in 2 s
+            self.assertEqual((state["last"], total["cluster"]), (75.0, [150, 300]))
+            look(0, 0, 0, 0, 0, 0)                                  # the engine restarted
+            self.assertEqual((state["last"], total["cluster"]), (75.0, [150, 300]))
+            said["m"] = "llamacpp:requests_processing 1\n"
+            self.assertRaises(ValueError, find("read_cluster"))
+
     def test_check_view(self):
         view = find("check_view")
         self.assertIsNone(view("nope"))
