@@ -248,6 +248,8 @@ class Watch(ClusterTest):
         with (self.repo / ".env").open("a") as f:
             f.write("CLUSTER_ENGINE=strixfold\nSTRIXFOLD_IMAGE=binarystar/strixfold:f00\n")
         self.w.ready_after = 40
+        self.linked = True
+        self.set(connected=lambda: self.linked)
         self.switch("deepseek")
         st = self.apply()
         self.assertEqual((st["state"], st["engine"], st["engine_name"], st["ready_min"]), ("on", "f00", "StrixFold", 1))
@@ -270,6 +272,10 @@ class Watch(ClusterTest):
         self.w.now += 60
         self.assertEqual(self.watch()["state"], "on")
         self.assertEqual((self.w.ran, u.want()), (["serve.sh"], "deepseek"))
+
+    def test_the_other_half_is_gone_while_idle(self):
+        self.linked = False                               # castor's still answers /health
+        self.assertEqual(self.watch()["state"], "starting")
 
     def test_one_slow_answer_is_no_restart(self):
         self.w.started = self.w.now - 36                  # answers again within the 5 s it waits
@@ -344,6 +350,11 @@ class Link(unittest.TestCase):
                                 ([line("02", 41234, "10.77.20.1", 29620)], False)]:  # still trying
                 tcp.write_text(head + "".join(lines))
                 self.assertEqual(u.connected(), want, lines)
+            with mock.patch.object(u, "NODE", "castor"):
+                for lines, want in [([line("01", 29620, "10.77.20.2")], True),
+                                    ([line("08", 29620, "10.77.20.2")], False)]:         # pollux's half closed it
+                    tcp.write_text(head + "".join(lines))
+                    self.assertEqual(u.connected(), want, lines)
 
 
 class Scripts(unittest.TestCase):
@@ -411,10 +422,16 @@ class Scripts(unittest.TestCase):
         (self.dir / "serve-rank1.sh").write_text(
             f'mkdir -p {run}; echo x >> {self.dir}/starts\n( echo \'{{"loaded_s": 1}}\'; sleep ${{LIVES:-0.2}} ) > {run}/rank1.log 2>&1 &\n'
             f'echo $! > {run}/rank1.pid\n')
-        env = {"TOOLS": str(self.dir), "PAUSE_S": "0.1"}
+        tcp = self.dir / "tcp"
+        tcp.write_text("0: 02144D0A:A0B4 01144D0A:73B4 01 0\n")
+        env = {"TOOLS": str(self.dir), "PAUSE_S": "0.1", "PROC_TCP": str(tcp)}
         r = self.script(self.dir / "run.sh", 1, MAX_STARTS="3", **env)
         self.assertEqual((r.returncode, len((self.dir / "starts").read_text().split())), (1, 3), r.stdout)
         self.assertIn("stopped 3 times within an hour", r.stdout)
+        self.assertNotIn("the other half is gone", r.stdout)
+        tcp.write_text("0: 02144D0A:A0B4 01144D0A:73B4 08 0\n")                # linked, then the other half goes
+        r = self.script(self.dir / "run.sh", 1, MAX_STARTS="1", LIVES="50", **env)
+        self.assertIn("the other half is gone", r.stdout)
         (self.dir / "serve-rank1.sh").write_text("exit 1\n")                 # it can't even start
         r = self.script(self.dir / "run.sh", 1, GIVE_UP_S="1", MAX_STARTS="99", **env)
         self.assertEqual(r.returncode, 1)

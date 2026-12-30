@@ -50,7 +50,7 @@ LOCK = "/run/bstar-cluster.lock"
 READY_S = 25 * 60          # a half not ready by then has failed (it is ready in ~10 min)
 HALF_PORT = 50060          # cluster/deepseek.sh: the halves' link, pollux's half listens
 FOLD_PORT = 29620          # cluster/strixfold.sh: the same, but castor's half listens
-FOLD_MASTER = "10.77.20.1"  # castor on the first USB4 cable (cluster/cables.sh)
+FOLD_MASTER, FOLD_PEER = "10.77.20.1", "10.77.20.2"  # castor and pollux on the first USB4 cable (cluster/cables.sh)
 PROC_TCP = pathlib.Path("/proc/net/tcp")
 UNIT_DIR = pathlib.Path("/etc/systemd/system")
 UNITS = {
@@ -195,7 +195,9 @@ def link_peers(port, theirs=False):
 
 
 def connected():
-    """Pollux's half has castor's."""
+    """This half has the other's (on castor asked only of StrixFold, which answers without pollux's while idle)."""
+    if strixfold() and NODE == "castor":
+        return FOLD_PEER in link_peers(FOLD_PORT)
     if strixfold():
         return FOLD_MASTER in link_peers(FOLD_PORT, theirs=True)
     return (env("CASTOR_LINK_IP") or "10.77.0.1") in link_peers(HALF_PORT)
@@ -207,7 +209,9 @@ def ready():
         return connected()
     try:
         with urllib.request.urlopen("http://127.0.0.1:8081/health", timeout=3) as r:
-            return r.status == 200 and json.load(r).get("status") == "ok"
+            if r.status != 200 or json.load(r).get("status") != "ok":
+                return False
+        return not strixfold() or connected()
     except Exception:
         return False
 
