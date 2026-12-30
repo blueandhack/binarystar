@@ -41,7 +41,7 @@ All five views use the same live data. The top bar switches between **Status** (
 
 Containers lists every container on both boxes, running or stopped, with its image and version, state and health, uptime, restarts, CPU and RAM, and whether a newer image or a vulnerability fix waits (a crashed, restarting or unhealthy container is also listed under Attention); Connect has every model with its id, context, speed and a copyable curl, Python or agent setting, and every endpoint with who can reach it and its login; Upkeep has updates, vulnerabilities and versions side by side, the upgrades waiting, and the commands worth remembering; Assistant has one line per chat page account (its Gmail, phones, reminders, watcher, memories, Morning brief and [daily check](assistant.md#the-daily-check), as states and counts), the Google setup with a **Check now**, and a **Disconnect** that revokes an account's Gmail (see [the assistant](assistant.md#accounts)).
 
-Attention shows on every page, and an item whose detail is on another page links to it.
+Attention shows on every page, and an item whose detail is on another page links to it. In cluster mode both boxes' llama-swap is stopped on purpose, so it reads *off* under Connect and isn't counted as a problem; at any other time a stopped one is.
 
 ## Window sizes
 

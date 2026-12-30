@@ -40,6 +40,10 @@ const PB=n=>((PM().box||{})[n])||{};
 const isUp=n=>!B(n).down;
 const uptime=n=>B(n).uptime??(PB(n).boot&&ST?ST.time-PB(n).boot:null);
 function portUp(n,p){const b=B(n);return !b.down&&!!(b.ports&&b.ports[p])}
+// Cluster mode stops a box's own model server on purpose, also while it starts and stops: not a fault then.
+// Any other time, or with an engine test on the box, a stopped one is.
+function lent(n){const b=B(n);return !b.down&&!b.llm&&!ETEST(n)&&!!(b.cluster||['starting','stopping'].includes((b.cluster_mode||{}).state))}
+const lentTarget=t=>t.job==='llama-swap'&&BOXES.some(n=>t.instance===n+':8080'&&lent(n));
 function gpu(n){const b=B(n),p=PB(n);return {used:b.gpu_used??p.gpu_used,total:b.gpu_total??p.gpu_limit}}
 // host/memory.py's readings for a box: GPU memory per model and other GPU user, RAM per container.
 // Older than two minutes (the timer stopped, or the box is down): none, rather than stale numbers.
@@ -68,7 +72,7 @@ function epUrl(e){if(e[2]==='ext')return e[3];
  let h=host(e[2]);if(TAILNET_ONLY.includes(e[3])&&h.endsWith('.local'))h=e[2];
  return `http://${h}${e[3]===80?'':':'+e[3]}${e[4]}`}
 function epState(e){if(e[2]==='ext')return 'ext';if(e[2]==='nas')return ST.nas==null?'ext':ST.nas?'up':'down';
- if(!isUp(e[2]))return 'down';if((e[6]||{}).hub)return 'up';return portUp(e[2],e[3])?'up':(e[6]||{}).optional?'off':'down'}
+ if(!isUp(e[2]))return 'down';if((e[6]||{}).hub)return 'up';return portUp(e[2],e[3])?'up':(e[6]||{}).optional||e[3]===8080&&lent(e[2])?'off':'down'}
 const epReach=e=>e[2]==='ext'?'internet':(e[6]||{}).hub?'the box\'s containers':e[2]==='nas'?'home network':TAILNET_ONLY.includes(e[3])&&!(e[6]||{}).via?'tailscale · link':'home network · tailscale';
 
 // ---- What needs attention ------------------------------------------------------------------
@@ -78,7 +82,7 @@ function issues(){const out=[],add=(sev,text,pg='status')=>out.push({sev,text,pg
   if(b.down){add('crit',`${n} is not answering`);continue}
   for(const p of (b.assistant||{}).people||[])if(p.uses&&p.check&&!p.check.ok)add('bad',`${p.name||'an account'}: the Assistant's check failed · ${p.check.failed.map(f=>f.name).join(', ')}`,'assistant');
   for(const p of (b.assistant||{}).people||[])if(p.gmail.connected&&p.gmail.error)add('warn',`${p.name||'an account'}: Google refused its Gmail · Connect again in their Settings`,'assistant');
-  if(!b.llm&&(!b.cluster||ETEST(n)))add('crit',`${n}: model server down${ETEST(n)?' · an engine test has the box':STRIX(n)?' · strix-halo-engine has the box':''}`);
+  if(!b.llm&&!lent(n))add('crit',`${n}: model server down${ETEST(n)?' · an engine test has the box':STRIX(n)?' · strix-halo-engine has the box':''}`);
   const g=gpu(n);if(g.total&&g.used/g.total>.97)add('warn',`${n}: GPU memory ${Math.round(100*g.used/g.total)}% full`);
   if(b.disk_size&&b.disk_free/b.disk_size<.08)add('warn',`${n}: drive ${Math.round(100*(1-b.disk_free/b.disk_size))}% full`);
   const u=b.updates;if(u){if(u.critical)add('crit',`${n}: ${cnt(u.critical,'critical vulnerability','critical vulnerabilities')} with a fix`,'upkeep');
@@ -94,7 +98,7 @@ function issues(){const out=[],add=(sev,text,pg='status')=>out.push({sev,text,pg
   if(v.want==='off')add('warn','VPN off: web search, page reading and code use the home connection');
   else if(v.up<v.tunnels.length)add('crit','VPN down: '+v.tunnels.filter(t=>!(t.status==='running'&&t.ip)).map(t=>t.tool).join(', ')+' stopped')}
  if(!pm.ok)add('warn','Prometheus not answering: live numbers are stale');
- else{for(const t of pm.targets||[])if(!t.up&&t.job!=='cluster')add('warn',`Prometheus can't scrape ${t.instance}`);
+ else{for(const t of pm.targets||[])if(!t.up&&t.job!=='cluster'&&!lentTarget(t))add('warn',`Prometheus can't scrape ${t.instance}`);
   const bt=(pm.backup||{}).ts;if(bt&&ST.time-bt>36*3600)add('warn',`last backup ${ago(ST.time-bt)} ago`,'upkeep')}
  const order={crit:0,warn:1,info:2};return out.sort((a,b)=>order[a.sev]-order[b.sev])}
 function drawAttention(){const is=issues(),real=is.filter(i=>i.sev!=='info'),crit=is.some(i=>i.sev==='crit');
@@ -119,10 +123,10 @@ const SER=k=>((PM().series||{})[k])||{};
 
 // ---- Readouts ------------------------------------------------------------------------------
 function drawKpis(){const pm=PM();
- const eps=EP.filter(e=>e[2]!=='ext'&&!(e[6]||{}).optional&&!(e[2]==='nas'&&ST.nas==null)),upN=eps.filter(e=>epState(e)==='up').length;
+ const eps=EP.filter(e=>e[2]!=='ext'&&!(e[6]||{}).optional&&!(e[2]==='nas'&&ST.nas==null)&&epState(e)!=='off'),upN=eps.filter(e=>epState(e)==='up').length;
  const sum=k=>BOXES.reduce((a,n)=>a+(PB(n)[k]||0),0),gen=BOXES.reduce((a,n)=>a+nowTps(n),0),t24=sum('tok24h'),nopen=n=>OPEN(n)?OPEN(n).length:PB(n).inflight||0,infl=BOXES.reduce((a,n)=>a+nopen(n),0),qd=sum('queued'),W=sum('gpu_watts'),bk=pm.backup||{};
  const t24s=t24>=1e6?(t24/1e6).toFixed(2)+'M':t24>=1e3?(t24/1e3).toFixed(1)+'k':Math.round(t24)+'';
- const tg=pm.targets||[],cap=t=>`<div class="cap mute" style="height:30px;display:flex;align-items:flex-end">${t}</div>`;
+ const tg=(pm.targets||[]).filter(t=>!lentTarget(t)),cap=t=>`<div class="cap mute" style="height:30px;display:flex;align-items:flex-end">${t}</div>`;
  const duo=n=>{const g=gpu(n),p=pct(g.used,g.total);return `<div class="duo cap"><span>${n}</span>${meter(p,'thin')}<span class="r">${g.used!=null?Math.round(g.used/GiB):'—'}/${g.total?Math.round(g.total/GiB):'—'}</span></div>`};
  const used=BOXES.reduce((a,n)=>a+(gpu(n).used||0),0),tot=BOXES.reduce((a,n)=>a+(gpu(n).total||0),0);
  const old=bk.ts&&ST.time-bk.ts>36*3600,ba=bk.ts?ago(ST.time-bk.ts).split(' '):null;
