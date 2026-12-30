@@ -96,6 +96,7 @@ Cluster mode moved from engine commit `aeed68ca18` to `d34f3598fd`, about 2,100 
 - **The same in the rear ports:** a cable dropped for 2 seconds after 36 minutes, which stopped both halves, and 1.8% of the packets were lost.
 - **A kernel crash.** Setting a cable's interface down and up during a reply (rear ports) stopped both halves, and 22 s later castor's kernel, 7.0.0-56, panicked in `thunderbolt-net` (`tbnet_poll`, after `list_del corruption`). Linux 7.3 changes the order in which that driver shuts a link down, which may fix it; we haven't tested that. Never set these interfaces down with a cable in.
 - **Memory.** Each half holds about 110 of the 114 GiB. StrixFold wants 6 GiB free after loading, and pollux had 5.2 until `kho=off` on the kernel command line gave back the memory that kexec handover reserves.
+- **Through cluster mode**, the same evening, with the add-on: ready 41 s after the switch, off in about a second. Through the gateway it wrote code at 74 tok/s and prose at 45, and four chats together 99. With pollux's half killed during a reply, that reply failed and the pair answered again after 43 s. A real cable drop hasn't been tested with the automatic restart.
 - **Preparing the model.** The build's own `chat_template.jinja` doesn't compile in the engine; use StrixFold's `assets/chat_template.jinja`, which rendered the same prompts in 10 of 10 cases.
 
 ## Running it
