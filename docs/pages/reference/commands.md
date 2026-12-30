@@ -69,5 +69,7 @@ Run these once where needed. `make up` starts the containers. These targets inst
 | `make cleanup` | Both | Schedule weekly [image cleanup](../operations/updates.md#old-images) |
 | `make vpn-switch` | Pollux | Enable the [VPN switch and tunnel rotation](../guides/vpn.md#turning-the-vpn-off-and-on) |
 | `make cluster-switch` | Both | Enable the hub’s [Cluster row](../start/cluster.md#deepseek-v41-flash) |
+| `make strixfold` | castor | Build [StrixFold](../start/cluster.md#strixfold), DeepSeek's faster engine, about 20 minutes |
+| `make cables` | Both | Addresses for the two USB4 cables that StrixFold uses |
 | `make strix` | Both | Build the [DeepSeek engine](../start/cluster.md#deepseek-v41-flash) for cluster mode, about 20 minutes |
 | `sudo ./ops/backup.sh install` | Pollux | Schedule [nightly backups](../operations/backups.md) to the NAS |

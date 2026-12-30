@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Phase 3: DeepSeek V4.1 Flash 1214 across both boxes, on hyukudan's engine (cluster/strix, make strix).
+# Phase 3: DeepSeek V4.1 Flash 1214 across both boxes. CLUSTER_ENGINE in .env picks the engine, the same on
+# both boxes: strixfold (cluster/strixfold.sh, over the USB4 cables) or strix, below: hyukudan's engine
+# (cluster/strix, make strix), over the link.
 # Not run directly; the cluster scripts call it with the rank:
 #   ./cluster/rpc-worker.sh deepseek   # pollux first: rank 1, waits for castor on the link
 #   ./cluster/serve.sh deepseek        # then castor: rank 0, serves the gateway's cluster model on :8081
@@ -10,6 +12,7 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 . "$here/host/dotenv.sh"; dotenv "$here/.env"
 
 rank="${1:?rank 0 (castor) or 1 (pollux)}"
+[[ "${CLUSTER_ENGINE:-strix}" == strixfold ]] && exec "$here/cluster/strixfold.sh" "$rank"
 repo=hyukudan/DeepSeek-V4.1-Flash-1214-strix-rotlut-S2
 host_dir="${MODELS_DIR}/${repo}"
 image="${STRIX_IMAGE:?set STRIX_IMAGE in .env (see .env.example)}"

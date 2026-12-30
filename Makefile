@@ -28,7 +28,7 @@ GATEWAY_SHAS = LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16
 	ASSISTANT_SHA=$$(sha256sum gateway/assistant/*.py | sha256sum | cut -c1-16) \
 	FILEREADER_SHA=$$(sha256sum gateway/filereader.py | cut -c1-16)
 
-.PHONY: help up down restart logs status webui gateway webui-models assistant-check test gmail-client gmail-logout plaid-client plaid-logout monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply private-exit cluster-switch pi-terminal desktop-terminal terminal-tools strix
+.PHONY: help up down restart logs status webui gateway webui-models assistant-check test gmail-client gmail-logout plaid-client plaid-logout monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply private-exit cluster-switch cables strixfold pi-terminal desktop-terminal terminal-tools strix
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -189,6 +189,12 @@ firewall:      ## let the pages and models answer only Tailscale and the link, n
 strix:         ## Phase 3: build hyukudan's engine for DeepSeek cluster mode (cluster/strix; about 20 minutes, once per box)
 	@test -n "$(STRIX_IMAGE)" -a -n "$(STRIX_COMMIT)" || { echo "copy STRIX_COMMIT and STRIX_IMAGE from .env.example into .env" >&2; exit 1; }
 	docker build -t $(STRIX_IMAGE) --build-arg STRIX_COMMIT=$(STRIX_COMMIT) cluster/strix
+
+strixfold:     ## Phase 3, on castor: build StrixFold for DeepSeek cluster mode (cluster/strixfold; about 20 minutes)
+	./cluster/strixfold/build.sh
+
+cables:        ## on each box: addresses for the two USB4 cables, which StrixFold uses (cluster/cables.sh; once)
+	sudo ./cluster/cables.sh install
 
 check:         ## Phase 0 checks: kernel limits, GPU nodes, link, Tailscale
 	@./host/check.sh

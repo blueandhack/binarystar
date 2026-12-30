@@ -68,6 +68,7 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
 | NordVPN for the chat page's tools: key, country, or removing it (pollux) | `NORDVPN_PRIVATE_KEY`, `NORDVPN_COUNTRY` in `.env` (empty key: no VPN). To turn it off and on, use the hub's VPN row or the chat page's badge (admins) instead | `make gateway`, then `docker logs vpn-search 2>&1 \| grep -i 'public ip'` (and `vpn-read`, `vpn-code`) |
 | Electricity prices, peak hours, summer months | `POWER_PRICES`, `POWER_PEAK`, `POWER_SUMMER` in `.env` | `make hub` |
 | A port the home network may reach | `LAN_TCP` in `host/firewall.sh` (in the repo; it is not personal) | `sudo ./host/firewall.sh install` |
+| DeepSeek cluster mode's engine | `CLUSTER_ENGINE` in `.env`, the same on both boxes | nothing: it counts at the next Turn on (switch cluster mode off first) |
 | Link addresses | `CASTOR_LINK_IP` / `POLLUX_LINK_IP` in `.env`, and `/etc/hosts` | `make up` |
 
 ## Deploying to the boxes
@@ -82,7 +83,7 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
   image change. LiteLLM reads `gateway/litellm.yaml` only when it starts; `make gateway` restarts
   it when that file has changed and leaves it running when it hasn't.
 - `host/updates.py`, `host/autoupdate.py`, `host/memory.py` and `host/cleanup.py` run from `~/binarystar` by systemd timers, and
-  `host/vpn.py` by a path unit and a timer on pollux, `host/gmail.py` and `host/plaid.py` by timers and path units on pollux, `host/cluster.py` by a path unit and a boot unit (the hub's Cluster row), and the package `host/upgrades/` by a path unit and timers (the hub's Upgrades list), so a copied file takes effect at its next run; rerun
+  `host/vpn.py` by a path unit and a timer on pollux, `host/gmail.py` and `host/plaid.py` by timers and path units on pollux, `host/cluster.py` by a path unit, a timer and a boot unit (the hub's Cluster row), and the package `host/upgrades/` by a path unit and timers (the hub's Upgrades list), so a copied file takes effect at its next run; rerun
   `sudo ./host/<script>.py install` (`sudo python3 host/upgrades install`) only when its `UNITS` change. The hub's Deploy button (`host/upgrades`) deploys
   merged Renovate changes the same way, and refuses a file that isn't a committed version. When a Renovate pull request changes a pin in `.env.example`, set the same value in each
   box's `.env` before rebuilding, or Grafana's Updates and security page will list it among the `.env` pins that differ.

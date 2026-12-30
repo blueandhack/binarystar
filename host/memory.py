@@ -44,7 +44,8 @@ import urllib.request
 REPO = pathlib.Path(__file__).resolve().parent.parent
 OUT = REPO / "ops" / "textfile" / "bstar_memory.prom"
 SWAP = "http://127.0.0.1:8080"
-CLUSTER_PORTS = {8081: "cluster", 50052: "cluster", 50060: "cluster"}  # cluster/serve.sh, rpc-worker.sh, deepseek.sh
+CLUSTER_PORTS = {8081: "cluster", 50052: "cluster", 50060: "cluster",  # cluster/serve.sh, rpc-worker.sh, deepseek.sh
+                 29620: "cluster"}                                      # strixfold.sh: rank 1 has it in TF_TP_PORT
 OTHER_MIN = 256 * 2**20                                 # smaller GPU users than this are left out
 UNITS = {
     "bstar-memory.service": """[Unit]
@@ -126,7 +127,7 @@ def size(v):
 
 
 def ports_of(pid):
-    """The ports a process says it serves: its command-line flags, and HALOGEN_API_PORT."""
+    """The ports a process says it serves: its command-line flags, HALOGEN_API_PORT and StrixFold's TF_TP_PORT."""
     found = []
     try:
         args = pathlib.Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
@@ -134,7 +135,8 @@ def ports_of(pid):
         found += [int(b) for a, b in zip(args, args[1:]) if PORT_FLAG.match(a) and b.isdigit()]
         found += [int(m.group(1)) for a in args if (m := LISTEN_ARG.match(a))]
         env = pathlib.Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
-        found += [int(e.split(b"=", 1)[1]) for e in env if e.startswith(b"HALOGEN_API_PORT=") and e[17:].isdigit()]
+        found += [int(v) for k, _, v in (e.partition(b"=") for e in env)
+                  if k in (b"HALOGEN_API_PORT", b"TF_TP_PORT") and v.isdigit()]
     except OSError:
         pass
     return found

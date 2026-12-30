@@ -38,6 +38,7 @@ The `cluster` API ID serves the model selected in [cluster mode](../start/cluste
 | Original release | Files for the two-node lab |
 | --- | --- |
 | [DeepSeek V4.1 Flash](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash) | [hyukudan’s 1214 rot-lut S2 pack](https://huggingface.co/hyukudan/DeepSeek-V4.1-Flash-1214-strix-rotlut-S2) and [Strix Halo engine](https://github.com/hyukudan/strix-halo-engine-lab) · [benchmarks](../knowledge/deepseek.md) |
+| DeepSeek V4.1 Flash, on StrixFold | [AdrienBrault’s 1214 FITQ2 3.25-bit build](https://huggingface.co/AdrienBrault/DeepSeek-V4.1-Flash-1214-FITQ2-3.25bpw), [akamotaco’s companion files and no-refusals add-on](https://huggingface.co/akamotaco/DeepSeek-V4.1-Flash-1214-FITQ2-3.25bpw-StrixFold) and [StrixFold](https://github.com/akamotaco/StrixFoldQ) |
 | [Qwen3.5 397B-A17B](https://huggingface.co/Qwen/Qwen3.5-397B-A17B) | [Unsloth’s UD-IQ4_XS GGUF](https://huggingface.co/unsloth/Qwen3.5-397B-A17B-GGUF) for llama.cpp RPC |
 | [MiniMax M2.5](https://huggingface.co/MiniMaxAI/MiniMax-M2.5) | [mradermacher’s REAP 139B GGUF](https://huggingface.co/mradermacher/MiniMax-M2.5-REAP-139B-A10B-GGUF) for llama.cpp RPC |
 

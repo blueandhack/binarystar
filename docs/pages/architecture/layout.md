@@ -48,7 +48,7 @@ description: "Find the code and configuration for llama-swap, LiteLLM, Open WebU
 | `gateway/filereader.py` | Reads an email attachment as text or fresh pictures for the assistant, in a container with no network, after ClamAV has scanned it ([Attachments](../guides/assistant.md#attachments)) | pollux |
 | `host/gmail.py` | Each account's [Gmail access](../guides/assistant.md#connect-gmail) for its Assistant, to read and to save drafts (Connect, Disconnect in the chat page's Settings), kept encrypted with the TPM, and the token timer | pollux |
 | `host/plaid.py` | Each account's [banks](../guides/assistant.md#banks) for its Assistant, read-only through Plaid (Connect, Remove in the chat page's Settings), the keys and tokens kept encrypted with the TPM, and the reading timer | pollux |
-| `cluster/` | [Phase 3](../start/cluster.md): one huge model split across both boxes, on castor `:8081`: DeepSeek on the Strix Halo engine (`cluster/strix/`), the others over llama.cpp RPC | both |
+| `cluster/` | [Phase 3](../start/cluster.md): one huge model split across both boxes, on castor `:8081`: DeepSeek on StrixFold (`cluster/strixfold/`) or the Strix Halo engine (`cluster/strix/`), the others over llama.cpp RPC | both |
 | `ops/` | node_exporter on both, Prometheus (`:9090`) and Grafana (`:3001`) on pollux. `ops/grafana/dashboard.py` writes the [dashboard pages](../operations/monitoring.md#dashboard-and-image) | both / pollux |
 | `ops/backup.sh` | [Nightly backups](../operations/backups.md) of Open WebUI and LiteLLM | pollux |
 | `docs/` | Public homepage in `home/`, handbook in `pages/`, navigation in `zensical.toml` and strict build in `build.py` | local or GitHub Actions |

@@ -19,16 +19,46 @@ The server uses the prompt batching and ngram settings from `${fast}`. In a test
 
 ## DeepSeek V4.1 Flash
 
-DeepSeek V4.1 Flash runs on a different engine from the other two: [hyukudan's](https://github.com/hyukudan/strix-halo-engine-lab), built here from a pinned commit. It is the fastest cluster model by far, about 53 tokens/s on code for one chat (the [tests](../knowledge/deepseek.md)). Both boxes keep their own copy of the model, and the two halves talk over the private link.
+DeepSeek V4.1 Flash runs on one of two engines. `CLUSTER_ENGINE` in `.env` picks it, and must be the same on both boxes:
+
+| | `strixfold` | `strix` |
+|---|---|---|
+| Engine | [StrixFold](https://github.com/akamotaco/StrixFoldQ) | [hyukudan's](https://github.com/hyukudan/strix-halo-engine-lab) |
+| Code / prose, one chat | 73 / 43 tokens/s | 53 / 33 tokens/s |
+| Between the boxes | two USB4 cables | the private link |
+| Ready after | about a minute | about 10 minutes |
+| Refusals | rarely: it loads the no-refusals add-on | as DeepSeek made it |
+
+The [tests](../knowledge/deepseek.md#strixfold) have the details. To change engine, switch cluster mode off, edit `CLUSTER_ENGINE` on both boxes and switch it on again.
+
+The chat page lists it for every account as **No refusals: DeepSeek V4.1 Flash on both boxes**. It answers only while cluster mode is on.
+
+### StrixFold
+
+1. Connect the **front** USB4 ports of the two boxes with two cables, each to the same port on the other box. The rear ports dropped the link and lost packets in our test.
+2. On each box, run `make cables` once. It gives the two ports their addresses (`10.77.20.0/30` and `10.77.21.0/30`), which systemd-networkd puts back when a cable returns. Run `make firewall` too, which lets the engine's ports in over the cables only.
+3. Copy `CLUSTER_ENGINE`, `STRIXFOLD_COMMIT` and `STRIXFOLD_IMAGE` from `.env.example` into `.env` on each box.
+4. On castor, run `make strixfold` (about 20 minutes, a 31 GB image). Copy the image to pollux with `docker save`, and the `src` and `deploy` folders of `STRIXFOLD_DIR` (default: `strixfold` beside this repo's folder).
+5. Prepare each box's half of the model with StrixFold's own tools (its `BUILD_AND_RUN.md`), from [AdrienBrault's 3.25-bit FITQ2 build](https://huggingface.co/AdrienBrault/DeepSeek-V4.1-Flash-1214-FITQ2-3.25bpw) and [StrixFold's companion files](https://huggingface.co/akamotaco/DeepSeek-V4.1-Flash-1214-FITQ2-3.25bpw-StrixFold), which include the add-on. Each half takes about 210 GB. The [test page](../knowledge/deepseek.md#strixfold) lists what we ran into.
+
+A cable that drops, even for two seconds, stops both halves. They start again by themselves in about a minute, and the hub's row says *restarting* meanwhile. Chats that were running fail and need to be sent again. After 8 minutes without the other half, or 6 stops within an hour, the box goes back to its own models.
+
+Four chats can run at once, each with up to 131,000 tokens of context, sharing 262,144.
+
+### hyukudan's engine
+
+Built here from a pinned commit. Both boxes keep their own copy of the model, and the two halves talk over the private link.
 
 Once, on each box:
 
 1. Run `make strix` to build the engine image (`STRIX_IMAGE`, about 20 minutes). It needs `STRIX_COMMIT` and `STRIX_IMAGE` in `.env`, copied from `.env.example`. To build it only once, copy the image to the other box instead: `docker save binarystar/strix:d34f3598fd | ssh pollux-link docker load`.
 2. Run `./models/pull.sh deepseek` (421 GB). To download it only once, run it on one box and copy the folder to the other over the link: `rsync -a /srv/models/hyukudan/ pollux-link:/srv/models/hyukudan/`.
 
-Then, once on each box, run `make cluster-switch`. It installs `host/cluster.py`, which the hub's Cluster row uses.
+### Switch it on
 
-To switch it on, use the Cluster row of either box on the hub: click **Turn on**, then **Confirm** within 6 seconds. The hub refuses while a model is answering on either box, so wait for chats, image jobs and video jobs to finish. Each box's half stops its models, and the two find each other on the link. The row counts the minutes while it loads, about 10. When castor's row says *ready on :8081*, pick the `cluster` model on the chat page or in the gateway. Its context is 131,072 tokens, and it calls tools. If a half stops before it is ready, both boxes go back to their models, and the row shows why.
+Once on each box, run `make cluster-switch`. It installs `host/cluster.py`, which the hub's Cluster row uses.
+
+To switch it on, use the Cluster row of either box on the hub: click **Turn on**, then **Confirm** within 6 seconds. The hub refuses while a model is answering on either box, so wait for chats, image jobs and video jobs to finish. Each box's half stops its models, and the two find each other on the link. The row counts the minutes while it loads. When castor's row says *ready on :8081*, pick the `cluster` model on the chat page or in the gateway. Its context is about 131,000 tokens, and it calls tools. If a half stops before it is ready, or stops for good later, the box goes back to its models, and the row shows why.
 
 **Turn off** on either row puts both boxes back on their models in a few seconds. Each model then loads at its first request, as after a restart: Everyday's first chat waited 26 s in the test on 2026-12-18. It also ends the other cluster models when they were started by hand. A reboot ends cluster mode too: each box starts its own models again.
 
@@ -41,7 +71,7 @@ Without the hub, the same by hand:
 3. It is ready when `curl -fsS http://localhost:8081/health` answers on castor.
 4. To switch it off, run `./cluster/down.sh` on each box, as for the other cluster models.
 
-Each half holds about 112 GiB of the 114 GiB GPU limit, so nothing else loads beside it: not even pollux's helper and embedding models, so chat titles and document search wait too. One chat at a time gets DSpark's speculative decoding. While more are running, the engine takes plain steps, about 14 tokens/s each. That limit works around an engine bug that put stray tokens into replies when several chats drafted at once ([the details](../knowledge/deepseek.md#the-stray-tokens)). The commit in use since 2026-12-29 passed one check without it, but [the upstream issue](https://github.com/hyukudan/strix-halo-engine-lab/issues/1590) is still open, so the limit stays.
+Each half holds about 112 GiB of the 114 GiB GPU limit, so nothing else loads beside it: not even pollux's helper and embedding models, so chat titles and document search wait too. On hyukudan's engine, one chat at a time gets DSpark's speculative decoding. While more are running, the engine takes plain steps, about 14 tokens/s each. That limit works around an engine bug that put stray tokens into replies when several chats drafted at once ([the details](../knowledge/deepseek.md#the-stray-tokens)). The commit in use since 2026-12-29 passed one check without it, but [the upstream issue](https://github.com/hyukudan/strix-halo-engine-lab/issues/1590) is still open, so the limit stays.
 
 ## Measured performance
 

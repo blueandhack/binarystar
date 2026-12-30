@@ -23,7 +23,7 @@ In the [hub](../guides/hub.md), open **Status** and scroll to **Boxes**. Check *
 
 ## What each model and service costs in memory
 
-`host/memory.py` runs every 15 s on each box (a systemd timer; `make memory` installs it once per box and prints the numbers). It reads each process's GPU memory from the amdgpu driver and matches it to the llama-swap model it serves, by the port on its command line, or `HALOGEN_API_PORT` for Halogen, which serves on an inner port; cluster mode counts as `cluster` on both boxes.
+`host/memory.py` runs every 15 s on each box (a systemd timer; `make memory` installs it once per box and prints the numbers). It reads each process's GPU memory from the amdgpu driver and matches it to the llama-swap model it serves, by the port on its command line, or `HALOGEN_API_PORT` for Halogen, which serves on an inner port, and `TF_TP_PORT` for StrixFold's second half; cluster mode counts as `cluster` on both boxes.
 
 It reads each container's RAM from its cgroup, less the file cache it could drop, as `docker stats` does. Model weights sit in GPU memory, which no container's RAM includes, so nothing counts twice. In the hub's request-path diagram each model in **In memory** shows its GPU memory, and each service shows its RAM beside its name (Open WebUI with its helpers: Docling, Kokoro, jupyter, SearXNG, Playwright, the video bridge and, when on, the VPN; LiteLLM with its Postgres; llama-swap with the model servers' CPU side).
 

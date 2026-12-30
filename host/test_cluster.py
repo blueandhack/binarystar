@@ -14,6 +14,7 @@ import os
 import pathlib
 import shutil
 import socket
+import subprocess
 import sys
 import tempfile
 import types
@@ -239,6 +240,66 @@ class Pollux(ClusterTest):
         self.assertEqual((self.w.ran, st["error"]), (["rpc-worker.sh", "down.sh"], "not ready after 25 min"))
 
 
+class Watch(ClusterTest):
+    """Cluster mode after it is on: StrixFold's halves start again by themselves, or stop for good."""
+
+    def setUp(self):
+        super().setUp()
+        with (self.repo / ".env").open("a") as f:
+            f.write("CLUSTER_ENGINE=strixfold\nSTRIXFOLD_IMAGE=binarystar/strixfold:f00\n")
+        self.w.ready_after = 40
+        self.switch("deepseek")
+        st = self.apply()
+        self.assertEqual((st["state"], st["engine"], st["engine_name"], st["ready_min"]), ("on", "f00", "StrixFold", 1))
+
+    def watch(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            u.watch()
+        return json.loads(u.STATUS.read_text())
+
+    def test_nothing_to_say(self):
+        before = u.STATUS.read_text()
+        self.watch()
+        self.assertEqual(u.STATUS.read_text(), before)
+
+    def test_it_restarts_and_comes_back(self):
+        self.w.started = self.w.now                       # the engine loads again
+        st = self.watch()
+        self.assertEqual((st["state"], st["again"]), ("starting", int(self.w.now)))
+        self.assertEqual(self.watch()["state"], "starting")
+        self.w.now += 60
+        self.assertEqual(self.watch()["state"], "on")
+        self.assertEqual((self.w.ran, u.want()), (["serve.sh"], "deepseek"))
+
+    def test_one_slow_answer_is_no_restart(self):
+        self.w.started = self.w.now - 36                  # answers again within the 5 s it waits
+        self.assertEqual(self.watch()["state"], "on")
+
+    def test_it_stops_for_good(self):
+        self.w.up.clear()
+        st = self.watch()
+        self.assertEqual((self.w.ran, u.want(), st["state"]), (["serve.sh", "down.sh"], "off", "off"))
+        self.assertIn("the engine stopped", st["error"])
+
+    def test_it_never_comes_back(self):
+        self.w.started, self.w.ready_after = self.w.now, 10**9
+        self.watch()
+        self.w.now += u.READY_S + 60
+        self.assertEqual((self.watch()["state"], u.want(), self.w.up), ("off", "off", {"llm"}))
+
+    def test_off_or_started_by_hand_is_left_alone(self):
+        self.switch("off")
+        self.w.up.clear()
+        self.watch()
+        self.assertEqual(self.w.ran, ["serve.sh"])
+
+    def test_not_while_apply_works(self):
+        self.w.up.clear()
+        with u.locked():
+            self.watch()
+        self.assertEqual(self.w.ran, ["serve.sh"])
+
+
 class Units(ClusterTest):
     def test_install_and_uninstall(self):
         units, calls = self.repo / "units", []
@@ -251,7 +312,7 @@ class Units(ClusterTest):
             self.assertEqual((u.want(), json.loads(u.STATUS.read_text())["state"]), ("off", "off"))
             u.uninstall()
         self.assertEqual(list(units.iterdir()), [])
-        self.assertIn(["systemctl", "enable", "--now", "bstar-cluster.path"], calls)
+        self.assertIn(["systemctl", "enable", "--now", "bstar-cluster.path", "bstar-cluster-watch.timer"], calls)
         with mock.patch.object(os, "geteuid", lambda: 1000), self.assertRaisesRegex(SystemExit, "sudo"):
             u.install()
         self.set(NODE="box")
@@ -261,9 +322,9 @@ class Units(ClusterTest):
 
 class Link(unittest.TestCase):
     def test_connected_reads_the_kernel(self):
-        def line(state, local_port, remote):
+        def line(state, local_port, remote, their_port=0x9A3E):
             hexip = "%08X" % int.from_bytes(socket.inet_aton(remote), "little")
-            return f"   0: 0200770A:{local_port:04X} {hexip}:9A3E {state} 00000000:00000000 00:00000000 00000000 0 0 1\n"
+            return f"   0: 0200770A:{local_port:04X} {hexip}:{their_port:04X} {state} 00000000:00000000 00:00000000 00000000 0 0 1\n"
         head = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
         tcp = pathlib.Path(tempfile.mkdtemp()) / "tcp"
         self.addCleanup(shutil.rmtree, tcp.parent)
@@ -276,6 +337,88 @@ class Link(unittest.TestCase):
                                 ([line("0A", 50060, "0.0.0.0"), line("01", 50060, "10.77.0.1")], True)]:
                 tcp.write_text(head + "".join(lines))
                 self.assertEqual(u.connected(), want, lines)
+            env.write_text("CASTOR_LINK_IP=10.77.0.1\nCLUSTER_ENGINE=strixfold\n")       # castor's half listens
+            for lines, want in [([line("01", 50060, "10.77.0.1")], False),
+                                ([line("01", 29620, "10.77.20.1")], False),
+                                ([line("01", 41234, "10.77.20.1", 29620)], True),
+                                ([line("02", 41234, "10.77.20.1", 29620)], False)]:  # still trying
+                tcp.write_text(head + "".join(lines))
+                self.assertEqual(u.connected(), want, lines)
+
+
+class Scripts(unittest.TestCase):
+    """The shell scripts, against fakes on PATH in a scratch folder."""
+    ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+    def setUp(self):
+        self.dir = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir)
+        (self.dir / "bin").mkdir()
+
+    def fake(self, name, body):
+        f = self.dir / "bin" / name
+        f.write_text("#!/bin/bash\n" + body)
+        f.chmod(0o755)
+
+    def script(self, *cmd, **env):
+        return subprocess.run(["bash", *map(str, cmd)], capture_output=True, text=True, timeout=60,
+                              env={"PATH": f"{self.dir}/bin:/usr/sbin:/usr/bin:/sbin:/bin", "HOME": str(self.dir), **env})
+
+    def test_the_engine_setting_picks_the_script(self):
+        repo = self.dir / "repo"
+        shutil.copytree(self.ROOT / "cluster", repo / "cluster")
+        (repo / "host").mkdir()
+        shutil.copy(self.ROOT / "host" / "dotenv.sh", repo / "host")
+        (repo / "cluster" / "strixfold.sh").write_text('echo "fold $1"\n')
+        for script, rank in (("serve.sh", 0), ("rpc-worker.sh", 1)):
+            (repo / ".env").write_text("NODE=castor\nCLUSTER_ENGINE=strixfold\n")
+            self.assertEqual(self.script(repo / "cluster" / script, "deepseek").stdout, f"fold {rank}\n")
+            (repo / ".env").write_text("NODE=castor\nMODELS_DIR=/none\nSTRIX_IMAGE=strix:x\n")   # not set: as before
+            self.assertIn("missing /none/hyukudan", self.script(repo / "cluster" / script, "deepseek").stderr)
+
+    def test_cables(self):
+        if os.geteuid() != 0:
+            self.fake("id", "echo 0\n")
+        self.fake("networkctl", f'echo "$*" >> {self.dir}/ran\n')
+        self.fake("modprobe", f'echo "modprobe $*" >> {self.dir}/ran\n')
+        self.fake("ping", f'[ -e {self.dir}/up-"${{@: -1}}" ]\n')
+        repo = self.dir / "repo"
+        for d in ("cluster", "host"):
+            (repo / d).mkdir(parents=True)
+        shutil.copy(self.ROOT / "cluster" / "cables.sh", repo / "cluster")
+        shutil.copy(self.ROOT / "host" / "dotenv.sh", repo / "host")
+        cables = repo / "cluster" / "cables.sh"
+        (repo / ".env").write_text("NODE=pollux\n")
+        env = {"UNIT_DIR": str(self.dir), "CABLE_WAIT_S": "1"}
+        self.assertIn("make cables", self.script(cables, "up", **env).stderr)
+        self.assertEqual(self.script(cables, "install", **env).returncode, 0)
+        one = (self.dir / "05-bstar-cable1.network").read_text()
+        for want in ("Path=pci-0000:bf:00.6", "Address=10.77.21.2/30", "MTUBytes=65520"):
+            self.assertIn(want, one)
+        (self.dir / "up-10.77.20.1").touch()
+        r = self.script(cables, "up", **env)
+        self.assertEqual((r.returncode, r.stderr.strip()), (1, "USB4 cable 1 doesn't answer: check the front ports"))
+        (self.dir / "up-10.77.21.1").touch()
+        self.assertEqual(self.script(cables, "up", **env).returncode, 0)
+        self.assertEqual((self.dir / "ran").read_text().splitlines()[0], "reload")
+
+    @unittest.skipUnless(sys.platform == "linux", "needs GNU tail --pid")
+    def test_a_half_starts_again_and_gives_up(self):
+        run = self.dir / "run"
+        text = (self.ROOT / "cluster" / "strixfold" / "run.sh").read_text()
+        self.assertIn("run=/w/run/cluster", text)
+        (self.dir / "run.sh").write_text(text.replace("run=/w/run/cluster", f"run={run}"))
+        (self.dir / "serve-rank1.sh").write_text(
+            f'mkdir -p {run}; echo x >> {self.dir}/starts\n( echo \'{{"loaded_s": 1}}\'; sleep ${{LIVES:-0.2}} ) > {run}/rank1.log 2>&1 &\n'
+            f'echo $! > {run}/rank1.pid\n')
+        env = {"TOOLS": str(self.dir), "PAUSE_S": "0.1"}
+        r = self.script(self.dir / "run.sh", 1, MAX_STARTS="3", **env)
+        self.assertEqual((r.returncode, len((self.dir / "starts").read_text().split())), (1, 3), r.stdout)
+        self.assertIn("stopped 3 times within an hour", r.stdout)
+        (self.dir / "serve-rank1.sh").write_text("exit 1\n")                 # it can't even start
+        r = self.script(self.dir / "run.sh", 1, GIVE_UP_S="1", MAX_STARTS="99", **env)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("the other half didn't come", r.stdout)
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@
 #
 #   over Tailscale            tailscale0: the Mac, the phone and the other devices on the tailnet
 #   over the link             10.77.0.0/30, and only on the port that holds the link address
+#   over the USB4 cables      10.77.20.0/30 and 10.77.21.0/30, only to the ports of DeepSeek's two halves
 #   from a container          docker0 and the compose networks (br-*)
 #   from this box itself      lo
 #   from the NAS              the NFS server in /etc/fstab (lock callbacks, restart notices)
@@ -37,6 +38,8 @@ set -u
 
 TABLE="inet bstar_fw"
 LINKNET=10.77.0.0/30
+CABLENET="10.77.20.0/30, 10.77.21.0/30"   # cluster/cables.sh
+CABLE_TCP=29620-29660                      # cluster/strixfold.sh
 LAN_TCP="22, 80, 3000, 3001, 4000"   # ssh, hub, Open WebUI, Grafana, LiteLLM (each asks for a login)
 LAN_UDP="68, 546, 5353, 41641"   # DHCP, DHCPv6, mDNS, Tailscale direct
 
@@ -67,6 +70,7 @@ table $TABLE {
     iifname "docker0" accept
     iifname "br-*" accept
     ip saddr $LINKNET fib saddr . iif oif exists accept   # the link, on the port the link is on
+    iifname "thunderbolt*" ip saddr { $CABLENET } tcp dport $CABLE_TCP accept   # the USB4 cables
 $( [ -n "$nas" ] && echo "    ip saddr { $nas } accept                    # the NAS" )
 
     meta l4proto { icmp, ipv6-icmp } accept     # ping, path MTU, IPv6 neighbour discovery

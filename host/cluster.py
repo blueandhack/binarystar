@@ -8,7 +8,8 @@ the change and runs `apply` as root, which runs this box's half of cluster mode:
   deepseek  castor: ./cluster/serve.sh deepseek, rank 0, the gateway's cluster model on :8081
             pollux: ./cluster/rpc-worker.sh deepseek, rank 1
             Each half stops this box's models and waits for the other on the link, so the boxes may
-            start in either order. Ready in about 10 minutes (docs, "Cluster mode").
+            start in either order. Ready in about a minute on StrixFold, 10 on strix-halo-engine
+            (CLUSTER_ENGINE in .env; docs, "Cluster mode").
   off       ./cluster/down.sh: this box's models again. It also ends cluster mode started by hand
             (REAP or Qwen3.5 397B).
 
@@ -16,11 +17,16 @@ If a half stops before it is ready (the other's timeout, a missing file, no engi
 down.sh, sets the switch back to off and keeps the reason, which the hub shows. The hub gets no
 Docker: it writes one word, and reads gateway/state/cluster.json, which only this script writes.
 
+StrixFold's halves both stop when a USB4 cable drops, and start again by themselves
+(cluster/strixfold/run.sh). `watch`, every 30 s, says so on the hub meanwhile. When a half stops for
+good, on either engine, it puts the box back on its own models.
+
 Cluster mode does not survive a reboot: its containers have no restart policy, and llm, which the
 halves stopped, would stay stopped. So at boot `boot` sets the switch to off and starts llm.
 
   sudo ./host/cluster.py install     # the path unit and the boot check (once per box; make cluster-switch)
   sudo ./host/cluster.py apply       # what the path unit runs: apply gateway/state/cluster now
+  sudo ./host/cluster.py watch       # what the timer runs: is this box's half still up?
   sudo ./host/cluster.py boot        # what runs at boot
   sudo ./host/cluster.py uninstall   # remove the units (cluster mode stays as it is)
 """
@@ -42,7 +48,9 @@ SWITCH = STATE / "cluster"
 STATUS = STATE / "cluster.json"
 LOCK = "/run/bstar-cluster.lock"
 READY_S = 25 * 60          # a half not ready by then has failed (it is ready in ~10 min)
-HALF_PORT = 50060          # cluster/deepseek.sh: the halves' link
+HALF_PORT = 50060          # cluster/deepseek.sh: the halves' link, pollux's half listens
+FOLD_PORT = 29620          # cluster/strixfold.sh: the same, but castor's half listens
+FOLD_MASTER = "10.77.20.1"  # castor on the first USB4 cable (cluster/cables.sh)
 PROC_TCP = pathlib.Path("/proc/net/tcp")
 UNIT_DIR = pathlib.Path("/etc/systemd/system")
 UNITS = {
@@ -65,6 +73,25 @@ Unit=bstar-cluster.service
 
 [Install]
 WantedBy=paths.target
+""",
+    "bstar-cluster-watch.service": """[Unit]
+Description=Binary Star: is this box's half of cluster mode still up? (host/cluster.py)
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 {script} watch
+""",
+    "bstar-cluster-watch.timer": """[Unit]
+Description=Binary Star: check this box's half of cluster mode every 30 s
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=30s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
 """,
     "bstar-cluster-boot.service": """[Unit]
 Description=Binary Star: after a reboot, this box's models instead of cluster mode (host/cluster.py)
@@ -93,6 +120,11 @@ def env(name):
 
 NODE = env("NODE")
 HALF = "binarystar-cluster" if NODE == "castor" else "binarystar-rpc"     # this box's half's container
+
+
+def strixfold():
+    """Which engine DeepSeek mode runs on: StrixFold, or else hyukudan's strix-halo-engine."""
+    return env("CLUSTER_ENGINE") == "strixfold"
 
 
 def want():
@@ -148,14 +180,14 @@ def running(name):
     return run("docker", "inspect", "-f", "{{.State.Running}}", name).stdout.strip() == "true"
 
 
-def link_peers(port):
-    """The addresses with a connection open to this box's port, read from the kernel (connecting to the
-    port to ask would be taken as the peer)."""
+def link_peers(port, theirs=False):
+    """The addresses with a connection open to this box's port (theirs: to that port of theirs), read from
+    the kernel (connecting to the port to ask would be taken as the peer)."""
     peers = set()
     try:
         for line in PROC_TCP.read_text().splitlines()[1:]:
             p = line.split()
-            if int(p[1].rsplit(":", 1)[1], 16) == port and p[3] == "01":       # 01: established
+            if int(p[2 if theirs else 1].rsplit(":", 1)[1], 16) == port and p[3] == "01":       # 01: established
                 peers.add(socket.inet_ntoa(struct.pack("<I", int(p[2].split(":")[0], 16))))
     except (OSError, ValueError, IndexError, struct.error):
         pass
@@ -164,6 +196,8 @@ def link_peers(port):
 
 def connected():
     """Pollux's half has castor's."""
+    if strixfold():
+        return FOLD_MASTER in link_peers(FOLD_PORT, theirs=True)
     return (env("CASTOR_LINK_IP") or "10.77.0.1") in link_peers(HALF_PORT)
 
 
@@ -213,8 +247,11 @@ def start():
     if running(HALF) and ready():
         return status(want="deepseek", state="on", model="deepseek")
     begun = int(time.time())
-    status(want="deepseek", state="starting", since=begun, model="deepseek", error=None,
-           engine=env("STRIX_IMAGE").rpartition(":")[2])
+    fold = strixfold()
+    status(want="deepseek", state="starting", since=begun, model="deepseek", error=None, again=None,
+           engine=env("STRIXFOLD_IMAGE" if fold else "STRIX_IMAGE").rpartition(":")[2],
+           engine_name="StrixFold" if fold else "strix-halo-engine", ready_min=1 if fold else 10,
+           tps=73 if fold else 53)
     script = "serve.sh" if NODE == "castor" else "rpc-worker.sh"
     r = run(str(REPO / "cluster" / script), "deepseek")
     if r.returncode:
@@ -237,6 +274,37 @@ def apply():
             else:
                 down()
             done = w
+
+
+def watch():
+    """While cluster mode is on: say when this box's half is starting again (StrixFold after a cable drop),
+    and when it has stopped for good go back to this box's models. Nothing else would notice."""
+    with open(LOCK, "w") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return                                         # apply is at work, and watches it itself
+        try:
+            st = json.loads(STATUS.read_text())
+        except (OSError, ValueError):
+            return
+        if want() != "deepseek" or st.get("state") not in ("on", "starting"):
+            return
+        if not running(HALF):
+            return fail("the engine stopped: " + last_line(run("docker", "logs", "--tail", "3", HALF), "no log"))
+        up = ready()
+        if not up and st["state"] == "on":                 # one slow answer isn't a stop
+            time.sleep(5)
+            up = ready()
+        now = int(time.time())
+        if up and st["state"] == "starting":
+            print("cluster: ready again", flush=True)
+            status(state="on", since=now)
+        elif not up and st["state"] == "on":
+            print("cluster: this half stopped answering; it starts again by itself", flush=True)
+            status(state="starting", since=now, again=now)
+        elif not up and now - st.get("since", now) > READY_S:
+            fail(f"not ready again after {READY_S // 60} min")
 
 
 def boot():
@@ -266,20 +334,20 @@ def install():
         status(want="off", state="off", since=int(time.time()))
     subprocess.run(["systemctl", "daemon-reload"], check=True)
     subprocess.run(["systemctl", "enable", "bstar-cluster-boot.service"], check=True)
-    subprocess.run(["systemctl", "enable", "--now", "bstar-cluster.path"], check=True)
+    subprocess.run(["systemctl", "enable", "--now", "bstar-cluster.path", "bstar-cluster-watch.timer"], check=True)
     print(f"installed: the hub's cluster switch on {NODE} (now {want()})")
 
 
 def uninstall():
     need_root()
-    subprocess.run(["systemctl", "disable", "--now", "bstar-cluster.path", "bstar-cluster-boot.service"])
+    subprocess.run(["systemctl", "disable", "--now", "bstar-cluster.path", "bstar-cluster-watch.timer", "bstar-cluster-boot.service"])
     for name in UNITS:
         (UNIT_DIR / name).unlink(missing_ok=True)
     subprocess.run(["systemctl", "daemon-reload"])
     print("removed")
 
 
-COMMANDS = {"apply": apply, "boot": boot, "install": install, "uninstall": uninstall}
+COMMANDS = {"apply": apply, "watch": watch, "boot": boot, "install": install, "uninstall": uninstall}
 
 if __name__ == "__main__":
     fn = COMMANDS.get(sys.argv[1] if len(sys.argv) > 1 else "")

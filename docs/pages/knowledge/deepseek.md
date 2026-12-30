@@ -6,7 +6,7 @@ keywords: ["DeepSeek V4.1 Flash", "MINISFORUM MS-S1 MAX", "Strix Halo", "llama.c
 
 # DeepSeek V4.1 Flash benchmarks on two MS-S1 MAX nodes {#deepseek-v41-flash-on-both-boxes}
 
-DeepSeek V4.1 Flash (checkpoint 1214) is too big for one box, even at 2 to 3 bits a weight. Since 2026-12-18 it runs in [cluster mode](../start/cluster.md#deepseek-v41-flash) on [hyukudan's engine](https://github.com/hyukudan/strix-halo-engine-lab), with hyukudan's rot-lut S2 pack: 3.4 times llama.cpp's speed on code, about twice on prose. This page records the tests behind it.
+DeepSeek V4.1 Flash (checkpoint 1214) is too big for one box, even at 2 to 3 bits a weight. [StrixFold](#strixfold) is the faster of its two engines here. Since 2026-12-18 it runs in [cluster mode](../start/cluster.md#deepseek-v41-flash) on [hyukudan's engine](https://github.com/hyukudan/strix-halo-engine-lab), with hyukudan's rot-lut S2 pack: 3.4 times llama.cpp's speed on code, about twice on prose. This page records the tests behind it.
 
 ## Speed
 
@@ -77,7 +77,31 @@ Cluster mode moved from engine commit `aeed68ca18` to `d34f3598fd`, about 2,100 
 - **Stray tokens.** Without the two settings (`--dspark-max-inflight 8`, lookup allowed), all 60 answers were the same as with them, and none had a stray token. The upstream issue is still open and no commit names it. The old commit wrote 19.6 tok/s per chat in the run that failed, against 15.5 here, so the new one may only draft less often with several chats. The two settings stay: they cost about 12% with four chats.
 - **Not rerun:** MMLU-Pro. The [quality table](#quality) is the old commit's.
 
+## StrixFold, 2026-12-29 {#strixfold}
+
+[StrixFold](https://github.com/akamotaco/StrixFoldQ) (commit `9b6c2af99a`) splits every layer between the boxes over two USB4 cables, with the stock `thunderbolt-net` driver. The weights are AdrienBrault's FITQ2 build of checkpoint 1214 at 3.25 bits. Tokens per second, one chat, temperature 0, thinking off:
+
+| | Code | Prose | Edit |
+|---|---|---|---|
+| Two USB4 cables | 72 | 43 | 62 |
+| The 10 GbE link and one cable | 67 | 41 | 59 |
+| The 10 GbE link only | 60 | 38 | 54 |
+| Two USB4 cables, with the no-refusals add-on | 73 | 45 | 66 |
+| hyukudan's engine, 10 GbE | 53 | 33 | 49 |
+
+- **Quality.** HumanEval: 60 of 60, with and without the add-on. Of 24 borderline requests, the stock model refused 7 and hedged on 1; with the add-on it refused none.
+- **Several chats.** Four at once wrote 91 tok/s together. While one chat's long prompt is read, the others can drop to about 5 tok/s.
+- **Long prompts.** 120,686 tokens were read in 82 s, and the answer found all 3 codes hidden in them. A follow-up started after 1.9 s.
+- **An hour of mixed work, cables in the front ports** (stock model, 1 to 4 chats: coding, tool calls, long prompts, prose): 901 of 901 tasks finished, 386 of 386 HumanEval answers were right, no cable dropped, and 0.01% of the packets were lost. Free memory on pollux fell from 5.9 to 3.2 GiB, and was flat for the last 10 minutes.
+- **The same in the rear ports:** a cable dropped for 2 seconds after 36 minutes, which stopped both halves, and 1.8% of the packets were lost.
+- **A kernel crash.** Setting a cable's interface down and up during a reply (rear ports) stopped both halves, and 22 s later castor's kernel, 7.0.0-56, panicked in `thunderbolt-net` (`tbnet_poll`, after `list_del corruption`). Linux 7.3 changes the order in which that driver shuts a link down, which may fix it; we haven't tested that. Never set these interfaces down with a cable in.
+- **Memory.** Each half holds about 110 of the 114 GiB. StrixFold wants 6 GiB free after loading, and pollux had 5.2 until `kho=off` on the kernel command line gave back the memory that kexec handover reserves.
+- **Preparing the model.** The build's own `chat_template.jinja` doesn't compile in the engine; use StrixFold's `assets/chat_template.jinja`, which rendered the same prompts in 10 of 10 cases.
+
 ## Running it
+
+These notes are for hyukudan's engine.
+
 
 - **Launch.** The model card's launch line fails at load with `slim target requires a routed overlay`. The slim base needs `STRIX_HYBRID_ROT_LUT_ROUTED=auto`, and its checkpoint and pack ids in `STRIX_HYBRID_ROT_LUT_CHECKPOINT` and `STRIX_HYBRID_ROT_LUT_PACK_ID`. Those are the GGUF's `deepseek41.slim.checkpoint` and `deepseek41.slim.pack`, which `strix-inspect-gguf` doesn't show. Plain `--profile exact` refuses the pack, and so it fails the same way.
 - **Memory.** Each half holds about 105 GiB of GPU memory once loaded, and 112 of the 114 GiB limit once it has warmed up and served (112.1 GiB on each box in the memory view on 2026-12-18), with 10 to 15 GiB of RAM left. Nothing else fits beside it. The drafter is split between the boxes, about 5.3 GiB each. A whole drafter on one box (`--dspark-ranks 1`), or on each box drafting alone (`STRIX_DS41_DSPARK_COOP=0`), runs out of memory at load.

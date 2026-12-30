@@ -242,6 +242,8 @@ class Readings(Scratch):
             self.assertIsNone(got())                                      # no list yet
             for want, rows in (("abc", [row("ds-strix", "binarystar/strix:abc", "running"), row("hub", "python:3", "running")]),
                                (None, [row("binarystar-rpc", "binarystar/strix:abc", "running")]),    # cluster mode
+                               ("9b6", [row("stfold", "binarystar/strixfold:9b6", "running")]),
+                               (None, [row("binarystar-rpc", "binarystar/strixfold:9b6", "running")]),
                                (None, [row("ds-strix", "binarystar/strix:abc", "exited")]),
                                (None, [row("llm", "binarystar/llm:castor", "running")])):
                 f.write_text("".join(rows))

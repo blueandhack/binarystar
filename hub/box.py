@@ -44,7 +44,7 @@ def listening(ports):
 
 
 def engine_test():
-    """The tag of the strix-halo-engine image a container runs that cluster/ didn't start (it names its halves
+    """The tag of the strix-halo-engine or StrixFold image a container runs that cluster/ didn't start (it names its halves
     binarystar-cluster and binarystar-rpc), or None. Such a test holds the box, but nothing answers on :8081.
     From host/memory.py's list, every 15 s; an old list says nothing."""
     try:
@@ -56,7 +56,7 @@ def engine_test():
     found = {}
     for labels in re.findall(r"^bstar_container_info\{(.*)\} 1$", text, re.M):
         c = dict(re.findall(r'(\w+)="([^"]*)"', labels))
-        if c.get("state") == "running" and re.search(r"(^|/)strix:", c.get("image", "")):
+        if c.get("state") == "running" and re.search(r"(^|/)strix(fold)?:", c.get("image", "")):
             found[c.get("container")] = c["image"].rsplit(":", 1)[1]
     return None if not found or found.keys() & {"binarystar-cluster", "binarystar-rpc"} else next(iter(found.values()))
 
@@ -119,7 +119,10 @@ def local():
         out["models"] = []
     # castor serves the cluster model on :8081; pollux lends its GPU through a half that listens for castor
     out["cluster"] = tcp("127.0.0.1", 8081, 0.5) or bool(listening(CLUSTER_HALF_PORTS))
-    out["cluster_mode"] = cluster_mode()
+    out["cluster_mode"] = cm = cluster_mode()
+    # StrixFold's half on pollux listens on nothing: host/cluster.py says when castor's has it connected
+    if cm and cm.get("engine_name") == "StrixFold" and cm.get("state") == "on" and cm["switch"] == "deepseek":
+        out["cluster"] = True
     out["engine_test"] = engine_test()
     for dev in sorted(pathlib.Path("/sys/class/drm").glob("card[0-9]/device")):
         try:

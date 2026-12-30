@@ -3,7 +3,7 @@
 # Start ./cluster/rpc-worker.sh on pollux first.
 #   ./cluster/serve.sh reap       # MiniMax-M2.5-REAP-139B Q8_0, about 17 tokens/s
 #   ./cluster/serve.sh qwen397    # Qwen3.5-397B-A17B UD-IQ4_XS (177 GiB), about 14 tokens/s
-#   ./cluster/serve.sh deepseek   # DeepSeek V4.1 Flash on hyukudan's engine, about 53 tokens/s on code
+#   ./cluster/serve.sh deepseek   # DeepSeek V4.1 Flash, about 73 tokens/s on code (CLUSTER_ENGINE in .env)
 #                                 # (start ./cluster/rpc-worker.sh deepseek on pollux first; cluster/deepseek.sh)
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"

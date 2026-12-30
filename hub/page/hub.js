@@ -206,7 +206,7 @@ const GLX=[1040,1066,1092,1118],PXX=990;   // where each tunnel's line leaves th
 // written short: no "v" before a dotted number, SearXNG's date without its commit.
 const VER=s=>String(s||'').replace(/^1\.1\.1-dev /,'').replace(/^v(?=\d+\.)/,'').replace(/^(\d{4}\.\d+\.\d+)-\w+$/,'$1');
 const verOf=n=>{const p=PB(n.box),vs=p.versions||{},ct=p.ct||{};
- if(n.swap)return VER(vs['llama-swap']);if(n.engine)return VER(vs.halogen);if(n.id==='cluster'){const t=ETEST('castor')?'':STRIX('castor');return t?'strix '+t:VER(vs['llama.cpp'])}
+ if(n.swap)return VER(vs['llama-swap']);if(n.engine)return VER(vs.halogen);if(n.id==='cluster'){const t=ETEST('castor')?'':STRIX('castor');return t?(STRIXN('castor')==='StrixFold'?'fold ':'strix ')+t:VER(vs['llama.cpp'])}
  return VER(((n.ct&&ct[n.ct[0]])||{}).version)};   // its own container's: a tunnel's tools have theirs
 function setVer(id,t){const el=$(id),bg=$(id+'-bg');if(!el||el.textContent===t)return;el.textContent=t;if(!bg)return;
  const b=t?el.getBBox():{x:0,y:0,width:0,height:0};bg.setAttribute('x',b.x-3);bg.setAttribute('y',b.y);bg.setAttribute('width',b.width&&b.width+6);bg.setAttribute('height',b.height)}
@@ -258,12 +258,15 @@ const memBox=box=>{const sw=pos(N.find(n=>n.swap===box));return NAR()?{X:22,Y:sw
 const ENG=box=>Object.entries(CT(box)||{}).filter(([k,c])=>/^(halogen|comfyui)-/.test(k)&&!/^halogen-(ctl|quant)/.test(k)&&c.state==='running').map(([k])=>k.replace(/^(halogen|comfyui)-/,''));
 // strix-halo-engine, DeepSeek's two-box engine: the tag (its commit) of the image it runs from on this box, or
 // ''. Read from the containers, so it shows when it was started by hand too, not only by the Cluster row.
-const STRIX=box=>{const c=Object.values(CT(box)||{}).find(c=>c.state==='running'&&/(^|\/)strix:/.test(c.image||'')),m=B(box).cluster_mode||{};
+const STRIX=box=>{const c=Object.values(CT(box)||{}).find(c=>c.state==='running'&&/(^|\/)strix(fold)?:/.test(c.image||'')),m=B(box).cluster_mode||{};
  return c?c.image.split(':').pop():m.model==='deepseek'&&m.state!=='off'?m.engine||'':''};
 // An engine test: that engine in a container cluster/ didn't start (it names its halves binarystar-cluster and
 // binarystar-rpc). It holds the box, but it isn't cluster mode: nothing answers on :8081. '' or the engine's tag.
-const ETEST=box=>{const e=Object.entries(CT(box)||{}).filter(([,c])=>c.state==='running'&&/(^|\/)strix:/.test(c.image||''));
+const ETEST=box=>{const e=Object.entries(CT(box)||{}).filter(([,c])=>c.state==='running'&&/(^|\/)strix(fold)?:/.test(c.image||''));
  return e.length&&!e.some(([k])=>k==='binarystar-cluster'||k==='binarystar-rpc')?STRIX(box):''};
+// Which of the two engines that is.
+const STRIXN=box=>{const c=Object.values(CT(box)||{}).find(c=>c.state==='running'&&/(^|\/)strix(fold)?:/.test(c.image||''));
+ return c?/strixfold:/.test(c.image)?'StrixFold':'strix-halo-engine':(B(box).cluster_mode||{}).engine_name||'strix-halo-engine'};
 function ctUp(box,k){const c=CT(box);if(!c)return true;const x=c[k];return !!x&&x.state==='running'&&x.health!=='unhealthy'}
 function nodeState(n){if(n.ext)return 'ext';
  if(n.backup){const t=(PM().backup||{}).ts;return !t?'off':ST.time-t<36*3600?'up':'down'}
@@ -418,12 +421,12 @@ function drawDiagram(){
    <text class="d1 ${st[0]}" x="${x}" y="${y+78}">${st[1]}</text>
    <text class="d2" x="${x}" y="${y+100}">${st[1]==='Reading'&&readBox(box)?(r=>`${fmtN(r.read)} read`+(r.tps!=null?` · ${tps(r.tps)}/s`:''))(readBox(box)):tps(nowTps(box))+' tok/s out'}</text>
    <text class="d2" x="${x}" y="${y+118}">${LIVE(box)?LIVE(box).filter(q=>!q.done).length:p.inflight||0} running · ${p.queued||0} queued</text>
-   <text class="d2" id="dse-${box}" x="${x}" y="${y+138}" style="fill:var(--mute)">${esc(engines.join(' · ')||(STRIX(box)?'strix-halo-engine':'no engine running'))}</text>`);
+   <text class="d2" id="dse-${box}" x="${x}" y="${y+138}" style="fill:var(--mute)">${esc(engines.join(' · ')||(STRIX(box)?STRIXN(box):'no engine running'))}</text>`);
   // as many engines as fit inside the box, then how many more
   const el=$('dse-'+box);if(el)for(let k=engines.length-1;k>0&&el.getComputedTextLength()>sw.w-28;k--)el.textContent=engines.slice(0,k).join(' · ')+` +${engines.length-k}`;
   const g=gpu(box);
   let rows=(b.loaded||[]).map(id=>({id,on:1})).concat((b.starting||[]).filter(id=>!(b.loaded||[]).includes(id)).map(id=>({id,ld:1})));
-  const ceng=STRIX(box)?'strix-halo-engine':'llama.cpp RPC';
+  const ceng=STRIX(box)?STRIXN(box):'llama.cpp RPC';
   if(box==='castor'&&b.cluster)rows.unshift({id:'cluster',on:1,eng:ceng});
   const mem=MEM(box);
   for(const id of Object.keys(mem.g))if(!rows.some(r=>r.id===id))rows.push({id,on:1,eng:id==='cluster'?ceng:'',t:id==='cluster'&&ETEST(box)?'engine test':''});
@@ -554,7 +557,7 @@ function memoryRow(n){const b=B(n),m=b.memory,none=t=>`<div class="one m mute">$
   `<div class="x cap m mute">${m.changed?ago(Date.now()/1000-m.changed)+' ago':''}</div>`}
 // DeepSeek cluster mode, on both boxes (host/cluster.py). Turn on asks twice: the second click within 6 s
 // sends it (POST /api/cluster), and the hub passes it on to the other box. Each box's half stops its
-// models, then the two find each other on the link and load (~10 min). Each card shows its own half.
+// models, then the two find each other and load (~1 min on StrixFold, ~10 on strix-halo-engine). Each card shows its own half.
 let CLP=null,CLC=0;   // CLP {want,t}: a click not yet carried out; CLC: when Turn on was clicked once
 function clusterRow(n){const b=B(n),c=b.cluster_mode,none=t=>`<div class="one m mute">${t}</div><div class="x"></div>`;
  if(b.down)return none('—');
@@ -563,20 +566,21 @@ function clusterRow(n){const b=B(n),c=b.cluster_mode,none=t=>`<div class="one m 
  const mins=t=>Math.max(0,Math.round((Date.now()/1000-t)/60))+' min',head=n==='castor',ds=c.model==='deepseek';
  // pollux's half is "on" once castor's has connected, ~9 min before castor's is ready: until then it loads
  const hc=B('castor').cluster_mode||{},early=!head&&c.state==='on'&&ds&&hc.state==='starting';
+ const word=c.again?'restarting DeepSeek':'starting DeepSeek';   // StrixFold after a cable drop
  let txt,btn;
- if(early){txt=`starting DeepSeek · ${mins(hc.since)}<span class="mute"> · loading with castor</span>`;btn='off'}
- else if(c.state==='starting'){txt=head?`starting DeepSeek · ${mins(c.since)}<span class="mute"> · ready in about 10</span>`
-   :b.cluster?`starting DeepSeek · ${mins(c.since)}<span class="mute"> · loading with castor</span>`:`starting DeepSeek<span class="mute"> · waiting for castor</span>`;btn='off'}
+ if(early){txt=`${hc.again?'restarting':'starting'} DeepSeek · ${mins(hc.since)}<span class="mute"> · loading with castor</span>`;btn='off'}
+ else if(c.state==='starting'){txt=head?`${word} · ${mins(c.since)}<span class="mute"> · ready in about ${c.ready_min||10}</span>`
+   :b.cluster?`${word} · ${mins(c.since)}<span class="mute"> · loading with castor</span>`:`${word}<span class="mute"> · waiting for castor</span>`;btn='off'}
  else if(c.state==='stopping')txt='switching off';
  else if(BOXES.some(ETEST)){const t=ETEST(n)||BOXES.map(ETEST).find(Boolean);   // no button: either one would clash with it
-  return `<div class="one m mute ell" title="${esc(`strix-halo-engine ${t}, started outside cluster mode: nothing answers on :8081. Cluster mode can be turned on when the test ends.`)}"><span class="ink">engine test running</span> · not on :8081</div><div class="x"></div>`}
+  return `<div class="one m mute ell" title="${esc(`${STRIXN(n)} ${t}, started outside cluster mode: nothing answers on :8081. Cluster mode can be turned on when the test ends.`)}"><span class="ink">engine test running</span> · not on :8081</div><div class="x"></div>`}
  else if(b.cluster){txt=c.state==='on'&&ds?`<span class="ink">DeepSeek V4.1 Flash</span><span class="mute"> · ${head?'ready on :8081, since '+mins(c.since):'second half, for castor'}</span>`
    :`<span class="ink">on</span><span class="mute"> · started by hand (./cluster/)</span>`;btn='off'}
  else if(Date.now()-CLC<6000){txt='<span class="red">takes every model on both boxes offline</span>';btn='confirm'}
  else{txt=`<span class="ink">off</span><span class="mute"> · ${c.error?`<span class="red">last try: ${esc(c.error)}</span>`:'DeepSeek V4.1 Flash on both boxes'}</span>`;btn='on'}
- const tip=c.error?'Last try: '+c.error:'DeepSeek V4.1 Flash across both boxes: ~53 tok/s on code for one chat, the gateway\'s cluster model. Its models are offline meanwhile.';
+ const tip=c.error?'Last try: '+c.error:`DeepSeek V4.1 Flash across both boxes: ~${c.tps||73} tok/s on code for one chat, the gateway's cluster model. The other models are offline meanwhile.`;
  const bt=CLP||c.state==='stopping'||!btn?'<button class="act" disabled>Switching</button>'
-  :btn==='on'?`<button class="act" data-cl="ask" title="Stops every model on both boxes for DeepSeek (about 10 min to load)">Turn on</button>`
+  :btn==='on'?`<button class="act" data-cl="ask" title="Stops every model on both boxes for DeepSeek (a minute or more to load)">Turn on</button>`
   :btn==='confirm'?'<button class="act" data-cl="deepseek">Confirm</button>'
   :`<button class="act" data-cl="off" title="Both boxes go back to their models in a few seconds; each loads at its first chat">Turn off</button>`;
  return `<div class="one m mute ell" title="${esc(tip)}">${txt}</div><div class="x b">${bt}</div>`}
@@ -619,7 +623,7 @@ function drawBoxes(){put('boxes',BOXES.map(n=>{const b=B(n),p=PB(n),g=gpu(n),dow
 // ---- Models --------------------------------------------------------------------------------
 const CLUSTER={id:'cluster',ctx:65536,name:'Cluster: one huge model on both boxes',desc:'Answers only while cluster mode is on (the Cluster row of each box): DeepSeek V4.1 Flash, Qwen3.5 397B or MiniMax REAP 139B across both boxes.'};
 // Same order as the chat menu (gateway/webui-models.py, ORDER): the usual first choice first.
-const ORDER=['qwen4-35b-a3b','qwen4-35b-code','qwen4-35b-thinkingcap','qwen3.8-flash-next','nemochonk-nano-95b','gpt-oss-120b','qwen4-35b','qwen3.8-flash-next-uncensored','nemochonk-nano-95b-uncensored','qwen4-35b-cyber','qwen4-35b-a3b-pollux','qwen4-35b-code-pollux','qwen4-35b-pollux','qwen4-35b-pi','qwen4-35b-pi-uncensored','qwen4-35b-pi-pollux','qwen4-35b-pi-uncensored-pollux','qwen3.8-flash-next-1m','minimax-m2.5','cluster','qwen-image-edit','qwen-rapid-sfw','qwen-rapid-nsfw','z-image-turbo','qwen-image-2.1','qwen-image-2.1-nsfw','ideogram-4.6','chroma-uncanny','minimax-h3','minimax-h3-nsfw','minimax-h3-singularity','ltx-2.5','wan-2.2','wan-2.2-v2v','wan-2.2-animate','wan-2.2-animate-2','wan-2.2-t2v','wan-2.2-i2v','wan-2.2-i2v-remix-3','ace-music','qwen3-embedding-0.6b','qwen3-reranker-0.6b','qwen3.5-4b'];
+const ORDER=['qwen4-35b-a3b','qwen4-35b-code','qwen4-35b-thinkingcap','qwen3.8-flash-next','nemochonk-nano-95b','gpt-oss-120b','qwen4-35b','qwen3.8-flash-next-uncensored','nemochonk-nano-95b-uncensored','cluster','qwen4-35b-cyber','qwen4-35b-a3b-pollux','qwen4-35b-code-pollux','qwen4-35b-pollux','qwen4-35b-pi','qwen4-35b-pi-uncensored','qwen4-35b-pi-pollux','qwen4-35b-pi-uncensored-pollux','qwen3.8-flash-next-1m','minimax-m2.5','qwen-image-edit','qwen-rapid-sfw','qwen-rapid-nsfw','z-image-turbo','qwen-image-2.1','qwen-image-2.1-nsfw','ideogram-4.6','chroma-uncanny','minimax-h3','minimax-h3-nsfw','minimax-h3-singularity','ltx-2.5','wan-2.2','wan-2.2-v2v','wan-2.2-animate','wan-2.2-animate-2','wan-2.2-t2v','wan-2.2-i2v','wan-2.2-i2v-remix-3','ace-music','qwen3-embedding-0.6b','qwen3-reranker-0.6b','qwen3.5-4b'];
 const rank=id=>{const i=ORDER.indexOf(id);return i<0?ORDER.length:i};
 // Load and Unload buttons for the image, video and music models (CONTROL in models.py).
 const CONTROL=['qwen-image-edit','qwen-rapid-sfw','qwen-rapid-nsfw','z-image-turbo','qwen-image-2.1','qwen-image-2.1-nsfw','ideogram-4.6','chroma-uncanny','minimax-h3','minimax-h3-nsfw','minimax-h3-singularity','ltx-2.5','wan-2.2','wan-2.2-v2v','wan-2.2-animate','wan-2.2-animate-2','wan-2.2-t2v','wan-2.2-i2v','wan-2.2-i2v-remix-3','ace-music'];

@@ -39,9 +39,9 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 ICONS = REPO / "gateway" / "open-webui" / "brand" / "model-icons"
 BOXES = {"castor": f"http://{os.environ.get('CASTOR_LINK_IP', 'castor')}:8080",
          "pollux": "http://127.0.0.1:8080"}
-EXTRA = [{"id": "cluster", "box": "cluster", "name": "Cluster: one huge model on both boxes",
-          "description": "Answers only while cluster mode is on (README, Phase 3): DeepSeek V4.1 Flash (~53 tok/s "
-                         "on code, one chat at a time), Qwen3.5 397B or MiniMax REAP 139B across both boxes."}]
+EXTRA = [{"id": "cluster", "box": "cluster", "name": "No refusals: DeepSeek V4.1 Flash on both boxes",
+          "description": "Answers only while cluster mode is on (the hub's Cluster row), when the other models are offline. "
+                         "~73 tok/s on code, up to four chats at once. The same name serves Qwen3.5 397B or MiniMax REAP 139B when they are started by hand."}]
 HIDDEN = {"qwen3-embedding-0.6b", "qwen3-reranker-0.6b", "qwen3.5-4b"}
 # The chat menu is short and sorted by task (README, "Choosing a model"): six models whose names say when to
 # pick them (llm/config: "Everyday: ...", "Think harder: ...") and the blind comparison. The rest are chat
@@ -50,24 +50,24 @@ HIDDEN = {"qwen3-embedding-0.6b", "qwen3-reranker-0.6b", "qwen3.5-4b"}
 # models' terminal, which lists its own: gateway/pi-models.json), and the rarely needed ones. An admin can
 # show any of them again under Admin -> Settings -> Models; apps reach all of them through the API.
 MORE = {"qwen4-35b-a3b-pollux", "qwen4-35b-code-pollux", "qwen4-35b-pollux", "qwen4-35b-pi", "qwen4-35b-pi-uncensored", "qwen4-35b-pi-pollux",
-        "qwen4-35b-pi-uncensored-pollux", "qwen3.8-flash-next-1m", "minimax-m2.5", "cluster"}
+        "qwen4-35b-pi-uncensored-pollux", "qwen3.8-flash-next-1m", "minimax-m2.5"}
 # Chat models only admins see and can use: no access grants, on every run.
 ADMIN_ONLY = {"nemochonk-nano-95b-uncensored"}
 # MORE is applied when MENU_VERSION goes up (and to a model seen for the first time); in between, a model
 # shown or hidden in the admin page stays so.
-MENU_VERSION = 1
+MENU_VERSION = 2
 # The menu's filter (the "All" button at the top of the model list) offers these tags.
 TAGS = {"qwen4-35b-a3b": "Everyday", "qwen4-35b-code": "Everyday", "qwen4-35b-thinkingcap": "Everyday", "qwen3.8-flash-next": "Everyday", "nemochonk-nano-95b": "Everyday", "gpt-oss-120b": "Everyday",
-        "qwen4-35b-a3b-pollux": "Everyday", "qwen4-35b-code-pollux": "Everyday", "qwen3.8-flash-next-1m": "Everyday", "cluster": "Everyday",
+        "qwen4-35b-a3b-pollux": "Everyday", "qwen4-35b-code-pollux": "Everyday", "qwen3.8-flash-next-1m": "Everyday", "cluster": "No refusals",
         "qwen4-35b": "No refusals", "qwen3.8-flash-next-uncensored": "No refusals", "nemochonk-nano-95b-uncensored": "No refusals", "qwen4-35b-pollux": "No refusals",
         "qwen4-35b-cyber": "Specialists", "qwen4-35b-pi": "Specialists", "qwen4-35b-pi-uncensored": "Specialists",
         "qwen4-35b-pi-pollux": "Specialists", "qwen4-35b-pi-uncensored-pollux": "Specialists", "minimax-m2.5": "Specialists"}
 # The chat menu's order: the usual first choice first. The hub lists models in the same order (hub/page/hub.js, ORDER),
 # with the image models (IMAGE_MODELS) before the hidden ones.
 ORDER = ["qwen4-35b-a3b", "assistant", "qwen4-35b-code", "qwen4-35b-thinkingcap", "qwen3.8-flash-next", "nemochonk-nano-95b", "gpt-oss-120b", "qwen4-35b", "qwen3.8-flash-next-uncensored",
-         "nemochonk-nano-95b-uncensored", "qwen4-35b-cyber", "arena",
+         "nemochonk-nano-95b-uncensored", "cluster", "qwen4-35b-cyber", "arena",
          "qwen4-35b-a3b-pollux", "qwen4-35b-code-pollux", "qwen4-35b-pollux", "qwen4-35b-pi", "qwen4-35b-pi-uncensored", "qwen4-35b-pi-pollux",
-         "qwen4-35b-pi-uncensored-pollux", "qwen3.8-flash-next-1m", "minimax-m2.5", "cluster",
+         "qwen4-35b-pi-uncensored-pollux", "qwen3.8-flash-next-1m", "minimax-m2.5",
          "qwen3-embedding-0.6b", "qwen3-reranker-0.6b", "qwen3.5-4b"]
 DEFAULT = "qwen4-35b-a3b"      # for new chats, unless a default was already chosen in the admin page
 WEB_SEARCH = {"web.search.enable": True, "web.search.engine": "searxng",
