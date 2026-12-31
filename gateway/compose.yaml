@@ -16,7 +16,9 @@ services:
     environment:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
       DATABASE_URL: postgresql://litellm:${POSTGRES_PASSWORD}@litellm-db:5432/litellm
-      LITELLM_LOCAL_MODEL_COST_MAP: "True"   # its own price list, not GitHub's: it has no way outside (host/egress.py)
+      # Its own price list and tokenizers, and no version check or news: it has no way outside (host/egress.py),
+      # and each try would send an alert.
+      LITELLM_OFFLINE_MODE: "true"
     volumes:
       - ./litellm.yaml:/app/config.yaml:ro
     ports:
