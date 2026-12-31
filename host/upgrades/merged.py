@@ -34,17 +34,59 @@ def history(path):
     return hist
 
 
-def has_change(commit, path):
-    """Whether a file edited on the box already has a commit's change: every line the commit added is
-    there, and no line it removed (and didn't add back) is."""
+def is_update(author, subject):
+    """Whether a commit on main is one of Renovate's, merged: what deploys() lists."""
+    return author in RENOVATE and subject.startswith("chore(deps)")
+
+
+def hunks(commit, path):
+    """What a commit changed in a file, place by place: [(lines added, lines removed)]. A line it only moved,
+    or that the file still has elsewhere, isn't a removed one. None if git can't say."""
     rc, diff, _ = git("show", "--format=", "-U0", commit, "--", path)
+    if rc != 0:
+        return None
+    after = set(git("show", f"{commit}:{path}")[1].splitlines())
+    out = []
+    for part in re.split(r"^@@ .*$", diff, flags=re.M)[1:]:
+        lines = part.splitlines()
+        out.append(({l[1:] for l in lines if l.startswith("+")}, {l[1:] for l in lines if l.startswith("-")} - after))
+    return out
+
+
+def has_change(hist, pos, path):
+    """Whether a file edited on the box already has the change of commit hist[pos] (history(), newest first):
+    every line it added is there, and no line it removed is. A line that a later commit replaced or put back
+    doesn't count if the box has that place as the later commit left it (a file with today's pin has every pin
+    before it), or if the later commit is an update too: then that one is listed, not each one before it."""
     try:
         mine = set((REPO / path).read_text().splitlines())
     except (OSError, UnicodeDecodeError):
         return False
-    plus = {l[1:] for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++")}
-    minus = {l[1:] for l in diff.splitlines() if l.startswith("-") and not l.startswith("---")} - plus
-    return rc == 0 and plus <= mine and not (minus & mine)
+    changed, updates_, here = {}, {}, {}
+
+    def places(i):
+        if i not in changed:
+            changed[i] = hunks(hist[i][0], path)
+        return changed[i] or []
+
+    def update(i):
+        if i not in updates_:
+            updates_[i] = is_update(*git("log", "-1", "--format=%an%x1f%s", hist[i][0])[1].strip().split("\x1f"))
+        return updates_[i]
+
+    def later(line, i, side):
+        """Whether a commit after i that removed (side 1) or added (side 0) this line answers for it."""
+        return any(line in place[side] and (update(j) or has(j, k))
+                   for j in range(i - 1, -1, -1) for k, place in enumerate(places(j)))
+
+    def has(i, k):
+        if (i, k) not in here:
+            plus, minus = places(i)[k]
+            here[i, k] = all(later(l, i, 1) for l in plus - mine) and all(later(l, i, 0) for l in minus & mine)
+        return here[i, k]
+
+    n = len(places(pos))
+    return changed[pos] is not None and all(has(pos, k) for k in range(n))
 
 
 def env_values(text):
@@ -80,7 +122,7 @@ def deploys():
     items = []
     for line in out.splitlines():
         c, author, subject, when = line.split("\x1f")
-        if author not in RENOVATE or not subject.startswith("chore(deps)"):
+        if not is_update(author, subject):
             continue
         rc, names, _ = git("diff-tree", "--no-commit-id", "--name-only", "-r", c)
         missing, edited, also = files_without(c, [f for f in names.split() if not NOT_ON_BOX.match(f)])
@@ -103,7 +145,7 @@ def files_without(c, files):
         if at is not None and at <= pos:
             continue                                  # this change, or a later one, is here
         if at is None:
-            if not has_change(c, f):
+            if not has_change(hist, pos, f):
                 edited.append(f)                      # not a committed version: edited on the box
         else:
             missing.append(f)

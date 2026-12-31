@@ -385,6 +385,49 @@ class Merged(Scratch):
         (self.box / "ops/compose.yaml").write_text(COMPOSE.format("12.4.0") + "    restart: always\n")
         self.assertNotIn("grafana/grafana", self.items())
 
+    def test_edited_with_a_later_change(self):
+        """A file copied before it was committed: the updates its pins have moved on from aren't missing."""
+        self.commit({"ops/compose.yaml": COMPOSE.format("12.5.0")},
+                    "chore(deps): update grafana/grafana docker tag to v12.5.0 (#9)", "renovate[bot]")
+        self.commit({"ops/compose.yaml": COMPOSE.format("12.6.0")}, "chore(deps): update grafana by hand")
+        (self.box / "ops/compose.yaml").write_text(COMPOSE.format("12.6.0") + "    restart: always\n")
+        self.assertNotIn("grafana/grafana", self.items())
+
+    def test_edited_and_behind(self):
+        """Edited on an older version: the updates since are still listed, and only those."""
+        self.commit({"ops/compose.yaml": COMPOSE.format("12.5.0")},
+                    "chore(deps): update grafana/grafana docker tag to v12.5.0 (#9)", "renovate[bot]")
+        (self.box / "ops/compose.yaml").write_text(COMPOSE.format("12.4.0") + "    restart: always\n")
+        self.assertEqual([(i["to"], i["action"]) for i in u.deploys() if i["dep"] == "grafana/grafana"], [("12.5.0", None)])
+
+    def test_edited_to_an_unknown_pin(self):
+        """A pin main never had: the latest update is listed (by hand), not every one before it, and not those
+        of another image in the same file."""
+        both = "a:\n  image: grafana/grafana:{}\n  restart: always\nb:\n  image: loki:{}\n"
+        for g, l, name in (("1", "1", None), ("2", "1", "grafana to v2"), ("3", "1", "grafana to v3"), ("3", "2", "loki to v2")):
+            self.commit({"gateway/compose.yaml": both.format(g, l)}, f"chore(deps): update {name} (#9)" if name else "feat: b",
+                        "renovate[bot]" if name else "someone")
+        self.commit({"gateway/compose.yaml": both.format("4", "3")}, "chore(deps): update grafana and loki, by hand")
+        self.copy_to_box("ops/compose.yaml")
+        (self.box / "gateway").mkdir()
+        (self.box / "gateway/compose.yaml").write_text(both.format("9-mine", "3"))
+        self.assertEqual([(i["dep"], i["to"], i["action"]) for i in u.deploys() if i["dep"] != "litellm"], [("grafana", "3", None)])
+
+    def test_edited_after_an_update_was_undone(self):
+        self.commit({"ops/compose.yaml": COMPOSE.format("12.3.0")}, "revert: grafana 12.4.0")
+        (self.box / "ops/compose.yaml").write_text(COMPOSE.format("12.3.0") + "    restart: always\n")
+        self.assertNotIn("grafana/grafana", self.items())
+
+    def test_edited_and_the_line_is_elsewhere_too(self):
+        """A removed line the file has twice (restart: always) isn't the change missing."""
+        two = "a:\n    restart: always\n    image: x:1\nb:\n    restart: always\n"
+        self.commit({"hub/compose.yaml": two}, "feat: hub")
+        self.commit({"hub/compose.yaml": two.replace("    restart: always\n    image: x:1", "    image: x:2")},
+                    "chore(deps): update x docker tag to v2 (#10)", "renovate[bot]")
+        (self.box / "hub").mkdir()
+        (self.box / "hub/compose.yaml").write_text((self.gh_repo / "hub/compose.yaml").read_text() + "# mine\n")
+        self.assertNotIn("x", self.items())
+
     def deploy(self, item, make=lambda *a, **kw: (0, "", ""), settle=lambda *a: []):
         self.made = []
         def fake_make(*args, **kw):
