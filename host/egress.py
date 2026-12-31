@@ -220,7 +220,7 @@ class Companies:
             fresh = False
         if not fresh:
             try:
-                with urllib.request.urlopen(ASN_URL, timeout=60) as r:
+                with urllib.request.urlopen(urllib.request.Request(ASN_URL, headers={"User-Agent": "curl/8"}), timeout=60) as r:
                     data = r.read(64 * 2**20)
                 gzip.decompress(data)
                 tmp = self.path.with_suffix(".tmp")
@@ -369,7 +369,7 @@ def service():
                 first = False
             write(OUT, textfile(ledger, set(names.values()) | {n for n, _ in host}, time.time()))
             save()
-            if time.monotonic() - tried > 86400:
+            if time.monotonic() - tried > (86400 if companies.names else 3600):
                 tried = time.monotonic()
                 threading.Thread(target=companies.refresh, daemon=True).start()
         except (subprocess.SubprocessError, OSError, ValueError, KeyError) as e:
