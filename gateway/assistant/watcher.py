@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 from .calendar import events_between
 from .cases import case_pass, cases
 from .check import check_due, self_check
-from .core import ABOUT, ACCOUNT, DEFAULT_RULES, WATCHER, about_user, accounts, adopt_single_account, ask_model, \
+from .core import ABOUT, ACCOUNT, ANSWERED_BY, DEFAULT_RULES, WATCHER, about_user, accounts, adopt_single_account, ask_model, \
     chat_link, clock, from_chat_page, memory_state, owner, quiet_now, watch_log
 from .dates import dates_once, dates_queue
 from .flights import flight_pass, flights
@@ -232,7 +232,7 @@ def watcher_status():
     lines = [
         f"Watcher: {state}.",
         f"Mail: {'on' if w['mail'] else 'off'}{'' if mail_on() else ' (Gmail is not connected)'}, every {w['interval']} min, "
-        f"sorted by {w['model']}; last check {clock(w['last_check']) if w['last_check'] else 'never'}.",
+        f"sorted by {w['model']}{' (DeepSeek did it last: cluster mode)' if ANSWERED_BY.get(w['model']) == 'cluster' else ''}; last check {clock(w['last_check']) if w['last_check'] else 'never'}.",
         f"Meeting reminders: {'on, ' + str(w['remind']) + ' min before' if w['meetings'] else 'off'}.",
         f"Trip notifications: {'on, the evening before (' + str(TRIP_HOUR) + ':00)' if w.get('trips', True) else 'off'}.",
         f"Time-to-leave alerts: {'on' if w.get('leave', True) else 'off'}"

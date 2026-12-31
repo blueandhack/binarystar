@@ -11,7 +11,7 @@ until new mail comes.
 import re, secrets, time
 from datetime import datetime, timedelta
 
-from .core import ABOUT, Store, WATCHER, about_user, account, ask_model, hhmm
+from .core import ABOUT, ModelOff, Store, WATCHER, about_user, account, ask_model, hhmm
 from .google import gmail, mail_on
 from .mail import UNTRUSTED, body_text, has_invite, headers, is_noise, sender, when
 
@@ -121,6 +121,11 @@ def dates_once():
         part = msgs[k:k + DATES_BATCH]
         try:
             added += dates_in(part)
+        except ModelOff as e:         # not the mail's fault: it stays queued, and no try is counted
+            print(f"dates {account()[:8]}: {len(msgs) - k} message(s) wait: {e}", flush=True)
+            waiting = {m["id"] for m in msgs[k:]}
+            batch = [i for i in batch if i not in waiting]
+            break
         except (OSError, ValueError, KeyError) as e:
             print(f"dates {account()[:8]}: the model didn't read {len(part)} message(s): {e}", flush=True)
             with DATES.lock:      # tried again in a later pass, three times in all

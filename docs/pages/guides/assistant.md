@@ -7,6 +7,8 @@ description: "Connect Gmail to Open WebUI to read mail and save reply drafts. Us
 
 **Assistant** in the chat page's model menu is Everyday's Qwen4 (`qwen4-35b-a3b`) with your Gmail, your calendar, the lab and a push to your phone. Ask it what came in or what your day looks like. Every morning at 07:00 it writes a brief on its own and sends the gist to your phone.
 
+In [cluster mode](../start/cluster.md) both copies of that Qwen4 are off, and DeepSeek V4.1 Flash answers as the Assistant instead (since 2026-12-30): in chats, in the briefs and when the watcher reads mail. The gateway does it (`fallbacks` in `gateway/litellm.yaml`), for anything that asks for Everyday, and goes back by itself. The model menu says so under both names, and the Assistant looks up the mode with `lab_status` when asked. While no model answers at all, such as during the switch, new mail stays queued until one does.
+
 Every account on the chat page has its own Assistant. Each person connects their own Gmail and turns on their own phone's notifications, and gets their own watcher, reminders, memories and brief. No account can see another's. It runs entirely on the boxes; nobody's mail goes anywhere else. See [Accounts](#accounts).
 
 ## What it can do

@@ -106,7 +106,8 @@ class FakeNet:
             return Reply({"memories": {"user": [], "count": 0}, "events": {"events": []}}.get(parts.path.rsplit("/", 1)[1], {}))
         if parts.path.endswith("/chat/completions"):
             body = json.loads(req.data)
-            system, user = body["messages"][0]["content"], body["messages"][1]["content"]
+            *system, user = (m["content"] for m in body["messages"])      # one message: is it on at all?
+            system = "".join(system)
             self.model_calls += 1
             answer = self.model(system, user)
             return Reply({"choices": [{"message": {"content": json.dumps(answer) if isinstance(answer, dict) else answer}}]})
@@ -293,6 +294,27 @@ class DatesFromMail(AssistantTest):
         s = self.stored("dates.json")
         self.assertEqual(len(s["queue"]), 2)
         self.assertEqual(set(s["tries"].values()), {1})
+
+    def test_a_stopped_model_costs_no_try(self):
+        def off(system, user):
+            raise urllib.error.HTTPError("http://litellm", 500, "off", {}, None)
+
+        def this_mail_only(system, user):      # the model is on: it is this mail it can't take
+            return off(system, user) if system else "Hi"
+        self.net.add(2, text="The form is due next week.")
+        runs = {"dates.json": find("dates_once"), **{r["file"]: find(r["run"]).run for r in READERS.values()}}
+        self.net.model = off
+        for _ in range(4):
+            for run in runs.values():
+                run()
+        for file in runs:
+            s = self.stored(file)
+            self.assertEqual((len(s["queue"]), s["tries"], s["read"]), (2, {}, {}), file)
+        self.net.model = this_mail_only
+        for run in runs.values():
+            run()
+        for file in runs:
+            self.assertEqual(set(self.stored(file)["tries"].values()), {1}, file)
 
 
 class Stores(AssistantTest):
@@ -747,6 +769,12 @@ class ModelMenu(unittest.TestCase):
         self.assertEqual(sum(map(len, self.boxes.values())), text.count("- model_name:"))
         self.assertEqual(self.boxes["qwen4-35b-a3b"], ["castor", "pollux"])
         self.assertEqual(self.boxes["cluster"], ["cluster"])
+
+    def test_deepseek_stands_in_for_the_assistants_model(self):
+        line = re.search(r'fallbacks: \[\{ "([^"]+)": \["([^"]+)"\] \}\]', (HERE / "litellm.yaml").read_text())
+        self.assertEqual(line.groups(), (self.page["ASSISTANT"]["base"], "cluster"))
+        script = (HERE / "open-webui" / "brand" / "model-status.js").read_text()
+        self.assertIn(f"EVERYDAY = '{self.page['ASSISTANT']['base']}'", script)
 
     def test_the_order_and_the_comparison_name_only_models_the_gateway_has(self):
         self.assertEqual(set(self.page["ORDER"]) - set(self.boxes), {"assistant", "arena"})

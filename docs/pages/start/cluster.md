@@ -32,7 +32,7 @@ DeepSeek V4.1 Flash runs on one of two engines. `CLUSTER_ENGINE` in `.env` picks
 
 The [tests](../knowledge/deepseek.md#strixfold) have the details. To change engine, switch cluster mode off, edit `CLUSTER_ENGINE` on both boxes and switch it on again.
 
-The chat page lists it for every account as **No refusals: DeepSeek V4.1 Flash on both boxes**. It answers only while cluster mode is on.
+The chat page lists it for every account as **No refusals: DeepSeek V4.1 Flash on both boxes**. It answers only while cluster mode is on. It also stands in for Everyday then, so the [Assistant](../guides/assistant.md) and its briefs keep working.
 
 ### StrixFold
 

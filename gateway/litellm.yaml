@@ -82,6 +82,9 @@ router_settings:
   # fails on both boxes blocks the model for that long. Models on one box are never skipped.
   allowed_fails: 0
   cooldown_time: 1
+  # Cluster mode stops the models of both boxes: DeepSeek then answers for Everyday, which the Assistant, its
+  # briefs and its mail reading use. Only after both copies failed, so not while either box serves it.
+  fallbacks: [{ "qwen4-35b-a3b": ["cluster"] }]
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

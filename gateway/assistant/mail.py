@@ -5,7 +5,7 @@ import base64, contextvars, html.parser, re, time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-from .core import account
+from .core import ModelOff, account
 from .google import gmail, mail_on
 
 
@@ -248,7 +248,7 @@ class MailReader:
     last two days'. Each pass reads per_pass queued messages: their sender, subject, time (and, with
     date_key, the day they were sent) and text go to read(msgs), which asks the model and returns what it
     found, each with the id of its mail ("mail"). That replaces what the same mail gave before. Mail the
-    model couldn't read stays queued, three tries in all. Read ids are kept keep_days, so the same mail
+    model couldn't read stays queued, three tries in all (a stopped model isn't a try). Read ids are kept keep_days, so the same mail
     isn't read again; prune, if given, trims what is kept. caught_up marks the end of the first read-through
     (news from then on is new) for a feature that notifies."""
 
@@ -275,6 +275,9 @@ class MailReader:
         msgs = [m for m in map(self.fetch, batch) if m]
         try:
             found = self.read(msgs) if msgs else []
+        except ModelOff as e:             # not the mail's fault: it stays queued, and no try is counted
+            print(f"{self.name}: {len(batch)} email(s) wait: {e}", flush=True)
+            return
         except (OSError, ValueError) as e:
             with self.store.lock:
                 s = self.store.load()

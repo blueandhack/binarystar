@@ -2,7 +2,7 @@
 model, the account's settings (watcher.json), and what the chat page tells (its owner, its accounts,
 each account's memories).
 """
-import contextvars, copy, json, os, pathlib, re, threading, time, urllib.parse, urllib.request
+import contextvars, copy, json, os, pathlib, re, threading, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta
 
 
@@ -196,13 +196,43 @@ def chat_link(prompt):
     return CHAT_URL + "?" + urllib.parse.urlencode({"models": "assistant", "q": prompt})
 
 
+class ModelOff(OSError):
+    """No model is answering now (the boxes' model servers are stopped, or loading). The mail being read isn't
+    at fault, so its reader keeps it for a later pass, however many times this happens."""
+
+
+ANSWERED_BY = {}     # the watcher's model -> the one that last answered for it: cluster's DeepSeek while they are off
+
+
+def litellm_chat(body, timeout):
+    req = urllib.request.Request(f"{LITELLM}/chat/completions", json.dumps(body).encode(),
+                                 {"Content-Type": "application/json", "Authorization": f"Bearer {LITELLM_KEY}"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def model_answers(model):
+    """Does it answer the smallest question? Tells a stopped model from a mail it can't take."""
+    try:
+        litellm_chat({"model": model, "max_tokens": 1, "messages": [{"role": "user", "content": "Hi"}]}, 120)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
 def ask_model(model, system, user):
     body = {"model": model, "temperature": 0, "max_tokens": 1500, "chat_template_kwargs": {"enable_thinking": False},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
-    req = urllib.request.Request(f"{LITELLM}/chat/completions", json.dumps(body).encode(),
-                                 {"Content-Type": "application/json", "Authorization": f"Bearer {LITELLM_KEY}"})
-    with urllib.request.urlopen(req, timeout=300) as r:
-        text = json.load(r)["choices"][0]["message"].get("content") or ""
+    try:
+        got = litellm_chat(body, 300)
+    except urllib.error.HTTPError as e:
+        if (e.code == 429 or e.code >= 500) and not model_answers(model):
+            raise ModelOff(f"{model} is off (HTTP {e.code})") from e
+        raise
+    except urllib.error.URLError as e:
+        raise ModelOff(f"the gateway isn't answering ({e.reason})") from e
+    ANSWERED_BY[model] = got.get("model") or model
+    text = got["choices"][0]["message"].get("content") or ""
     text = re.sub(r"(?s)<think>.*?</think>", "", text)
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end < start:
