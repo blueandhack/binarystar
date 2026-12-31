@@ -211,6 +211,18 @@ ISSUES = " or ".join([
     issue(late("bstar_updates_last_run_seconds", 3), "update check is late"),
     issue(late("bstar_exporter_last_run_seconds", 0.25), "readings are over 15 minutes old"),
     issue(late("bstar_backup_last_success_timestamp_seconds", 36), "no backup for 36 hours"),
+    # What goes outside (host/egress.py): the same rules as the emails in alerting/outside.yaml
+    'max by (box, issue) (label_replace(' + box("(sum by (instance, app) (increase(bstar_outside_refused_total[1h])) > 0) * 0 + 1")
+    + ', "issue", "$1 tried to reach the internet (blocked)", "app", "(.*)"))',
+    'max by (box, issue) (label_replace(' + box("(sum by (instance, app) (increase(bstar_outside_sent_bytes_total[1h])) > 1e5 "
+                                                "and on (instance, app) bstar_outside_unlisted) * 0 + 2")
+    + ', "issue", "unknown app $1 sends data outside", "app", "(.*)"))',
+    'max by (box, issue) (label_replace(' + box("(sum by (instance, app) (increase(bstar_outside_sent_bytes_total[1d])) > 5e8 and "
+                                                "sum by (instance, app) (increase(bstar_outside_sent_bytes_total[1d])) > 4 * "
+                                                "sum by (instance, app) (increase(bstar_outside_sent_bytes_total[7d] offset 1d)) / 7 "
+                                                "and on (instance, app) count by (instance, app) (bstar_outside_sent_bytes_total offset 7d)) * 0 + 1")
+    + ', "issue", "$1 sent far more outside than usual", "app", "(.*)"))',
+    issue("time() - last_over_time(bstar_outside_last_run_seconds[1d]) > 600", "outside traffic not watched"),
     'label_replace(label_replace((100 * (1 - max(bstar_nas_avail_bytes) / max(bstar_nas_size_bytes)) > 90) * 0 + 1, '
     '"box", "NAS", "", ""), "issue", "over 90% full", "", "")'])
 

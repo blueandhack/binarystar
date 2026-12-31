@@ -39,7 +39,7 @@ sudo ./host/egress.py uninstall   # nothing blocked or counted
 - **Totals only** (`QUIET`): search, page reading, code, the terminal, the chat page and the VPN. Their destinations would be a list of the sites you visit, so they are not kept.
 - **Counted by company** (`KNOWN`, and the box's own programs): the Assistant, Grafana's email, ClamAV, the hub, the fetcher, Tailscale, Docker and the system.
 
-Companies come from [iptoasn.com](https://iptoasn.com)'s table, fetched whole once a month, so no address is looked up outside. A name lookup that Docker makes for a container isn't counted. The blocks follow a container's address when it restarts, within a second; while the service is stopped, the last rules stay.
+Companies come from [iptoasn.com](https://iptoasn.com)'s table, fetched whole once a month, so no address is looked up outside. A name lookup that Docker makes for a container isn't counted. The Overview's **Needs attention** shows the same warnings as the [emails](#email-alerts), so they are seen without a mail server too. The blocks follow a container's address when it restarts, within a second; while the service is stopped, the last rules stay.
 
 ## Exporters
 

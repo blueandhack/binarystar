@@ -391,7 +391,7 @@ def show():
             (sent if m[1] == "sent_bytes" else refused).append((int(m[4]), m[2], m[3]))
     print("sent outside since it was installed")
     for v, app, to in sorted(sent, reverse=True)[:40]:
-        print(f"  {v / 2**20:9.1f} MiB  {app:18} {to}")
+        print(f"  {v / 1024:11,.1f} KiB  {app:18} {to}")
     print("blocked from outside (packets refused)")
     for v, app, _ in sorted(refused, key=lambda r: (-r[0], r[1])):
         print(f"  {v:9}      {app}")
