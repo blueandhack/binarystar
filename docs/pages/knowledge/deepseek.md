@@ -1,16 +1,16 @@
 ---
 title: "DeepSeek V4.1 Flash benchmarks on two MS-S1 MAX PCs"
-description: "Compare the Strix Halo engine with llama.cpp RPC over 10 GbE. See code and prose speeds, prompt processing and concurrent chat results for DeepSeek V4.1 Flash."
-keywords: ["DeepSeek V4.1 Flash", "MINISFORUM MS-S1 MAX", "Strix Halo", "llama.cpp RPC", "10 GbE"]
+description: "Compare StrixFold over USB4 with hyukudan's Strix Halo engine and llama.cpp RPC over 10 GbE. See code and prose speeds, prompt processing and concurrent chats."
+keywords: ["DeepSeek V4.1 Flash", "MINISFORUM MS-S1 MAX", "Strix Halo", "StrixFold", "llama.cpp RPC", "USB4", "10 GbE"]
 ---
 
 # DeepSeek V4.1 Flash benchmarks on two MS-S1 MAX nodes {#deepseek-v41-flash-on-both-boxes}
 
-DeepSeek V4.1 Flash (checkpoint 1214) is too big for one box, even at 2 to 3 bits a weight. [StrixFold](#strixfold) is the faster of its two engines here. Since 2026-12-18 it runs in [cluster mode](../start/cluster.md#deepseek-v41-flash) on [hyukudan's engine](https://github.com/hyukudan/strix-halo-engine-lab), with hyukudan's rot-lut S2 pack: 3.4 times llama.cpp's speed on code, about twice on prose. This page records the tests behind it.
+DeepSeek V4.1 Flash (checkpoint 1214) is too big for one box, even at 2 to 3 bits a weight. Since 2026-12-29 [cluster mode](../start/cluster.md#deepseek-v41-flash) runs it on [StrixFold](#strixfold), over two USB4 cables: five times llama.cpp's speed on code, three times on prose. From 2026-12-18 until then it ran on [hyukudan's engine](https://github.com/hyukudan/strix-halo-engine-lab), with hyukudan's rot-lut S2 pack, which `CLUSTER_ENGINE=strix` still selects. This page records the tests behind it.
 
 ## Speed
 
-Both [MS-S1 MAX nodes](../start/hardware.md) have an AMD Ryzen AI Max+ 395 and 128 GB of unified memory. The lab runs below use the direct 10 GbE link. The USB4 row comes from the model card.
+Both [MS-S1 MAX nodes](../start/hardware.md) have an AMD Ryzen AI Max+ 395 and 128 GB of unified memory. The llama.cpp and hyukudan runs below use the direct 10 GbE link. The StrixFold row uses two USB4 cables, and hyukudan's own USB4 figures come from the model card. In this table and the sections up to [StrixFold](#strixfold), "cluster mode" means hyukudan's engine.
 
 One request at a time, temperature 0, thinking off, unless the row says otherwise. Tokens per second while writing.
 
@@ -19,13 +19,14 @@ One request at a time, temperature 0, thinking off, unless the row says otherwis
 | llama.cpp RPC, unsloth UD-IQ2_XXS (2026-12-16) | 15.6 | 15.5 | 15.6 | 33.5 |
 | hyukudan's engine, DSpark as shipped (2026-12-18) | 56.9 | 29.7 | 53.0 | 49.2 |
 | hyukudan's engine, no speculation | 24.5 | | | |
-| **hyukudan's engine with cluster mode's settings** | **57.5** | | | about 56 (14 each, no speculation) |
-| **the same settings on engine commit `d34f3598fd`, in use since 2026-12-29** | **53.2** | **33.0** | **49.4** | about 54 (13.6 each, no speculation) |
+| hyukudan's engine with cluster mode's settings | 57.5 | | | about 56 (14 each, no speculation) |
+| the same settings on engine commit `d34f3598fd` (2026-12-29) | 53.2 | 33.0 | 49.4 | about 54 (13.6 each, no speculation) |
+| **StrixFold `8e3dff795e`, two USB4 cables, in use since 2026-12-29** | **78.3** | **47.5** | | **97** |
 | hyukudan's figures, USB4 with GPU-direct (model card) | 50.1 | 38.6 | | 90 to 103 for 8 |
 
 On real HumanEval answers with thinking on, one at a time, the engine averaged 42 tok/s. A 56,675-token prompt was read in 54 s (about 1,050 tok/s), and the answer found a code hidden in the middle of it.
 
-Neither engine is held back by the link here. llama.cpp splits the layers in turn and sends about 5 MB/s. hyukudan's engine exchanges partial results every layer, but its plain step took about 41 ms over the 10 GbE link, against the 40 ms its source quotes for the pair over USB4. Over the two Thunderbolt 5 cables, as plain network ports, a round trip was slower than over 10 GbE: 0.26 ms against 0.14 ms for 20 KB, 0.06 against 0.04 ms for 56 bytes. Faster still would need hyukudan's USB4 stream driver, which needs a newer kernel or DKMS modules, the IOMMU on and Secure Boot keys. It was not tried.
+Neither llama.cpp nor hyukudan's engine is held back by the link here. llama.cpp splits the layers in turn and sends about 5 MB/s. hyukudan's engine exchanges partial results every layer, but its plain step took about 41 ms over the 10 GbE link, against the 40 ms its source quotes for the pair over USB4. Over the two Thunderbolt 5 cables, as plain network ports, a round trip was slower than over 10 GbE: 0.26 ms against 0.14 ms for 20 KB, 0.06 against 0.04 ms for 56 bytes. Faster still would need hyukudan's USB4 stream driver, which needs a newer kernel or DKMS modules, the IOMMU on and Secure Boot keys. It was not tried.
 
 Three more settings from the engine's docs were tried on 2026-12-19, each a full restart of the pair on top of cluster mode's settings: `--dspark-window expert:200` (the draft window priced by expert traffic, which its docs suggest for this 275+325 pack), `STRIX_DS41_BATCH_GRAPHS=1` with `STRIX_DS41_DSPARK_GRAPHS=1` (HIP graphs, experimental), and context lookup back on (no `STRIX_DS41_LOOKUP=0`). Every run, the baseline too, gave 55.6 to 55.9 tok/s on code, 30.1 to 30.4 on prose and 53.7 to 54.0 on the edit, whole answers end to end, and none of the settings showed in the log. The pair serves through its cohort route, which these settings may not reach; with `--slots 1` it still takes that route (window 8, 7 drafts), at the same speed: 56.0 code, 30.4 prose, 54.0 edit, and 55.7, 30.2 and 53.8 with all three settings on. On code this is already above the card's 50.1 over USB4; the card's prose figure, 38.6, is the one place where the USB4 transport would show.
 

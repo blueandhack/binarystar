@@ -37,7 +37,7 @@ Run commands from `~/binarystar` with the box’s own `.env` in place. `make hel
 | `make terminal-tools` | Pollux | Refresh the terminal’s [workspace tools guide](../guides/terminal.md#tools-and-databases) |
 | `make node` | Either box | Start or update the [metrics exporters](../operations/monitoring.md#exporters) |
 | `make monitor` | Pollux | Start or update [monitoring](../operations/monitoring.md) |
-| `make backup` | Pollux | Back up Open WebUI and LiteLLM to the NAS |
+| `make backup` | Pollux | Back up Open WebUI and LiteLLM to the NAS, once the [encryption key](../operations/backups.md#the-encryption-key) is set up |
 | `make bench MODEL=<id>` | Serving box | Run the [benchmark](../knowledge/speed.md) |
 | `make down` | Either box | Stop everything this repo started on that box |
 
@@ -62,6 +62,7 @@ Run these once where needed. `make up` starts the containers. These targets inst
 | --- | --- | --- |
 | `make uplink` | Both | Install [cable detection and routing](../architecture/network.md) and briefly reset routes |
 | `make firewall` | Both | Install and apply [firewall rules](../architecture/access.md) immediately |
+| `make egress` | Both | Count [what each app sends outside](../operations/monitoring.md#what-goes-outside) and block the ones that need nothing there |
 | `make memory` | Both | Collect [model and container readings](../operations/status.md) every 15 seconds |
 | `make updates` | Both | Schedule [update checks, model checks and scans](../operations/updates.md) |
 | `make upgrades` | Both | Enable the hub’s [Upgrades list and actions](../operations/updates.md#upgrades) |
@@ -71,5 +72,5 @@ Run these once where needed. `make up` starts the containers. These targets inst
 | `make cluster-switch` | Both | Enable the hub’s [Cluster row](../start/cluster.md#deepseek-v41-flash) |
 | `make strixfold` | castor | Build [StrixFold](../start/cluster.md#strixfold), DeepSeek's faster engine, about 20 minutes |
 | `make cables` | Both | Addresses for the two USB4 cables that StrixFold uses |
-| `make strix` | Both | Build the [DeepSeek engine](../start/cluster.md#deepseek-v41-flash) for cluster mode, about 20 minutes |
+| `make strix` | Both | Build [hyukudan’s engine](../start/cluster.md#hyukudans-engine), the slower alternative for DeepSeek, about 20 minutes |
 | `sudo ./ops/backup.sh install` | Pollux | Schedule [nightly backups](../operations/backups.md) to the NAS |

@@ -78,7 +78,7 @@
       <div><dt class="label">Mini PCs</dt><dd>2 × MS-S1 MAX</dd></div>
       <div><dt class="label">AMD processor</dt><dd>Ryzen AI Max+ 395</dd></div>
       <div><dt class="label">Unified memory</dt><dd>2 × 128 GB</dd></div>
-      <div><dt class="label">Direct link</dt><dd>10 GbE</dd></div>
+      <div><dt class="label">Direct links</dt><dd>10 GbE, USB4</dd></div>
     </dl>
 
     <section class="chapter tour" id="hub" aria-labelledby="hub-title">
@@ -128,7 +128,7 @@
         </article>
         <article id="cluster">
           <h3>Cluster mode</h3>
-          <p>The two machines split one model over their private 10 GbE link. DeepSeek V4.1 Flash uses the Strix Halo engine. Qwen3.5 397B and MiniMax M2.5 REAP use llama.cpp RPC. Cluster mode pauses the regular model servers.</p>
+          <p>The two machines split one model. DeepSeek V4.1 Flash runs on StrixFold over two USB4 cables, reads pictures and answers up to four chats at once. Qwen3.5 397B and MiniMax M2.5 REAP use llama.cpp RPC over the 10 GbE link. Cluster mode pauses the regular model servers. DeepSeek stands in for the default chat model and the Assistant meanwhile.</p>
           <a class="more" href="/docs/start/cluster/">Run DeepSeek across two mini PCs <span aria-hidden="true">→</span></a>
         </article>
       </div>
@@ -145,6 +145,8 @@
         <a href="/docs/guides/video/">Make videos with MiniMax H3, LTX-2.5 or Wan 2.2 <span aria-hidden="true">↗</span></a>
         <a href="/docs/guides/music/">Create songs with ACE Music <span aria-hidden="true">↗</span></a>
         <a href="/docs/guides/hub/">Watch live requests in the hub <span aria-hidden="true">↗</span></a>
+        <a href="/docs/operations/monitoring/#what-goes-outside">See what each app sends outside your home <span aria-hidden="true">↗</span></a>
+        <a href="/docs/operations/backups/">Keep encrypted nightly backups on a NAS <span aria-hidden="true">↗</span></a>
       </div>
     </section>
 
@@ -164,7 +166,7 @@
         </table>
         <p class="note">Measured December 6, 2026 with thinking off. Halogen used ht4 weights. The other engines used UD-Q4_K_XL. All four reproduced the file edit exactly. A separate <a href="/docs/knowledge/swift/">Swift-Qwen4 test</a> covers the current chat default. With Halogen’s <a href="/docs/knowledge/block-drafter/">block drafter</a>, it averaged 172 tokens per second on code and 316 on file edits in a December 24 test with other prompts.</p>
         <a class="more" href="/docs/knowledge/engines/">Compare all four Qwen4 engines <span aria-hidden="true">→</span></a>
-        <p class="note">For a two-node comparison, see the <a href="/docs/knowledge/deepseek/">DeepSeek V4.1 Flash benchmarks</a> with llama.cpp RPC and the Strix Halo engine.</p>
+        <p class="note">Across both mini PCs, DeepSeek V4.1 Flash wrote 78 tokens per second on code and 47 on prose with StrixFold on December 29. Compare it with llama.cpp RPC and a second Strix Halo engine in the <a href="/docs/knowledge/deepseek/">DeepSeek V4.1 Flash benchmarks</a>.</p>
       </div>
     </section>
 

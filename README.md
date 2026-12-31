@@ -25,7 +25,7 @@ Open WebUI or API client
 
 Pollux hosts chat, the gateway and monitoring. Both boxes serve models and run the same hub. For `qwen4-35b-a3b`, `qwen4-35b-code` and `qwen4-35b`, LiteLLM picks the less busy copy and prefers castor on a tie. If one box’s model server is stopped, [the other answers](docs/pages/guides/choosing.md#which-box-answers).
 
-The lab measures about 215 GB/s of memory bandwidth per box. A model that fits on one box runs faster there. Compare [Qwen4 on one box](docs/pages/knowledge/engines.md) with [DeepSeek V4.1 Flash on two](docs/pages/knowledge/deepseek.md). [Cluster mode](docs/pages/start/cluster.md) puts both boxes to work when a model needs the extra memory.
+The lab measures about 215 GB/s of memory bandwidth per box. A model that fits on one box runs faster there. Compare [Qwen4 on one box](docs/pages/knowledge/engines.md) with [DeepSeek V4.1 Flash on two](docs/pages/knowledge/deepseek.md). [Cluster mode](docs/pages/start/cluster.md) puts both boxes to work when a model needs the extra memory: DeepSeek writes code at about 78 tokens/s there, over two USB4 cables between the boxes, and answers for the default chat model and the Assistant meanwhile.
 
 ## Get started
 
@@ -55,7 +55,7 @@ From the Mac or either box, run `./host/status.py --watch` to check both hosts e
 | Architecture | [Layout](docs/pages/architecture/layout.md) · [Network](docs/pages/architecture/network.md) · [Firewall](docs/pages/architecture/access.md) · [Sharing memory](docs/pages/architecture/memory.md) |
 | Chat | [Choosing a model](docs/pages/guides/choosing.md) · [Chat page settings](docs/pages/guides/chat.md) · [The Assistant](docs/pages/guides/assistant.md) · [The models’ terminal](docs/pages/guides/terminal.md) · [Temporary chats](docs/pages/guides/temporary-chats.md) · [VPN for the chat page’s tools](docs/pages/guides/vpn.md) |
 | Media | [Images](docs/pages/guides/images.md) · [Video](docs/pages/guides/video.md) · [Music](docs/pages/guides/music.md) |
-| Operations | [Hub](docs/pages/guides/hub.md) · [Monitoring](docs/pages/operations/monitoring.md) · [NAS storage](docs/pages/operations/storage.md) · [Backups](docs/pages/operations/backups.md) · [Updates and vulnerabilities](docs/pages/operations/updates.md) |
+| Operations | [Hub](docs/pages/guides/hub.md) · [Monitoring](docs/pages/operations/monitoring.md) · [NAS storage](docs/pages/operations/storage.md) · [Outside traffic](docs/pages/operations/monitoring.md#what-goes-outside) · [Backups](docs/pages/operations/backups.md) · [Updates and vulnerabilities](docs/pages/operations/updates.md) |
 | Reference | [Commands](docs/pages/reference/commands.md) · [Configuration](docs/pages/reference/settings.md) · [Endpoints](docs/pages/reference/endpoints.md) |
 | Benchmarks | [Speed](docs/pages/knowledge/speed.md) · [Edits](docs/pages/knowledge/edits.md) · [Engines](docs/pages/knowledge/engines.md) · [Images](docs/pages/knowledge/image-tests.md) · [Video](docs/pages/knowledge/video-tests.md) · [Music](docs/pages/knowledge/ace-music.md) |
 | Engineering notes | [Design decisions](docs/pages/knowledge/decisions.md) · [Uncensored models](docs/pages/knowledge/uncensored.md) · [Pi-adapted Qwen4](docs/pages/knowledge/pi.md) · [Swift](docs/pages/knowledge/swift.md) · [Block drafter](docs/pages/knowledge/block-drafter.md) · [ThinkingCap](docs/pages/knowledge/thinkingcap.md) · [Mistral 5 Nano](docs/pages/knowledge/nemochonk.md) · [DeepSeek V4.1 Flash](docs/pages/knowledge/deepseek.md) · [Experiments](docs/pages/knowledge/experiments.md) |

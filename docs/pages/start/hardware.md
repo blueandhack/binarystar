@@ -8,7 +8,7 @@ keywords: ["MINISFORUM MS-S1 MAX", "AMD Ryzen AI Max+ 395", "Radeon 8060S", "UMA
 
 The lab uses two [MINISFORUM MS-S1 MAX](https://store.minisforum.com/products/minisforum-ms-s1-max-mini-pc) mini PCs. Each has an [AMD Ryzen AI Max+ 395](https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html) processor (Strix Halo) with integrated Radeon 8060S graphics. The CPU and GPU share 128 GB of memory on each machine.
 
-You can [run local models on one mini PC](one-box.md) before adding a second. For [two nodes](two-nodes.md), use one 10 GbE port on each for the direct link and the other for the home network. See [memory limits](../architecture/memory.md) to check which models fit together.
+You can [run local models on one mini PC](one-box.md) before adding a second. For [two nodes](two-nodes.md), use one 10 GbE port on each for the direct link and the other for the home network. DeepSeek's faster engine in [cluster mode](cluster.md#strixfold) also needs two USB4 cables between the front ports. See [memory limits](../architecture/memory.md) to check which models fit together.
 
 On each machine, update the BIOS, set the GPU memory reservation (UMA) as low as it goes and install headless Ubuntu or Fedora.
 

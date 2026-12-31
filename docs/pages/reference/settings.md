@@ -19,10 +19,12 @@ Copy [`.env.example`](https://github.com/blueandhack/binarystar/blob/main/.env.e
 | Google and Plaid access for the Assistant | `make gmail-client` and `make plaid-client` on pollux, kept encrypted outside `.env` | Each account then connects its own [Gmail](../guides/assistant.md#connect-gmail) and [banks](../guides/assistant.md#banks) |
 | Electricity prices | `POWER_PRICES`, `POWER_PEAK`, `POWER_SUMMER` on both boxes | `make hub` updates the [Power cost row](../guides/hub.md) |
 | NAS backup folder and retention | `BACKUP_DIR`, `BACKUP_KEEP` on pollux | Read on the next [backup](../operations/backups.md) |
+| Backup encryption key | `./ops/backup.sh key` on pollux, run once from your computer | The next backup uses it. [Keep the private key](../operations/backups.md#the-encryption-key) off the boxes. |
 | Chat and app secrets | `WEBUI_SECRET_KEY`, `LITELLM_MASTER_KEY` on pollux | `make gateway` |
 | Database and dashboard passwords | `POSTGRES_PASSWORD`, `GRAFANA_ADMIN_PASSWORD` | Follow [password rotation](../operations/monitoring.md#changing-passwords) for an existing installation |
 | Alerts | `ALERT_EMAIL` and `SMTP_*` on pollux | `make monitor` and [test delivery](../operations/monitoring.md#email-alerts) |
 | Model archive | `NAS_HOST` and the NFS mount on both boxes | Follow the [mount procedure](../operations/storage.md#configure-the-mount) |
+| DeepSeek’s engine in cluster mode | `CLUSTER_ENGINE`, the same on both boxes. `STRIXFOLD_*` and `STRIX_*` pin each engine’s version. | Switch [cluster mode](../start/cluster.md#deepseek-v41-flash) off first. The change counts the next time it is turned on. |
 | Tool traffic | `NORDVPN_PRIVATE_KEY`, `NORDVPN_COUNTRY`, `VPN_CONTROL_KEY` on pollux | Follow the [VPN guide](../guides/vpn.md) |
 | Private exit for walled sites | `PRIVATE_EXIT_*` on pollux, written by `make private-exit < pollux.conf` | The command restarts the gateway and hub ([private exit](../guides/vpn.md#the-private-exit)) |
 

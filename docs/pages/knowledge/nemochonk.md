@@ -28,7 +28,7 @@ Measured 2026-12-21 on castor with nothing else loaded: the three prompts of the
 | Draft head, 3 guesses per step | 46.7 | 38.1 | 42.0 |
 | 2 guesses plus text-copy guessing (`ngram-mod`) | 38.0 | 45.0 | 42.4 |
 
-Two guesses are the steadiest; three and text-copy guessing swung between 33 and 49 from one run to the next. So it runs with two and without the `${fast}` text-copy guessing the other models have. For comparison, Everyday writes code at about 160 tok/s and DeepSeek's [cluster mode](deepseek.md) at about 56.
+Two guesses are the steadiest; three and text-copy guessing swung between 33 and 49 from one run to the next. So it runs with two and without the `${fast}` text-copy guessing the other models have. For comparison, Everyday writes code at about 160 tok/s and DeepSeek's [cluster mode](deepseek.md) at about 56 (78 since it moved to [StrixFold](deepseek.md#strixfold) on 2026-12-29).
 
 ## Accuracy
 

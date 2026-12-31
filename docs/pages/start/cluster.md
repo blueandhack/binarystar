@@ -1,7 +1,7 @@
 ---
 title: "Run DeepSeek and Qwen3.5 397B on two MS-S1 MAX PCs"
 description: "Set up cluster mode for DeepSeek V4.1 Flash, Qwen3.5 397B or MiniMax M2.5 REAP on two Ryzen AI Max+ 395 nodes. Check readiness and return to normal service."
-keywords: ["DeepSeek V4.1 Flash", "Qwen3.5 397B", "MiniMax M2.5 REAP", "llama.cpp RPC", "10 GbE"]
+keywords: ["DeepSeek V4.1 Flash", "StrixFold", "Qwen3.5 397B", "MiniMax M2.5 REAP", "llama.cpp RPC", "USB4", "10 GbE"]
 ---
 
 # Phase 3 · Run DeepSeek and Qwen in cluster mode {#phase-3-cluster-mode}
@@ -24,7 +24,7 @@ DeepSeek V4.1 Flash runs on one of two engines. `CLUSTER_ENGINE` in `.env` picks
 | | `strixfold` | `strix` |
 |---|---|---|
 | Engine | [StrixFold](https://github.com/akamotaco/StrixFoldQ) | [hyukudan's](https://github.com/hyukudan/strix-halo-engine-lab) |
-| Code / prose, one chat | 73 / 43 tokens/s | 53 / 33 tokens/s |
+| Code / prose, one chat | 78 / 47 tokens/s | 53 / 33 tokens/s |
 | Between the boxes | two USB4 cables | the private link |
 | Ready after | about a minute | about 10 minutes |
 | Refusals | rarely: it loads the no-refusals add-on | as DeepSeek made it |
@@ -38,10 +38,11 @@ The chat page lists it for every account as **No refusals: DeepSeek V4.1 Flash o
 
 1. Connect the **front** USB4 ports of the two boxes with two cables, each to the same port on the other box. The rear ports dropped the link and lost packets in our test.
 2. On each box, run `make cables` once. It gives the two ports their addresses (`10.77.20.0/30` and `10.77.21.0/30`), which systemd-networkd puts back when a cable returns. Run `make firewall` too, which lets the engine's ports in over the cables only.
-3. Copy `CLUSTER_ENGINE`, `STRIXFOLD_COMMIT` and `STRIXFOLD_IMAGE` from `.env.example` into `.env` on each box.
-4. On castor, run `make strixfold` (about 20 minutes, a 31 GB image). Copy the image to pollux with `docker save`, and the `src` and `deploy` folders of `STRIXFOLD_DIR` (default: `strixfold` beside this repo's folder).
-5. Prepare each box's half of the model with StrixFold's own tools (its `BUILD_AND_RUN.md`), from [AdrienBrault's 3.25-bit FITQ2 build](https://huggingface.co/AdrienBrault/DeepSeek-V4.1-Flash-1214-FITQ2-3.25bpw) and [StrixFold's companion files](https://huggingface.co/akamotaco/DeepSeek-V4.1-Flash-1214-FITQ2-3.25bpw-StrixFold), which include the add-on. Each half takes about 210 GB. The [test page](../knowledge/deepseek.md#strixfold) lists what we ran into.
-6. For pictures, take the `vision` folder (971 MB) of the same companion files. Copy all of it to `bundle/vision` on castor, and `gate_bias_vl.safetensors` to `bundle/ds-kit/vision` on both boxes. To do without them, set `MODALITIES=text` in `cluster/strixfold/serve.conf` on both boxes and remove the vision files from the check in `cluster/strixfold.sh`.
+3. On each box, add `kho=off` to `GRUB_CMDLINE_LINUX` in `/etc/default/grub`, then run `sudo update-grub` and reboot. StrixFold wants 6 GiB free after loading, and pollux had only 5.2 until this gave back the memory that Linux reserves for kexec handover. `host/setup.sh` doesn't add it.
+4. Copy `CLUSTER_ENGINE`, `STRIXFOLD_COMMIT` and `STRIXFOLD_IMAGE` from `.env.example` into `.env` on each box.
+5. On castor, run `make strixfold` (about 20 minutes, a 31 GB image). Copy the image to pollux with `docker save`, and the `src` and `deploy` folders of `STRIXFOLD_DIR` (default: `strixfold` beside this repo's folder).
+6. Prepare each box's half of the model with StrixFold's own tools (its `BUILD_AND_RUN.md`), from [AdrienBrault's 3.25-bit FITQ2 build](https://huggingface.co/AdrienBrault/DeepSeek-V4.1-Flash-1214-FITQ2-3.25bpw) and [StrixFold's companion files](https://huggingface.co/akamotaco/DeepSeek-V4.1-Flash-1214-FITQ2-3.25bpw-StrixFold), which include the add-on. Each half takes about 210 GB. The [test page](../knowledge/deepseek.md#strixfold) lists what we ran into.
+7. For pictures, take the `vision` folder (971 MB) of the same companion files. Copy all of it to `bundle/vision` on castor, and `gate_bias_vl.safetensors` to `bundle/ds-kit/vision` on both boxes. To do without them, set `MODALITIES=text` in `cluster/strixfold/serve.conf` on both boxes and remove the vision files from the check in `cluster/strixfold.sh`.
 
 A cable that drops, even for two seconds, stops both halves. They start again by themselves in about a minute, and the hub's row says *restarting* meanwhile. Chats that were running fail and need to be sent again. After 8 minutes without the other half, or 6 stops within an hour, the box goes back to its own models.
 
@@ -73,7 +74,7 @@ Without the hub, the same by hand:
 3. It is ready when `curl -fsS http://localhost:8081/health` answers on castor.
 4. To switch it off, run `./cluster/down.sh` on each box, as for the other cluster models.
 
-Each half holds about 112 GiB of the 114 GiB GPU limit, so nothing else loads beside it: not even pollux's helper and embedding models, so chat titles and document search wait too. On hyukudan's engine, one chat at a time gets DSpark's speculative decoding. While more are running, the engine takes plain steps, about 14 tokens/s each. That limit works around an engine bug that put stray tokens into replies when several chats drafted at once ([the details](../knowledge/deepseek.md#the-stray-tokens)). The commit in use since 2026-12-29 passed one check without it, but [the upstream issue](https://github.com/hyukudan/strix-halo-engine-lab/issues/1590) is still open, so the limit stays.
+Each half holds 110 to 112 GiB of the 114 GiB GPU limit, so nothing else loads beside it: not even pollux's helper and embedding models, so chat titles and document search wait too. On hyukudan's engine, one chat at a time gets DSpark's speculative decoding. While more are running, the engine takes plain steps, about 14 tokens/s each. That limit works around an engine bug that put stray tokens into replies when several chats drafted at once ([the details](../knowledge/deepseek.md#the-stray-tokens)). The commit in use since 2026-12-29 passed one check without it, but [the upstream issue](https://github.com/hyukudan/strix-halo-engine-lab/issues/1590) is still open, so the limit stays.
 
 ## Measured performance
 

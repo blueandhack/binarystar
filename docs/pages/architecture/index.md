@@ -10,6 +10,6 @@ In [two-node mode](../start/two-nodes.md), Open WebUI and API clients send chat 
 [![Chat requests go through LiteLLM to pollux or across the private link to castor.](../assets/routing.svg)](../assets/routing.svg)
 
 - [Network and failover](network.md) explains how the boxes identify the private link and share an internet connection.
-- [Firewall and sign-in](access.md) lists the services you can reach from each network and the credentials they require.
+- [Firewall and sign-in](access.md) lists the services you can reach from each network, the credentials they require, and what guards outgoing traffic.
 - [Sharing memory](memory.md) explains which models can stay loaded together and when a model has to unload.
 - [Repository layout](layout.md) maps each service to its source and configuration files.

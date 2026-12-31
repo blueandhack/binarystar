@@ -19,6 +19,8 @@ description: "Find the code and configuration for llama-swap, LiteLLM, Open WebU
 | `models/nas.sh` | Copies models to and from the Synology NAS | both |
 | `host/uplink.sh` | Finds which port has the link and which the router, on any port, and shares a router cable between the boxes (`make uplink`) | both |
 | `host/firewall.sh` | [Access rules](access.md) for the home network, private link, containers and Tailscale (`make firewall`) | both |
+| `host/egress.py` | Counts what each app [sends outside](../operations/monitoring.md#what-goes-outside) and blocks the ones that need nothing there (`make egress`) | both |
+| `host/test_egress.py` | `host/egress.py`'s offline tests (`make test`) | both |
 | `host/zram.sh` | Swap in compressed RAM (zram) instead of a swap file on disk | both |
 | `host/updates.py` | Hourly check for Ubuntu, firmware and image updates and version drift, weekly Trivy vulnerability scan; Grafana and the hub show the results (`make updates`) | both |
 | `host/upgrades/` | The hub's Upgrades list (a package, run as `python3 host/upgrades`; its `__init__.py` lists the modules): every upgrade waiting (newer image builds, Renovate's version updates, merged changes not deployed), a verdict from the release notes and the local helper model, and the Upgrade and Deploy buttons, which roll back by themselves (`make upgrades`) | both |
@@ -49,8 +51,9 @@ description: "Find the code and configuration for llama-swap, LiteLLM, Open WebU
 | `host/gmail.py` | Each account's [Gmail access](../guides/assistant.md#connect-gmail) for its Assistant, to read and to save drafts (Connect, Disconnect in the chat page's Settings), kept encrypted with the TPM, and the token timer | pollux |
 | `host/plaid.py` | Each account's [banks](../guides/assistant.md#banks) for its Assistant, read-only through Plaid (Connect, Remove in the chat page's Settings), the keys and tokens kept encrypted with the TPM, and the reading timer | pollux |
 | `cluster/` | [Phase 3](../start/cluster.md): one huge model split across both boxes, on castor `:8081`: DeepSeek on StrixFold (`cluster/strixfold/`) or the Strix Halo engine (`cluster/strix/`), the others over llama.cpp RPC | both |
+| `cluster/cables.sh` | Addresses for the two [USB4 cables](../start/cluster.md#strixfold) between the boxes (`make cables`) | both |
 | `ops/` | node_exporter on both, Prometheus (`:9090`) and Grafana (`:3001`) on pollux. `ops/grafana/dashboard.py` writes the [dashboard pages](../operations/monitoring.md#dashboard-and-image) | both / pollux |
-| `ops/backup.sh` | [Nightly backups](../operations/backups.md) of Open WebUI and LiteLLM | pollux |
+| `ops/backup.sh` | [Nightly backups](../operations/backups.md) of Open WebUI and LiteLLM, encrypted before they reach the NAS | pollux |
 | `docs/` | Public homepage in `home/`, handbook in `pages/`, navigation in `zensical.toml` and strict build in `build.py` | local or GitHub Actions |
 | `bench/` | Speed test of a model against your own prompts | anywhere |
 | `shelf/` | OpenSCAD source, printable parts and assembly guide for the [two-tier shelf](../start/hardware.md#optional-desktop-shelf) | |
