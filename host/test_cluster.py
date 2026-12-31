@@ -336,7 +336,8 @@ class Link(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tcp.parent)
         env = pathlib.Path(tcp.parent / ".env")
         env.write_text("CASTOR_LINK_IP=10.77.0.1\n")
-        with mock.patch.object(u, "PROC_TCP", tcp), mock.patch.object(u, "REPO", tcp.parent):
+        with mock.patch.object(u, "PROC_TCP", tcp), mock.patch.object(u, "REPO", tcp.parent), \
+                mock.patch.object(u, "NODE", "pollux"):                                    # whichever box runs this
             for lines, want in [([line("0A", 50060, "0.0.0.0")], False),             # only listening
                                 ([line("01", 50060, "10.77.0.9")], False),           # someone else
                                 ([line("01", 50061, "10.77.0.1")], False),           # another port
