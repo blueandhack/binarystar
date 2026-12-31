@@ -7,7 +7,7 @@
 # its requirements.txt resolves to at build time. gguf is for models/qwen3vl_uncensored.py, which
 # models/pull.sh runs in this image.
 FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
-ARG COMFYUI_VERSION=v0.49.0
+ARG COMFYUI_VERSION=v0.50.0
 ARG TORCH_INDEX=https://rocm.nightlies.amd.com/v2/gfx1151/
 ARG TORCH_BUILD=rocm7.13.0a20260513
 RUN apt-get update \
