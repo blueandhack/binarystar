@@ -77,13 +77,23 @@ Grafana emails when security updates have waited two days (unattended-upgrades s
 
 It also emails when a home-only app tries to reach the internet, when an unknown container sends data outside, when an app sends over 500 MB in a day and four times its usual (after its first week), and when the counting stops (`outside.yaml`, from [what goes outside](#what-goes-outside)).
 
-Each alert repeats weekly until it clears. The rules are in `ops/grafana/provisioning/alerting/updates.yaml`. To turn email on, put the mail server and the address in `.env` on pollux, then run `make monitor`:
+To keep the inbox quiet, everything open goes into one email, at most one a day. The outside-traffic alerts have their own, at most one every 6 hours. A problem that stays repeats weekly, and nothing is sent when one clears. The rules are in `ops/grafana/provisioning/alerting/updates.yaml`. To turn email on, put the mail server and the address in `.env` on pollux, then run `make monitor`:
 
 ```sh
+# Gmail
 SMTP_HOST=smtp.gmail.com:587
 SMTP_USER=<the Gmail address that sends>
 SMTP_PASSWORD=<an app password: Google Account > Security > 2-Step Verification > App passwords>
 ALERT_EMAIL=<who gets the alerts>
+```
+
+```sh
+# or Cloudflare Email Sending, with a domain on Cloudflare
+SMTP_HOST=smtp.mx.cloudflare.net:465
+SMTP_USER=api_token                       # this word, as it is
+SMTP_PASSWORD=<an API token with only Email Sending: Edit>
+SMTP_FROM=<any name>@<the domain added under Email Sending>
+ALERT_EMAIL=<who gets the alerts; on the free plan, a verified destination address>
 ```
 
 To check the mail settings, open **Alerting > Contact points** in Grafana and press **Test** on **Binary Star email**.

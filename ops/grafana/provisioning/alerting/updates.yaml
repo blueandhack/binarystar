@@ -12,18 +12,29 @@ contactPoints:
     receivers:
       - uid: bstar-email
         type: email
+        disableResolveMessage: true      # no second email when a problem clears
         settings:
           addresses: ${ALERT_EMAIL}
           singleEmail: true
-          subject: '[Binary Star] {{ .CommonLabels.alertname }}{{ if gt (len .Alerts.Resolved) 0 }} (resolved){{ end }}'
+          subject: '[Binary Star] {{ if .CommonLabels.alertname }}{{ .CommonLabels.alertname }}{{ else }}{{ len .Alerts.Firing }} things need attention{{ end }}'
 
 policies:
   - orgId: 1
     receiver: Binary Star email
-    group_by: [alertname]
+    # Few emails: everything open goes into one, at most one a day, and a problem you chose to leave
+    # comes again after a week. The outside-traffic alerts (outside.yaml) don't wait for that day: they have
+    # an email of their own, at most one every 6 hours.
+    group_by: [grafana_folder]
     group_wait: 2m
-    group_interval: 30m
-    repeat_interval: 168h        # a problem you chose to leave mails again after a week, not every 4 hours
+    group_interval: 24h
+    repeat_interval: 168h
+    routes:
+      - receiver: Binary Star email
+        object_matchers: [[kind, "=", outside]]
+        group_by: [kind]
+        group_wait: 2m
+        group_interval: 6h
+        repeat_interval: 168h
 
 groups:
   - orgId: 1

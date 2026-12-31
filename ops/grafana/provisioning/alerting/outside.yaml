@@ -22,6 +22,7 @@ groups:
           - refId: B
             datasourceUid: __expr__
             model: {refId: B, type: threshold, expression: A, conditions: [{evaluator: {type: gt, params: [0]}}]}
+        labels: {kind: outside}
         annotations:
           summary: '{{ .Labels.app }} on {{ .Labels.instance }} tried to reach the internet and was blocked. Nothing got out.'
           description: 'Often a check for updates after an upgrade. If the app now needs the internet, take it out of LOCAL in host/egress.py; otherwise find what it wants to send.'
@@ -40,6 +41,7 @@ groups:
           - refId: B
             datasourceUid: __expr__
             model: {refId: B, type: threshold, expression: A, conditions: [{evaluator: {type: gt, params: [100000]}}]}
+        labels: {kind: outside}
         annotations:
           summary: '{{ .Labels.app }} on {{ .Labels.instance }} is a container host/egress.py does not know, and it sends data outside.'
           description: 'If it is yours, add it to LOCAL, QUIET or KNOWN in host/egress.py. If not: docker stop {{ .Labels.app }}, then look at what it is.'
@@ -65,6 +67,7 @@ groups:
           - refId: B
             datasourceUid: __expr__
             model: {refId: B, type: threshold, expression: A, conditions: [{evaluator: {type: gt, params: [500]}}]}
+        labels: {kind: outside}
         annotations:
           summary: '{{ .Labels.app }} on {{ .Labels.instance }} sent {{ printf "%.0f" .Values.A }} MB outside in a day, over four times its usual.'
           description: 'Grafana, Network, What goes outside shows which company got it. An upload or a video call you made explains it; otherwise look at the app.'
@@ -83,6 +86,7 @@ groups:
           - refId: B
             datasourceUid: __expr__
             model: {refId: B, type: threshold, expression: A, conditions: [{evaluator: {type: gt, params: [600]}}]}
+        labels: {kind: outside}
         annotations:
           summary: '{{ .Labels.instance }} stopped counting what goes outside. Its blocks stay, but a restarted app may not be blocked.'
           description: 'On the box: systemctl status bstar-egress, then sudo ./host/egress.py install.'
