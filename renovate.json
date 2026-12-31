@@ -104,6 +104,16 @@
       "groupName": null
     },
     {
+      "description": "AMD's PyTorch build for this GPU (TORCH_BUILD) has no wheels past Python 3.12: a new digest only, until TORCH_BUILD moves",
+      "matchFileNames": [
+        "llm/comfyui/Dockerfile"
+      ],
+      "matchPackageNames": [
+        "python"
+      ],
+      "allowedVersions": "/^3\\.12-/"
+    },
+    {
       "description": "Pinned with its zip's SHA-256, which Renovate can't compute",
       "matchPackageNames": [
         "leejet/stable-diffusion.cpp"

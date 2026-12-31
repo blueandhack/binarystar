@@ -1,8 +1,8 @@
 # Speech to text for the chat page (server.py): Cohere Transcribe 2 on the CPU through transcribe.cpp's
 # published wheels, and ffmpeg to read what the browser records. The model file comes from the models
-# folder (models/pull.sh stt). The base is pinned by digest and shared with llm/comfyui, so Renovate moves
-# both; transcribe-cpp is pinned to the version tested against Whisper (docs/pages/knowledge/decisions.md).
-FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+# folder (models/pull.sh stt). The base is pinned by digest (llm/comfyui stays on Python 3.12: renovate.json);
+# transcribe-cpp is pinned to the version tested against Whisper (docs/pages/knowledge/decisions.md).
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ffmpeg \
  && apt-get install -y --only-upgrade --no-install-recommends \
