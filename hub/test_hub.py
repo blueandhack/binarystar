@@ -387,6 +387,23 @@ class Tools(unittest.TestCase):
                                     "params": {"name": "use_private_exit"}})["error"]["code"], -32602)
 
 
+    def test_the_mode_and_who_answers(self):
+        def said(**box):
+            b = {"models": [], "ports": {"8080": False, "4000": True}, **box}
+            with patch(status=lambda: {"boxes": {"castor": b, "pollux": b}, "nas": None}):
+                return find("lab_status")(), find("list_models")()
+        on = {"cluster": True, "cluster_mode": {"model": "deepseek", "state": "on"}}
+        for text in said(**on):
+            self.assertTrue(text.startswith("Mode: cluster mode. DeepSeek V4.1 Flash"), text)
+        self.assertIn("llama-swap off for cluster mode", said(**on)[0])
+        for box, start in (({"ports": {"8080": True}}, "Mode: normal"), ({"cluster_mode": {"model": "deepseek", "state": "off"}}, "Mode: normal"),
+                           ({"cluster_mode": {"model": "deepseek", "state": "starting"}}, "Mode: switching"),
+                           ({**on, "engine_test": "abc"}, "Mode: normal")):
+            text = said(**box)[0]
+            self.assertTrue(text.startswith(start), text)
+            self.assertNotIn("off for cluster mode", text)
+
+
 class PassedOn(unittest.TestCase):
     """The buttons for what the other box has: each goes to its hub with the same JSON, and the answer
     (its code too) comes back."""

@@ -23,15 +23,35 @@ TOOLS = [
 ]
 
 
+def on_deepseek(b):
+    """Is this box lent to cluster mode with DeepSeek ready, its own models off on purpose?"""
+    cm = b.get("cluster_mode") or {}
+    return bool(b.get("cluster") and not b.get("engine_test") and cm.get("model") == "deepseek" and cm.get("state") == "on")
+
+
+def mode_line(boxes):
+    """The lab's mode and which model answers in it, for a model asked what it is (gateway/litellm.yaml, fallbacks)."""
+    if any(map(on_deepseek, boxes.values())):
+        return ("Mode: cluster mode. DeepSeek V4.1 Flash (id cluster) runs across both boxes and is the only chat model on. It answers "
+                "for itself, for Everyday (qwen4-35b-a3b) and for the Assistant. The other models are off on purpose, not broken.")
+    if any((b.get("cluster_mode") or {}).get("state") == "starting" for b in boxes.values()):
+        return "Mode: switching to cluster mode. No chat model answers for about a minute; then DeepSeek V4.1 Flash does."
+    if any(b.get("cluster") and not b.get("engine_test") for b in boxes.values()):
+        return "Mode: cluster mode, with a model started by hand (id cluster). The other models are off on purpose."
+    return "Mode: normal. Each box serves its own models. The Assistant runs on Everyday (qwen4-35b-a3b). DeepSeek (id cluster) is off."
+
+
 def lab_status():
     st, lines = status(), []
+    lines.append(mode_line(st["boxes"]))
     for name, b in st["boxes"].items():
         if b.get("down"):
             lines.append(f"{name}: no answer ({b.get('error', '')})")
             continue
         names = {m["id"]: m["name"] for m in b.get("models", [])}
         lines.append(f"{name}: up")
-        lines.append("  loaded: " + (", ".join(f"{i} ({names.get(i, i)})" for i in b.get("loaded", [])) or "nothing"))
+        lines.append("  loaded: " + (", ".join(f"{i} ({names.get(i, i)})" for i in b.get("loaded", []))
+                                     or ("its half of DeepSeek V4.1 Flash" if on_deepseek(b) else "nothing")))
         if b.get("gpu_total"):
             lines.append(f"  GPU memory: {b['gpu_used'] / GiB:.0f} of {b['gpu_total'] / GiB:.0f} GiB in use")
         if b.get("disk_size"):
@@ -49,7 +69,8 @@ def lab_status():
         for d in b.get("downloads", []):
             lines.append(f"  downloading {d['model']}: {d['have'] / GiB:.1f} of {d['total'] / GiB:.1f} GiB ({d['status']})")
         ports = b.get("ports", {})
-        lines.append("  services: " + ", ".join(f"{SERVICES[int(p)]} {'up' if up else 'DOWN'}"
+        lines.append("  services: " + ", ".join(f"{SERVICES[int(p)]} "
+                                               + ("up" if up else "off for cluster mode" if int(p) == 8080 and on_deepseek(b) else "DOWN")
                                                for p, up in ports.items() if int(p) in SERVICES))
     if st["nas"] is not None:
         lines.append("NAS: " + ("up" if st["nas"] else "no answer"))
@@ -57,8 +78,9 @@ def lab_status():
 
 
 def list_models():
-    lines = []
-    for name, b in status()["boxes"].items():
+    boxes = status()["boxes"]
+    lines = [mode_line(boxes)]
+    for name, b in boxes.items():
         if b.get("down"):
             lines.append(f"{name}: no answer, its models are unknown right now")
             continue
