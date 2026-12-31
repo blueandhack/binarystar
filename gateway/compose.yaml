@@ -5,7 +5,7 @@
 # the push to the chat page's app).
 services:
   litellm:
-    image: ghcr.io/berriai/litellm:main-stable@sha256:77a5829661ef3bcf03ba661ce9e59668ceaab6e1d1dc6dc52b14811209c43110
+    image: ghcr.io/berriai/litellm:main-stable@sha256:3da50b8ad7c69c7188b1da1bde3c42f0b60d87abdf4d931a374e916dfc041c31
     container_name: litellm
     restart: unless-stopped
     command: ["--config", "/app/config.yaml", "--port", "4000"]
@@ -405,7 +405,7 @@ services:
 
   # Web search for Open WebUI. No published port: only Open WebUI reaches it, by its compose name.
   searxng:
-    image: searxng/searxng:latest@sha256:65fbc80818551d6709ec3e231a4c33fa10fa51102be750fae1cffa0f5d29103b
+    image: searxng/searxng:latest@sha256:98cd9865379b7e9140baffe5f2f6682a707ace5360c1f8dc4b47ae94f3790fa8
     container_name: searxng
     restart: unless-stopped
     environment:
@@ -431,7 +431,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM quay.io/jupyter/scipy-notebook:latest@sha256:f280915fd3df699940065b80f30a474f8cf56c66baba9e3c48a0c98f090dec80
+        FROM quay.io/jupyter/scipy-notebook:latest@sha256:c5cdf01d7c38c4b9aa4dc3e54055eaba348eacecbfb24115b3cdf981e45364ef
         # Every update Ubuntu has for the image's packages (Trivy, host/updates.py scan): glibc, dbus
         # and the rest the image was built before.
         USER root
@@ -512,7 +512,7 @@ services:
         # mise, which installs languages (Go, Rust, Java, other Node and Python versions) into
         # ~/.local/share/mise in the volume, so they outlive a rebuild; checked against the release's
         # SHASUMS256.txt. Its shims lead the PATH, also in login shells (/etc/profile resets PATH).
-        RUN v=2026.12.20 && cd /tmp \
+        RUN v=2026.12.22 && cd /tmp \
          && curl -fsSLO "https://github.com/jdx/mise/releases/download/v$$v/mise-v$$v-linux-x64" \
          && curl -fsSL "https://github.com/jdx/mise/releases/download/v$$v/SHASUMS256.txt" \
               | grep " ./mise-v$$v-linux-x64$$" | sha256sum -c - \
@@ -545,7 +545,7 @@ services:
     build:
       context: .
       dockerfile_inline: |
-        FROM ghcr.io/remsky/kokoro-fastapi-cpu:latest@sha256:e4a6c05b7d751236a71c00d14d9345e27e0dcae599d28de557dd6a80d4c5cd49
+        FROM ghcr.io/remsky/kokoro-fastapi-cpu:latest@sha256:1a439534670f1a86004981f1618a5fe6b407e53d16eb7b684bb6826c1ccc1a89
         USER root
         RUN apt-get update \
          && apt-get install -y --only-upgrade --no-install-recommends \
