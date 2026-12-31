@@ -1,0 +1,88 @@
+# Email alerts for what leaves the home, from what host/egress.py counts on each box. The address, the
+# mail server and the policy are in updates.yaml; a "$" would be replaced here too.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: Outside traffic
+    folder: Binary Star
+    interval: 5m
+    rules:
+      - uid: bstar-outside-refused
+        title: A home-only app tried to reach the internet
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: OK
+        data:
+          - refId: A
+            relativeTimeRange: {from: 3600, to: 0}
+            datasourceUid: prometheus
+            model: {refId: A, instant: true, expr: 'sum by (instance, app) (increase(bstar_outside_refused_total[1h]))'}
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: threshold, expression: A, conditions: [{evaluator: {type: gt, params: [0]}}]}
+        annotations:
+          summary: '{{ .Labels.app }} on {{ .Labels.instance }} tried to reach the internet and was blocked. Nothing got out.'
+          description: 'Often a check for updates after an upgrade. If the app now needs the internet, take it out of LOCAL in host/egress.py; otherwise find what it wants to send.'
+
+      - uid: bstar-outside-unlisted
+        title: An unknown app sends data outside
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: OK
+        data:
+          - refId: A
+            relativeTimeRange: {from: 3600, to: 0}
+            datasourceUid: prometheus
+            model: {refId: A, instant: true, expr: 'sum by (instance, app) (increase(bstar_outside_sent_bytes_total[1h])) and on (instance, app) bstar_outside_unlisted'}
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: threshold, expression: A, conditions: [{evaluator: {type: gt, params: [100000]}}]}
+        annotations:
+          summary: '{{ .Labels.app }} on {{ .Labels.instance }} is a container host/egress.py does not know, and it sends data outside.'
+          description: 'If it is yours, add it to LOCAL, QUIET or KNOWN in host/egress.py. If not: docker stop {{ .Labels.app }}, then look at what it is.'
+
+      # Over 500 MB in a day and over four times the week before. It starts once an app has a week of history.
+      - uid: bstar-outside-unusual
+        title: Much more data sent outside than usual
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: OK
+        data:
+          - refId: A
+            relativeTimeRange: {from: 3600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                (sum by (instance, app) (increase(bstar_outside_sent_bytes_total[1d]))
+                > 4 * sum by (instance, app) (increase(bstar_outside_sent_bytes_total[7d] offset 1d)) / 7)
+                / 1e6 and on (instance, app) count by (instance, app) (bstar_outside_sent_bytes_total offset 7d)
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: threshold, expression: A, conditions: [{evaluator: {type: gt, params: [500]}}]}
+        annotations:
+          summary: '{{ .Labels.app }} on {{ .Labels.instance }} sent {{ printf "%.0f" .Values.A }} MB outside in a day, over four times its usual.'
+          description: 'Grafana, Network, What goes outside shows which company got it. An upload or a video call you made explains it; otherwise look at the app.'
+
+      - uid: bstar-outside-stopped
+        title: Outside traffic is not being watched
+        condition: B
+        for: 10m
+        noDataState: OK
+        execErrState: OK
+        data:
+          - refId: A
+            relativeTimeRange: {from: 900, to: 0}
+            datasourceUid: prometheus
+            model: {refId: A, instant: true, expr: 'time() - max by (instance) (last_over_time(bstar_outside_last_run_seconds[1d]))'}
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: threshold, expression: A, conditions: [{evaluator: {type: gt, params: [600]}}]}
+        annotations:
+          summary: '{{ .Labels.instance }} stopped counting what goes outside. Its blocks stay, but a restarted app may not be blocked.'
+          description: 'On the box: systemctl status bstar-egress, then sudo ./host/egress.py install.'

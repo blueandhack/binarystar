@@ -654,7 +654,34 @@ P.append(ts("Cable drops and errors", (16, y, 8, 10),
                                                     "showPoints": "never", "stacking": {"mode": "none"}}},
             overrides=by_box()))
 y += 10
-page("bstar-network", "Traffic, link speeds, Wi-Fi and cables.")
+# What leaves the home, by app (host/egress.py): only data sent, and never where the search, page reading,
+# code and chat page apps sent it.
+row("What goes outside")
+P.append(ts("Sent outside, by app", (0, y, 14, 10),
+            [target(box("sum by (instance, app) (increase(bstar_outside_sent_bytes_total[1h])) > 1000"), "{{box}} {{app}}")],
+            "bytes", "Data each app sent to the internet in the hour before, without what it downloaded. The tools that use the "
+                     "VPN show as the tunnels'. Traffic at home, on the link and between your own Tailscale devices is left out, "
+                     "but tailscale's own line holds what a device away from home reads.",
+            fill=0, defaults={"min": 0, **BY_NAME}, legend=SIDE))
+P.append(ts("Blocked", (14, y, 10, 10),
+            [target(box("sum by (instance, app) (increase(bstar_outside_refused_total[10m])) > 0"), "{{box}} {{app}}")],
+            "short", "Packets refused to an app that must stay at home: the model engines, speech, the document reader and the "
+                     "databases. None is normal; an email goes out when there are some.",
+            defaults={"min": 0, "decimals": 0, "noValue": "None", "custom": {"drawStyle": "bars", "lineWidth": 1, "fillOpacity": 40,
+                                                    "showPoints": "never", "stacking": {"mode": "none"}}, **BY_NAME}))
+y += 10
+P.append(panel("table", "Who got it", (0, y, 24, 10),
+               [target(box("sum by (instance, app, to) (increase(bstar_outside_sent_bytes_total[$__range])) > 1000"), instant=True, table=True)],
+               "bytes", "Over this time range: each app and the company that owns the address it sent to, often a hosting company "
+                        "such as Cloudflare or Amazon. \"Not recorded\": search, page reading, code and the chat page, whose sites "
+                        "are private.",
+               transformations=[{"id": "organize", "options": {
+                   "excludeByName": {"Time": True, "instance": True},
+                   "indexByName": {"box": 0, "app": 1, "to": 2, "Value": 3},
+                   "renameByName": {"box": "Box", "app": "App", "to": "Sent to", "Value": "Sent"}}},
+                   {"id": "sortBy", "options": {"sort": [{"field": "Sent", "desc": True}]}}]))
+y += 10
+page("bstar-network", "Traffic, link speeds, Wi-Fi and cables, and what goes outside.")
 
 # ================================================================ Updates and security (host/updates.py)
 GREEN = ("green", None)

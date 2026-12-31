@@ -28,7 +28,7 @@ GATEWAY_SHAS = LITELLM_CONFIG_SHA=$$(sha256sum gateway/litellm.yaml | cut -c1-16
 	ASSISTANT_SHA=$$(sha256sum gateway/assistant/*.py | sha256sum | cut -c1-16) \
 	FILEREADER_SHA=$$(sha256sum gateway/filereader.py | cut -c1-16)
 
-.PHONY: help up down restart logs status webui gateway webui-models assistant-check test gmail-client gmail-logout plaid-client plaid-logout monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply private-exit cluster-switch cables strixfold pi-terminal desktop-terminal terminal-tools strix
+.PHONY: egress help up down restart logs status webui gateway webui-models assistant-check test gmail-client gmail-logout plaid-client plaid-logout monitor key bench check fetcher hub uplink firewall password backup updates autoupdate upgrades github-token node recreate cleanup memory vpn-switch vpn-apply private-exit cluster-switch cables strixfold pi-terminal desktop-terminal terminal-tools strix
 
 help:          ## list targets
 	@echo; sed 's/^/  /' assets/logo/terminal/eclipse.ans; echo
@@ -122,7 +122,7 @@ test:          ## offline tests: the assistant, videos, the hub, the Models page
 	else python3 -m unittest -b test_videos; fi; fi
 	python3 -m unittest -b hub.test_hub
 	cd models && python3 -m unittest -b test_fetcher
-	cd host && python3 -m unittest -b test_upgrades test_vpn test_cluster test_cleanup test_plaid
+	cd host && python3 -m unittest -b test_upgrades test_vpn test_cluster test_cleanup test_plaid test_egress
 
 monitor:       ## Phase 4, on pollux: Prometheus (:9090) and Grafana (:3001)
 	$(OPS) --profile monitor up -d --build
@@ -182,6 +182,10 @@ fetcher:       ## (re)start the model fetcher (the Models page, served by the hu
 
 uplink:        ## find the link and router ports, share a router cable (run once on each box; automatic after)
 	sudo ./host/uplink.sh install
+
+egress:        ## count what each app sends outside, and block the ones that need nothing there (once per box), then the numbers
+	sudo ./host/egress.py install
+	@sleep 3; ./host/egress.py
 
 firewall:      ## let the pages and models answer only Tailscale and the link, not the home network (once per box)
 	sudo ./host/firewall.sh install

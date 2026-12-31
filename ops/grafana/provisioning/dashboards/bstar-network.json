@@ -11,7 +11,7 @@
   "to": "now"
  },
  "graphTooltip": 1,
- "description": "Traffic, link speeds, Wi-Fi and cables.",
+ "description": "Traffic, link speeds, Wi-Fi and cables, and what goes outside.",
  "templating": {
   "list": [
    {
@@ -709,6 +709,198 @@
      "sort": "desc"
     }
    }
+  },
+  {
+   "id": 7,
+   "type": "row",
+   "title": "What goes outside",
+   "collapsed": false,
+   "panels": [],
+   "gridPos": {
+    "x": 0,
+    "y": 21,
+    "w": 24,
+    "h": 1
+   }
+  },
+  {
+   "id": 8,
+   "type": "timeseries",
+   "title": "Sent outside, by app",
+   "description": "Data each app sent to the internet in the hour before, without what it downloaded. The tools that use the VPN show as the tunnels'. Traffic at home, on the link and between your own Tailscale devices is left out, but tailscale's own line holds what a device away from home reads.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 22,
+    "w": 14,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(sum by (instance, app) (increase(bstar_outside_sent_bytes_total[1h])) > 1000, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} {{app}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "color": {
+      "mode": "palette-classic-by-name"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true,
+     "width": 260
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 9,
+   "type": "timeseries",
+   "title": "Blocked",
+   "description": "Packets refused to an app that must stay at home: the model engines, speech, the document reader and the databases. None is normal; an email goes out when there are some.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 14,
+    "y": 22,
+    "w": 10,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(sum by (instance, app) (increase(bstar_outside_refused_total[10m])) > 0, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "{{box}} {{app}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 1,
+      "fillOpacity": 40,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "decimals": 0,
+     "noValue": "None",
+     "color": {
+      "mode": "palette-classic-by-name"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 10,
+   "type": "table",
+   "title": "Who got it",
+   "description": "Over this time range: each app and the company that owns the address it sent to, often a hosting company such as Cloudflare or Amazon. \"Not recorded\": search, page reading, code and the chat page, whose sites are private.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 32,
+    "w": 24,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "label_replace(sum by (instance, app, to) (increase(bstar_outside_sent_bytes_total[$__range])) > 1000, \"box\", \"$1\", \"instance\", \"([a-z]+):.*\")",
+     "legendFormat": "",
+     "instant": true,
+     "range": false,
+     "format": "table"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes"
+    },
+    "overrides": []
+   },
+   "options": {},
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "instance": true
+      },
+      "indexByName": {
+       "box": 0,
+       "app": 1,
+       "to": 2,
+       "Value": 3
+      },
+      "renameByName": {
+       "box": "Box",
+       "app": "App",
+       "to": "Sent to",
+       "Value": "Sent"
+      }
+     }
+    },
+    {
+     "id": "sortBy",
+     "options": {
+      "sort": [
+       {
+        "field": "Sent",
+        "desc": true
+       }
+      ]
+     }
+    }
+   ]
   }
  ]
 }

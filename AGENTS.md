@@ -90,6 +90,9 @@ An address in a placeholder such as `192.168.1.50` is fine; anything else this f
 - `host/uplink.sh` and `host/firewall.sh` run as services from a copy in `/usr/local/sbin`.
   `sudo ./host/firewall.sh install` reloads the firewall at once. Reinstalling `uplink.sh` briefly
   resets the routing between the boxes, so do it only for a change to its logic.
+- `host/egress.py` runs as the service `bstar-egress` from `~/binarystar`: after copying a change, `sudo ./host/egress.py install`.
+  A new container goes in one of its lists (`LOCAL` blocks it from the internet, `QUIET` keeps only totals, `KNOWN`), or an
+  email says an unknown app sends data outside.
 - After a firewall change, check that ssh still works over the home network (`ssh castor` uses
   `castor.local`) and that the pages still open over Tailscale. For a risky change, first schedule
   an undo: `sudo systemd-run --on-active=180 nft delete table inet bstar_fw`.

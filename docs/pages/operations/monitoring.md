@@ -20,10 +20,26 @@ Prometheus scrapes llama-swap's `/metrics` on both boxes (system readings, and G
 - **Hardware and power:** what the electricity costs a month (from the hub, which has the prices), energy per day, power, temperatures, GPU and CPU use, time lost waiting for memory or the drive, and where each box's memory goes.
 - **Services:** whether each box, its hub and its model server answer, and every container's state, memory, CPU, restarts, age and version.
 - **Storage:** space used and free on each drive and the NAS, every model and where it is stored, the largest models, downloads that are running, waiting or failed, and drive reads (up) and writes (down).
-- **Network:** traffic on each port (router cable, link, Wi-Fi, named by what they are, since the link and the router cable can be in either Ethernet port), link speeds, how full each port is, Wi-Fi signal, and cable drops and errors. A router cable that shows 100 Mb/s, or drops nobody caused, needs replacing.
+- **Network:** traffic on each port (router cable, link, Wi-Fi, named by what they are, since the link and the router cable can be in either Ethernet port), link speeds, how full each port is, Wi-Fi signal, and cable drops and errors. A router cable that shows 100 Mb/s, or drops nobody caused, needs replacing. Below them, [what goes outside](#what-goes-outside).
 - **Updates and security:** updates waiting, reboots, vulnerabilities, models that differ from Hugging Face, versions, what the nightly update installed, and the size of the backups.
 
 A model removed from the configuration leaves the Models table two days later. The graphs over time still show it in the ranges when it ran.
+
+## What goes outside
+
+```sh
+make egress                       # on each box, once: the bstar-egress service, then the numbers so far
+./host/egress.py                  # what each app has sent, and what was refused
+sudo ./host/egress.py uninstall   # nothing blocked or counted
+```
+
+`host/egress.py` counts what each app sends to the internet and which company owns the address. It counts data sent, not received, and never looks inside: the traffic is encrypted, so it can say who sent how much to whom, not what.
+
+- **Blocked** (`LOCAL` in the script): the model engines, LiteLLM, its database, speech, the document reader, video, the approval judge, Prometheus and the exporters reach the home network and the other box, but nothing outside.
+- **Totals only** (`QUIET`): search, page reading, code, the terminal, the chat page and the VPN. Their destinations would be a list of the sites you visit, so they are not kept.
+- **Counted by company** (`KNOWN`, and the box's own programs): the Assistant, Grafana's email, ClamAV, the hub, the fetcher, Tailscale, Docker and the system.
+
+Companies come from [iptoasn.com](https://iptoasn.com)'s table, fetched whole once a month, so no address is looked up outside. A name lookup that Docker makes for a container isn't counted. The blocks follow a container's address when it restarts, within a second; while the service is stopped, the last rules stay.
 
 ## Exporters
 
@@ -58,6 +74,8 @@ sed -n 's/^GRAFANA_ADMIN_PASSWORD=//p' .env | tr -d '\n' | docker exec -i grafan
 ## Email alerts
 
 Grafana emails when security updates have waited two days (unattended-upgrades should have installed them), when a box has needed a reboot for a week, when an image has a critical vulnerability with a fix, when automatic updates stop after a failed check, and when the check, the scan or the nightly update stops running.
+
+It also emails when a home-only app tries to reach the internet, when an unknown container sends data outside, when an app sends over 500 MB in a day and four times its usual (after its first week), and when the counting stops (`outside.yaml`, from [what goes outside](#what-goes-outside)).
 
 Each alert repeats weekly until it clears. The rules are in `ops/grafana/provisioning/alerting/updates.yaml`. To turn email on, put the mail server and the address in `.env` on pollux, then run `make monitor`:
 

@@ -21,6 +21,8 @@ sudo ./host/firewall.sh uninstall       # everything open again
 
 To open a port to the home network, add it to `LAN_TCP` in the script and run `make firewall` again.
 
+It guards what comes in. `host/egress.py` guards what goes out: [What goes outside](../operations/monitoring.md#what-goes-outside).
+
 ## Signing in
 
 The hub and its Models page ask for a password, one per box. Set it on each box (it asks twice, then restarts the hub):
