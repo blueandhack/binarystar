@@ -143,10 +143,10 @@
     document.body.append(sheet);
   }
 
-  // ---- the sidebar row, under Overview (or Search); Open WebUI draws the sidebar again now and then -----
+  // ---- the sidebar row, under Journal (or Overview, or Search); Open WebUI draws the sidebar again now and then -----
   function place() {
     if (document.getElementById('bstar-letter-button')) return;
-    const after = document.getElementById('bstar-overview-button') || document.getElementById('sidebar-search-button');
+    const after = document.getElementById('bstar-journal-button') || document.getElementById('bstar-overview-button') || document.getElementById('sidebar-search-button');
     if (!after) return;
     const wrap = after.parentElement;
     const mine = document.createElement('div');

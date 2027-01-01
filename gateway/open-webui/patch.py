@@ -161,6 +161,14 @@ edit("main.py",
      "from open_webui.utils.binarystar_push import router as _binarystar_push_router\n\n"
      "app.include_router(_binarystar_push_router)\n")
 
+# The Journal: the Assistant's scheduled reports by day (journal.py; brand/journal.js is its page).
+shutil.copy(HERE / "journal.py", APP / "utils" / "binarystar_journal.py")
+edit("main.py",
+     "app.include_router(_binarystar_vpn_router)\n",
+     "app.include_router(_binarystar_vpn_router)\n"
+     "from open_webui.utils.binarystar_journal import router as _binarystar_journal_router\n\n"
+     "app.include_router(_binarystar_journal_router)\n")
+
 # Each account's banks (banks.py; brand/push.js shows them in Settings).
 shutil.copy(HERE / "banks.py", APP / "utils" / "binarystar_banks.py")
 edit("main.py",

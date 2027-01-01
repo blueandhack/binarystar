@@ -324,6 +324,16 @@ async def _brief_for(user):
     which a delete leaves deleted."""
     await _once_for(user, "weekly", "weekly-review")
     await _once_for(user, "wrapup", "evening-wrapup")
+    await _morning_brief(user)
+    try:
+        from open_webui.utils.binarystar_journal import file_reports
+
+        await file_reports(user.id)      # their chats go to the Assistant folder; the Journal shows them
+    except Exception as e:
+        print(f"binarystar gmail: the reports were not filed ({e!r})", flush=True)
+
+
+async def _morning_brief(user):
     try:
         from open_webui.config import Config
         from open_webui.models.automations import AutomationForm, Automations

@@ -629,6 +629,50 @@ class PictureModels(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.calls[-1].model, model)
 
 
+class Journal(unittest.TestCase):
+    """What the Journal (open-webui/journal.py) takes from a report's chat. Its database side needs Open WebUI."""
+
+    def setUp(self):
+        from unittest.mock import MagicMock
+
+        modules = patch.dict(sys.modules, {"fastapi": MagicMock(), "pydantic": types.SimpleNamespace(BaseModel=object),
+                                           "open_webui": MagicMock(), "open_webui.utils": MagicMock(),
+                                           "open_webui.utils.auth": MagicMock()})
+        modules.start()
+        self.addCleanup(modules.stop)
+        spec = importlib.util.spec_from_file_location("bstar_journal", HERE / "open-webui" / "journal.py")
+        self.j = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.j)
+
+    def test_the_headline_is_the_last_push(self):
+        call = lambda name, args: {"type": "function_call", "name": name, "arguments": args}
+        got = self.j.gist_of([call("binarystar-assistant_send_push", json.dumps({"title": "t", "message": "first"})),
+                              call("binarystar-assistant_send_push", json.dumps({"title": "t", "message": " last "})),
+                              call("binarystar-assistant_weather", "{}"), {"type": "message"}])
+        self.assertEqual(got, "last")
+        for output in (None, [], [call("binarystar-assistant_send_push", "{broken")], [call("x_send_push", "[]")]):
+            self.assertEqual(self.j.gist_of(output), "")
+
+    def test_the_report_is_the_answer_to_the_prompt_not_a_later_one(self):
+        chat = {"p": {"role": "user", "parentId": None}, "r": {"role": "assistant", "parentId": "p", "timestamp": 1, "content": "brief"},
+                "q": {"role": "user", "parentId": "r"}, "s": {"role": "assistant", "parentId": "q", "timestamp": 9, "content": "later"}}
+        self.assertEqual(self.j.first_reply(chat)["content"], "brief")
+        self.assertIsNone(self.j.first_reply({}))
+
+    def test_search_gives_the_line_without_its_markdown(self):
+        text = "## Mail\n- **Needs you:** the [Dentist](https://example.com/dentist) waits"
+        self.assertEqual(self.j.line_with(text, "dentist"), "Needs you: the Dentist waits")
+        self.assertIsNone(self.j.line_with(text, "example.com"))
+
+    def test_each_report_automation_is_in_the_journal(self):
+        src = (HERE / "webui-models.py").read_text()
+        for kind, name in self.j.KINDS.items():
+            with self.subTest(kind=kind):
+                self.assertIn(f'"{kind}"', src)
+                self.assertIn(f'"name": "{name}"', src)
+        self.assertEqual(src.count("Format, for the Journal page:"), len(self.j.KINDS))
+
+
 class OtherFiles(unittest.TestCase):
     """Each tool is named, the same way, in every file that must know it."""
 

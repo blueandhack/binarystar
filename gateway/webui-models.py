@@ -195,7 +195,9 @@ BRIEF = {
    Packages: {packages}, one line each for those expected today or tomorrow, out for delivery, held up or late (skip the rest; nothing when there are none).
 5. The lab: one line from lab_status, or what is wrong if a box or a service is down, a drive is nearly full or security updates are waiting.
 
-Keep it short enough to read in a minute. Then send_push with the title "Morning brief" and the one to three things that matter most today.""",
+Keep it short enough to read in a minute. Format, for the Journal page: no title and no greeting. Start each part with a heading on its own line, ## and one or two words (## Calendar, ## Mail, ## Dates, ## Weather, ## Trips, ## Money, ## Cases, ## Returns, ## Packages, ## Lab), then its lines as a "- " list. Leave out a part that has nothing to say.
+
+Then send_push with the title "Morning brief" and the one to three things that matter most today.""",
 }
 BRIEF["prompt"] = full_names(BRIEF["prompt"])
 
@@ -216,7 +218,9 @@ WEEKLY = {
 7. Money: money_ahead for the next 14 days (renewals with amounts, trials ending, price rises, bills due, and the total). If the 1st of a month falls in the week ahead, also {subscriptions}: each running one in one line, and the total a month and a year. Point out any that look unused or doubled; never cancel anything.
 8. Last, one line: "Reply 'plan my week' here and I'll find time for these." Don't plan or add anything now: nobody is there to allow it.
 
-Keep it to one screen, the busiest and most urgent first. Then send_push with the title "Weekly review" and the two or three things to get ready for.""",
+Keep it to one screen, the busiest and most urgent first. Format, for the Journal page: those days' dates as one plain first line, no title and no greeting. Start each part with a heading on its own line, ## and one or two words (## Week, ## Invitations, ## Dates, ## Waiting, ## Reminders, ## Cases, ## Packages, ## Weather, ## Trips, ## Money), then its lines as a "- " list. Leave out a part that has nothing to say.
+
+Then send_push with the title "Weekly review" and the two or three things to get ready for.""",
 }
 WEEKLY["prompt"] = full_names(WEEKLY["prompt"])
 
@@ -233,7 +237,9 @@ WRAPUP = {
 3. Tomorrow: calendar_events for tomorrow, the first event and its time, and any I must prepare for tonight; for one at an address away from home, when to leave (drive_time with arrive). Invitations for tomorrow I haven't answered (calendar_invitations for 2 days; never answer them here). {weather} for tomorrow at home in one line, only when it changes what I wear or how I go (rain, snow, cold, heat). Flights tomorrow ({flights} with days 2): the departure, the confirmation code, whether check-in is open, when to leave. Dates from my mail due tomorrow (mail_dates with days 2). Packages expected tomorrow ({packages}). Money due tomorrow (money_ahead with days 2). A return window closing tomorrow ({returns} with days 2). A case whose next step is on me by tomorrow ({cases}). Leave out every part with nothing in it.
 4. Offer reminders for tomorrow morning where one would help, but don't set any: nobody is there to allow it.
 
-Keep it to half a screen. If today and tomorrow have nothing worth saying, say so in one line. Then send_push with the title "Evening wrap-up" and the one to three things to do tonight or first thing tomorrow (or "Nothing for tomorrow" when that is so).""",
+Keep it to half a screen. Format, for the Journal page: no title and no greeting. Start each part with a heading on its own line, ## and one or two words (## Today, ## Loose ends, ## Tomorrow, ## Reminders), then its lines as a "- " list. Leave out a part that has nothing to say. If today and tomorrow have nothing worth saying, say so in one line, without headings.
+
+Then send_push with the title "Evening wrap-up" and the one to three things to do tonight or first thing tomorrow (or "Nothing for tomorrow" when that is so).""",
 }
 WRAPUP["prompt"] = full_names(WRAPUP["prompt"])
 # The image models on pollux (stable-diffusion.cpp, or ComfyUI, under llama-swap, README "Images"). They are left out
@@ -602,6 +608,25 @@ async def main():
                     config={**(ours.get("config") or {}), "access_grants": asst["config"]["access_grants"]})
         settings["tool_server.connections"] = servers
         assistant_notes.append("tools: address, key, account header and grants updated")
+    # An automation that still has the prompt we gave it gets the newer one; an edited one stays as it is.
+    from open_webui.internal.db import get_async_db_context
+    from open_webui.models.automations import Automation
+    from sqlalchemy import select
+    newer = {}
+    for kind, key, tpl in (("morning-brief", "brief", req["brief"]), ("weekly-review", "weekly", req["weekly"]),
+                           ("evening-wrapup", "wrapup", req["wrapup"])):
+        given = (await Config.get(f"binarystar.{key}_template") or {}).get("prompt")
+        if given and given != tpl["prompt"]:
+            newer[kind] = (given, tpl["prompt"])
+    if newer:
+        async with get_async_db_context() as db:
+            for a in (await db.execute(select(Automation))).scalars().all():
+                given, prompt = newer.get((a.meta or {}).get("binarystar"), (None, None))
+                action = (a.data or {}).get("action") or {}
+                if given and action.get("prompt") == given:
+                    a.data = {**a.data, "action": {**action, "prompt": prompt}}
+                    assistant_notes.append(f"automation {a.name!r} of {a.user_id[:8]}: the newer prompt")
+            await db.commit()
     # Each account that connects Gmail gets a Morning brief like this one (open-webui/webpush.py)
     brief = req["brief"]
     settings["binarystar.brief_template"] = {"name": brief["name"], "rrule": brief["rrule"], "prompt": brief["prompt"],
@@ -647,6 +672,12 @@ async def main():
                                        + ("" if u.timezone else " (no timezone set: the server's)"))
             made.append(u.id)
         settings[f"binarystar.{key}_made"] = made
+    # Their chats go to the Assistant folder, not the sidebar's list; the Journal shows them (open-webui/journal.py).
+    from open_webui.utils.binarystar_journal import file_reports
+    for u in people:
+        moved = await file_reports(u.id)
+        if moved is not None:
+            assistant_notes.append(f"reports of {u.id[:8]} filed in the Assistant folder, {moved} chats moved")
     settings["binarystar.assistant_version"] = req["assistant_version"]
     settings["binarystar.model_boxes"] = req["model_boxes"]     # open-webui/models_status.py
     ids = {m["id"] for m in data} | {am["id"]} | set(req["model_boxes"])

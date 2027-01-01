@@ -106,7 +106,7 @@ The Assistant reaches into Open WebUI in many places: Binary Star's modules in i
 | origins | Another site gets no CORS answer from the API, and its live connection is refused; the page's own host is taken ([Other sites](../architecture/access.md#other-sites-and-the-chat-page)) |
 | assistant, tools, approvals | The Assistant model has its tools and prompt; Open WebUI's own MCP client lists the Assistant's and the lab's tools, as in a chat; the assistant and approvals services answer; the Morning brief, Weekly review and Evening wrap-up are scheduled (one you deleted or paused is only listed) |
 | terminal | Open Terminal takes its key and runs a command, and each route Open WebUI and the approvals call is there (each one a result of its own, so only a route that was there before counts) |
-| page | The chat page in a browser: every brand script loads without an error, Overview and Snap a letter are in the sidebar, a tool call shows by its readable name |
+| page | The chat page in a browser: every brand script loads without an error, Overview, Journal and Snap a letter are in the sidebar, a tool call shows by its readable name |
 | chat | (`make assistant-check` only) a question the Assistant answers with its own tool: how many unread emails |
 
 The page check runs in a throwaway browser from the playwright image, on the gateway's own network, removed after (the screenshot browser stays behind the VPN, where it can't reach the chat page). It signs in with a session of its own, "Binary Star check", revoked at the end, and the page and chat checks each make one chat and delete it. Nothing else changes. Run it by hand with `make assistant-check` on pollux; the last result is in `gateway/state/assistant-check.json`. When an upgrade changes something the check itself uses, the check fails and the upgrade waits: fix the check, then upgrade again.
@@ -254,7 +254,7 @@ They stay in the `assistant` volume (`reminders.json`). The hub's copy (`gateway
 
 and ends with a push of the one to three things that matter most. Run it now with the automation's **Run** button.
 
-`make gateway` makes the automation only once (`gateway/webui-models.py`, `BRIEF`). If you change its time or prompt, pause it or delete it there, it stays that way. So a brief keeps the prompt it was made with when `BRIEF` changes later: the newest is kept as `binarystar.brief_template` in Open WebUI's config, and the owner's was brought up to it on 2026-12-20 (invitations, then dates from mail) and 2026-12-21 (weather and trips, then money).
+`make gateway` makes the automation only once (`gateway/webui-models.py`, `BRIEF`). If you change its time or prompt, pause it or delete it there, it stays that way. When `BRIEF` changes later, `make gateway` gives the newer prompt to the automations that still have the last one it gave (kept as `binarystar.brief_template` in Open WebUI's config), and leaves an edited one alone. The Weekly review and the Evening wrap-up work the same way.
 
 An automation runs with nobody there to press Allow, so a call that needs approval is refused, not left waiting. The brief only reads and sends the push, so it needs none.
 
@@ -384,6 +384,19 @@ Each account can connect its own banks through [Plaid](https://plaid.com): "what
 - **Watcher:** whether it is on, its quiet hours, when it last checked mail, and what it did today.
 
 Each part has **Ask the Assistant**, which opens a chat about it. The page asks no model: it reads what the Assistant keeps, plus Google and the weather. The calendar is kept 2 minutes, mail 10 and the weather 30, so opening it again is instant. **Refresh** asks again. Each person who signs in sees their own.
+
+## Journal
+
+**Journal**, under Overview in the chat page's sidebar, shows the Assistant's scheduled reports with a page for each day: the [Morning brief](#the-morning-brief), the Weekly review and the Evening wrap-up. `/#journal` opens it too. The number beside it counts the unread ones.
+
+- **The calendar** has a mark for each report: solid is unread, an outline is read, red didn't finish. **Unread** goes to the oldest unread day. The arrow keys, **Earlier** and **Later** change the day, and so does a swipe on a phone, where the calendar shows one week until you tap **Month and search**.
+- **A day** is its reports in order. The large sentence is the notification the report sent, and the parts under it are the report's own headings. Opening a day marks its reports read.
+- **Search** looks through what every report says.
+- **Continue in chat** opens the chat the report is, to answer it ("plan my week").
+
+Each report is still a chat. To keep them out of the sidebar's list, their automations file them in a folder named **Assistant**, and the chats made before the Journal moved there once (not the pinned ones, or those in another folder). An automation you take out of the folder stays out, and the Journal shows its reports all the same. Deleting a report's chat, or the folder with its chats, removes it from the Journal. Chats opened by tapping a notification, and your own automations, stay in the list.
+
+The page asks no model. `gateway/open-webui/journal.py` reads the signed-in account's own report chats, and nobody else's. Reports quote mail from strangers, so `brand/journal.js` shows their text only: no HTML, no pictures, and only http(s) links.
 
 ## Flights
 

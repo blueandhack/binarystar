@@ -337,7 +337,7 @@ async def page(owner, tok):
                  + (f"errors: {' | '.join(e[:200] for e in ours[:3])}" if ours else "no errors")
                  + (f"; writes refused: {', '.join(sorted(set(writes)))}" if writes else ""))
             rows = await pg.evaluate("""() => ({overview: !!document.getElementById('bstar-overview-button'),
-                letter: !!document.getElementById('bstar-letter-button'), camera: !!document.getElementById('camera-input')})""")
+                journal: !!document.getElementById('bstar-journal-button'), letter: !!document.getElementById('bstar-letter-button'), camera: !!document.getElementById('camera-input')})""")
             note("page: the Assistant's rows", all(rows.values()), ", ".join(f"{k} {'there' if v else 'missing'}" for k, v in rows.items()))
             text = ""
             for _ in range(10):
