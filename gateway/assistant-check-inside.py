@@ -339,6 +339,15 @@ async def page(owner, tok):
             rows = await pg.evaluate("""() => ({overview: !!document.getElementById('bstar-overview-button'),
                 journal: !!document.getElementById('bstar-journal-button'), letter: !!document.getElementById('bstar-letter-button'), camera: !!document.getElementById('camera-input')})""")
             note("page: the Assistant's rows", all(rows.values()), ", ".join(f"{k} {'there' if v else 'missing'}" for k, v in rows.items()))
+            # the Journal opens and draws a day (its "read" is a write, which this browser refuses)
+            await pg.evaluate("() => window.bstarJournal && window.bstarJournal.open()")
+            await pg.wait_for_timeout(2500)
+            day = await pg.evaluate("""() => { const j = document.getElementById('bstar-jr'); return j && {
+                day: !!j.querySelector('.j-day strong'), marks: j.querySelectorAll('.j-d b').length, wide: j.scrollWidth - j.clientWidth,
+                errors: j.querySelectorAll('.j-page .j-red').length}; }""")
+            note("page: the Journal", day and day["day"] and day["wide"] <= 0 and not day["errors"],
+                 f"{day['marks']} reports on the calendar, {day['wide']} px too wide, {day['errors']} errors" if day else "it didn't open")
+            await pg.evaluate("() => window.bstarJournal && window.bstarJournal.close()")
             text = ""
             for _ in range(10):
                 text = await pg.evaluate("() => document.body.innerText")

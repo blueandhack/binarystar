@@ -63,6 +63,7 @@
 #bstar-jr .j-eh{display:flex;gap:6px 16px;flex-wrap:wrap}
 #bstar-jr .j-eh :last-child{margin-left:auto}
 #bstar-jr .j-gist{margin:16px 0 20px;font-weight:700;font-size:27px;line-height:1.2;letter-spacing:-.018em;max-width:27em;text-wrap:pretty;overflow-wrap:anywhere}
+#bstar-jr .j-lead{margin:-8px 0 20px;font-size:18px;line-height:1.4;max-width:42em;text-wrap:pretty;overflow-wrap:anywhere}#bstar-jr .j-alone{margin-top:16px;font-weight:600}
 #bstar-jr .j-sec{display:grid;grid-template-columns:136px minmax(0,1fr);gap:16px;border-top:1px solid var(--bstar-hair);padding:12px 0}
 #bstar-jr h3{margin:3px 0 0;overflow-wrap:break-word}
 #bstar-jr .j-txt{max-width:66ch;overflow-wrap:anywhere}
@@ -244,6 +245,14 @@
     $('.j-next').disabled = !n;
     $('.j-today').disabled = week === key(now) && !query;
   }
+  // a short notification is the headline whole; of a long one, its first sentence, with the rest under it
+  function headline(gist) {
+    const s = gist.replace(/\s*\n\s*/g, ' ').trim();
+    if (!s) return '<div style="height:12px"></div>';
+    const m = s.length > 130 && /^(.{12,130}?(?:[.!?;](?=\s)|[。！？；]))\s*(.+)$/u.exec(s);
+    if (m) return `<p class="j-gist">${inline(m[1].replace(/[;；]$/, ''))}</p><p class="j-lead">${inline(m[2])}</p>`;
+    return `<p class="${s.length > 130 ? 'j-lead j-alone' : 'j-gist'}">${inline(s)}</p>`;
+  }
   function report(r) {
     const t = texts[r.id];
     let h = `<div class="j-r"><div class="j-eh j-m"><span>${esc(clock(r.t))}</span><span>${esc(NAME[r.kind]())}</span>` +
@@ -254,7 +263,7 @@
     if (r.id && r.state !== 'writing') {
       if (!t) h += `<p class="j-note">${esc(T('Loading…', '载入中…', '載入中…'))}</p>`;
       else if (t.error) h += `<p class="j-note j-red">${esc(t.error)}</p>`;
-      else h += (t.gist ? `<p class="j-gist">${inline(t.gist.replace(/\s*\n\s*/g, ' '))}</p>` : '<div style="height:12px"></div>') + body(t.text);
+      else h += headline(t.gist) + body(t.text);
     }
     return h + (r.id ? `<button type="button" class="j-btn j-go" data-chat="${esc(r.id)}">${esc(T('Continue in chat', '在聊天中继续', '在聊天中繼續'))} →</button>` : '') + '</div>';
   }
