@@ -43,10 +43,11 @@ The chat page lists it for every account as **No refusals: DeepSeek V4.1 Flash o
 5. On castor, run `make strixfold` (about 20 minutes, a 31 GB image). Copy the image to pollux with `docker save`, and the `src` and `deploy` folders of `STRIXFOLD_DIR` (default: `strixfold` beside this repo's folder).
 6. Prepare each box's half of the model with StrixFold's own tools (its `BUILD_AND_RUN.md`), from [AdrienBrault's 3.25-bit FITQ2 build](https://huggingface.co/AdrienBrault/DeepSeek-V4.1-Flash-1214-FITQ2-3.25bpw) and [StrixFold's companion files](https://huggingface.co/akamotaco/DeepSeek-V4.1-Flash-1214-FITQ2-3.25bpw-StrixFold), which include the add-on. Each half takes about 210 GB. The [test page](../knowledge/deepseek.md#strixfold) lists what we ran into.
 7. For pictures, take the `vision` folder (971 MB) of the same companion files. Copy all of it to `bundle/vision` on castor, and `gate_bias_vl.safetensors` to `bundle/ds-kit/vision` on both boxes. To do without them, set `MODALITIES=text` in `cluster/strixfold/serve.conf` on both boxes and remove the vision files from the check in `cluster/strixfold.sh`.
+8. Make the position tables for the 1M context (512 MB, a few seconds). StrixFold's own steps make them for 131,072 tokens. On castor, in `STRIXFOLD_DIR`, copy `bundle/ds-kit` to `bundle/ds-kit-1m`, then run in the engine's image, with that folder as `/w`: `/w/venvs/inputs/bin/python3 /w/src/tools/dsv41-hip/make_rope_tables.py /w/bundle/model/config.json /w/bundle/ds-kit-1m 1048576 --reference /w/src/tools/dsv41-hip/assets/rope_reference_1048576.json`. It checks the result against StrixFold's checksums. Copy `bundle/ds-kit-1m` to pollux.
 
 A cable that drops, even for two seconds, stops both halves. They start again by themselves in about a minute, and the hub's row says *restarting* meanwhile. Chats that were running fail and need to be sent again. After 8 minutes without the other half, or 6 stops within an hour, the box goes back to its own models.
 
-Four chats can run at once, each with up to 131,000 tokens of context, sharing 262,144.
+Four chats can run at once, sharing 1,048,576 tokens of context. One chat may use nearly all of it.
 
 ### hyukudan's engine
 

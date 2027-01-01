@@ -18,7 +18,7 @@ dir="${STRIXFOLD_DIR:-$(dirname "$here")/strixfold}"
 [[ "$rank" == 0 ]] && pictures=(bundle/vision/vision.safetensors pil/PIL/__init__.py) || pictures=()
 for f in deploy/DEPLOY.json bundle/inputs_manifest.json bundle/model/chat_template.jinja \
          "bundle/rank$rank/rank-cache/rank${rank}of2-fitq2-325.bin" "bundle/sidecars/rank${rank}of2-fitq2-325-unbound.bin" \
-         bundle/ds-kit/vision/gate_bias_vl.safetensors ${pictures[@]+"${pictures[@]}"}; do
+         bundle/ds-kit-1m/rope.json bundle/ds-kit-1m/vision/gate_bias_vl.safetensors ${pictures[@]+"${pictures[@]}"}; do
   [[ -f "$dir/$f" ]] || { echo "missing $dir/$f: see docs, Cluster mode" >&2; exit 1; }
 done
 docker image inspect "$image" >/dev/null 2>&1 || { echo "no engine image $image: run make strixfold" >&2; exit 1; }
