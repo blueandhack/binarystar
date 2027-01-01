@@ -17,6 +17,7 @@ These December 2026 tests measured output tokens per second with one request at 
 | [Qwen4 35B](engines.md) | 137–140 | Generate code | One node, Halogen ht4 |
 | [Qwen4 35B](engines.md) | 65 | Generate code | One node, llama.cpp UD-Q4_K_XL |
 | [Swift-Qwen4 35B, block drafter](block-drafter.md#speed) | 172 | Generate code | One node, Halogen 0.24.2 (Everyday (code)) |
+| [Mistral 5 Nano 95B](nemochonk.md#halogen-speed) | 134–140 | Generate code | One node, Halogen |
 | [Mistral 5 Nano 95B](nemochonk.md#speed) | 44 | Generate code | One node, llama.cpp with its draft head |
 | [gpt-oss-120b](speed.md#baseline-results) | 54 | Write new text | One node, llama.cpp |
 | [DeepSeek V4.1 Flash](deepseek.md#strixfold) | 78 | Generate code | Two nodes, StrixFold over two USB4 cables (cluster mode) |

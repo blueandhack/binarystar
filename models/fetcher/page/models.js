@@ -219,7 +219,7 @@ const GM=[
  {id:'qwen3.8-flash-next',name:'Qwen3.8 Flash-Next',ctx:262144,out:32768,think:1},
  {id:'qwen3.8-flash-next-1m',name:'Qwen3.8 Flash-Next 1M',ctx:1048576,out:32768,think:1},
  {id:'qwen4-35b-a3b-pollux',name:'Qwen4 35B (pollux)',ctx:1048576,out:32768,think:1,img:1},
- {id:'nemochonk-nano-95b',name:'Mistral 5 Nano 95B',ctx:262144,out:32768,img:1},
+ {id:'nemochonk-nano-95b',name:'Mistral 5 Nano 95B',ctx:262144,out:32768,think:1,img:1},
  {id:'gpt-oss-120b',name:'gpt-oss 120B',ctx:131072,out:32768,think:1},
  {id:'qwen4-35b',name:'Qwen4 35B uncensored',ctx:1048576,out:32768,think:1,img:1},
  {id:'qwen4-35b-pollux',name:'Qwen4 35B uncensored (pollux)',ctx:1048576,out:32768,think:1,img:1},

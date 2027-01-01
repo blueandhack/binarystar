@@ -250,26 +250,32 @@ models:
 
   nemochonk-nano-95b:
     name: "Careful: Mistral 5 Nano 95B"
-    description: "Mistral and NVIDIA's 95B model (NemoChonk Nano): as accurate as DeepSeek in our tests, on castor alone. ~43 tok/s, always thinks a little and longer than Everyday. 256k context, reads images."
+    description: "Mistral and NVIDIA's 95B model (NemoChonk Nano): as accurate as DeepSeek in our tests, on castor alone. ~135 tok/s on code, thinks longer than Everyday. 256k context, reads images."
+    # The engine itself takes 1M. 256k is what the chat page and the coding tools are told, as before:
+    # the context takes memory as chats fill it, about 6 GiB for each 1M tokens held.
     capabilities:
       context: 262144
       in: [text, image]
       tools: true
-    # mistralai/NemoChonk-Nano-95B-A7B-Preview (95B, 6.7B active, Apache-2.0), unsloth UD-Q4_K_XL with
-    # its vision file and its draft head (MTP), which unsloth ships as a separate file: the main GGUF has
-    # none, so -md loads it. Tested 2026-12-21 (docs/pages/knowledge/nemochonk.md): MMLU-Pro 99/120,
-    # HumanEval 60/60 (stock Qwen4 100/57, DeepSeek cluster mode 100/60); 35 tok/s without the draft
-    # head, 43 with 2 guesses per step, 1 or 3 no better; adding ngram-mod made it swing 33-49, so it
-    # has neither ${fast} nor ${fast-mtp}. Its chat template takes reasoning_effort low, high
-    # (default) or max and answers 400 to anything else but "none"; it cannot turn thinking off.
-    # 256k, not its native 1M: 1M takes 70 GiB, too much to stay loaded beside Everyday (44).
-    capacities: {mem: 64}     # 63.9 GPU at 256k with the vision file and draft head, after one request
-    cmd: |
-      ${server}
-      -m /models/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/UD-Q4_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf
-      --mmproj /models/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/mmproj-F16.gguf
-      -md /models/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf
-      -c 262144 -ub 2048 -b 2048 --spec-type draft-mtp --spec-draft-n-max 2
+    # mistralai/NemoChonk-Nano-95B-A7B-Preview (95B, 6.7B active, Apache-2.0) on Halogen since
+    # 2027-01-01: Quat3rnion's community Loom program and weights, started through halogen-ctl (ctl.py
+    # has its settings; docs/pages/knowledge/nemochonk.md, "Halogen", has the tests and the install).
+    # About three times llama.cpp's speed at the same accuracy. Takes reasoning_effort none, low,
+    # medium (the same as high), high (default) or max. It refuses a request that forces a tool
+    # (tool_choice "required" or a named one) with a 400; the chat page's Image and Video buttons
+    # ask in words instead (gateway/open-webui/references.py, AUTO_TOOLS_ONLY).
+    # To go back to llama.cpp (43 tok/s), swap the cmd for this one, drop checkEndpoint and
+    # unloadTimeout, set mem back to 64, and take the model out of AUTO_TOOLS_ONLY:
+    #   cmd: |
+    #     ${server}
+    #     -m /models/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/UD-Q4_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf
+    #     --mmproj /models/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/mmproj-F16.gguf
+    #     -md /models/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf
+    #     -c 262144 -ub 2048 -b 2048 --spec-type draft-mtp --spec-draft-n-max 2
+    capacities: {mem: 66}     # 64.4 GPU after a 253k-token prompt and four of 81k (Halogen 0.27.1); weights included
+    cmd: halogen-run ${MODEL_ID} ${PORT} /models/Quat3rnion/NemoChonk-Nano-95B-A7B-Preview-Halogen-Loom
+    checkEndpoint: /v1/models
+    unloadTimeout: 60
 
   nemochonk-nano-95b-uncensored:
     name: "Fewer refusals, careful: Mistral 5 Nano 95B"
@@ -279,7 +285,7 @@ models:
       in: [text, image]
       tools: true
     # nokeepai's Unbound edit of Mistral 5 Nano, MXFP4_MOE, with its own vision file and draft head.
-    # Same settings as nemochonk-nano-95b, tested 2026-12-27 (docs/pages/knowledge/nemochonk.md, "Unbound").
+    # llama.cpp with the settings Careful had there (above), tested 2026-12-27 (docs/pages/knowledge/nemochonk.md, "Unbound").
     # Admins only on the chat page (gateway/webui-models.py, ADMIN_ONLY).
     capacities: {mem: 64}     # 63.8 GPU at 256k with the vision file and draft head, after one text and one picture request
     cmd: |
@@ -313,7 +319,7 @@ models:
 # memory"). Each model declares its size in GiB (capacities.mem). Any set of models whose sizes add
 # up to at most the pool stays loaded together. A model that doesn't fit unloads the cheapest set of idle models (lowest summed
 # evict_cost, then the fewest); a request waits rather than unload a model that is still answering.
-# Two Qwen4s fit together (88) and three don't (132); either Mistral 5 Nano (64) fits beside one Qwen4 (108);
+# Two Qwen4s fit together (88) and three don't (132); either Mistral 5 Nano (66, 64) fits beside one Qwen4 (110);
 # Flash-Next and MiniMax need castor to themselves.
 # The Qwen4s run with an 8-bit context cache ("kv8", llm/halogen/ctl.py), 44 each: at full precision
 # (54 each, 108) two left castor too little memory for their lookup tables, and on 2026-12-14 the kernel

@@ -70,6 +70,21 @@ MODELS = {
         # model entry, not the default (README, "Engines").
         "variants": {"1m": {"HALOGEN_ROPE_YARN": "4", "HALOGEN_CTX": "1048576"}},
     },
+    # Mistral 5 Nano (castor's nemochonk-nano-95b; docs/pages/knowledge/nemochonk.md): Quat3rnion's
+    # community Loom program for Halogen with its prepared weights, both in one folder. The program
+    # brings its own context (1M), tokenizer and drafting, so none of Qwen4's settings apply. Four
+    # chats at once. Replies may run to 65,536 tokens: the package's installer would stop a request
+    # that names no limit at 8,192, in the middle of a long think. Requests that name no temperature
+    # get Mistral's 1.0: the program's own default is greedy, and Pi, which names none, then thought
+    # in circles to its limit. The AMD driver's calls it makes are refused under Docker's default
+    # seccomp profile (PERMISSION_DENIED at the first request), as for Gufo and ComfyUI.
+    "Quat3rnion/NemoChonk-Nano-95B-A7B-Preview-Halogen-Loom": {
+        "tokenizer": False,
+        "env": {"HALOGEN_CHECKPOINT": "/models", "HALOGEN_LOOM_PRESET": "chat", "HALOGEN_LOOM_MODE": "native",
+                "HALOGEN_KV_SLOTS": "4", "HALOGEN_MAX_TOKENS_DEFAULT": "65536", "HALOGEN_MAX_TOKENS_CAP": "65536",
+                "HALOGEN_TEMPERATURE": "1.0", "HALOGEN_TOP_P": "1.0"},
+        "seccomp": "unconfined",
+    },
     # SC117's uncensored Qwen4 as a Halogen checkpoint, built here with `halogen quant` from the
     # official BF16 weights plus SC117's LoRA (models/merge_lora.py; README, "Uncensored models").
     # Settings as the official Qwen4 above, but thinking off unless the request sends
@@ -215,6 +230,8 @@ def run_args(folder, port, model_id, variant=None):
         return args + ["--security-opt", "seccomp=unconfined", GUFO_IMAGE,
                        "gufo", "serve", "llm", "-m", f"/models/{m['file']}",
                        "-i", "127.0.0.1", "-p", str(port), "--served-model-name", model_id, *m["args"]]
+    if m.get("seccomp"):
+        args += ["--security-opt", f"seccomp={m['seccomp']}"]
     if m["tokenizer"]:
         args += ["-v", f"{path}/tokenizer:/tokenizer:ro"]
     env = {"HALOGEN_API_PORT": str(port), "HALOGEN_PORT": str(port + INNER), "HALOGEN_MODEL_ID": model_id, **m["env"],

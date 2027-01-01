@@ -571,6 +571,27 @@ STYLE = ("\nKeep the art style of picture 1 (its line work, shading and colours)
          "from the other pictures in that same style, not as a photo pasted on.")
 
 
+# Models whose engine answers a named tool_choice with an error (Mistral 5 Nano on Halogen: its Loom
+# program takes only "auto"). They get the one tool and a note instead, which they followed 24 of 24 times.
+AUTO_TOOLS_ONLY = {"nemochonk-nano-95b"}
+
+
+def _asked_for(form_data: dict, name: str) -> dict:
+    """form_data with only the tool `name`, and a note to call it at the end of the last user message."""
+    button = "Video" if name == "generate_video" else "Image"
+    note = (f"[The person pressed the {button} button for this message: call {name} now, with a prompt made "
+            "from it. Do not answer in text first.]")
+    messages = list(form_data.get("messages") or [])
+    for i in range(len(messages) - 1, -1, -1):
+        if messages[i].get("role") == "user":
+            content = messages[i].get("content") or ""
+            messages[i] = {**messages[i], "content": [*content, {"type": "text", "text": note}]
+                           if isinstance(content, list) else f"{content}\n\n{note}"}
+            break
+    tools = [spec for spec in form_data["tools"] if (spec.get("function") or {}).get("name") == name]
+    return {**form_data, "messages": messages, "tools": tools}
+
+
 def picture_request(form_data: dict, metadata: dict) -> dict:
     """Request the single selected Image or Video tool on this turn's first model call.
 
@@ -594,6 +615,8 @@ def picture_request(form_data: dict, metadata: dict) -> dict:
     if not any((spec.get("function") or {}).get("name") == name
                for spec in form_data.get("tools") or []):
         return form_data
+    if form_data.get("model") in AUTO_TOOLS_ONLY:
+        return _asked_for(form_data, name)
     return {**form_data, "tool_choice": {"type": "function", "function": {"name": name}}}
 
 

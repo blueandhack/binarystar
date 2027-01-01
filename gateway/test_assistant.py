@@ -453,6 +453,23 @@ class PictureModels(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(metadata["features"]["image_generation"], feature)
             self.assertIs(first["tools"], form["tools"])
 
+    def test_image_mode_asks_in_words_where_the_engine_cannot_force_a_tool(self):
+        from copy import deepcopy
+        image, other = ({"type": "function", "function": {"name": n}} for n in ("generate_image", "search_web"))
+        metadata = {"features": {"image_generation": True}, "tools": {"generate_image": {"type": "builtin"}}}
+        for content in ("a fox", [{"type": "text", "text": "a fox"}]):
+            form = {"model": "nemochonk-nano-95b", "tools": [other, image],
+                    "messages": [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"},
+                                 {"role": "user", "content": content}]}
+            kept = deepcopy(form)
+            first = self.references.picture_request(form, metadata)
+            self.assertNotIn("tool_choice", first)
+            self.assertEqual(first["tools"], [image])
+            self.assertEqual(first["messages"][:2], form["messages"][:2])
+            last = first["messages"][2]["content"]
+            self.assertIn("call generate_image now", last if isinstance(last, str) else last[-1]["text"])
+            self.assertEqual(form, kept)
+
     def test_image_mode_respects_other_requests_and_tool_permissions(self):
         form = {"tools": [{"type": "function", "function": {"name": "generate_image"}}]}
         metadata = {"features": {"image_generation": True}, "tools": {"generate_image": {"type": "builtin"}}}

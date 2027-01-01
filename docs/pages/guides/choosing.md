@@ -14,7 +14,7 @@ After [Phase 2](../start/two-nodes.md), the chat menu offers the models below an
 | Everyday (code): Qwen4 35B | `qwen4-35b-code` | Writing code and editing files: Everyday with a [faster drafter](../knowledge/block-drafter.md) for them. The same answers; slower in Chinese. |
 | Shorter thinking: Qwen4 35B ThinkingCap | `qwen4-35b-thinkingcap` | On trial: Everyday tuned to stop thinking sooner. Try it where Everyday thinks long; same accuracy in [our tests](../knowledge/thinkingcap.md). |
 | Think harder: Qwen3.8 Flash-Next | `qwen3.8-flash-next` | Everyday got a hard problem wrong. The first answer waits ~45 s while it loads. |
-| Careful: Mistral 5 Nano 95B | `nemochonk-nano-95b` | A careful answer without [cluster mode](../knowledge/deepseek.md): as accurate as DeepSeek in [our test](../knowledge/nemochonk.md), at ~43 tok/s. It always thinks a little and longer than Everyday. Reads images, 256k context. |
+| Careful: Mistral 5 Nano 95B | `nemochonk-nano-95b` | A careful answer without [cluster mode](../knowledge/deepseek.md): as accurate as DeepSeek in [our test](../knowledge/nemochonk.md), at ~135 tok/s on code. It thinks longer than Everyday. Reads images, 256k context. |
 | Second opinion: gpt-oss 120B | `gpt-oss-120b` | To check an answer with a different model family. |
 | No refusals: Qwen4 35B | `qwen4-35b` | Everyday refused or hedged (see [Uncensored models](../knowledge/uncensored.md)). |
 | No refusals, think harder: Qwen3.8 Flash-Next | `qwen3.8-flash-next-uncensored` | A second attempt after a refusal on a difficult question. Keep prompts short. |
