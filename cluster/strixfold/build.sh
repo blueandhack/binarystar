@@ -33,9 +33,9 @@ build=(docker run --rm -u "$(id -u):$(id -g)" --cpus 8 --cpu-shares 128 --memory
   [ -d venvs/inputs ] || { python3.13 -m venv venvs/inputs
     venvs/inputs/bin/pip -q install --no-deps --require-hashes -r src/tools/dsv41-hip/requirements-inputs.lock.txt --extra-index-url https://download.pytorch.org/whl/cpu; }
   # Pillow opens the JPEG pictures of a chat, for the Python of the image itself (serve.conf, PIL_PATH)
-  P=pillow-12.3.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
-  [ -d pil ] || { wget -q -O "dl/$P" "https://files.pythonhosted.org/packages/5c/44/c85361f65dbe00eea8576ee467c768d25129989efb76e94f205e9ca9bb46/$P"
-    echo "251bf95b67017e27b13d82f5b326234ca62d70f9cf4c2b9032de2358a3b12c7b  dl/$P" | sha256sum -c
+  P=pillow-13.0.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
+  [ -d "pil/${P%%-cp*}.dist-info" ] || { rm -rf pil; wget -q -O "dl/$P" "https://files.pythonhosted.org/packages/1d/f2/1371707ce438ba9a43f9d24089828494ec6f9396e28cd7903aa704dd6306/$P"
+    echo "e91c2b1cbeae768c98752e67e717e283d68dae45717b41f2d91eaee648e37b7d  dl/$P" | sha256sum -c
     python3 -m pip -q install --no-index --no-deps --target pil "dl/$P"; }'
 "${build[@]}" --network none "$image" bash -euc '
   export ZIG=/w/opt/zig/zig ZIG_LOCAL_CACHE_DIR=/w/zc ZIG_GLOBAL_CACHE_DIR=/w/zg
