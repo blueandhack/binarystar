@@ -75,8 +75,9 @@ WEB_SEARCH = {"web.search.enable": True, "web.search.engine": "searxng",
               "web.search.searxng_query_url": "http://searxng:8080/search?q=<query>"}
 # Context in tokens: llama-swap reports each model's (capabilities.context in llm/config); this adds
 # the models it doesn't serve (cluster/serve.sh). A chat is summarised once it reaches COMPACT_AT of
-# its model's context.
-CONTEXT = {"cluster": 65536}
+# its model's context. The cluster's is DeepSeek's on StrixFold, what its engine accepts (CONTEXT in
+# cluster/strixfold/serve.conf, less 18); the other engines and models there have 65,536.
+CONTEXT = {"cluster": 1046510}
 COMPACT_AT = 0.75
 # The hub on pollux as an MCP tool server: lab status and the model list (hub/mcp.py, TOOLS). Added
 # with SETTINGS, and to each chat model when it is first named or SETTINGS is applied.

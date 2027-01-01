@@ -103,6 +103,19 @@ Cluster mode moved from engine commit `aeed68ca18` to `d34f3598fd`, about 2,100 
 - **A newer version, `8e3dff795e`**, the same evening, replaced `9b6c2af99a` in cluster mode: code 74.8 to 78.3 tok/s, prose 45.0 to 47.5, an edit 79.9 to 83.0, four chats together 93 to 97, with identical text in the three answers compared. It read 120,686 tokens in 74 s (82 s before) and got 93 of 93 mixed tasks (HumanEval 32 of 32) and 25 of 25 tool tests right in about 8 minutes. pollux's free memory went no lower than 4.3 GiB. With one half killed, the pair answered again after 49 s.
 - **Pictures**, 2026-12-30, with the add-on. Castor's half reads them and holds 0.6 GB more. A photo, a receipt, a chart, four pictures in one message, a follow-up about an earlier picture and a tool call from a receipt were all read right; one picture's answer began after 0.6 to 1.2 s. Text kept its speed (code 77, prose 47, an edit 83, four chats 96) and its exact words in the three answers compared. In 6 minutes of mixed work with picture chats beside it, 74 of 74 tasks were right (HumanEval 24 of 24), and pollux's free memory went from 6.9 to 6.4 GB.
 - **Version `37e6200ab2`**, 2026-12-31, replaced `8e3dff795e` for its bug and memory-leak fixes, not for speed. The two in turn, the same test: code 77.7 and 76.0 tok/s, prose 47.4 and 46.8, an edit 95.4 and 95.0, four chats together 93 and 94, a 79,220-token prompt read in 51 s by both. Tool tests 25 of 25 and HumanEval 32 of 32 on both. The prose was identical; the code and edit answers differed by a few words in one comment. The faster reading its notes promise doesn't show here. Pictures work, and it was ready 44 s after the switch. In 5 minutes of mixed work, 70 of 70 tasks were right (HumanEval 24 of 24), and pollux's free memory stayed above 7.1 GB.
+- **1M context**, 2027-01-01 (131,000 before), with position tables for 1,048,576 tokens. It takes about 0.7 GB more per box. Short chats kept their speed: code 77.9 tok/s, prose 47.6. Ten codes hidden in real source code, asked for at the end:
+
+    | Prompt tokens | Found | First word | Writing, tok/s |
+    |---:|---:|---:|---:|
+    | 102,000 | 10 of 10 | 62 s | 63 |
+    | 230,000 | 10 of 10 | 151 s | 66 |
+    | 432,000 | 10 of 10 | 290 s | 64 |
+    | 850,000 | 10 of 10 | 590 s | 62 |
+    | 967,526 | 10 of 10 | 669 s | 52 |
+    | 967,525, other codes | 9 of 10 | 677 s | 56 |
+
+    Follow-ups at 967,000 tokens started after 1.3 to 1.4 s and were right. Free memory stayed above 7.9 GB on castor and 5.9 GB on pollux.
+- **Short chats during a long read**, the same day. By default every other chat waits for the whole prompt: a one-word question sent a minute into the 967,526 tokens waited 609 s. With `FILL_CUT_IN=8192` it took 1 s, and a 4,703-token prompt 4 s, but they wrote 1.6 to 3.4 tok/s until the read was done; a 15,616-token prompt still waited 4.5 minutes for the end of it. The long read took 3 to 4% longer with six such requests, and its answers, right and wrong, were identical with and without them.
 - **Pillow 13.0.0**, 2026-12-31, replaced 12.3.0, which has published security problems, for opening chat pictures. JPEG, PNG, WebP and GIF pictures were read right, and a cut-off JPEG was refused with a clear error. The engine ignores a JPEG's rotation tag (both versions decode it the same), so a phone photo sent straight to the API can arrive sideways.
 - **Linux 7.3 doesn't fix a cable link switched off and on.** 7.0 crashed castor; 7.3 kept running, but that cable stayed dead until both boxes restarted.
 - **Preparing the model.** The build's own `chat_template.jinja` doesn't compile in the engine; use StrixFold's `assets/chat_template.jinja`, which rendered the same prompts in 10 of 10 cases.

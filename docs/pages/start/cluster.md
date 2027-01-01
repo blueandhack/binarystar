@@ -47,7 +47,7 @@ The chat page lists it for every account as **No refusals: DeepSeek V4.1 Flash o
 
 A cable that drops, even for two seconds, stops both halves. They start again by themselves in about a minute, and the hub's row says *restarting* meanwhile. Chats that were running fail and need to be sent again. After 8 minutes without the other half, or 6 stops within an hour, the box goes back to its own models.
 
-Four chats can run at once, sharing 1,048,576 tokens of context. One chat may use nearly all of it.
+Four chats can run at once, sharing 1,048,576 tokens of context. One chat may use nearly all of it (1,046,510 tokens, the reply included). Reading that much takes about 11 minutes the first time; follow-ups start in about 1.4 seconds while the engine still keeps the chat. Meanwhile, requests with at most 8,192 new tokens (`FILL_CUT_IN` in `cluster/strixfold/serve.conf`) start within a few seconds but write only 2 to 3 tok/s. Longer ones wait until the reading is done. [Measurements](../knowledge/deepseek.md#strixfold).
 
 ### hyukudan's engine
 
