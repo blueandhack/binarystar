@@ -1,5 +1,5 @@
 /* Binary Star on the chat page: how long the model thinks before it answers. While the message box's
-   model is one listed in MODELS, a button stands beside the model's name, "Thinking: Off", and opens a
+   model is one listed in MODELS, a button stands beside the model's name, "Thinking: High", and opens a
    menu of the levels its engine takes.
 
    The choice is kept in this browser (localStorage), for every chat with that model, and goes with
@@ -21,13 +21,22 @@
     ['xhigh', ['Extra high', '很高', '很高'], ['For hard problems, slower', '适合难题，较慢', '適合難題，較慢']],
     ['max', ['Max', '最高', '最高'], ['The most, can take minutes', '思考最多，可能要几分钟', '思考最多，可能要幾分鐘']],
   ];
-  // By model id: its levels, all of them checked on its engine.
-  const MODELS = { cluster: LEVELS };              // DeepSeek V4.1 Flash on StrixFold; off when nothing is sent
+  const some = (...ids) => LEVELS.filter(l => ids.includes(l[0]));
+  // By model id: its levels, all of them checked on its engine, and the one it starts on, which is what
+  // the engine does when nothing is sent.
+  // Everyday (Qwen4 on Halogen) treats Medium as High, and thought less on Extra high than on High.
+  const EVERYDAY = { levels: some('none', 'low', 'high'), start: 'high' };
+  const MODELS = {
+    cluster: { levels: LEVELS, start: 'none' },    // DeepSeek V4.1 Flash on StrixFold
+    'qwen4-35b-a3b': EVERYDAY,
+    'qwen4-35b-a3b-pollux': EVERYDAY,
+  };
   const key = id => 'bstar-thinking-' + id;
   const chosen = id => {
     let v = null;
     try { v = localStorage.getItem(key(id)); } catch (e) {}
-    return MODELS[id].find(l => l[0] === v) || MODELS[id][0];
+    const { levels, start } = MODELS[id];
+    return levels.find(l => l[0] === v) || levels.find(l => l[0] === start);
   };
 
   window.bstarFetch.use((url, init) => {
@@ -70,7 +79,7 @@
     box.setAttribute('aria-label', T('Thinking', '思考', '思考'));
     const list = document.createElement('div');
     list.className = 'app-dropdown-menu border border-base-100 dark:border-base-800 bg-base-0 dark:bg-base-850 dark:text-base-0';
-    for (const level of MODELS[id]) {
+    for (const level of MODELS[id].levels) {
       const row = document.createElement('button');
       row.type = 'button';
       row.setAttribute('role', 'menuitemradio');

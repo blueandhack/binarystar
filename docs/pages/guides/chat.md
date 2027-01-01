@@ -48,11 +48,18 @@ Every palette is checked for typical and colour-blind eyes by `gateway/open-webu
 python3 gateway/open-webui/check_palettes.py
 ```
 
-## How long DeepSeek thinks
+## How long a model thinks
 
-With the [cluster mode](../start/cluster.md) model chosen, a **Thinking** button stands beside its name in the message box (`gateway/open-webui/brand/thinking.js`, since 2026-12-30). It has six levels: Off, Low, Medium, High, Extra high and Max. Off, the default, answers right away. High is the level DeepSeek's own template uses when none is given. The levels are hints, not limits: on an easy question they all think about as long.
+With Everyday (Qwen4 35B, on castor or pollux) or the [cluster mode](../start/cluster.md) model chosen, a **Thinking** button stands beside its name in the message box (`gateway/open-webui/brand/thinking.js`; DeepSeek since 2026-12-30, Everyday since 2027-01-01). The levels are hints, not limits: on some questions they all think about as long.
 
-The choice counts from the next message, in every chat with that model, and each browser keeps its own. It goes with the message as `reasoning_effort`, in place of **Reasoning Effort** under the message box's **Model controls** and in Settings, so for this model those two do nothing. Other models have no button. To give one a button, check which levels its engine takes, then add it to `MODELS` in that file.
+| Model | Levels | Starts on |
+|---|---|---|
+| Everyday: Qwen4 35B | Off, Low, High | High, the model's own default |
+| DeepSeek (cluster mode) | Off, Low, Medium, High, Extra high, Max | Off, so it answers right away |
+
+Everyday has no Medium, because its engine treats it as High, and no Extra high, because it thought less than High on both questions tried on 2027-01-01 (pollux, one run each). There, Low thought 70% less than High on one question and about as much on the other.
+
+The choice counts from the next message, in every chat with that model, and each browser keeps its own. It goes with the message as `reasoning_effort`, in place of **Reasoning Effort** under the message box's **Model controls** and in Settings, so for these models those two do nothing. Other models have no button. To give one a button, check which levels its engine takes, then add it to `MODELS` in that file. No refusals (`qwen4-35b`) ignores `reasoning_effort`, so it can't use the button as it is.
 
 ## Web search in the chat page
 
