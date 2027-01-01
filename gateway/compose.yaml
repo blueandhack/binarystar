@@ -81,9 +81,9 @@ services:
         RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
               "torch>=2.10.0,<2.11" "torchvision>=0.25.0,<0.26"
         RUN pip install --no-cache-dir "PyJWT>=2.14.0,<3" "Authlib>=1.9.1,<2" "joserfc>=1.7.5,<2" \
-              "sentence-transformers>=5.6.0,<6" "pypdf>=6.21.4,<7" \
+              "sentence-transformers>=5.6.0,<6" "pypdf>=7.2.0,<8" \
               "cryptography>=50.0.0,<51" "black>=26.10.1,<27" "filelock>=4.2.1,<5" "fsspec>=2026.6.0,<2027" \
-              "datasets>=5.2.0,<6" "pyarrow>=24.0.0,<25" "transformers>=5.10.0,<6" "anthropic>=0.87.0,<0.88" \
+              "datasets>=5.2.0,<6" "pyarrow>=27.0.0,<28" "transformers>=5.10.0,<6" "anthropic>=0.87.0,<0.88" \
          && pip check
         # OpenTelemetry's packages move as one release (the API, the SDK and its exporters pin each
         # other, the instrumentations pin the semantic conventions): all of them, to one with the API fix.
