@@ -22,6 +22,7 @@ Prometheus scrapes llama-swap's `/metrics` on both boxes (system readings, and G
 - **Storage:** space used and free on each drive and the NAS, every model and where it is stored, the largest models, downloads that are running, waiting or failed, and drive reads (up) and writes (down).
 - **Network:** traffic on each port (router cable, link, Wi-Fi, named by what they are, since the link and the router cable can be in either Ethernet port), link speeds, how full each port is, Wi-Fi signal, and cable drops and errors. A router cable that shows 100 Mb/s, or drops nobody caused, needs replacing. Below them, [what goes outside](#what-goes-outside).
 - **Updates and security:** updates waiting, reboots, vulnerabilities, models that differ from Hugging Face, versions, what the nightly update installed, and the size of the backups.
+- **Banana Pi:** a BPI-R3 router board on trial: uptime, hangs and crashes, temperature, memory and its ports. It stays out of the other pages, because Prometheus renames its `node_*` metrics to `board_*`. Put its address in `BPI_R3_IP` in `.env` on pollux, and give it a fixed address in the router, or a new address looks like a board that is down. Without a board the page is empty.
 
 A model removed from the configuration leaves the Models table two days later. The graphs over time still show it in the ranges when it ran.
 

@@ -88,6 +88,15 @@
    "tooltip": "Updates and security"
   },
   {
+   "title": "Banana Pi",
+   "url": "/d/bstar-board",
+   "type": "link",
+   "keepTime": true,
+   "targetBlank": false,
+   "icon": "dashboard",
+   "tooltip": "Banana Pi"
+  },
+  {
    "title": "Hub",
    "url": "http://pollux/",
    "type": "link",

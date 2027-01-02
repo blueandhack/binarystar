@@ -151,7 +151,7 @@ def dashed(pattern, dash=(6, 4)):  # draw the lines this pattern matches dashed
 PAGES = [("binarystar", "Overview", "Binary Star"), ("bstar-models", "Models", "Models"),
          ("bstar-hardware", "Hardware and power", "Hardware and power"), ("bstar-services", "Services", "Services"),
          ("bstar-storage", "Storage", "Storage"), ("bstar-network", "Network", "Network"),
-         ("bstar-updates", "Updates", "Updates and security")]
+         ("bstar-updates", "Updates", "Updates and security"), ("bstar-board", "Banana Pi", "Banana Pi")]
 NAV = [{"title": name, "url": f"/d/{uid}", "type": "link", "keepTime": True, "targetBlank": False, "icon": "dashboard",
         "tooltip": title} for uid, name, title in PAGES]
 NAV += [{"title": name, "url": url, "type": "link", "targetBlank": True, "icon": "external link"}
@@ -836,3 +836,54 @@ P.append(ts("Backup size", (12, y, 12, 8), [target("max(bstar_backup_bytes)", "n
             defaults={"min": 0, "decimals": 0, "color": {"mode": "fixed", "fixedColor": POLLUX}}, legend={"showLegend": False}))
 y += 8
 page("bstar-updates", "Updates waiting, vulnerabilities, backups and versions.", refresh="1m")
+
+# ---------------------------------------------------------------- Banana Pi
+# The BPI-R3 router board on trial: does it stay up? Its metrics are board_* (ops/prometheus.yml).
+ENDED = {"clean": ("restarted", "#338CED"), "power": ("lost power", "#8E939C"), "hang": ("hung", "#D28E05"), "panic": ("crashed", "#E02F44")}
+P.append(stat("Now", (0, y, 4, 5), [target('up{job="board"}', instant=True)], desc="Whether Prometheus reaches the board.",
+              color="background", defaults={"mappings": [{"type": "value", "options": {
+                  "0": {"text": "No answer", "color": "red"}, "1": {"text": "Up", "color": "green"}}}]}))
+P.append(stat("Up for", (4, y, 4, 5), [target("board_time_seconds - board_boot_time_seconds", instant=True)], "s",
+              "Since its last start.", defaults={"decimals": 1}))
+P.append(stat("Hangs and crashes", (8, y, 5, 5), [target('sum(board_boots_total{previous=~"hang|panic"})', instant=True)],
+              desc="All of them since the board was set up. A hang is ended by its watchdog after 30 seconds. The logs are in "
+                   "/root/crash on the board.", color="background",
+              defaults={"thresholds": thresholds(("green", None), ("red", 1))}))
+P.append(stat("Reached", (13, y, 5, 5), [target('100 * avg_over_time(up{job="board"}[$__range])', instant=True)], "percent",
+              "Share of checks it answered in this time range.",
+              defaults={"decimals": 2, "thresholds": thresholds(("red", None), ("orange", 99), ("green", 99.9))}))
+P.append(stat("Temperature", (18, y, 6, 5), [target("max(board_thermal_zone_temp)")], "celsius", graph="area",
+              desc="The processor. The fan goes to full speed at 60 \u00b0C.",
+              defaults={"decimals": 0, "thresholds": thresholds(("green", None), ("orange", 60), ("red", 85))}))
+y += 5
+P.append(ts("Uptime", (0, y, 12, 8), [target("board_time_seconds - board_boot_time_seconds", "up for")], "s",
+            "Each fall to zero is a restart.", defaults={"min": 0}, legend={"showLegend": False}))
+P.append(ts("Starts, by how the time before ended", (12, y, 12, 8),
+            [target("increase(board_boots_total[10m]) > 0", "{{previous}}")], "short",
+            "Restarted: on purpose. Lost power: unplugged. Hung: it stopped, and the watchdog restarted it. Crashed: the "
+            "system reported an error and restarted.",
+            defaults={"min": 0, "decimals": 0, "noValue": "None", "custom": {"drawStyle": "bars", "lineWidth": 1, "fillOpacity": 60,
+                                                    "showPoints": "never", "stacking": {"mode": "none"}}},
+            overrides=[ovr(k, displayName=n, color={"mode": "fixed", "fixedColor": c}) for k, (n, c) in ENDED.items()]))
+y += 8
+P.append(ts("Temperature", (0, y, 8, 8), [target("max(board_thermal_zone_temp)", "processor")], "celsius", defaults={"min": 0},
+            legend={"showLegend": False}))
+P.append(ts("Memory in use", (8, y, 8, 8), [target("board_memory_MemTotal_bytes - board_memory_MemAvailable_bytes", "in use")],
+            "bytes", "Of 2 GB. A line that only climbs is a leak.", defaults={"min": 0}, legend={"showLegend": False}))
+P.append(ts("Processor", (16, y, 8, 8), [target('100 * (1 - avg(rate(board_cpu_seconds_total{mode="idle"}[2m])))', "busy")],
+            "percent", defaults={"min": 0, "max": 100}, legend={"showLegend": False}))
+y += 8
+WIRED = '{device=~"wan|lan[1-4]|sfp[12]"}'
+P.append(ts("Traffic per port", (0, y, 12, 8),
+            targets((f"rate(board_network_receive_bytes_total{WIRED}[2m]) * 8 and on (device) board_network_carrier == 1", "{{device}} in"),
+                    (f"rate(board_network_transmit_bytes_total{WIRED}[2m]) * 8 and on (device) board_network_carrier == 1", "{{device}} out")),
+            "bps", "Ports with a cable.", fill=0, defaults={"min": 0}))
+P.append(ts("Cable drops and errors", (12, y, 12, 8),
+            targets((f"increase(board_network_carrier_down_changes_total{WIRED}[10m]) > 0", "{{device}} drops"),
+                    (f"increase(board_network_receive_errs_total{WIRED}[10m]) + increase(board_network_transmit_errs_total{WIRED}[10m]) > 0",
+                     "{{device}} errors")),
+            "short", "Per 10 minutes. Unplugging a cable counts as a drop.",
+            defaults={"min": 0, "noValue": "None", "custom": {"drawStyle": "bars", "lineWidth": 1, "fillOpacity": 40,
+                                                    "showPoints": "never", "stacking": {"mode": "none"}}}))
+y += 8
+page("bstar-board", "The Banana Pi router board on trial: uptime, hangs, temperature and network.", since="now-7d")

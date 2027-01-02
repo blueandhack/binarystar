@@ -75,6 +75,7 @@ services:
     extra_hosts:
       - "castor:${CASTOR_LINK_IP}"
       - "pollux:host-gateway"
+      - "bpi-r3:${BPI_R3_IP:-127.0.0.1}"     # the router board; without one, its job just shows as down
     ports:
       - "9090:9090"
 
