@@ -1086,6 +1086,65 @@ class Repeats(AssistantTest):
             self.assertEqual(self.call("mail_read", id="x"), "found")
 
 
+class StuckTools(unittest.TestCase):
+    """A reply stuck on a refused tool goes on without it (open-webui/stuck_tools.py)."""
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("bstar_stuck_tools", HERE / "open-webui" / "stuck_tools.py")
+        self.stuck = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.stuck)
+
+    def reply(self, *results):
+        """A reply that searched once per result: its output items, its next request, its tools."""
+        output, messages = [], [{"role": "user", "content": "wrap up"}]
+        for n, text in enumerate(results):
+            output += [{"type": "function_call", "call_id": f"c{n}", "name": "a_mail_search"},
+                       {"type": "function_call_output", "call_id": f"c{n}", "output": [{"type": "input_text", "text": text}]}]
+            messages += [{"role": "assistant", "content": "", "tool_calls": [{"id": f"c{n}"}]},
+                         {"role": "tool", "tool_call_id": f"c{n}", "content": text}]
+        tools = {"a_mail_search": {}, "a_send_push": {}}
+        return {"messages": messages, "tools": [{"type": "function", "function": {"name": t}} for t in tools]}, output, tools
+
+    def test_the_refusal_is_the_assistants(self):
+        from assistant import server
+        self.assertTrue(server.REPEATED.startswith(self.stuck.REFUSED))
+
+    def test_below_the_limit_nothing_changes(self):
+        payload, output, tools = self.reply("found", *[self.stuck.REFUSED] * (self.stuck.REFUSALS_MAX - 1))
+        self.assertIs(self.stuck.without_stuck_tools(payload, output, tools), payload)
+        self.assertEqual(len(tools), 2)
+
+    def test_only_the_stuck_tool_goes(self):
+        payload, output, tools = self.reply("found", *[self.stuck.REFUSED + " x"] * 5)
+        before = json.dumps(payload)
+        new = self.stuck.without_stuck_tools(payload, output, tools)
+        self.assertEqual(list(tools), ["a_send_push"])
+        self.assertEqual([t["function"]["name"] for t in new["tools"]], ["a_send_push"])
+        # the real result and one refusal are left, each call still beside its result
+        calls = [c["id"] for m in new["messages"] for c in m.get("tool_calls") or []]
+        results = [m["tool_call_id"] for m in new["messages"] if m["role"] == "tool"]
+        self.assertEqual((calls, results), (["c0", "c1"], ["c0", "c1"]))
+        self.assertIn("switched off", new["messages"][-1]["content"])
+        self.assertEqual(json.dumps(payload), before)       # the chat's own messages are untouched
+
+    def test_what_was_said_beside_a_refused_call_stays(self):
+        payload, output, tools = self.reply(*[self.stuck.REFUSED] * 3)
+        payload["messages"][3]["content"] = "Looking once more."
+        payload["messages"][3]["tool_calls"].append({"id": "other"})
+        payload["messages"][5]["content"] = "And again."
+        new = self.stuck.without_stuck_tools(payload, output, tools)["messages"]
+        self.assertEqual([m["content"] for m in new if m["role"] == "assistant"], ["", "Looking once more.", "And again."])
+        self.assertEqual(new[3]["tool_calls"], [{"id": "other"}])
+        self.assertNotIn("tool_calls", new[4])
+
+    def test_no_tools_left(self):
+        payload, output, tools = self.reply(*[self.stuck.REFUSED] * 3)
+        payload["tools"], payload["tool_choice"] = payload["tools"][:1], "auto"
+        new = self.stuck.without_stuck_tools(payload, output, tools)
+        self.assertNotIn("tools", new)
+        self.assertNotIn("tool_choice", new)
+
+
 class Server(AssistantTest):
     """The HTTP server: Open WebUI's key, the account it names, and nothing without both."""
 

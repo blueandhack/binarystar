@@ -1,4 +1,4 @@
-"""Wire private_chats.py, the live connection to the page's own host, the date in prompts in the account's timezone, the approval judge's chat and user ids, no background memory review for the Assistant, chat_files.py, vpn_status.py, webpush.py, banks.py, poses.py, references.py, progress.py, engine_reset.py, screenshot.py, web_route.py, tool_pictures.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
+"""Wire private_chats.py, the live connection to the page's own host, the date in prompts in the account's timezone, the approval judge's chat and user ids, no background memory review for the Assistant, chat_files.py, vpn_status.py, webpush.py, banks.py, poses.py, references.py, progress.py, engine_reset.py, screenshot.py, web_route.py, tool_pictures.py, stuck_tools.py and the picture and video size menus into Open WebUI (run by the image build in gateway/compose.yaml).
 
 Each change finds its place by an exact piece of Open WebUI's code that must occur once. When a new
 Open WebUI moves one, the build stops here with the file and the text it looked for, and the
@@ -680,6 +680,14 @@ edit("utils/memory.py",
 
 print("patch.py: the Assistant's memories only with Allow, the approval judge's browser lookups, temporary chats (and their machine), the VPN badge's route, the assistant's notifications, the picture size, poses, references, progress and songs patched")
 
+
+# A reply stuck on a tool that refuses it goes on without that tool (stuck_tools.py).
+shutil.copy(HERE / "stuck_tools.py", APP / "utils" / "binarystar_stuck_tools.py")
+edit("utils/middleware.py",
+     "                        final_answer_requested = bool(stop_reason) or (\n",
+     "                        from open_webui.utils.binarystar_stuck_tools import without_stuck_tools\n\n"
+     "                        new_form_data = without_stuck_tools(new_form_data, full_output(), metadata.get('tools', {}))\n"
+     "                        final_answer_requested = bool(stop_reason) or (\n")
 
 # Pictures from the assistant's tools that are for the person (tool_pictures.py): a map from show_map is
 # put with the message's files and shown, where Open WebUI would give it to the model alone.

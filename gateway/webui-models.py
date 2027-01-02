@@ -238,6 +238,8 @@ WRAPUP = {
 3. Tomorrow: calendar_events for tomorrow, the first event and its time, and any I must prepare for tonight; for one at an address away from home, when to leave (drive_time with arrive). Invitations for tomorrow I haven't answered (calendar_invitations for 2 days; never answer them here). {weather} for tomorrow at home in one line, only when it changes what I wear or how I go (rain, snow, cold, heat). Flights tomorrow ({flights} with days 2): the departure, the confirmation code, whether check-in is open, when to leave. Dates from my mail due tomorrow (mail_dates with days 2). Packages expected tomorrow ({packages}). Money due tomorrow (money_ahead with days 2). A return window closing tomorrow ({returns} with days 2). A case whose next step is on me by tomorrow ({cases}). Leave out every part with nothing in it.
 4. Offer reminders for tomorrow morning where one would help, but don't set any: nobody is there to allow it.
 
+The tools named above already read my mail. Use mail_search only to settle one specific question they leave open, at most 5 searches in all. Don't repeat a search or widen its dates to try again: when it finds nothing, or is refused, leave that out and go on.
+
 Keep it to half a screen. Format, for the Journal page: no title and no greeting. Start each part with a heading on its own line, ## and one or two words (## Today, ## Loose ends, ## Tomorrow, ## Reminders), then its lines as a "- " list. Leave out a part that has nothing to say. If today and tomorrow have nothing worth saying, say so in one line, without headings.
 
 Then send_push with the title "Evening wrap-up" and the one to three things to do tonight or first thing tomorrow (or "Nothing for tomorrow" when that is so).""",
