@@ -45,6 +45,7 @@ nav = [
     { "Running the lab" = "operations/index.md" },
     { "Checking on things" = "operations/status.md" },
     { "Phase 4 · Monitoring" = "operations/monitoring.md" },
+    { "Banana Pi on trial" = "operations/banana-pi.md" },
     { "NAS storage" = "operations/storage.md" },
     { "Backups" = "operations/backups.md" },
     { "Updates and vulnerabilities" = "operations/updates.md" },

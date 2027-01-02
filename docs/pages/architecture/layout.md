@@ -54,6 +54,7 @@ description: "Find the code and configuration for llama-swap, LiteLLM, Open WebU
 | `cluster/cables.sh` | Addresses for the two [USB4 cables](../start/cluster.md#strixfold) between the boxes (`make cables`) | both |
 | `ops/` | node_exporter on both, Prometheus (`:9090`) and Grafana (`:3001`) on pollux. `ops/grafana/dashboard.py` writes the [dashboard pages](../operations/monitoring.md#dashboard-and-image) | both / pollux |
 | `ops/backup.sh` | [Nightly backups](../operations/backups.md) of Open WebUI and LiteLLM, encrypted before they reach the NAS | pollux |
+| `board/` | The SD card image for a [Banana Pi BPI-R3 on trial](../operations/banana-pi.md): its settings in `files/`, built by `make-image.sh` | Mac or Linux, for the board |
 | `docs/` | Public homepage in `home/`, handbook in `pages/`, navigation in `zensical.toml` and strict build in `build.py` | local or GitHub Actions |
 | `bench/` | Speed test of a model against your own prompts | anywhere |
 | `shelf/` | OpenSCAD source, printable parts and assembly guide for the [two-tier shelf](../start/hardware.md#optional-desktop-shelf) | |

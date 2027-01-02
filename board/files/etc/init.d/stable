@@ -1,0 +1,37 @@
+#!/bin/sh /etc/rc.common
+# Stability settings that do not survive a boot by themselves, and a record of every boot and crash.
+START=99
+start() {
+	mkdir -p /root/crash /root/log
+	now=$(date -u +%Y%m%dT%H%M%SZ)
+	# power: no log survived (power loss). clean: the kernel said it was restarting. panic: a crash record.
+	# hang: the log just stops, so the watchdog restarted it.
+	kind=power
+	if ls /sys/fs/pstore/dmesg-* >/dev/null 2>&1; then kind=panic
+	elif grep -q 'reboot: Restarting system' /sys/fs/pstore/console-* 2>/dev/null; then kind=clean
+	elif ls /sys/fs/pstore/console-* >/dev/null 2>&1; then kind=hang
+	fi
+	for f in /sys/fs/pstore/*; do
+		[ -f "$f" ] || continue
+		[ $kind = clean ] || cp "$f" "/root/crash/$now-${f##*/}"
+		rm -f "$f"
+	done
+	echo "$now previous=$kind" >> /root/crash/boots.log
+	# openwrt issue 24194: packet lists crash the MediaTek Ethernet driver
+	for d in eth0 eth1 lan1 lan2 lan3 lan4 wan sfp1 sfp2 br-lan; do
+		[ -e "/sys/class/net/$d" ] || continue
+		ethtool -K "$d" rx-gro-list off tx-gso-list off 2>/dev/null
+	done
+	# Fan: always on at the quiet speed, full from 60 C (stock: off below 60 C)
+	z=/sys/class/thermal/thermal_zone0
+	n=0
+	for t in $(ls $z | grep -E '^trip_point_[0-9]+_type$' | sort -t_ -k3 -n); do
+		[ "$(cat $z/$t)" = active ] || continue
+		n=$((n+1)); p=$z/${t%_type}_temp
+		case $n in 1) echo 60000 > $p;; 2) echo 20000 > $p;; 3) echo 10000 > $p;; esac
+	done
+	if [ "$(cat $z/trip_point_4_temp 2>/dev/null)" != 10000 ]; then     # trips not writable: set the speed by hand
+		for h in /sys/class/hwmon/hwmon*; do [ "$(cat $h/name)" = pwmfan ] && echo 40 > $h/pwm1; done
+	fi
+	sync
+}

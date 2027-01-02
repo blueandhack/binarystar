@@ -1,0 +1,46 @@
+#!/bin/sh
+# A quiet LAN client: one bridge over every port, address from the router, serves nothing to others.
+uci -q batch <<'U'
+set system.@system[0].hostname='bpi-r3'
+set system.@system[0].log_size='1024'
+set system.@system[0].log_file='/root/log/messages'
+set system.@system[0].log_remote='0'
+delete network.wan
+delete network.wan6
+delete network.lan
+set network.lan=interface
+set network.lan.device='br-lan'
+set network.lan.proto='dhcp'
+set network.lan.hostname='bpi-r3'
+set dhcp.lan.ignore='1'
+delete dhcp.lan.dhcpv6
+delete dhcp.lan.ra
+delete dhcp.lan.ndp
+set firewall.@defaults[0].flow_offloading='0'
+set firewall.@defaults[0].flow_offloading_hw='0'
+set dropbear.@dropbear[0].PasswordAuth='off'
+set dropbear.@dropbear[0].RootPasswordAuth='off'
+set prometheus-node-exporter-lua.main.listen_interface='lan'
+U
+mkdir -p /root/log /root/crash
+i=0
+while uci -q get network.@device[$i] >/dev/null; do     # the default WAN bridge would claim two of our ports
+  if [ "$(uci -q get network.@device[$i].name)" = br-wan ]; then uci -q delete network.@device[$i]; else i=$((i+1)); fi
+done
+i=0
+while uci -q get network.@device[$i] >/dev/null; do
+  if [ "$(uci -q get network.@device[$i].name)" = br-lan ]; then
+    uci -q delete network.@device[$i].ports
+    for p in lan1 lan2 lan3 lan4 wan sfp1 sfp2; do uci add_list network.@device[$i].ports=$p; done
+    uci set network.@device[$i].stp='1'          # two cables to one switch must not make a loop
+  fi
+  i=$((i+1))
+done
+uci commit
+/etc/init.d/dnsmasq disable
+/etc/init.d/odhcpd disable
+/etc/init.d/stable enable
+sed -i 's/^root:[^:]*:/root:!:/' /etc/shadow     # key-only sign-in
+# After a crash: start the normal system, never the recovery one (it would claim 192.168.1.1 and run DHCP).
+fw_setenv bootcmd 'run boot_production ; reset' 2>/dev/null
+exit 0

@@ -29,6 +29,7 @@ message or a code default.
 | GitHub token for the hub's Approve button | `/etc/credstore.encrypted/bstar-github-token` on each box, encrypted with that box's TPM (`make github-token`) | nothing; never in `.env`, a file in the repo, a command line or a log |
 | NAS address | NFS line in each box's `/etc/fstab`, and `NAS_HOST` in `.env` | `<NAS address>`; scripts read `/etc/fstab` (`findmnt --fstab -t nfs,nfs4`) |
 | The Banana Pi router board's address (`BPI_R3_IP`) | `.env` on pollux | the empty line in `.env.example` |
+| The Banana Pi's image: the SSH key that may sign in, the board's hardware addresses | `build/board/` where `board/make-image.sh` ran (gitignored) | nothing |
 | Other home-network addresses (a Mac, the router) | nowhere; found at run time | `<this Mac's address>`, or an obvious example like `192.168.1.50` |
 | Tailscale | the tailnet | the box names `castor` and `pollux` (MagicDNS), never `100.x` or `fd7a:` addresses or the tailnet's `*.ts.net` name |
 | Wi-Fi name and password, login password, SSH key, timezone | asked by `host/usb-wizard.sh` on the Mac | nothing; never write them to a file in the repo |

@@ -1,0 +1,6 @@
+# The board has no clock battery: once the time is known, record when this boot really began.
+[ -e /tmp/boot-time-recorded ] && exit 0
+[ "$(date +%Y)" -ge 2027 ] || exit 0
+touch /tmp/boot-time-recorded
+up=$(cut -d. -f1 /proc/uptime)
+echo "  real start of the boot above: $(date -u -d @$(( $(date +%s) - up )) +%Y%m%dT%H%M%SZ)" >> /root/crash/boots.log
