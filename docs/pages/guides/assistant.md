@@ -297,6 +297,8 @@ Today and tomorrow are your timezone's (Settings, General): an automation has no
 
 It ends with a push of the one to three things to do tonight or first thing tomorrow, or "Nothing for tomorrow". Like the brief, it only reads: it offers reminders, recaps and drafts but makes none.
 
+Two limits keep a stuck run from going on for hours. After the same `mail_search` has run 3 times, whatever its `newer_than:`, the Assistant refuses it until it hasn't been asked for 15 minutes (`REPEAT_MAX` and `REPEAT_WINDOW` in `gateway/assistant/server.py`). And any reply on the chat page gets at most 60 rounds of tool calls, then must answer with what it has (`CHAT_RESPONSE_MAX_TOOL_CALL_ITERATIONS` in `gateway/compose.yaml`); in a chat, ask it to continue for more.
+
 Each account with a Morning brief gets one, once (`WRAPUP` in `gateway/webui-models.py`), the way the Weekly review is given (`binarystar.wrapup_made`, `binarystar.wrapup_template`). Change its time, pause it or delete it in Automations, and that stays.
 
 ## Weather and trips

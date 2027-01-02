@@ -1,7 +1,7 @@
 """The HTTP server: MCP for Open WebUI (each call names its account in X-Binarystar-User), and the
 key-only routes the chat page passes on (notifications, the Overview, Home's suggestions).
 """
-import hmac, json, time
+import hashlib, hmac, json, re, threading, time
 from http.server import BaseHTTPRequestHandler
 
 from .core import ACCOUNT, ACCOUNT_ID, KEY, accounts
@@ -9,6 +9,36 @@ from .maps import home_route, suggest_places
 from .overview import overview_route
 from .push import device_add, device_id, device_remove, push_state, send_push
 from .tools import FUNCTIONS, tools
+
+
+# The same search over and over. A stuck evening wrap-up went round the same four searches for over an
+# hour, 755 of them, changing only how far back each looked (newer_than:) and finding the same mail. So
+# an account's search, whatever its newer_than:, runs REPEAT_MAX times, then is refused until it has not
+# been asked for REPEAT_WINDOW seconds. after: and before: count as different searches: going through the
+# mail month by month is real work. Only a hash of each search is kept, in memory.
+REPEAT_TOOLS = {"mail_search"}
+REPEAT_MAX = 3
+REPEAT_WINDOW = 15 * 60
+REPEATED = ("Not searched again: this same search has already run several times in the last few minutes, and "
+            "another newer_than: does not make it a new one. Don't repeat it. Work with what you already have, "
+            "including any summary of this conversation, and write your answer now. Say what you could not check.")
+NEWER_THAN = re.compile(r"\bnewer_than:\S*", re.I)
+SEARCHES, SEARCHES_LOCK = {}, threading.Lock()      # hash: (times asked, when last)
+
+
+def repeated(name, arguments):
+    """Whether this account has just asked for this same search too many times."""
+    if name not in REPEAT_TOOLS:
+        return False
+    query = " ".join(NEWER_THAN.sub(" ", str(arguments.get("query") or "")).lower().split())
+    key = hashlib.sha256(json.dumps([ACCOUNT.get(), name, {**arguments, "query": query}], sort_keys=True).encode()).digest()
+    now = time.monotonic()
+    with SEARCHES_LOCK:
+        for old in [k for k, (_, last) in SEARCHES.items() if now - last > REPEAT_WINDOW]:
+            del SEARCHES[old]
+        times = SEARCHES.get(key, (0, 0))[0] + 1
+        SEARCHES[key] = times, now
+    return times > REPEAT_MAX
 
 
 def mcp(msg):
@@ -27,6 +57,10 @@ def mcp(msg):
         name = params.get("name")
         if name not in {t["name"] for t in tools()}:
             return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": f"no tool {name}"}}
+        if repeated(name, params.get("arguments") or {}):
+            print(f"{name} repeated, not run", flush=True)
+            return {"jsonrpc": "2.0", "id": mid,
+                    "result": {"content": [{"type": "text", "text": REPEATED}], "isError": False}}
         started = time.monotonic()
         try:
             text, error = FUNCTIONS[name](**(params.get("arguments") or {})), False

@@ -203,6 +203,9 @@ services:
       ENABLE_OLLAMA_API: "false"       # no Ollama here
       # Full H3 can make six consecutive clips for one 30 s video (gateway/videos.py).
       VIDEO_GENERATION_TIMEOUT: "3600"
+      # How many rounds of tool calls one reply may take; then the model must answer with what it has.
+      # Open WebUI's own 1024 let a stuck job search the mail for over an hour.
+      CHAT_RESPONSE_MAX_TOOL_CALL_ITERATIONS: "60"
       # Shown as "Binary Star (Open WebUI)". Model names and icons: make webui-models.
       WEBUI_NAME: Binary Star
       # Signs sign-in sessions. Without it a new one is made each time the container is recreated, which

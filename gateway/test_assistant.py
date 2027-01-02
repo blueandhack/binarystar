@@ -1021,6 +1021,71 @@ class Words(unittest.TestCase):
         self.assertFalse(quiet({"quiet": "late"}, at(23)))
 
 
+class Repeats(AssistantTest):
+    """The same search again and again is refused, so a stuck job ends."""
+
+    def setUp(self):
+        super().setUp()
+        from assistant import server
+        self.server, self.ran = server, []
+        self.now = 1000.0
+        for p in (patch.object(server, "SEARCHES", {}),
+                  patch.object(server, "tools", lambda: [{"name": "mail_search"}, {"name": "mail_read"}]),
+                  patch.object(server.time, "monotonic", lambda: self.now),
+                  patch.dict(server.FUNCTIONS, {
+                      "mail_search": lambda query, limit=10: self.ran.append(query) or "found",
+                      "mail_read": lambda id: self.ran.append(id) or "found"})):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def call(self, name="mail_search", **arguments):
+        out = self.server.mcp({"id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}})
+        self.assertFalse(out["result"]["isError"])
+        return out["result"]["content"][0]["text"]
+
+    def test_same_search_is_refused(self):
+        for _ in range(self.server.REPEAT_MAX):
+            self.assertEqual(self.call(query="a", limit=5), "found")
+        self.assertEqual(self.call(limit=5, query="a"), self.server.REPEATED)
+        self.assertEqual(len(self.ran), self.server.REPEAT_MAX)
+        self.assertEqual(self.call(query="b", limit=5), "found")        # another search still runs
+
+    def test_searches_in_rotation_are_refused(self):
+        for _ in range(20):
+            for q in "abcd":
+                self.call(query=q)
+        self.assertEqual(len(self.ran), 4 * self.server.REPEAT_MAX)
+
+    def test_only_the_window_changes(self):
+        # the loop of 2027-01-01: four searches in turn, each round with another newer_than:
+        for days in range(1, 21):
+            for q in "abcd":
+                self.call(query=f"from:example.com subject:{q} newer_than:{days}d", limit=20)
+        self.assertEqual(len(self.ran), 4 * self.server.REPEAT_MAX)
+
+    def test_going_back_month_by_month_still_runs(self):
+        for m in range(1, 12):
+            self.assertEqual(self.call(query=f"receipt after:2026/{m}/1 before:2026/{m + 1}/1"), "found")
+
+    def test_runs_again_after_a_pause(self):
+        for _ in range(self.server.REPEAT_MAX + 1):
+            self.call(query="a")
+        self.now += self.server.REPEAT_WINDOW + 1
+        self.assertEqual(self.call(query="a"), "found")
+        self.assertEqual(len(self.server.SEARCHES), 1)
+
+    def test_accounts_and_other_tools_are_apart(self):
+        for _ in range(self.server.REPEAT_MAX + 1):
+            self.call(query="a")
+        token = self.server.ACCOUNT.set("other@example.com")
+        try:
+            self.assertEqual(self.call(query="a"), "found")
+        finally:
+            self.server.ACCOUNT.reset(token)
+        for _ in range(self.server.REPEAT_MAX + 2):
+            self.assertEqual(self.call("mail_read", id="x"), "found")
+
+
 class Server(AssistantTest):
     """The HTTP server: Open WebUI's key, the account it names, and nothing without both."""
 
